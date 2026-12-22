@@ -43,6 +43,75 @@ Space3::Vector<double> vector3(const YAML::Node& node,const std::string& locatio
     }
     return v;
 }
+// Standalone solids, each tagged region and the elastic FSI wall use the
+// same material grammar. An omitted law retains the local linear default.
+SolidLaw read_solid_material(const YAML::Node& node,const std::string& location,SolidCoefficients& c)
+{
+    static const std::map<std::string,SolidLaw> laws{
+        {"linear",SolidLaw::linear},{"neo_hookean",SolidLaw::neo_hookean},
+        {"nhk_m94",SolidLaw::nhk_m94},{"nhk_st91",SolidLaw::nhk_st91},{"nhk_quad",SolidLaw::nhk_quad},
+        {"stvk",SolidLaw::stvk},{"modified_stvk",SolidLaw::modified_stvk},
+        {"mooney_rivlin",SolidLaw::mooney_rivlin},{"hgo",SolidLaw::hgo},{"hgo_ma",SolidLaw::hgo_ma},
+        {"guccione",SolidLaw::guccione},{"ho",SolidLaw::ho},{"ho_ma",SolidLaw::ho_ma}
+    };
+    const auto name=node["material"]?node["material"].as<std::string>():"linear";
+    const auto found=laws.find(name);
+    if(found==laws.end()) throw std::runtime_error("Unknown "+location+" material: "+name);
+    const auto law=found->second;
+    const auto p=node["material_parameters"];
+    const auto where=location+".material_parameters";
+    if(!uses_solid_coefficients(law)) {
+        if(p) throw std::runtime_error(name+" does not accept "+where);
+        return law;
+    }
+    if(!p||!p.IsMap()) throw std::runtime_error(name+" requires a "+where+" mapping");
+    const auto number=[&](const char* key) {
+        const auto value=p[key];
+        if(!value||!value.IsScalar()) throw std::runtime_error(where+"."+key+" requires a number");
+        return value.as<double>();
+    };
+    switch(law) {
+    case SolidLaw::mooney_rivlin:
+        keys(p,{"volume","c1","c2"},where);
+        c.c1=number("c1"); c.c2=number("c2");
+        break;
+    case SolidLaw::hgo:
+    case SolidLaw::hgo_ma:
+        keys(p,{"volume","fiber","sheet","a4","b4","a6","b6","kappa"},where);
+        c.a4=number("a4"); c.b4=number("b4"); c.a6=number("a6"); c.b6=number("b6");
+        c.kappa=number("kappa");
+        break;
+    case SolidLaw::guccione:
+        keys(p,{"volume","fiber","sheet","c","bf","bs","bfs"},where);
+        c.c=number("c"); c.bf=number("bf"); c.bs=number("bs"); c.bfs=number("bfs");
+        break;
+    case SolidLaw::ho:
+    case SolidLaw::ho_ma:
+        keys(p,{"volume","fiber","sheet","a","b","a4f","b4f","a4s","b4s","afs","bfs","k"},where);
+        c.a=number("a"); c.b=number("b");
+        c.a4f=number("a4f"); c.b4f=number("b4f"); c.a4s=number("a4s"); c.b4s=number("b4s");
+        c.afs=number("afs"); c.bfs=number("bfs"); c.k=number("k");
+        break;
+    default: throw std::logic_error("Missing solid material parser");
+    }
+    if(law!=SolidLaw::mooney_rivlin) {
+        if(!p["fiber"]||!p["sheet"]) throw std::runtime_error(where+" requires fiber and sheet");
+        c.fiber=vector3(p["fiber"],where+".fiber");
+        c.sheet=vector3(p["sheet"],where+".sheet");
+    }
+    if(const auto volume=p["volume"]) {
+        const auto type=volume.as<std::string>();
+        if(type=="st91") c.volume=VolumeLaw::st91;
+        else if(type=="m94") c.volume=VolumeLaw::m94;
+        else if(type=="quad") c.volume=VolumeLaw::quad;
+        else throw std::runtime_error(where+".volume requires st91, m94 or quad");
+    }
+    try { validate_solid_coefficients(law,c); }
+    catch(const std::invalid_argument& error) {
+        throw std::runtime_error(where+": "+error.what());
+    }
+    return law;
+}
 template<std::size_t N> std::array<double,N> static_polynomial(const YAML::Node& node,const std::string& location) {
     std::array<double,N> values{};
     if(node.IsScalar())values[0]=node.as<double>();
@@ -497,7 +566,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::solid)) {
         const auto s=root["solid"];
-        keys(s,{"mode","young","poisson","density","traction","dt","steps","material","boundaries","regions"},"solid");
+        keys(s,{"mode","young","poisson","density","traction","dt","steps","material","material_parameters","boundaries","regions"},"solid");
         auto& v=config.solid;
         if(s["boundaries"]) {
             FluidConfig boundary_config; fluid_boundaries(s,boundary_config,true); v.boundaries=boundary_config.boundaries;
@@ -507,18 +576,14 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         if(const auto regions=s["regions"]) {
             if(!regions.IsSequence()||regions.size()==0) throw std::runtime_error("solid.regions must be nonempty");
             for(const auto& r:regions) {
-                keys(r,{"tag","young","poisson","density","material"},"solid.regions");
-                SolidMaterial m{r["young"].as<double>(),r["poisson"].as<double>(),r["density"].as<double>(),false};
-                if(r["material"]) { const auto type=r["material"].as<std::string>(); if(type!="linear"&&type!="neo_hookean") throw std::runtime_error("Invalid region material law"); m.neo_hookean=type=="neo_hookean"; }
+                keys(r,{"tag","young","poisson","density","material","material_parameters"},"solid.regions");
+                SolidMaterial m{r["young"].as<double>(),r["poisson"].as<double>(),r["density"].as<double>()};
+                m.law=read_solid_material(r,"solid.regions",m.coefficients);
                 const int tag=r["tag"].as<int>();
                 if(tag<=0||!(m.young>0&&m.poisson>-1&&m.poisson<.5&&m.density>0)||!std::isfinite(m.young+m.poisson+m.density)||!v.regions.emplace(tag,m).second) throw std::runtime_error("Invalid solid region material");
             }
         }
-        if(s["material"]) {
-            const auto material=s["material"].as<std::string>();
-            if(material!="linear" && material!="neo_hookean") throw std::runtime_error("Unknown solid material");
-            v.neo_hookean=material=="neo_hookean";
-        }
+        v.law=read_solid_material(s,"solid",v.coefficients);
         const auto mode=s["mode"].as<std::string>();
         if(mode!="static" && mode!="unload") throw std::runtime_error("Solid mode must be static or unload");
         v.transient=mode=="unload";
@@ -554,7 +619,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::fsi)) {
         const auto f=root["fsi"];
-        keys(f,{"initial_field_file","dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","backflow_on_rcr","stabilization_tau","stabilization_time_scale","stabilization_model","rcr_integration","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","svfsi_grad_div","young_groups"},"fsi");
+        keys(f,{"initial_field_file","dt","steps","mass","damping","stiffness","pressure","density","viscosity","body","young","poisson","solid_density","thickness","material","material_parameters","domains","mesh_elasticity_poisson","mesh_hyperelastic","mesh_diffusion_power","mesh_diffusion_tensor","backflow_stabilization","backflow_on_rcr","stabilization_tau","stabilization_time_scale","stabilization_model","rcr_integration","grad_div_viscosity","pressure_time","output_interval","pressure_face_history","checkpoint_interval","inlet","svfsi_time_integration","svfsi_grad_div","young_groups"},"fsi");
         if(f["stabilization_tau"]) {
             config.fsi.stabilization_tau=f["stabilization_tau"].as<double>();
             if(!(*config.fsi.stabilization_tau>0)||!std::isfinite(*config.fsi.stabilization_tau))
@@ -637,14 +702,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         if(v.checkpoint_interval<=0) throw std::runtime_error("fsi.checkpoint_interval must be positive");
         if(const auto p=f["pressure_time"]) v.pressure_time=read_pressure_time(p,"fsi.pressure_time");
 
-        if(f["material"]) {
-            const auto material=f["material"].as<std::string>();
-            if(material=="nhk_m94") v.solid_law=SolidLaw::nhk_m94;
-            else if(material=="nhk_st91") v.solid_law=SolidLaw::nhk_st91;
-            else if(material=="nhk_quad") v.solid_law=SolidLaw::nhk_quad;
-            else if(material=="neo_hookean") v.solid_law=SolidLaw::neo_hookean;
-            else if(material!="linear") throw std::runtime_error("Unknown FSI material");
-        }
+        v.solid_law=read_solid_material(f,"fsi",v.solid_coefficients);
         if(f["body"]) {
             const auto body=f["body"].as<std::string>();
             if(body!="rigid" && body!="elastic") throw std::runtime_error("FSI body must be rigid or elastic");
@@ -789,7 +847,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
                 throw std::runtime_error("FSI initial field requires a file and inlet.flow_rate");
             v.initial_field_file=(directory/file).lexically_normal();
         }
-        if(v.solid_law!=SolidLaw::linear && !v.elastic) throw std::runtime_error("Neo-Hookean FSI requires an elastic body");
+        if(v.solid_law!=SolidLaw::linear && !v.elastic) throw std::runtime_error("Nonlinear FSI material requires an elastic body");
         if(f["svfsi_time_integration"]) {
             v.svfsi_time_integration=f["svfsi_time_integration"].as<bool>();
             if(v.svfsi_time_integration&&(!v.elastic||config.time_integration.scheme!=TimeScheme::generalized_alpha))

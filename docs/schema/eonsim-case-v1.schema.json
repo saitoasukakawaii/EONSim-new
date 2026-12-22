@@ -1926,8 +1926,113 @@
       ],
       "description": "Legacy standalone fluid parser remains available. Native boundary component, gauge and mode-dependent checks are authoritative; -inspect does not currently support this entry."
     },
+    "solidDirection": {
+      "description": "Unit direction in the reference configuration. The native parser checks lengths and model-specific orthogonality.",
+      "type": "array",
+      "items": {"type": "number"},
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "solidVolumeLaw": {
+      "enum": ["st91", "m94", "quad"],
+      "default": "st91"
+    },
+    "solidConstitutive": {
+      "oneOf": [
+        {
+          "properties": {
+            "material": {"enum": ["linear", "neo_hookean", "nhk_m94", "nhk_st91", "nhk_quad", "stvk", "modified_stvk"]}
+          },
+          "not": {"required": ["material_parameters"]}
+        },
+        {
+          "required": ["material", "material_parameters"],
+          "properties": {
+            "material": {"const": "mooney_rivlin"},
+            "material_parameters": {
+              "type": "object",
+              "properties": {
+                "volume": {"$ref": "#/$defs/solidVolumeLaw"},
+                "c1": {"type": "number", "minimum": 0},
+                "c2": {"type": "number", "minimum": 0}
+              },
+              "required": ["c1", "c2"],
+              "not": {"properties": {"c1": {"const": 0}, "c2": {"const": 0}}},
+              "additionalProperties": false
+            }
+          }
+        },
+        {
+          "required": ["material", "material_parameters"],
+          "properties": {
+            "material": {"enum": ["hgo", "hgo_ma"]},
+            "material_parameters": {
+              "type": "object",
+              "properties": {
+                "volume": {"$ref": "#/$defs/solidVolumeLaw"},
+                "fiber": {"$ref": "#/$defs/solidDirection"},
+                "sheet": {"$ref": "#/$defs/solidDirection"},
+                "a4": {"type": "number", "exclusiveMinimum": 0},
+                "b4": {"type": "number", "exclusiveMinimum": 0},
+                "a6": {"type": "number", "exclusiveMinimum": 0},
+                "b6": {"type": "number", "exclusiveMinimum": 0},
+                "kappa": {"type": "number", "minimum": 0, "maximum": 0.3333333333333333}
+              },
+              "required": ["fiber", "sheet", "a4", "b4", "a6", "b6", "kappa"],
+              "additionalProperties": false
+            }
+          }
+        },
+        {
+          "required": ["material", "material_parameters"],
+          "properties": {
+            "material": {"const": "guccione"},
+            "material_parameters": {
+              "type": "object",
+              "properties": {
+                "volume": {"$ref": "#/$defs/solidVolumeLaw"},
+                "fiber": {"$ref": "#/$defs/solidDirection"},
+                "sheet": {"$ref": "#/$defs/solidDirection"},
+                "c": {"type": "number", "exclusiveMinimum": 0},
+                "bf": {"type": "number", "exclusiveMinimum": 0},
+                "bs": {"type": "number", "exclusiveMinimum": 0},
+                "bfs": {"type": "number", "exclusiveMinimum": 0}
+              },
+              "required": ["fiber", "sheet", "c", "bf", "bs", "bfs"],
+              "additionalProperties": false
+            }
+          }
+        },
+        {
+          "required": ["material", "material_parameters"],
+          "properties": {
+            "material": {"enum": ["ho", "ho_ma"]},
+            "material_parameters": {
+              "type": "object",
+              "properties": {
+                "volume": {"$ref": "#/$defs/solidVolumeLaw"},
+                "fiber": {"$ref": "#/$defs/solidDirection"},
+                "sheet": {"$ref": "#/$defs/solidDirection"},
+                "a": {"type": "number", "exclusiveMinimum": 0},
+                "b": {"type": "number", "exclusiveMinimum": 0},
+                "a4f": {"type": "number", "exclusiveMinimum": 0},
+                "b4f": {"type": "number", "exclusiveMinimum": 0},
+                "a4s": {"type": "number", "exclusiveMinimum": 0},
+                "b4s": {"type": "number", "exclusiveMinimum": 0},
+                "afs": {"type": "number", "exclusiveMinimum": 0},
+                "bfs": {"type": "number", "exclusiveMinimum": 0},
+                "k": {"type": "number", "exclusiveMinimum": 0}
+              },
+              "required": ["fiber", "sheet", "a", "b", "a4f", "b4f", "a4s", "b4s", "afs", "bfs", "k"],
+              "additionalProperties": false
+            }
+          }
+        }
+      ]
+    },
     "solidRegion": {
       "type": "object",
+      "allOf": [{"$ref": "#/$defs/solidConstitutive"}],
       "properties": {
         "tag": {
           "type": "integer",
@@ -1946,12 +2051,8 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "material": {
-          "enum": [
-            "linear",
-            "neo_hookean"
-          ]
-        }
+        "material": {"type": "string"},
+        "material_parameters": {"type": "object"}
       },
       "additionalProperties": false,
       "required": [
@@ -1963,6 +2064,7 @@
     },
     "solid": {
       "type": "object",
+      "allOf": [{"$ref": "#/$defs/solidConstitutive"}],
       "properties": {
         "mode": {
           "enum": [
@@ -1994,12 +2096,8 @@
           "type": "integer",
           "minimum": 1
         },
-        "material": {
-          "enum": [
-            "linear",
-            "neo_hookean"
-          ]
-        },
+        "material": {"type": "string"},
+        "material_parameters": {"type": "object"},
         "boundaries": {
           "type": "array",
           "items": {
@@ -2668,15 +2766,8 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "material": {
-          "enum": [
-            "linear",
-            "neo_hookean",
-            "nhk_m94",
-            "nhk_st91",
-            "nhk_quad"
-          ]
-        },
+        "material": {"type": "string"},
+        "material_parameters": {"type": "object"},
         "initial_field_file": {
           "type": "string",
           "minLength": 1,
@@ -2781,6 +2872,7 @@
       },
       "additionalProperties": false,
       "allOf": [
+        {"$ref": "#/$defs/solidConstitutive"},
         {
           "if": {"required": ["initial_field_file"]},
           "then": {
@@ -2827,14 +2919,7 @@
                   "material"
                 ],
                 "properties": {
-                  "material": {
-                    "enum": [
-                      "neo_hookean",
-                      "nhk_m94",
-                      "nhk_st91",
-                      "nhk_quad"
-                    ]
-                  }
+                  "material": {"not": {"const": "linear"}}
                 }
               }
             ]

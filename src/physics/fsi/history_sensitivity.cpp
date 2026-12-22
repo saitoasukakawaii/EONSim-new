@@ -177,17 +177,17 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
         if(!owned_field&&(selected==-1||selected==1))for(int p=0;p<3;++p)
             for(PetscInt i=0;i<l.owned;++i)if(owned_columns[p][i]!=0)P.insert(l.begin+i,p,owned_columns[p][i]);
         // A group coefficient is absolute E, not a multiplier on the
-        // fallback. Its exact material derivative is the unit-E stress.
+        // fallback. Hold the independent tissue coefficients fixed.
         if((groups||owned_field)&&(selected==-1||selected==1))for(std::size_t e=0;e<a.mesh.cells.size();++e){
             if(!a.solid_cell[e]||(!owned_field&&a.young_group[e]<0))continue;
-            const auto& nodes=a.mesh.cells[e].nodes;Tet4Vector::State<double> vs{},dn{},zero{};
+            const auto& nodes=a.mesh.cells[e].nodes;Tet4Vector::State<double> vs{},dn{};
             for(int i=0;i<4;++i)for(int c=0;c<3;++c){
                 auto k=Tet4Vector::dof(i,c),n=nodes[i];
                 vs[k]=full[Layout::dof(n,Layout::structure_offset+c)];dn[k]=a.reference_d[Tet4Vector::dof(n,c)];
             }
             auto displacement=a.gradient_reference(e,vs,dn);
             for(std::size_t i=0;i<displacement.size();++i)displacement[i]+=a.mesh_dt*vs[i];
-            const auto residual=solid_element(a.solid_geometry[e],{1.,f.poisson,1.,0.,f.solid_law,0.},displacement,zero,zero,false).residual;
+            const auto residual=solid_young_derivative(a.solid_geometry[e],f.poisson,f.solid_law,f.solid_coefficients,displacement);
             const PetscInt col=owned_field?material_columns[e]:3+extra+a.young_group[e];
             for(int i=0;i<4;++i)for(int c=0;c<3;++c)
                 a.reduced.slot(Layout::dof(nodes[i],Layout::structure_offset+c),a.mesh_dt).test([&](PetscInt row,double w){
@@ -223,7 +223,7 @@ void observe_history_linearization(MPI_Comm comm,const Stage& a,const std::vecto
                 Tet4Vector::State<double> vs{},dn{},vn{};
                 for(int i=0;i<4;++i)for(int c=0;c<3;++c){auto k=Tet4Vector::dof(i,c),n=nodes[i];
                     vs[k]=full[Layout::dof(n,Layout::structure_offset+c)];dn[k]=a.reference_d[Tet4Vector::dof(n,c)];vn[k]=a.reference_physical[Layout::dof(n,Layout::structure_offset+c)];}
-                const auto& g=a.solid_geometry[e];auto s=solid_element(g,{a.cell_young(e,f.young),f.poisson,f.solid_density,a.solid_dt,f.solid_law,a.mesh_dt},vs,a.gradient_reference(e,vs,dn),vn,true);
+                const auto& g=a.solid_geometry[e];auto s=solid_element(g,{a.cell_young(e,f.young),f.poisson,f.solid_density,a.solid_dt,f.solid_law,a.mesh_dt,&f.solid_coefficients},vs,a.gradient_reference(e,vs,dn),vn,true);
                 for(int i=0;i<12;++i)for(int k=0;k<12;++k){
                     double mass=i%3==k%3?f.solid_density*g.volume*Tet4Topology::mass_weight(i/3,k/3)/a.solid_dt:0;
                     auto& row=rows[active.index(i/3,Layout::structure_offset+i%3)];

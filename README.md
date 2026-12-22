@@ -23,7 +23,7 @@
 C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体刚体 FSI 和单体弹性 FSI 的可运行基线。
 使用 Tet4 多物理场、Tri3/P1、Quad4/Q1 及直边 Tri3/P2 二维标量、MPI owned/ghost 分区、METIS/HDF5 预处理和 PETSc KSP/SNES。
 时间格式包含BE、变步BDF2及适用的一阶/二阶generalized-alpha；具体支持矩阵见[时间离散](docs/development/TIME_INTEGRATION.md)。
-有限变形固体支持可压缩 Neo-Hookean；耦合流体、结构/刚体和 ALE 同时收敛后提交状态。
+[三维固体材料](#三维固体材料)包含各向同性和纤维增强超弹性。耦合流体、结构/刚体和 ALE 同时收敛后提交状态。
 
 当前验证包括随仓库提供的立方体/旋转通道、弹性块和活塞算例；流体/固体支持区域材料与分量约束，弹性 FSI 支持独立共形双网格。尚不包含通用表达式、非匹配界面、重网格或大规模扩展性保证。
 **截至 PR #65 的功能（2026-11-27）**：固定 AIJ/可选 FSI Jacobian COO、默认残量 COO、合资格 SNES/KSP/PC 复用、可选 ghost overlap、SIMD、自适应 PC、collective HDF5/XDMF 输出；可选联合速度 field AMG/GAMG/BoomerAMG、LSC/BFBt/物理 PCD、RCR 端口 Schur、界面 mixed patch 及局部 FP32。后续 #61–#65 增加可选整体 FSI MG、精确 matrix-free、reduced P、partial assembly、native FP32、逐层鞍点/散度增强、colored Vanka 与 deflated FGMRES。默认求解配置不因新选项自动改变。
@@ -444,6 +444,44 @@ E=100、nu=.3、入口压力 1：dt=.02 的 10 步后界面平均位移 0.002232
 1D 动态模型只作近似参考（3D Tet4 存在其未描述的横向自由度），静态解析位移
 `P*thickness/(lambda+2*mu)=0.001857142857` 则在 200 步后以 1e-8 误差阈值验证。
 Debug/Release 的共享界面几何/速度、全局 Jacobian、1/2 rank、零压力与刚体回归通过。
+
+## 三维固体材料
+
+在 `solid`、每个 `solid.regions[]` 条目或 `fsi` 下指定 `material`。弹性 FSI 还需 `body: elastic`。省略材料名时使用 `linear`。配置区域后每个体标签都要有对应条目，各条目独立给出 `young`、`poisson`、`density` 和本构参数。独立固体支持 Tet4、Hex8、Prism6、Pyramid5 和共形混合网格，单体 FSI 仍使用 Tet4。
+
+[双纤维拉伸算例](cases/solid/hgo.yaml)可用 `./build/release/eonsim -case cases/solid/hgo.yaml` 运行。以下为其材料部分。方向在参考构形下给定，数值仅用于演示。
+
+```yaml
+material: hgo
+young: 1200
+poisson: 0.25
+material_parameters:
+  volume: st91
+  fiber: [0.8, 0.6, 0]
+  sheet: [0.8, -0.6, 0]
+  a4: 60
+  b4: 3
+  a6: 60
+  b6: 3
+  kappa: 0.15
+```
+
+| `material` | 模型 | `material_parameters` 必填字段 |
+|---|---|---|
+| `linear` | 小应变各向同性线弹性 | 不使用该映射 |
+| `neo_hookean` | 原有对数型可压缩 Neo-Hookean | 不使用该映射 |
+| `nhk_st91`、`nhk_m94`、`nhk_quad` | 等容 Neo-Hookean 与指定体积能 | 不使用该映射 |
+| `stvk`、`modified_stvk` | Saint-Venant–Kirchhoff 及其修正型 | 不使用该映射 |
+| `mooney_rivlin` | 两参数 Mooney–Rivlin | `c1, c2` |
+| `hgo`、`hgo_ma` | 双纤维族 Holzapfel–Gasser–Ogden | `fiber, sheet, a4, b4, a6, b6, kappa` |
+| `guccione` | 横观各向同性心肌 | `fiber, sheet, c, bf, bs, bfs` |
+| `ho`、`ho_ma` | Holzapfel–Ogden 心肌 | `fiber, sheet, a, b, a4f, b4f, a4s, b4s, afs, bfs, k` |
+
+- `young` 为正，`-1 < poisson < 0.5`。体积模量 K = E / [3(1−2ν)]，剪切模量 μ = E / [2(1+ν)]。MR、Guccione、HO 的 E、ν 只决定 K，HGO 的基质另用 μ。两种 StVK 有各自的体积响应。
+- 表中后四行还可在 `material_parameters` 下指定 `volume`。令 J 为变形梯度行列式，默认 `st91` 使用 K(J²−1−2 ln J)/4，`m94` 使用 K(J−1−ln J)，`quad` 使用 K(J−1)²/2。
+- SI 下 `young`、`c1, c2, c, a, a4, a6, a4f, a4s, afs` 用 Pa。其余材料系数无量纲。`c1,c2` 非负且不同时为零，纤维弥散参数 `kappa` 在 [0,1/3]，其余标量系数为正。
+- `fiber` 和 `sheet` 都是单位向量，HGO 允许两族斜交，Guccione 和 HO 要求正交。`hgo`、`ho` 的方向项使用等容张量，`_ma` 变体使用完整张量。HO 使用平滑开关的精确导数，与 [svFSI 7bdb74c 的近似导数](https://github.com/SimVascular/svFSI/blob/7bdb74cdd517310d6bf32c0bb7d42072aeac8658/Code/Source/svFSI/MATMODELS.f#L348-L518) 有数值差异。
+- 当前支持三维被动响应，方向按区域恒定，FSI 全壁共用方向。严格不可压缩混合格式、空间变化的纤维场、主动收缩和壳材料未接入。更换模型、系数或方向后须重新初始化。C++ 的 `SolidConfig`、`SolidMaterial` 改用 `law` 枚举，既有 YAML 和原有材料的重启签名保留。
 
 ## P7 有限变形 Neo-Hookean
 
