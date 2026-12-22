@@ -300,6 +300,9 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries,
     int stride,bool transient,std::optional<PressureGauge> gauge,bool mean_pressure)
 {
+    if(stride!=FlowNode::components&&(gauge||mean_pressure))
+        throw std::runtime_error("Pressure normalization requires a fluid velocity-pressure layout");
+    if(gauge&&mean_pressure)throw std::runtime_error("Choose pressure gauge or mean normalization");
     FluidBoundaryPlan plan;
     auto& domains=plan.domains;
     NodeHalo halo;

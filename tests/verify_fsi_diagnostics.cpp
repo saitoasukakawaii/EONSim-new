@@ -7,6 +7,7 @@
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 using namespace eonsim;
 namespace {
 void check_follower_pressure(bool quad) {
@@ -35,6 +36,16 @@ void check_follower_pressure(bool quad) {
     b.tag=7; b.type=FluidBoundary::Type::follower_pressure; b.pressure=4;
     const auto plan=prepare_vector_boundaries(PETSC_COMM_WORLD,mesh,layout,{b},3,false);
     require(plan.loads.empty()&&plan.followers.size()==std::size_t(active));
+    // The shared boundary API must never add pressure rows to displacement data.
+    for(bool mean:{false,true}) {
+        bool rejected=false;
+        const auto gauge=mean?std::optional<PressureGauge>{}:PressureGauge{1,0};
+        try { prepare_vector_boundaries(PETSC_COMM_WORLD,mesh,layout,{b},3,false,gauge,mean); }
+        catch(const std::runtime_error& e) {
+            rejected=std::string(e.what()).find("velocity-pressure layout")!=std::string::npos;
+        }
+        require(rejected);
+    }
     FluidConfig config;
     config.boundaries={b};
     const auto signature=fluid_boundary_signature(config);
