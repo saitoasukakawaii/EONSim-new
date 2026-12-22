@@ -5,6 +5,7 @@ import math
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'cases/poisson'))
@@ -40,7 +41,7 @@ def metric(text,name):
 def verify_coupling():
     # The final step is still accelerating. Reusing the old pressure and
     # discarding it give different predictions after the first BE step.
-    root=(a.work/'coupling').resolve()
+    root=Path(tempfile.mkdtemp(prefix='coupling-',dir=a.work)).resolve()
     n=3; mesh=root/'cube.msh'; write_mesh(mesh,n)
     partition=root/'partition2'
 
@@ -146,7 +147,7 @@ def verify_coupling():
     solve('failed','piso',iterations=1,reject='Block iteration limit reached before field convergence')
     # PREONLY with the identity PC can report a successful pressure solve
     # even though the returned correction violates its equation.
-    solve('bad-pressure','ipcs',extra=('-fluid_pressure_pc_type','none'),
+    solve('bad-pressure','ipcs',extra=('-fluid_pressure_ksp_type','preonly','-fluid_pressure_pc_type','none'),
           reject='fluid_pressure_ subsolve failed true residual check')
     solve('bad-schur','simple',extra=('-schur_pc',),reject='-schur_pc requires monolithic fluid')
 
