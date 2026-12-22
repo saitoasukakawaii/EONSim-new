@@ -4,6 +4,7 @@ from collections import Counter
 from itertools import combinations
 import copy
 import json
+import math
 import re
 import subprocess
 import sys
@@ -128,6 +129,63 @@ for ranks in (1, 2):
     if ranks > 1: prefix += ['-partition', partition]
     run(prefix + ['-output', path]); outputs.append(values(path, ranks))
 compare(*outputs)
+
+def check_tagged_coupling():
+    # This affine mesh has equal-volume tetrahedra. Sorted node IDs on
+    # each Tet4 follow three orthogonal edges, one along each channel axis.
+    rows = mesh.read_text().splitlines()
+    cells = [row.split() for row in rows[rows.index('$Elements')+2:rows.index('$EndElements')]]
+    tets = [sorted(map(int, c[-4:])) for c in cells if c[1] == '4']
+    weights = Counter(n for tet in tets for n in tet)
+    interior = weights.keys() - {int(n) for c in cells if c[1] == '2' for n in c[-3:]}
+    assert len(interior) == 8
+    pin = min(interior)
+
+    def solve(name, method, ranks, steps=2, **gauge):
+        data = copy.deepcopy(base)
+        fluid = data['fluid']
+        fluid.update(mode='transient', coupling=method, dt=.005, steps=steps, **gauge)
+        if gauge:
+            fluid['boundaries'][1] = dict(velocity, tag=TAGS[1])
+        for b in fluid['boundaries']:
+            b['ramp_time'] = .015
+        out = a.work / f'{name}.vtu'
+        cmd = [a.executable] if ranks == 1 else [a.mpiexec, '-n', ranks, a.executable, '-partition', partition]
+        log = run(cmd + ['-case', case_file(name, data), '-output', out])
+        if method != 'monolithic':
+            assert log.count(f'fluid_coupling method={method} ') == steps
+        state = values(out, ranks)
+        assert state.keys() == weights.keys()
+        assert max(abs(state[n][0][i]) for n in interior for i in range(3)) > .01
+        pressures = [state[n][0][3] for n in interior]
+        assert max(pressures)-min(pressures) > 1.
+        return state
+
+    def velocity_error(x, y):
+        return max(abs(x[n][0][i]-y[n][0][i]) for n in x for i in range(3))
+
+    # Step two reuses the nonuniform pressure from the preceding predictor.
+    for step in (1, 2):
+        point = solve(f'ripcs_point{step}', 'ripcs', 2, step, pressure_gauge=dict(node=pin, value=3.25))
+        mean = solve(f'ripcs_mean{step}', 'ripcs', 1, step, pressure_normalization='mean')
+        average = sum(w*mean[n][0][3] for n, w in weights.items()) / sum(weights.values())
+        assert abs(point[pin][0][3]-3.25) < 1e-12 and abs(average) < 1e-12
+        dp = {n: point[n][0][3]-mean[n][0][3] for n in point}
+        dg = max(math.sqrt(sum(((dp[i]-dp[j])/math.dist(point[i][1], point[j][1]))**2
+                               for i, j in zip(tet, tet[1:]))) for tet in tets)
+        du = velocity_error(point, mean)
+        print('RIPCS gauge step', step, 'velocity max error', du, 'pressure gradient max error', dg)
+        assert du < 2e-10 and dg < 2e-9
+
+    # The natural traction fixes absolute pressure, so compare it without a shift.
+    reference = solve('open_monolithic', 'monolithic', 1)
+    piso = solve('open_piso', 'piso', 2)
+    du = velocity_error(piso, reference)
+    dp = max(abs(piso[n][0][3]-reference[n][0][3]) for n in piso)
+    print('PISO open outlet velocity max error', du, 'pressure max error', dp)
+    assert du < 2e-9 and dp < 2e-8
+
+check_tagged_coupling()
 
 # Changing a boundary parameter must invalidate a checkpoint. Test time ramps and accepted-state continuation.
 config = copy.deepcopy(base); config['fluid'].update(mode='transient', dt=.03, steps=4)

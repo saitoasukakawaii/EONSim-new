@@ -4,6 +4,31 @@
 
 在 #213 基线上验证 e7e73a9、d752da3 改动。增量构建因归档时间早于旧对象而复用错误二进制，通过哈希和未消费选项发现，重新构建并重跑受影响的 22 轮短测。WSL Release 的 MPI 与 FSI 8 项选测、13 项 Python 测试通过。服务器有效 77 轮短测、61 轮诊断、63 轮生产。全部 24,800 步和 64,356 次线性修正验收通过。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
 
+## 2026-12-22 | 三维独立流体的五种压力校正方法
+
+从 #215 合入后的 `c2c0961` 新建分支。`957a4c9` 接入 FEM-PISO 和 SIMPLE，`1c5162f` 接入三种投影，`a8c0528` 添加通道、压力规范、重启回归。原 SNES 全耦合仍是默认，原检查点签名不加新字段。五法面向固定网格独立三维流体，瞬态支持 BE 与变步 BDF2。方法、专属参数和验收语义见 [README](../../README.md#速度与压力如何求解)。
+
+### 从失败定位到修正
+
+- 牵引出口、每边八等分、首步 0.05 s 时，未加速的 PISO 在 Tet4 和混合网格的第 12、13 次外迭代出现非正动量对角元。单纯提高迭代上限无效。`7a7fc26` 对压力增量差做重启 Anderson 加速，用同一组系数更新两场，按原方程重新验收。`-fluid_anderson_depth 0` 可复现未加速路径。加速后 PISO 用 16、15 次，SIMPLE 用 20、22 次，四组对照最大节点速度差 1.003e-11 以内，压力差 6.61e-10 以内。
+- 正弦压力驱动的均匀加速流中，Chorin 预测用一致质量、投影用集中质量时，BE 时间步由 0.037 s 减到 0.004625 s，速度最大误差由 4.74e-3 增至 7.56e-3。`5869ccc` 在离散压力与最终速度校正中都使用一致质量求解，保留集中近似作为 FGMRES 的压力预条件。Chorin 速度误差降为 6.51e-4 至 1.67e-4，三法四级时间步的速度和压力误差均逐级下降。详见[算法草稿](../../website/drafts/fem-pressure-correction.md)。
+- 投影压力求解改用 FGMRES 后，单独指定 PCNONE 仍能解对，原失败测试的前提失效。`321d392` 明确指定 PREONLY 和 PCNONE，确认单位映射冒充校正解时真实残量检查将其拒绝。新增[通道示例](../../cases/fluid/piso.yaml)。`5154235` 补齐混合网格 BDF2 三种投影单进程与双进程对照，包括原始反力，最大节点差 2.23e-15 以内。
+
+### 本地验证
+
+GCC 15.3，PETSc 3.23.7，Open MPI 5.0.8，Release，单机 1/2/4 进程。按改动选择验证，未运行全量、Debug、旧 PETSc、多节点或性能测试。
+
+```bash
+cmake --build build/release -j4 --target eonsim verify_nonlinear_acceptance verify_fluid_element verify_hex_fluid_element
+ctest --test-dir build/release -R '^(case_schema|console_output|nonlinear_acceptance(_mpi)?|(hex_)?fluid_element_jacobian|fluid_(lu_reuse|pressure_time|stabilization_time|element_report|((time|alpha|coo)_)?verification)|generic_fluid_verification|tagged_fluid_verification|womersley_flow|layout_policy_verification|restart_block_verification)$' -j4 --output-on-failure
+python3 -B tests/test_case_schema.py --source-root "$PWD"
+ctest --test-dir build/release -R '^(fluid_verification|case_schema)$' -V -j4
+ctest --test-dir build/release -R '^(generic_fluid_verification|fluid_verification)$' -j4 -V
+./build/release/eonsim -case cases/fluid/piso.yaml -output ../scratch/comparison/documented.vtu
+```
+
+`5869ccc` 首轮 18/19，唯一失败为上述 PCNONE 负例。7 项 Python 配置单测通过。`321d392` 复跑 2/2，`5154235` 增补后再跑 2/2，累计 19 个不同 CTest 通过。RIPCS 双进程 BDF2 重启与串行连续解最大压力差 1.78e-15。通道示例入口和出口流量均为 0.078125。通过替换 `fluid.coupling` 对照六法，其余物理参数相同，末步全耦合、PISO、SIMPLE 压降均约 2.558131，Chorin、IPCS、RIPCS 分别约 2.352095、2.555859、2.593835。该结果依赖网格与步长，不能当作普遍排序。测试产物包括 `build/release/fluid_pressure_time/run-*/summary.json` 以及 CTest 工作目录中的通道日志和 VTU。
+
 ## 2026-12-22 | 流体求解审查 01–15
 
 从 `735d6a0` 出发，先交付两项高风险检查及 Prism6 对称求积，再分批修复其余项。`fd94813` 同步主分支 `85c47ee`，保留固体弧长法与流体两侧的记录。以下验证使用 GCC 15.3、Open MPI 5.0.8、PETSc 3.23.7、Release、单机 1/2/4 进程，按测试使用 OpenMP。

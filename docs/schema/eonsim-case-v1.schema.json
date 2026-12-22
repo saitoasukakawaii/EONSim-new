@@ -306,6 +306,23 @@
       "if": {
         "required": ["fluid"],
         "properties": {
+          "fluid": {
+            "required": ["coupling"],
+            "properties": {"coupling": {"not": {"const": "monolithic"}}}
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "time": {"properties": {"scheme": {"enum": ["be", "bdf2"]}}},
+          "solver": {"not": {"required": ["pc_recipe"]}}
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["fluid"],
+        "properties": {
           "fluid": {"properties": {"mode": {"enum": ["stokes", "steady"]}}}
         }
       },
@@ -1790,6 +1807,22 @@
     "fluid": {
       "type": "object",
       "properties": {
+        "coupling": {
+          "enum": ["monolithic", "piso", "simple", "chorin", "ipcs", "ripcs"],
+          "default": "monolithic"
+        },
+        "piso_correctors": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 10,
+          "default": 2
+        },
+        "pressure_relaxation": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.3
+        },
         "mode": {
           "enum": [
             "stokes",
@@ -1882,6 +1915,18 @@
         "mode"
       ],
       "allOf": [
+        {
+          "if": {"properties": {"mode": {"enum": ["stokes", "steady"]}}},
+          "then": {"properties": {"coupling": {"enum": ["monolithic", "simple"]}}}
+        },
+        {
+          "if": {"required": ["piso_correctors"]},
+          "then": {"required": ["coupling"], "properties": {"coupling": {"const": "piso"}}}
+        },
+        {
+          "if": {"required": ["pressure_relaxation"]},
+          "then": {"required": ["coupling"], "properties": {"coupling": {"const": "simple"}}}
+        },
         {
           "if": {"required": ["stabilization_time_scale"]},
           "then": {

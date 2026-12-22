@@ -153,6 +153,30 @@ def main():
             changed['fluid']['boundaries'][0]['pressure_time'][key] += .01
             solve(scheme+'-changed-'+key,changed,2,['-restart',checkpoint],failure='Checkpoint mesh/partition/physics mismatch')
 
+    # Fixed final time, same BE recurrence as the monolithic reference.
+    # The tentative velocity omits part or all of the pressure. Check a
+    # decreasing splitting error, without assuming a formal order.
+    for method in ('piso','simple','chorin','ipcs','ripcs'):
+        previous_error = None
+        iterative = method in ('piso','simple')
+        for factor in ((1,) if iterative else (1,2,4,8)):
+            cfg = copy.deepcopy(base)
+            steps, dt = 11*factor, .037/factor
+            cfg['fluid'].update(coupling=method, steps=steps, dt=dt)
+            state, _ = solve(f'{method}-h{factor}', cfg)
+            velocity, p = expected('be', steps, dt)
+            error = (max(math.dist(v[:3], (velocity,0,0)) for v,x in state.values()),
+                     max(abs(v[3]-p*(1-x)) for v,x in state.values()))
+            if iterative:
+                assert max(error)<2e-9, (method,error)
+            elif previous_error:
+                assert all(a < b for a,b in zip(error,previous_error)), (method,factor,error,previous_error)
+            if factor==8:
+                assert error[0]<2e-4 and error[1]<8e-3, (method,error)
+            previous_error = error
+            report.append(dict(scheme='be', coupling=method, dt=dt, ranks=1,
+                               velocity_max_error=error[0], pressure_max_error=error[1]))
+
     for name, mutate, message in (
         ('period',lambda c:c['fluid']['boundaries'][0]['pressure_time'].update(period=0),'Invalid fluid.boundaries.pressure_time'),
         ('ramp',lambda c:c['fluid']['boundaries'][0].update(ramp_time=0),'Use pressure_time.ramp_time'),

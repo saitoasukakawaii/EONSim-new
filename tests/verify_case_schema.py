@@ -277,6 +277,29 @@ def check_counts(plan, expected):
             require(plan[key] == expected[key], f'Incorrect {key}: {plan[key]} != {expected[key]}')
 
 
+def check_fluid_couplings(runner, channel):
+    base = load_json(channel.read_text())
+    signatures = set()
+    for method in ('monolithic', 'piso', 'simple', 'chorin', 'ipcs', 'ripcs'):
+        name = 'coupling-' + method
+        data = dict(base, fluid=dict(mode='transient', coupling=method))
+        plan = runner.inspect(name, runner.case(name, data, channel.parent), 'fluid')
+        require(plan['time_scheme'] == 'be' and plan['stages_evaluated'] == 0, 'Unexpected coupling preflight')
+        if method != 'monolithic':
+            require(method in plan['preconditioner'].lower(), f'Inspection did not identify {method}')
+        signature = plan['restart_signature']
+        require(signature and signature not in signatures, f'Indistinguishable restart signature for {method}')
+        signatures.add(signature)
+    for mode, scheme, settings in (
+            ('transient', 'bdf2', dict(coupling='piso', piso_correctors=10)),
+            ('steady', 'be', dict(coupling='simple', pressure_relaxation=1)),
+            ('stokes', 'be', dict(coupling='simple'))):
+        name = 'coupling-' + mode + '-' + scheme
+        data = dict(base, fluid=dict(mode=mode, **settings), time=dict(scheme=scheme))
+        plan = runner.inspect(name, runner.case(name, data, channel.parent), 'fluid')
+        require(plan['time_scheme'] == ('steady' if scheme == 'be' else scheme), 'Unexpected coupling time scheme')
+
+
 def run_basic(runner, cases):
     mpi = {'poisson', 'scalar2d_p2', 'scalar2d_tables', 'stokes_hierarchical', 'scalar3d_mixed', 'fsi_nonmatching', 'fixed_scalar', 'fixed_elastic'}
     plans, parts = {}, {}
@@ -307,9 +330,10 @@ def run_basic(runner, cases):
             other = runner.inspect(name + '-mpi2', case, model, 2, part, checkpoint=checkpoint)
             compare_plans(plan, other)
     case = cases['fluid_channel'][0]
+    check_fluid_couplings(runner, case)
     traction = load_json(case.read_text())
-    traction['fluid'].update(mode='transient', outlet='traction')
-    traction.update(time=dict(scheme='generalized_alpha'), time_control=dict(events=[.01]))
+    traction['fluid'].update(mode='transient', outlet='traction', coupling='monolithic')
+    traction.update(time=dict(scheme='generalized_alpha'), time_control=dict(events=[.01]), solver=dict(pc_recipe='physics'))
     plan = runner.inspect('dry-run-traction', runner.case('traction', traction, case.parent), 'fluid', alias=True)
     check_counts(plan, dict(constraints=21*3+4, gauge='none', time_scheme='generalized_alpha'))
     require(plan['events'] == [.01] and plan['evaluation_time'] == 0 and plan['stages_evaluated'] == 0,
@@ -419,6 +443,29 @@ def run_rejections(runner, cases, parts):
     for mode, key in (('stokes', 'events'), ('steady', 'step_sizes')):
         reject('reject-fluid-' + key, 'fluid_channel',
                lambda d: d.update(fluid=dict(mode=mode), time_control={key: [.01]}), 'require transient fluid')
+    for method in ('piso', 'chorin', 'ipcs', 'ripcs'):
+        reject('reject-steady-' + method, 'fluid_channel',
+               lambda d: d['fluid'].update(coupling=method), 'require transient fluid')
+    for name, options, error in (
+            ('unknown', dict(coupling='other'), 'Unknown fluid.coupling'),
+            ('unused-count', dict(piso_correctors=2), 'requires fluid.coupling=piso'),
+            ('unused-relaxation', dict(coupling='ipcs', pressure_relaxation=.3), 'requires fluid.coupling=simple'),
+            ('few', dict(coupling='piso', piso_correctors=1), 'fluid.piso_correctors'),
+            ('many', dict(coupling='piso', piso_correctors=11), 'fluid.piso_correctors'),
+            ('fractional', dict(coupling='piso', piso_correctors=2.5), 'fluid.piso_correctors'),
+            ('zero', dict(coupling='simple', pressure_relaxation=0), 'fluid.pressure_relaxation'),
+            ('excess', dict(coupling='simple', pressure_relaxation=1.1), 'fluid.pressure_relaxation'),
+            ('nan', dict(coupling='simple', pressure_relaxation='.nan'), 'fluid.pressure_relaxation')):
+        reject('reject-coupling-' + name, 'fluid_tagged', lambda d: d['fluid'].update(options), error)
+    reject('reject-projection-alpha', 'fluid_channel',
+           lambda d: d.update(fluid=dict(mode='transient', coupling='ipcs'), time=dict(scheme='generalized_alpha')),
+           'generalized_alpha')
+    for recipe in ('', 'physics'):
+        reject('reject-coupling-recipe-' + (recipe or 'empty'), 'fluid_channel',
+               lambda d: d.update(fluid=dict(mode='steady', coupling='simple'), solver=dict(pc_recipe=recipe)),
+               'solver.pc_recipe')
+    reject('reject-fsi-coupling', 'fsi_nonmatching', lambda d: d['fsi'].update(coupling='piso'), 'Unknown key')
+    reject('reject-2d-coupling', 'stokes_hierarchical', lambda d: d['stokes2d'].update(coupling='simple'), 'Unknown key')
     reject('reject-fluid-open-gauge', 'fluid_tagged',
            lambda d: d['fluid']['boundaries'][0].update(type='pressure', value=0),
            'Pressure gauge conflicts with free normal boundary', True, True)

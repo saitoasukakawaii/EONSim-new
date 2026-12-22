@@ -474,7 +474,46 @@ PhysicsModel select_model(const YAML::Node& root) {
     if(!selected) throw std::runtime_error("Select exactly one physics block");
     return *selected;
 }
+void check_coupling_options(FluidConfig::Coupling coupling,bool correctors,bool relaxation,bool recipe)
+{
+    using Coupling=FluidConfig::Coupling;
+    if(correctors&&coupling!=Coupling::piso)
+        throw std::runtime_error("fluid.piso_correctors requires fluid.coupling=piso");
+    if(relaxation&&coupling!=Coupling::simple)
+        throw std::runtime_error("fluid.pressure_relaxation requires fluid.coupling=simple");
+    if(recipe&&coupling!=Coupling::monolithic)
+        throw std::runtime_error("Pressure correction does not support solver.pc_recipe");
+}
 } // namespace
+
+void validate_fluid_coupling(const Config& config)
+{
+    using Coupling=FluidConfig::Coupling;
+    const auto& f=config.fluid;
+    const FluidConfig defaults;
+    check_coupling_options(f.coupling,f.piso_correctors!=defaults.piso_correctors,
+                           f.pressure_relaxation!=defaults.pressure_relaxation,!config.solver.pc_recipe.empty());
+    switch(f.coupling) {
+    case Coupling::monolithic:return;
+    case Coupling::simple:break;
+    case Coupling::piso: case Coupling::chorin: case Coupling::ipcs: case Coupling::ripcs:
+        if(f.mode!=FluidConfig::Mode::transient)
+            throw std::runtime_error("PISO, Chorin, IPCS and RIPCS require transient fluid");
+        break;
+    default:throw std::runtime_error("Unknown fluid.coupling");
+    }
+    if(!config.is(PhysicsModel::fluid))
+        throw std::runtime_error("Pressure correction requires standalone 3D fluid");
+    if(f.piso_correctors<2||f.piso_correctors>10)
+        throw std::runtime_error("fluid.piso_correctors must be an integer in [2,10]");
+    if(!(f.pressure_relaxation>0&&f.pressure_relaxation<=1))
+        throw std::runtime_error("fluid.pressure_relaxation must be finite and in (0,1]");
+    const auto scheme=config.time_integration.scheme;
+    if(scheme!=TimeScheme::backward_euler&&scheme!=TimeScheme::bdf2)
+        throw std::runtime_error("Pressure correction requires be or bdf2, generalized_alpha is unsupported");
+    if(scheme==TimeScheme::bdf2&&f.mode!=FluidConfig::Mode::transient)
+        throw std::runtime_error("BDF2 requires transient standalone fluid");
+}
 
 std::string read_case_yaml(const std::filesystem::path& path)
 {
@@ -562,13 +601,31 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     if (tags.empty()) throw std::runtime_error("At least one Dirichlet physical tag is required");
     } else if(config.is(PhysicsModel::fluid)) {
         const auto f=root["fluid"];
-        keys(f,{"mode","density","viscosity","pressure_drop","dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions","stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval"},"fluid");
+        keys(f,{"mode","coupling","piso_correctors","pressure_relaxation","density","viscosity","pressure_drop",
+                "dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions",
+                "stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval"},"fluid");
         const auto mode=f["mode"].as<std::string>();
         if(mode=="stokes") config.fluid.mode=FluidConfig::Mode::stokes;
         else if(mode=="steady") config.fluid.mode=FluidConfig::Mode::steady;
         else if(mode=="transient") config.fluid.mode=FluidConfig::Mode::transient;
         else throw std::runtime_error("Unknown fluid mode");
         auto& v=config.fluid;
+        if(const auto method=f["coupling"]) {
+            using Coupling=FluidConfig::Coupling;
+            const auto name=method.as<std::string>("");
+            if(name=="monolithic")v.coupling=Coupling::monolithic;
+            else if(name=="piso")v.coupling=Coupling::piso;
+            else if(name=="simple")v.coupling=Coupling::simple;
+            else if(name=="chorin")v.coupling=Coupling::chorin;
+            else if(name=="ipcs")v.coupling=Coupling::ipcs;
+            else if(name=="ripcs")v.coupling=Coupling::ripcs;
+            else throw std::runtime_error("Unknown fluid.coupling: "+name);
+        }
+        // Explicit but inactive parameters are errors even at their defaults.
+        check_coupling_options(v.coupling,f["piso_correctors"].IsDefined(),f["pressure_relaxation"].IsDefined(),
+                               root["solver"]&&root["solver"]["pc_recipe"]);
+        if(const auto count=f["piso_correctors"])v.piso_correctors=count.as<int>(0);
+        if(const auto fraction=f["pressure_relaxation"])v.pressure_relaxation=fraction.as<double>(0.);
         v.grad_div_viscosity=read_grad_div_viscosity(f,"fluid");
         if(f["stabilization_tau"]) {
             v.stabilization_tau=f["stabilization_tau"].as<double>();
@@ -1244,6 +1301,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     if (!std::isfinite(solver.relative_tolerance) || solver.relative_tolerance <= 0.0 || solver.relative_tolerance >= 1.0 ||
         !std::isfinite(solver.absolute_tolerance) || solver.absolute_tolerance <= 0.0 || solver.maximum_iterations <= 0)
         throw std::runtime_error("Invalid solver tolerances or maximum_iterations");
+    validate_fluid_coupling(config);
     if(config.time_integration.scheme==TimeScheme::generalized_alpha&&
        !config.transient())
         throw std::runtime_error("generalized_alpha requires transient fluid, solid, ALE or FSI");

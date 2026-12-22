@@ -80,7 +80,11 @@ struct SolidMaterial {
 
 struct FluidConfig {
     enum class Mode { stokes, steady, transient };
+    enum class Coupling { monolithic, piso, simple, chorin, ipcs, ripcs };
     Mode mode = Mode::stokes;
+    Coupling coupling=Coupling::monolithic;
+    int piso_correctors=2;
+    double pressure_relaxation=.3;
     std::vector<FluidBoundary> boundaries; // 空时保留内置单位通道基准
     std::optional<PressureGauge> pressure_gauge;
     bool mean_pressure=false;
@@ -385,5 +389,7 @@ Config read_config(const std::filesystem::path& path);
 std::string read_case_yaml(const std::filesystem::path& path);
 /// Parse one immutable case snapshot. The origin still anchors relative paths.
 Config parse_config(const std::filesystem::path& origin,const std::string& yaml);
+/// Shared by the YAML reader and direct calls to the standalone flow driver.
+void validate_fluid_coupling(const Config& config);
 
 } // namespace eonsim
