@@ -19,11 +19,7 @@ public:
     }
     int step=0,retries=0;
     double time=0,next_dt;
-    double dt() const {
-        double h=std::min(next_dt,end_-time);
-        for(double event:options_.events) if(event>time+32*std::numeric_limits<double>::epsilon()*end_) { h=std::min(h,event-time); break; }
-        return h;
-    }
+    double dt() const { return std::min(next_dt,step_limit()-time); }
     bool at_event() const {
         for(double event:options_.events) if(std::abs(time-event)<=32*std::numeric_limits<double>::epsilon()*end_) return true;
         return false;
@@ -33,6 +29,14 @@ public:
     double correction() const { return time_correction_; }
     /// Inspection may read the final accepted checkpoint without scheduling a step.
     void restore(int accepted_step,double accepted_time,double saved_dt,bool allow_completed=false,double saved_correction=0) {
+        // Older clipped steps could round the midpoint up by one ULP. Require
+        // the matching positive half-ULP correction, and only for inspection.
+        if(allow_completed && accepted_step>1 && accepted_time>end_ && std::isfinite(accepted_time) &&
+           accepted_time==std::nextafter(end_,accepted_time) && saved_correction>0 &&
+           saved_correction==.5*(accepted_time-end_)) {
+            accepted_time=end_;
+            saved_correction=0;
+        }
         if(accepted_step<0 || accepted_time<0 || accepted_time>end_ || (accepted_time==end_ && !allow_completed) ||
            !(saved_dt>0) || !std::isfinite(accepted_time+saved_dt) || !std::isfinite(saved_correction) ||
            std::abs(saved_correction)>std::numeric_limits<double>::epsilon()*accepted_time)
@@ -40,14 +44,23 @@ public:
         step=accepted_step; time=accepted_time; next_dt=saved_dt; time_correction_=saved_correction;
     }
     void accept() {
-        if(step==std::numeric_limits<int>::max()||!(time+dt()>time)) throw std::runtime_error("Time or step counter cannot advance");
+        const double limit=step_limit(),remaining=limit-time;
+        const double h=std::min(next_dt,remaining);
+        if(step==std::numeric_limits<int>::max()||!(time+h>time)) throw std::runtime_error("Time or step counter cannot advance");
         // Compensated accumulation prevents O(step*epsilon) clock drift from
         // introducing an artificial near-zero final step. Preserve the correction
         // on restart so stage times follow the uninterrupted trajectory.
-        const double increment=dt()-time_correction_;
+        const double increment=h-time_correction_;
         const double updated=time+increment;
-        time_correction_=(updated-time)-increment;
-        time=updated; ++step; retries=0;
+        // A clipped step already uses the distance from the stored clock.
+        // Carrying the previous summation error across this target counts it twice.
+        if(h==remaining||updated>limit) {
+            time=limit; time_correction_=0;
+        } else {
+            time_correction_=(updated-time)-increment;
+            time=updated;
+        }
+        ++step; retries=0;
         if(!options_.step_sizes.empty()) next_dt=options_.step_sizes[std::min(std::size_t(step),options_.step_sizes.size()-1)];
     }
     void reject(const std::string& reason) {
@@ -62,6 +75,11 @@ public:
         next_dt=reduced; ++retries;
     }
 private:
+    double step_limit() const {
+        for(double event:options_.events)
+            if(event>time+32*std::numeric_limits<double>::epsilon()*end_) return event;
+        return end_;
+    }
     double end_;
     double time_correction_=0;
     TimeControl options_;

@@ -231,7 +231,8 @@ def basic_cases(runner):
             pairs = {(i, j) for _, _, nodes in cells for i in nodes for j in nodes}
             boundary_nodes = {i for _, _, nodes, _ in faces for i in nodes}
             velocity = [dict(tag=t, type='velocity', value=[.1, 0, 0], ramp_time=.06) for t in range(1, 7)]
-            tagged = dict(mesh='mesh.msh', output='solution.vtu', time=dict(scheme='bdf2'), time_control=dict(step_sizes=[.02, .04]),
+            # The clipped third step must land exactly at .06 despite the previous clock correction.
+            tagged = dict(mesh='mesh.msh', output='solution.vtu', time=dict(scheme='bdf2'), time_control=dict(step_sizes=[.018, .036]),
                           fluid=dict(mode='transient', dt=.03, steps=2, boundaries=velocity, pressure_normalization='mean'))
             cases['fluid_tagged'] = (runner.case('tagged', tagged, directory), 'fluid',
                                      dict(nodes=45, cells=24, types={'Hex8': 8, 'Prism6': 16}, dofs={'velocity': 135, 'pressure': 45},
@@ -434,8 +435,9 @@ def run_restart(runner, cases, parts):
     saved = snapshot(checkpoint)
     require(saved, 'Missing fluid checkpoint')
     completed = runner.inspect('inspect-completed-fluid', case, 'fluid', 2, part, restart=checkpoint, checkpoint=checkpoint)
-    require(completed['stages_evaluated'] == 0 and abs(completed['evaluation_time']-.06) < 1e-15,
+    require(completed['stages_evaluated'] == 0 and completed['evaluation_time'] == .06,
             'Fluid inspection ignored the accepted checkpoint time')
+    runner.run('reject-fluid-after-final-time', command + ['-restart', checkpoint, '-output', output], 'final time already reached')
     changed = load_json(case.read_text())
     changed['fluid']['viscosity'] = 2
     path = runner.case('changed-viscosity', changed, case.parent)
