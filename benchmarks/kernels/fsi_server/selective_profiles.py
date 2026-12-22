@@ -111,6 +111,12 @@ def generate(target):
                 if diagnostic=='detail':
                     chosen['-eon_pressure_error_report']='true'
                     chosen['-eon_full_schur_interval']='6'
+                    # This auxiliary solve covers all nonpressure fields.
+                    # ASM with the default ILU(0) failed the reference gate.
+                    chosen.update({'-full_schur_pc_asm_overlap':'2' if size=='34' else '1',
+                                   '-full_schur_sub_pc_type':'ilu','-full_schur_sub_pc_factor_levels':'3',
+                                   '-full_schur_sub_pc_factor_mat_ordering_type':'rcm',
+                                   '-full_schur_ksp_gmres_restart':'128'})
                 path=target/(size+'-'+diagnostic+name+'.opts')
                 path.write_text(''.join(k+' '+v+'\n' for k,v in chosen.items()))
 
