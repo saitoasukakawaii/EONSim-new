@@ -1,5 +1,6 @@
 #include "eonsim/fluid_boundary.hpp"
 #include "eonsim/mechanics_faces.hpp"
+#include "eonsim/time_step.hpp"
 #include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
@@ -8,6 +9,95 @@
 #include <stdexcept>
 namespace eonsim {
 namespace {
+Point cross(const Point& a,const Point& b) {
+    return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+}
+double dot(const Point& a,const Point& b) {
+    return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+}
+// Return an area vector at the origin for reference orientation. Only relative
+// coordinates enter this test, so neither translation nor the length unit matters.
+Point validate_pressure_face(std::array<Point,4> x,int count) {
+    double scale=0;
+    for(int a=1;a<count;++a) for(double v:x[a]) {
+        if(!std::isfinite(v)) throw StepRejected("Nonfinite follower pressure geometry");
+        scale=std::max(scale,std::abs(v));
+    }
+    if(!(scale>0)) throw StepRejected("Collapsed follower pressure face");
+    for(int a=1;a<count;++a) for(double& v:x[a]) v/=scale;
+    constexpr double tol=128*std::numeric_limits<double>::epsilon();
+    const auto normal=cross(x[1],x[count-1]);
+    const double norm=std::sqrt(dot(normal,normal));
+    if(!(norm>tol)) throw StepRejected("Degenerate follower pressure face");
+    if(count==4) {
+        // For x=r*u+s*v+r*s*w, A=x_r × x_s is affine and A·w is constant.
+        // A nonzero component along w certifies the whole warped patch.
+        // On a flat patch all four corner areas must have the same sign.
+        Point w{},top{},right{};
+        for(int i=0;i<3;++i) {
+            top[i]=x[2][i]-x[3][i]; right[i]=x[2][i]-x[1][i];
+            w[i]=top[i]-x[1][i];
+        }
+        if(std::abs(dot(normal,w))<=tol*std::sqrt(dot(w,w)))
+            for(auto corner:{cross(x[1],right),cross(top,x[3]),cross(top,right)})
+                if(dot(normal,corner)<=tol*norm) throw StepRejected("Folded Quad4 follower pressure face");
+    }
+    return normal;
+}
+
+std::array<double,12> pressure_integral(const FollowerPressureLoad& face,const std::vector<double>& x,
+    double factor,std::array<double,144>* tangent,const std::vector<double>* direction)
+{
+    if(face.dofs!=9&&face.dofs!=12) throw std::runtime_error("Expected Tri3 or Quad4 follower pressure");
+    const int count=face.dofs/3;
+    const bool quad=count==4;
+    const double weight=face.pressure*factor/(quad?4.:6.);
+    if(!std::isfinite(weight)) throw std::runtime_error("Nonfinite follower pressure");
+    auto current=face.reference;
+    std::array<Point,4> change{};
+    for(int a=1;a<count;++a) for(int i=0;i<3;++i) {
+        const auto slot=3*std::size_t(face.nodes[a])+i,origin=3*std::size_t(face.nodes[0])+i;
+        current[a][i]+=x.at(slot)-x.at(origin);
+        if(direction) change[a][i]=direction->at(slot)-direction->at(origin);
+    }
+    validate_pressure_face(current,count);
+    std::array<double,12> result{};
+    for(int a=0;a<count;++a) {
+        // Exact moments: Tri3 area vector is constant. On Quad4 the vector
+        // is affine, so its N_a-weighted mean is its value at the N_a centroid.
+        const double r=(a==1||a==2)?2./3:1./3,s=a>=2?2./3:1./3;
+        using Shape=std::array<double,4>;
+        const Shape dr=quad?Shape{s-1,1-s,s,-s}:Shape{-1,1,0,0};
+        const Shape ds=quad?Shape{r-1,-r,r,1-r}:Shape{-1,0,1,0};
+        Point u{},v{};
+        for(int b=1;b<count;++b) for(int i=0;i<3;++i) {
+            u[i]+=dr[b]*current[b][i];
+            v[i]+=ds[b]*current[b][i];
+        }
+        if(!direction) {
+            const auto area=cross(u,v);
+            for(int i=0;i<3;++i) result[3*a+i]=weight*area[i];
+        }
+        if(tangent||direction) for(int b=0;b<count;++b) for(int k=0;k<3;++k) {
+            // Each (test,trial) block maps h_b to h_b × (N_b,r v - N_b,s u).
+            // An open pressurized patch generally has a nonsymmetric tangent.
+            const double entry=weight*(dr[b]*v[k]-ds[b]*u[k]);
+            const int i=(k+1)%3,j=(k+2)%3;
+            if(tangent) {
+                (*tangent)[(3*a+i)*face.dofs+3*b+j]=entry;
+                (*tangent)[(3*a+j)*face.dofs+3*b+i]=-entry;
+            }
+            if(direction) {
+                result[3*a+i]+=entry*change[b][j];
+                result[3*a+j]-=entry*change[b][i];
+            }
+            if(!std::isfinite(entry)) throw std::runtime_error("Nonfinite follower pressure tangent");
+        }
+    }
+    for(double value:result) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite follower pressure integral");
+    return result;
+}
+
 Point evaluate(const FluidBoundary& b,const Point& x) {
     Point v=b.value;
     for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) v[i]+=b.gradient[Space3::index(i,j)]*(x[j]-b.origin[j]);
@@ -36,6 +126,15 @@ NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const s
     }
     return result;
 }
+}
+FollowerPressureResult FollowerPressureLoad::evaluate(const std::vector<double>& x,double factor,bool tangent) const {
+    FollowerPressureResult result;
+    result.residual=pressure_integral(*this,x,factor,tangent?&result.tangent:nullptr,nullptr);
+    return result;
+}
+std::array<double,12> FollowerPressureLoad::action(const std::vector<double>& x,
+    const std::vector<double>& direction,double factor) const {
+    return pressure_integral(*this,x,factor,nullptr,&direction);
 }
 double boundary_scale(double ramp_time,double t,bool transient) { return transient&&ramp_time>0?std::min(t/ramp_time,1.):1.; }
 FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& mesh,
@@ -83,6 +182,30 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                 seen[index]=1;
                 const auto& b=boundaries[index];
                 if(b.type==FluidBoundary::Type::velocity) continue;
+                if(b.type==FluidBoundary::Type::follower_pressure) {
+                    constexpr std::array<int,3> xyz{0,1,2};
+                    if(stride!=3||b.ramp_time!=0||b.pressure_time||!std::isfinite(b.pressure)||
+                       !std::is_permutation(b.components.begin(),b.components.end(),xyz.begin(),xyz.end()))
+                        throw std::runtime_error("Follower pressure requires a finite constant solid load on all components");
+                    FollowerPressureLoad load;
+                    load.dofs=3*nodes;
+                    load.pressure=b.pressure;
+                    std::copy(face.nodes.begin(),face.nodes.end(),load.nodes.begin());
+                    const auto& origin=mesh.nodes.at(load.nodes[0]).position;
+                    for(int a=1;a<nodes;++a) for(int i=0;i<3;++i)
+                        load.reference[a][i]=mesh.nodes.at(load.nodes[a]).position[i]-origin[i];
+                    const auto normal=validate_pressure_face(load.reference,nodes);
+                    // Legacy Tri3 connectivity can be reversed. Fix its orientation
+                    // once from the owner cell, then let the face rotate freely.
+                    if(nodes==3&&dot(normal,rule.front().normal)<0) {
+                        std::swap(load.nodes[1],load.nodes[2]);
+                        std::swap(load.reference[1],load.reference[2]);
+                    }
+                    for(int a=0;a<nodes;++a) for(int i=0;i<3;++i)
+                        load.ids[3*a+i]=layout.local_to_global.at(3*std::size_t(load.nodes[a])+i);
+                    plan.followers.push_back(load);
+                    continue;
+                }
                 SurfaceLoad load{};
                 load.boundary_index=index;
                 load.dofs=3*nodes;

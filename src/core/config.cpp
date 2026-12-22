@@ -328,6 +328,25 @@ PressureTime read_pressure_time(const YAML::Node& node,const std::string& locati
         profile.offset_samples=read_periodic_samples(node["offset_samples"],profile.period,location+".offset_samples","pressure");
     return profile;
 }
+SolidLoadControl read_solid_load_control(const YAML::Node& c)
+{
+    keys(c,{"initial_increment","minimum_increment","maximum_increment","growth","reduction",
+        "max_retries","max_increments"},"solid.load_control");
+    SolidLoadControl v;
+    if(c["initial_increment"]) v.initial_increment=c["initial_increment"].as<double>();
+    if(c["minimum_increment"]) v.minimum_increment=c["minimum_increment"].as<double>();
+    if(c["maximum_increment"]) v.maximum_increment=c["maximum_increment"].as<double>();
+    if(c["growth"]) v.growth=c["growth"].as<double>();
+    if(c["reduction"]) v.reduction=c["reduction"].as<double>();
+    if(c["max_retries"]) v.max_retries=c["max_retries"].as<int>();
+    if(c["max_increments"]) v.max_increments=c["max_increments"].as<int>();
+    if(!(0<v.minimum_increment&&v.minimum_increment<=v.initial_increment&&
+         v.initial_increment<=v.maximum_increment&&v.maximum_increment<=1))
+        throw std::runtime_error("solid.load_control requires 0 < minimum_increment <= initial_increment <= maximum_increment <= 1");
+    if(!(v.growth>=1&&std::isfinite(v.growth)&&v.reduction>0&&v.reduction<1&&v.max_retries>=0&&v.max_increments>0))
+        throw std::runtime_error("Invalid solid.load_control growth, reduction or iteration limits");
+    return v;
+}
 void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
 {
     const auto boundaries=f["boundaries"];
@@ -337,7 +356,12 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
     for(const auto& entry:boundaries) {
         const auto type=entry["type"].as<std::string>();
         FluidBoundary b;
-        if(type=="pressure") {
+        if(solid&&type=="follower_pressure") {
+            keys(entry,{"tag","type","value"},"solid.boundaries.follower_pressure");
+            b.type=FluidBoundary::Type::follower_pressure;
+            b.pressure=entry["value"].as<double>();
+            if(!std::isfinite(b.pressure)) throw std::runtime_error("Follower pressure must be finite");
+        } else if(type=="pressure") {
             keys(entry,{"tag","type","value","ramp_time","components","pressure_time"},"fluid.boundaries.pressure");
             b.type=FluidBoundary::Type::pressure; b.pressure=entry["value"].as<double>();
             if(!std::isfinite(b.pressure)) throw std::runtime_error("Boundary pressure must be finite");
@@ -566,8 +590,12 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if(config.is(PhysicsModel::solid)) {
         const auto s=root["solid"];
-        keys(s,{"mode","young","poisson","density","traction","dt","steps","material","material_parameters","boundaries","regions"},"solid");
+        keys(s,{"mode","young","poisson","density","traction","dt","steps","material","material_parameters","boundaries","regions",
+                "load_control","matrix_free","cell_fields"},"solid");
         auto& v=config.solid;
+        if(s["load_control"]) v.load_control=read_solid_load_control(s["load_control"]);
+        if(s["matrix_free"]) v.matrix_free=s["matrix_free"].as<bool>();
+        if(s["cell_fields"]) v.cell_fields=s["cell_fields"].as<bool>();
         if(s["boundaries"]) {
             FluidConfig boundary_config; fluid_boundaries(s,boundary_config,true); v.boundaries=boundary_config.boundaries;
             for(const auto& b:v.boundaries) if(b.ramp_time!=0)

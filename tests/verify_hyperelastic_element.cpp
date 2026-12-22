@@ -1,6 +1,6 @@
 /** @file @brief 超弹性能量/应力/切线、刚体旋转客观性及 Nanson 牵引映射。 */
 #include "eonsim/hyperelastic.hpp"
-#include "eonsim/solid_element.hpp"
+#include "eonsim/solid_integrand.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
 #include <cmath>
@@ -300,6 +300,116 @@ void verify_reference_columns() {
     }
 }
 
+namespace {
+using namespace eonsim;
+
+void check_field(double actual,double expected,const char* label) {
+    if(!(std::abs(actual-expected)<=2.e-12*(1+std::abs(expected))))
+        throw std::runtime_error(label);
+}
+
+template<class T>
+void verify_solid_volume(const std::array<Point,T::nodes>& xyz) {
+    using State=solid_detail::State<T>;
+    const auto g=make_solid_geometry<T>(xyz);
+    // The fields receive physical displacements even for a dynamic material.
+    // E=120, nu=1/4 give mu=lambda=48. Test tensor shear and true stress.
+    State extension{},shear{};
+    constexpr double e=.125,t=.25;
+    for(int a=0;a<T::nodes;++a) {
+        for(int i=0;i<3;++i) extension[3*a+i]=e*xyz[a][i]*(i==0?1.:-.25);
+        shear[3*a]=.2+t*xyz[a][1];
+    }
+    const auto linear=solid_detail::cell_response<T>(g,{120,.25,1,.2},extension);
+    const auto finite=solid_detail::cell_response<T>(g,{120,.25,1,.2,SolidLaw::nhk_m94},shear);
+    const Space3::Tensor<double> sigma{32*t*t,48*t,0,48*t,-16*t*t,0,0,0,-16*t*t};
+    const Space3::Tensor<double> green{0,t/2,0,t/2,t*t/2,0,0,0,0};
+    for(int i=0;i<9;++i) {
+        check_field(linear.stress[i],i==0?120*e:0.,"Linear axial stress");
+        check_field(linear.strain[i],i==0?e:(i%4==0?-.25*e:0.),"Linear axial strain");
+        check_field(finite.stress[i],sigma[i],"Cauchy shear stress");
+        check_field(finite.strain[i],green[i],"Green-Lagrange shear strain");
+    }
+    check_field(linear.jacobian,1+.5*e,"Linearized J");
+    check_field(linear.von_mises,120*e,"Linear axial von Mises");
+    check_field(linear.energy,60*e*e,"Linear energy density");
+    check_field(finite.jacobian,1.,"Finite simple shear J");
+    check_field(finite.min_jacobian,1.,"Finite simple shear minimum J");
+    check_field(finite.von_mises,48*t*std::sqrt(3+t*t),"Finite shear von Mises");
+    check_field(finite.energy,24*t*t,"Finite shear energy density");
+
+    if constexpr(!T::affine) {
+        State x{},dn{},v{};
+        for(int i=0;i<3*T::nodes;++i) {
+            x[i]=.018*std::sin(i+.1);
+            dn[i]=.013*std::cos(1.3*i);
+            v[i]=.7+std::sin(i+.4);
+        }
+        SolidCoefficients m;
+        m.a4=12; m.a6=7; m.b4=2; m.b6=1.5; m.kappa=.12;
+        m.fiber={.6,.8,0}; m.sheet={.6,-.8,0};
+        for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,
+                      SolidLaw::nhk_st91,SolidLaw::nhk_quad,SolidLaw::hgo_ma})
+        for(double dt:{0.,.125}) {
+            const SolidParameters p{120,.25,1.5,dt,law,dt*.6,&m};
+            const auto assembled=solid_element(g,p,x,dn,{});
+            const auto action=solid_element_action(g,p,x,v,dn);
+            for(int i=0;i<3*T::nodes;++i) {
+                double reference=0;
+                for(int j=0;j<3*T::nodes;++j) reference+=assembled.tangent[i*3*T::nodes+j]*v[j];
+                check_field(action[i],reference,"Mapped solid action differs from assembled tangent");
+            }
+            if(dt==0) {
+                const auto fields=solid_detail::cell_response<T>(g,p,x);
+                check_field(fields.energy*g.volume_geometry().volume,assembled.strain_energy,
+                    "Cell recovery ignores physical quadrature weights");
+            }
+        }
+    }
+}
+
+void verify_solid_fields_and_actions() {
+    verify_solid_volume<Tet4Topology>({{{0,0,0},{1,0,0},{0,1,0},{0,0,1}}});
+    verify_solid_volume<Pyramid5Topology>({{{0,0,0},{1,0,0},{1.1,1,0},{0,1,0},{.5,.5,1}}});
+    verify_solid_volume<Prism6Topology>({{{0,0,0},{1,0,0},{0,1,0},{0,0,1},{1.1,0,1},{0,1,1}}});
+    constexpr std::array<Point,8> cube{{
+        {0,0,0},{1,0,0},{1,1,0},{0,1,0},{0,0,1},{1,0,1},{1,1,1},{0,1,1}}};
+    auto warped=cube;
+    warped[6][0]+=.15;
+    verify_solid_volume<Hex8Topology>(warped);
+
+    // u_x = t (x-1/2)(y-1/2) has zero mean linear stress but nonzero
+    // mean equivalent stress. Sample both measures with the same Gauss rule.
+    const auto g=make_solid_geometry<Hex8Topology>(cube);
+    solid_detail::State<Hex8Topology> d{};
+    constexpr double t=.2;
+    for(int a=0;a<8;++a) d[3*a]=t*(cube[a][0]-.5)*(cube[a][1]-.5);
+    const auto r=solid_detail::cell_response<Hex8Topology>(g,{120,.25},d);
+    using Q=GaussLegendre<4>;
+    double vm=0;
+    for(int i=0;i<4;++i) for(int j=0;j<4;++j) {
+        const double x=Q::points[i]-.5,y=Q::points[j]-.5;
+        vm+=Q::weights[i]*Q::weights[j]*48*t*std::sqrt(4*y*y+3*x*x);
+    }
+    for(double s:r.stress) check_field(s,0.,"Mean linear stress");
+    check_field(r.von_mises,vm,"von Mises must precede averaging");
+    check_field(r.jacobian,1.,"Average linearized J");
+    check_field(r.min_jacobian,1+t*(Q::points[0]-.5),"Minimum quadrature J");
+
+    // A corner inversion can escape the quadrature points.
+    d={}; d[3*6]=-1.01;
+    const SolidParameters p{120,.25,1.,0.,SolidLaw::stvk};
+    for(bool recover:{false,true}) {
+        bool rejected=false;
+        try {
+            if(recover) (void)solid_detail::cell_response<Hex8Topology>(g,p,d);
+            else (void)solid_element_action(g,p,d,{},{});
+        } catch(const StepRejected&) { rejected=true; }
+        if(!rejected) throw std::runtime_error("Mapped action or recovery accepted corner inversion");
+    }
+}
+} // namespace
+
 int main() {
     // Simple shear has J=1 exactly, giving a closed-form independent oracle.
     for(double g:{1e-12,-1e-10,1e-8,1e-6}) {
@@ -313,6 +423,7 @@ int main() {
     verify_reference_columns();
     verify_passive_materials();
     verify_svfsi_samples();
+    verify_solid_fields_and_actions();
     verify_hyperelastic(SolidLaw::neo_hookean,neo_hookean);
     verify_hyperelastic(SolidLaw::nhk_m94,nhk_m94);
     verify_hyperelastic(SolidLaw::nhk_st91,nhk_st91);
