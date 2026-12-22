@@ -33,6 +33,7 @@ struct FluidBoundaryPlan {
  * 统一在几何层的 Tri3/Quad4 上积分面载荷和边界诊断权重。
  * 全部速度条件与规范点只由节点 owner 施加。
  * 同一节点非零速度要求值与时间 ramp 一致，不允许后读条件覆盖前者。
+ * 封闭法向速度时，各独立 ramp 的净通量绝对值不得超过各节点分量通量绝对值之和的 1e-11。
  */
 FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& mesh,
     const AlgebraLayout& layout,const FluidConfig& config);

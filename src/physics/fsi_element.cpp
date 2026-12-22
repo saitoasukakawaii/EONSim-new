@@ -533,16 +533,14 @@ void add_ale_columns(const FsiElementData& data,const Tet4Geometry& g,
     const auto& G=g.gradients;
     const auto& p=data.fluid;
     const double mass=p.density/p.dt;
-    fluid_detail::Matrix<double> grad{};
-    Point gradp{},sum{};
+    const auto [grad,gradp]=fluid_detail::affine_gradients(g,fluid);
+    Point sum{};
     Cell::Nodal<Point> transport{},inertia{},projected{},flux{};
     Cell::Nodal<double> speed_factor{},mean_stream{},pressure_flux{};
     Cell::Nodal<Cell::Nodal<double>> stream{},tested_stream{};
     for(int a=0;a<Cell::nodes;++a) {
         if(p.convection) speed_factor[a]=p.density/data.mesh_velocity_dt(a);
         for(int k=0;k<3;++k) {
-            gradp[k]+=fluid[Tet4Flow::dof(a,3)]*G[a][k];
-            for(int i=0;i<3;++i) grad[i][k]+=fluid[Tet4Flow::dof(a,i)]*G[a][k];
             const int row=Tet4Flow::dof(a,k);
             if(p.convection) transport[a][k]=p.density*(fluid[row]-velocity[a][k]);
             inertia[a][k]=mass*(fluid[row]-data.previous_fluid[row]);

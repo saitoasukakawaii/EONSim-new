@@ -83,6 +83,10 @@ NonlinearSystem::NonlinearSystem(MPI_Comm comm,const AlgebraLayout& l,PetscOwner
     EONSIM_PETSC(VecSetOption(scratch_.get(),VEC_IGNORE_NEGATIVE_INDICES,PETSC_TRUE));
     EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_KEEP_NONZERO_PATTERN,PETSC_TRUE));
 }
+void NonlinearSystem::validate_constraints(const SolverConfig& config,const std::vector<PetscInt>& constraints) const
+{
+    const FieldAcceptance acceptance(communicator_,layout_,config,constraints);
+}
 void NonlinearSystem::set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns)
 {
     int invalid=coo_enabled_||solve_started_||rows.size()!=columns.size(),any_invalid=0;

@@ -11,6 +11,7 @@
 #include "../core/collective_stage.hpp"
 #include "eonsim/fluid_element.hpp"
 #include "eonsim/field_layout.hpp"
+#include "eonsim/problem_plan.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -313,6 +314,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_boundary_history",&boundary_history,nullptr));
     const bool tagged=!f.boundaries.empty();
     const bool transient=f.mode==FluidConfig::Mode::transient;
+    if(!transient&&(!config.time_control.step_sizes.empty()||!config.time_control.events.empty()))
+        throw std::runtime_error("Time step sizes and events require transient fluid");
     if(boundary_history&&(!tagged||!transient))
         throw std::runtime_error("-fluid_boundary_history requires transient fluid with tagged boundaries");
     const auto materials=cell_materials(comm,mesh,f.regions,FluidMaterial{f.density,f.viscosity});
@@ -361,8 +364,11 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     });
     struct ChannelEnd { LocalId node; int side; double weight,traction; };
     std::vector<ChannelEnd> ends;
-    if(!tagged) {
-        int seen[6]{},all[6]{};
+    FluidBoundaryPlan boundary_plan;
+    if(tagged) {
+        boundary_plan=prepare_fluid_boundaries(comm,mesh,layout,f);
+    } else {
+        int seen[6]{},all[6]{},gauge=0,total_gauge=0;
         double flux[2]{},total[2]{};
         collective::local_stage(comm,"Channel topology",[&] {
             for(const auto& node:mesh.nodes)for(double v:node.position)
@@ -388,16 +394,37 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     ends.push_back(end);
                 }
             });
+            // The channel profile has fixed support and a common time ramp.
+            // Prepare the same owned rows for inspection, retries and all steps.
+            for(std::size_t n=0;n<mesh.owned_nodes;++n) {
+                const auto& tags=mesh.node_boundary_tags[n];
+                auto has=[&](int tag){return std::find(tags.begin(),tags.end(),tag)!=tags.end();};
+                const auto& xyz=mesh.nodes[n].position;
+                const bool wall=has(1)||(has(2)&&!f.traction_outlet)||has(3)||has(4);
+                for(int c=0;c<Space3::dimension;++c) if(wall||(c==2&&(has(5)||has(6)))) {
+                    const double value=c==0?f.pressure_drop/(2*f.viscosity)*xyz[1]*(1-xyz[1]):0.;
+                    if(!std::isfinite(value)) throw std::runtime_error("Nonfinite channel boundary velocity");
+                    boundary_plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,c)],value,f.ramp_time});
+                }
+                if(!f.traction_outlet&&std::abs(xyz[0])+std::abs(xyz[1])+std::abs(xyz[2])<1e-12) {
+                    boundary_plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,FlowNode::pressure)],f.pressure_drop,f.ramp_time});
+                    ++gauge;
+                }
+            }
         });
         collective::check(comm,MPI_Allreduce(seen,all,6,MPI_INT,MPI_MAX,comm));
         for(int v:all) if(!v) throw std::runtime_error("Channel boundary tag missing");
+        collective::check(comm,MPI_Allreduce(&gauge,&total_gauge,1,MPI_INT,MPI_SUM,comm));
+        if(total_gauge!=(f.traction_outlet?0:1)) throw std::runtime_error("Channel needs exactly one pressure gauge at origin");
         if(!f.traction_outlet && f.pressure_drop!=0) {
             collective::check(comm,MPI_Allreduce(flux,total,2,MPI_DOUBLE,MPI_SUM,comm));
             if(std::abs(total[1]-total[0])>1e-11*std::max(total[0],total[1]))
                 throw std::runtime_error("Incompatible channel end fluxes; use matching end grids or outlet: traction");
         }
     }
-    const auto boundary_plan=tagged?prepare_fluid_boundaries(comm,mesh,layout,f):FluidBoundaryPlan{};
+    std::vector<PetscInt> bc;
+    bc.reserve(boundary_plan.constraints.size());
+    for(const auto& c:boundary_plan.constraints) bc.push_back(c.id);
     std::vector<double> accepted(layout.local_to_global.size(),0);
     FluidResult result;
     const bool bdf2=config.time_integration.scheme==TimeScheme::bdf2;
@@ -436,7 +463,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,false,[&] {
             return read_checkpoint(config.restart,mesh,signature,sizes);
         });
-        accepted=saved.fields.at("fluid"); clock.restore(saved.step,saved.time,saved.next_dt,false,saved.time_correction);
+        accepted=saved.fields.at("fluid"); clock.restore(saved.step,saved.time,saved.next_dt,config.inspect,saved.time_correction);
         if(bdf2) {
             history.previous=saved.fields.at("time_previous"); history.previous_dt=saved.fields.at("time_metadata")[0];
             if(history.previous_dt<0||history.previous_dt>saved.time||
@@ -449,7 +476,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if((ready!=0&&ready!=1)||(ready==0&&!clock.at_event())) throw std::runtime_error("Invalid alpha checkpoint history");
             alpha_ready=ready==1;
         }
-        if(!clock.active(config.stop_after)) throw std::runtime_error("Restart must precede requested final step");
+        if(!config.inspect&&!clock.active(config.stop_after)) throw std::runtime_error("Restart must precede requested final step");
     }
     PetscInt threads=1,matrix_cache_mb=64;
     PetscBool aij_slots=PETSC_FALSE;
@@ -522,6 +549,33 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             mesh.rank,cells.size(),matrix_entries,matrix_cache_bytes,setup_seconds));
         EONSIM_PETSC(PetscSynchronizedFlush(comm,PETSC_STDOUT));
     }
+    if(config.inspect) {
+        system.validate_constraints(config.solver,bc);
+        ProblemPlan plan;
+        plan.model="fluid";
+        plan.native_entry="solve_fluid";
+        plan.fields={{"velocity","",3,static_cast<GlobalId>(layout.fields.at("velocity").size()),true},
+                     {"pressure","",1,static_cast<GlobalId>(layout.fields.at("pressure").size()),true}};
+        plan.owned_constraints=bc.size();
+        // Count unique owned graph entries, independent of repeated COO coordinates.
+        for(std::size_t i=0;i<layout.diagonal.size();++i)
+            plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
+        plan.gauge=f.mean_pressure?"mean":(tagged?bool(f.pressure_gauge):!f.traction_outlet)?"point":"none";
+        plan.preconditioner=config.solver.pc_recipe.empty()?"LU default, PETSc options apply at solve":config.solver.pc_recipe;
+        if(transient) {
+            plan.time_scheme=alpha?"generalized_alpha":bdf2?"bdf2":"be";
+            plan.restart_supported=true;
+            plan.restart_signature=std::to_string(signature);
+            plan.evaluation_time=clock.time;
+            plan.events=config.time_control.events;
+        }
+        plan.output=config.output;
+        plan.relative_tolerance=config.solver.relative_tolerance;
+        plan.absolute_tolerance=config.solver.absolute_tolerance;
+        emit_problem_plan(comm,mesh,plan);
+        return result;
+    }
+    std::vector<double> prescribed(bc.size()),load_scales(f.boundaries.size());
     console::StepTable table(config,clock,mesh.rank);
     while(clock.active(config.stop_after)) {
         if(bdf2&&history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*history.previous_dt);
@@ -531,7 +585,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         const bool alpha_step=alpha&&alpha_ready;
         const AlphaStep alpha_map(dt,config.time_integration.rho_infinity,false);
         const double af=alpha_step?alpha_map.p.alpha_f:1;
-        const double evaluation_time=clock.time+af*dt;
+        const double evaluation_time=transient?clock.time+af*dt:0;
         auto effective_previous=bdf2?history.reference(accepted,derivative):std::vector<double>{};
         if(alpha_step) {
             effective_previous=accepted;
@@ -541,33 +595,15 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         const double integration_dt=alpha_step?alpha_map.effective_dt():derivative.effective_dt;
         try {
         const double scale=transient ? std::min(evaluation_time/f.ramp_time,1.0) : 1;
-        const double constraint_scale=transient ? (1-af)*std::min(clock.time/f.ramp_time,1.0)+af*std::min(time/f.ramp_time,1.0) : 1;
-        std::vector<PetscInt> bc;
-        std::vector<double> prescribed;
-        std::vector<double> load_scales;
-        if(tagged) {
-            for(const auto& b:f.boundaries)
-                load_scales.push_back(b.pressure_time?b.pressure_time->value_at(b.pressure,evaluation_time):
-                    boundary_scale(b.ramp_time,evaluation_time,transient));
-            for(const auto& c:boundary_plan.constraints) {
-                bc.push_back(c.id); prescribed.push_back(c.value*((1-af)*boundary_scale(c.ramp_time,clock.time,transient)+af*boundary_scale(c.ramp_time,time,transient)));
-            }
-        } else {
-            int gauge=0,total_gauge=0;
-            for(std::size_t n=0;n<mesh.owned_nodes;++n) {
-                const auto& tags=mesh.node_boundary_tags[n];
-                auto has=[&](int tag){return std::find(tags.begin(),tags.end(),tag)!=tags.end();};
-                const auto& xyz=mesh.nodes[n].position;
-                for(int c=0;c<Space3::dimension;++c) if(has(1)||(has(2)&&!f.traction_outlet)||has(3)||has(4)||(c==2&&(has(5)||has(6)))) {
-                    bc.push_back(layout.local_to_global[FlowNode::components*n+c]);
-                    prescribed.push_back(c==0 ? constraint_scale*f.pressure_drop/(2*f.viscosity)*xyz[1]*(1-xyz[1]) : 0);
-                }
-                if(!f.traction_outlet && std::abs(xyz[0])+std::abs(xyz[1])+std::abs(xyz[2])<1e-12) {
-                    bc.push_back(layout.local_to_global[FlowNode::dof(n,FlowNode::pressure)]); prescribed.push_back(constraint_scale*f.pressure_drop); ++gauge;
-                }
-            }
-            MPI_Allreduce(&gauge,&total_gauge,1,MPI_INT,MPI_SUM,comm);
-            if(total_gauge!=(f.traction_outlet?0:1)) throw std::runtime_error("Channel needs exactly one pressure gauge at origin");
+        for(std::size_t i=0;i<f.boundaries.size();++i) {
+            const auto& b=f.boundaries[i];
+            load_scales[i]=b.pressure_time?b.pressure_time->value_at(b.pressure,evaluation_time):
+                boundary_scale(b.ramp_time,evaluation_time,transient);
+        }
+        for(std::size_t i=0;i<bc.size();++i) {
+            const auto& c=boundary_plan.constraints[i];
+            prescribed[i]=c.value*((1-af)*boundary_scale(c.ramp_time,clock.time,transient)
+                                        +af*boundary_scale(c.ramp_time,time,transient));
         }
         std::vector<FluidParameters> parameters(cells.size());
         cells.visit([&](auto tag,std::size_t e,const auto& nodes,const auto& geometry) {
@@ -815,7 +851,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             double div=0,y=0; Point u{};
             for(std::size_t a=0;a<nodes.size();++a) {
                 const auto n=nodes[a];
-                for(int c=0;c<3;++c)div+=accepted[FlowNode::dof(n,c)]*q.gradient[a][c];
+                for(int c=0;c<3;++c)
+                    div+=(accepted[FlowNode::dof(n,c)]-accepted[FlowNode::dof(nodes[0],c)])*q.gradient[a][c];
                 if(tagged)continue;
                 y+=q.value[a]*mesh.nodes[n].position[1];
                 for(int c=0;c<3;++c)u[c]+=q.value[a]*accepted[FlowNode::dof(n,c)];

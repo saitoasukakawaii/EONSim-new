@@ -55,9 +55,18 @@ mpiexec -n 2 eonsim -case run/case.json -partition run/parts -inspect
 | `scalar3d` degree 2／3 | 仅全 Hex8 的 Q1 几何；等距 nodal Qp；assembled 或 partial assembly | 支持高阶原生计划 |
 | `fixed_interface` | 两个独立 Tet4 域上的稳态标量扩散或小应变线弹性，采用参考构形 Tri3 插值 | 支持，两种物理模型各报告消元后的独立未知量 |
 | `fsi` | 既有 matching 路径及 `reference_projection` 独立 Tet4 域；原生 monolithic 约束与投影 | 本轮仅 `reference_projection`；matching 的正常求解不变，检查模式明确拒绝 |
-| `fluid`、`solid`、`motion` | 保留既有正常求解输入 | 当前明确拒绝检查模式；不会假报已准备 |
+| `fluid` | 固定网格三维不可压流，支持内置通道、标签边界及相容混合体网格 | 支持，检查准备阶段和瞬态重启状态 |
+| `solid`、`motion` | 保留既有正常求解输入 | 当前明确拒绝检查模式 |
 
 新 `stokes2d` 和 `scalar3d` 均为稳态入口，顶层 `time`、`time_control` 即使内容为空也不允许；它们不接受非线性 `solver.fields` 或非空 `solver.pc_recipe`。原生 PETSc 选项的完整支持情况由各驱动器决定，不以 schema 中未出现这些命令行选项推断为禁止。
+
+### 独立三维流体
+
+`fluid.mode` 可选 `stokes`、`steady` 或 `transient`。前两种只求解一次，`time_control.step_sizes` 和 `time_control.events` 必须省略或为空数组。瞬态支持 `be`、`bdf2` 和 `generalized_alpha`，步长与事件规则见[时间离散说明](../development/TIME_INTEGRATION.md)。
+
+`-inspect` 通过 `solve_fluid` 准备网格、材料、速度与压力自由度、边界约束和稀疏图。每个节点有三个速度分量和一个压力分量。约束数按节点合并重复的速度条件，并包括实际使用的压力定标行。`gauge` 取 `point`（定点压力）、`mean`（体积均值归零）或 `none`（法向速度开放）。内置通道默认采用定点压力，牵引出口无需定标。`graph_entries` 统计各进程拥有的 AIJ 行中的全局图项总数。
+
+流体检查的 `stages_evaluated` 始终为 `0`。`evaluation_time` 为初始时刻 0 或瞬态 checkpoint 的已接受时间。可检查已到终点的 checkpoint，正常续算仍要求有剩余时间步。检查不评价时间步残量或切线，也不验证实际求解时才建立的预条件器。
 
 ### Stokes2D
 

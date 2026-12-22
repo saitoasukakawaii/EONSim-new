@@ -109,6 +109,9 @@ public:
     NonlinearSystem(MPI_Comm communicator,const AlgebraLayout& layout,
                     PetscOwner<Mat,MatDestroy> pattern={});
     ~NonlinearSystem();
+    /// Collective preflight of the same field tolerances and owned constraint
+    /// rows used for nonlinear acceptance. Does not create SNES or evaluate a residual.
+    void validate_constraints(const SolverConfig& config,const std::vector<PetscInt>& constraints) const;
     /** Opt in to a fixed COO Jacobian before the first solve (collective, once).
      * rows/columns are global indices in contribution order, including duplicates and remote rows.
      * Each rank may supply no entries. Invalid indices/sizes fail collectively before changing the matrix.

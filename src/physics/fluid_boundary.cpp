@@ -5,6 +5,7 @@
 #include <cmath>
 #include <map>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 namespace eonsim {
 namespace {
@@ -47,9 +48,11 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     std::vector<int> seen(boundaries.size(),0),all(seen.size());
     std::map<double,std::size_t> ramps;
     if(gauge) for(const auto& b:boundaries) ramps.emplace(transient?b.ramp_time:0,ramps.size());
-    std::vector<double> local(2*ramps.size(),0),global(local.size());
+    // Accumulate both signed and absolute contributions for each independent
+    // ramp. The compatibility test must not depend on the units of volume flow.
+    std::vector<long double> local(2*ramps.size(),0),global(local.size());
     int gauge_count=0,gauge_total=0;
-    double free_normal=0,total_free=0;
+    double free_normal=0,max_free_normal=0;
     FluidBoundaryPlan plan;
     collective::local_stage(comm,"Vector boundary preparation",[&] {
         visit_mechanics_faces(mesh,[&](const auto& face,const auto& rule) {
@@ -70,10 +73,10 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                 const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient);
                 for(int c=0;c<3;++c) {
                     if(!b.fixed[c]) {
-                        for(const auto& q:rule) free_normal+=q.weight*q.normal[c]*q.normal[c];
+                        for(const auto& q:rule) free_normal=std::max(free_normal,std::abs(q.normal[c]));
                     } else if(gauge) {
                         const auto offset=2*ramps.at(transient?b.ramp[c]:0);
-                        const double flux=moment.outward[c]*b.value[c];
+                        const long double flux=static_cast<long double>(moment.outward[c])*b.value[c];
                         local[offset]+=flux;
                         local[offset+1]+=std::abs(flux);
                     }
@@ -117,15 +120,24 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     MPI_Allreduce(seen.data(),all.data(),static_cast<int>(all.size()),MPI_INT,MPI_MAX,comm);
     for(std::size_t i=0;i<all.size();++i) if(!all[i]) throw std::runtime_error("Configured boundary tag not found: "+std::to_string(boundaries[i].tag));
     if(stride==FlowNode::components) {
-        MPI_Allreduce(&free_normal,&total_free,1,MPI_DOUBLE,MPI_SUM,comm);
-        if(total_free<1e-20&&!gauge) throw std::runtime_error("Closed normal-velocity boundary requires pressure_gauge or mean normalization");
-        if(total_free>=1e-20&&gauge) throw std::runtime_error("Pressure gauge conflicts with free normal boundary");
+        // A free normal component fixes the pressure datum even on a small face.
+        // Use unit normals, so uniformly scaling the mesh cannot change the choice.
+        collective::check(comm,MPI_Allreduce(&free_normal,&max_free_normal,1,MPI_DOUBLE,MPI_MAX,comm));
+        const bool open=max_free_normal>128*std::numeric_limits<double>::epsilon();
+        if(!open&&!gauge) throw std::runtime_error("Closed normal-velocity boundary requires pressure_gauge or mean normalization");
+        if(open&&gauge) throw std::runtime_error("Pressure gauge conflicts with free normal boundary");
     }
     if(gauge) {
-        MPI_Allreduce(local.data(),global.data(),static_cast<int>(global.size()),MPI_DOUBLE,MPI_SUM,comm);
-        for(std::size_t i=0;i<global.size();i+=2)
-            if(!std::isfinite(global[i])||!std::isfinite(global[i+1])||std::abs(global[i])>1e-11*std::max(1.,global[i+1]))
-                throw std::runtime_error("Incompatible prescribed net boundary flux");
+        collective::check(comm,MPI_Allreduce(local.data(),global.data(),static_cast<int>(global.size()),MPI_LONG_DOUBLE,MPI_SUM,comm));
+        for(const auto& [ramp,index]:ramps) {
+            const auto net=global[2*index],magnitude=global[2*index+1];
+            if(!std::isfinite(net)||!std::isfinite(magnitude)||std::abs(net)>1e-11L*magnitude) {
+                std::ostringstream reason;
+                reason<<"Incompatible prescribed net boundary flux: ramp_time="<<ramp
+                      <<" net_flux="<<net<<" sum_abs_flux="<<magnitude;
+                throw std::runtime_error(reason.str());
+            }
+        }
         MPI_Allreduce(&gauge_count,&gauge_total,1,MPI_INT,MPI_SUM,comm);
         if(gauge_total!=1) throw std::runtime_error("Pressure gauge must name exactly one mesh node");
     }

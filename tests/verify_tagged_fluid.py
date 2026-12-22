@@ -216,6 +216,41 @@ for ranks in (1,2):
     prefix = ([a.mpiexec, '-n', ranks] if ranks>1 else []) + [a.executable, '-case', case]
     if ranks>1: prefix += ['-partition', corner_parts]
     run(prefix, 'Incompatible prescribed net boundary flux')
+
+# These fluxes are below the former absolute floor. A missing outlet and two
+# different startup ramps are both incompatible, even with a loose SNES atol.
+tiny = copy.deepcopy(corner)
+tiny['fluid']['boundaries'] = [
+    dict(tag=t, type='velocity', components=[(t-1)//2], value=[1e-12 if t <= 2 else 0., 0., 0.])
+    for t in range(1, 7)]
+leak = copy.deepcopy(tiny)
+leak['fluid']['boundaries'][1]['value'][0] = 0.
+ramps = copy.deepcopy(tiny)
+ramps['fluid'].update(mode='transient', dt=.02, steps=2)
+ramps['fluid']['boundaries'][0]['ramp_time'] = .1
+ramps['fluid']['boundaries'][1]['ramp_time'] = .2
+for ranks in (1, 2):
+    command = ([a.mpiexec, '-n', ranks] if ranks > 1 else []) + [a.executable]
+    if ranks > 1: command += ['-partition', corner_parts]
+    rows = summary(run(command + ['-case', case_file('tiny', tiny), '-output', a.work/f'tiny{ranks}.vtu']))
+    assert abs(rows[1][1]+1e-12) < 1e-25 and abs(rows[2][1]-1e-12) < 1e-25
+    run(command + ['-case', case_file('leak', leak)], 'Incompatible prescribed net boundary flux')
+    text = run(command + ['-case', case_file('ramps', ramps), '-inspect'], 'Incompatible prescribed net boundary flux')
+    assert 'ramp_time=0.1' in text and 'status=validated' not in text
+
+# Keep one normal component free. Shrinking the mesh must not make a
+# pressure gauge legal on this open boundary.
+small_mesh = a.work/'small.msh'
+lines = corner_mesh.read_text().splitlines()
+for i in range(lines.index('$Nodes')+2, lines.index('$EndNodes')):
+    node, *xyz = lines[i].split()
+    lines[i] = ' '.join([node, *(str(float(x)*1e-12) for x in xyz)])
+small_mesh.write_text('\n'.join(lines)+'\n')
+open_face = copy.deepcopy(tiny)
+open_face['fluid']['boundaries'][1] = dict(tag=2, type='pressure', value=0.)
+run([a.executable, '-case', case_file('small_open', open_face), '-mesh', small_mesh, '-inspect'],
+    'Pressure gauge conflicts with free normal boundary')
+
 # Tangential natural data do not fix the pressure nullspace. A gauge is valid
 # when normal velocity is closed, even if a tag also has traction components.
 closed = copy.deepcopy(corner)
