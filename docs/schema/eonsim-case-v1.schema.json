@@ -2801,7 +2801,7 @@
           "exclusiveMinimum": 0
         },
         "young_groups": {
-          "description": "Piecewise constant Young moduli on stable joined solid-cell IDs; cross-group overlap and mesh ownership checked by the native solver.",
+          "description": "Solid overrides on joined cell IDs. Omitted density, poisson and material inherit the wall values.",
           "type": "array",
           "minItems": 1,
           "maxItems": 4096,
@@ -2812,6 +2812,9 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "density": {"type": "number", "exclusiveMinimum": 0},
+              "poisson": {"type": "number", "exclusiveMinimum": -1, "exclusiveMaximum": 0.5},
+              "material": {"enum": ["linear", "neo_hookean", "stvk"]},
               "cells": {
                 "type": "array",
                 "minItems": 1,

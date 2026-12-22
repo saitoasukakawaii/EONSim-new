@@ -89,6 +89,22 @@ template<bool Elastic> struct FsiStepAssembly {
     const FsiKinematics& maps;
     const std::vector<int>& young_group; // -1 = fallback scalar, otherwise index into f.young_groups.
     const std::vector<double>* owned_young=nullptr; // rank-local physical coefficients in mesh cell order
+    const FsiConfig::YoungGroup* group_at(std::size_t e) const {
+        const int i=young_group.empty()?-1:young_group[e];
+        return i<0?nullptr:&f.young_groups.at(static_cast<std::size_t>(i));
+    }
+    double cell_density(std::size_t e,double fallback) const {
+        const auto* g=group_at(e);
+        return g?g->density.value_or(fallback):fallback;
+    }
+    double cell_poisson(std::size_t e) const {
+        const auto* g=group_at(e);
+        return g?g->poisson.value_or(f.poisson):f.poisson;
+    }
+    SolidLaw cell_law(std::size_t e) const {
+        const auto* g=group_at(e);
+        return g?g->law.value_or(f.solid_law):f.solid_law;
+    }
     double cell_young(std::size_t e,double fallback) const {
         if(owned_young)return owned_young->at(e);
         const int group=young_group.empty()?-1:young_group[e];

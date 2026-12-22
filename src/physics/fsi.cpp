@@ -493,7 +493,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             const auto& g=f.young_groups[i];
             if(!(g.value>0)||!std::isfinite(g.value)||g.cells.empty()||!std::is_sorted(g.cells.begin(),g.cells.end()))
                 throw std::runtime_error("Invalid Young group value or cell IDs (must be sorted)");
-            group_values.push_back(g.value);
+            g.validate_overrides();
+            group_values.insert(group_values.end(),{g.value,g.density.value_or(-1.),
+                g.poisson.value_or(-2.),g.law?double(*g.law):-1.});
             for(auto id:g.cells)if(id<0||!lookup.emplace(id,static_cast<int>(i)).second)
                 throw std::runtime_error("Negative or duplicate Young group cell ID");
             if(lookup.size()>100000)throw std::runtime_error("Young material basis exceeds 100000 mapped cells");
