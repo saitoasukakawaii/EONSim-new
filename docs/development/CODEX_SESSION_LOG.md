@@ -29,6 +29,14 @@ cmake --build build/release --target verify_quadrature -j4
 ctest --test-dir build/release -R '^quadrature_moments$' --output-on-failure
 ```
 
+补充验证。远端 `e171376` 在选择测试时发现新增拓扑声明头和两个辅助测试模块没有路径映射，Release 尚未执行。`6bb6cd7` 把拓扑声明放回网格导入接口，把旧分区的 MPI 补验放到流体层，将两个测试函数并入 `tests/verify_tagged_fluid.py`。未改选测规则或断言。以下命令成功，生成 155 项候选计划，8 个 Python 检查脚本通过，针对受影响路径实际运行的 7 项 CTest 均通过。和上轮合计 31 个不同 CTest。候选计划数量不代表已运行数量。
+
+```bash
+python3 scripts/cloud/selection.py --offline --base origin/main --output ../scratch/review-plan.json
+cmake --build build/release --target eonsim verify_fsi_diagnostics -j4
+ctest --test-dir build/release -j4 -R '^(tagged_fluid_verification|fsi_diagnostics_mpi|generic_fluid_verification|fluid_verification|mesh_import_verification|domains_verification|poisson_parallel)$' --output-on-failure
+```
+
 未运行全量、Debug、历史兼容锁或多节点性能测试。正式 PR 状态以远端最新提交的检查为准。
 
 ## 2026-12-22 | 三维固体球面弧长法
