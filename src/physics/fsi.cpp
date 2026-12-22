@@ -946,6 +946,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             }
             if(execution.matrix_free&&execution.assembly_report) {
                 unsigned long long cache_bytes=workspace.fluid_action_cache.capacity()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.capacity()*sizeof(SolidElementLinearization);
+                // A rank freezes at most one coefficient set for the entire wall.
+                if(!workspace.solid_action_cache.empty() && workspace.solid_action_cache.front().material)
+                    cache_bytes+=sizeof(SolidCoefficients);
                 for(const auto& cache:workspace.fluid_action_cache) {
                     cache_bytes+=cache.faces.capacity()*sizeof(FsiElementLinearization::Face);
                     for(const auto& face:cache.faces)

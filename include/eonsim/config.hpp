@@ -72,7 +72,11 @@ struct FluidBoundary {
 struct PressureGauge { std::int64_t node; double value; }; // 原始网格 ID，非 PETSc 编号
 
 struct FluidMaterial { double density=1,viscosity=1; };
-struct SolidMaterial { double young=100,poisson=.3,density=1; bool neo_hookean=false; };
+struct SolidMaterial {
+    double young=100,poisson=.3,density=1;
+    SolidLaw law=SolidLaw::linear;
+    SolidCoefficients coefficients{};
+};
 
 struct FluidConfig {
     enum class Mode { stokes, steady, transient };
@@ -95,7 +99,9 @@ struct FluidConfig {
 struct SolidConfig {
     std::vector<FluidBoundary> boundaries; // velocity 类型在此表示位移 Dirichlet
     std::map<int,SolidMaterial> regions;
-    bool transient=false, neo_hookean=false;
+    bool transient=false;
+    SolidLaw law=SolidLaw::linear;
+    SolidCoefficients coefficients{};
     double young=100, poisson=.3, density=1, traction=1, dt=.01;
     int steps=20;
 };
@@ -193,6 +199,7 @@ struct FsiConfig {
     bool elastic=false;
     bool svfsi_time_integration=false; ///< Elastic FSI shares fluid alpha_m from the cold start, including wall displacement.
     SolidLaw solid_law=SolidLaw::linear;
+    SolidCoefficients solid_coefficients{};
     double young=100, poisson=.3, solid_density=1, thickness=.25;
     // Optional bounded piecewise-constant material parameter basis, on
     // stable JOINED mesh Tet4 global IDs (not raw independent Gmsh IDs).

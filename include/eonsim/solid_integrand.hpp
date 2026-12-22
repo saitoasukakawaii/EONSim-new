@@ -75,6 +75,11 @@ inline auto solid_response(Space3::Tensor<double> grad,
     const SolidParameters& p,double lambda,double mu)
 {
     using Response=std::conditional_t<Tangent,HyperelasticResponse,SolidPiola>;
+    if(is_passive_solid(p.law)) {
+        const auto r=passive_solid_from_gradient(grad,p.young,p.poisson,p.law,p.material(),Tangent);
+        if constexpr(Tangent) return r;
+        else return SolidPiola{r.energy,r.first_piola};
+    }
     if(p.law!=SolidLaw::linear) {
         if constexpr(!Tangent) {
             return neo_hookean_piola(grad,p.young,p.poisson,p.law,nullptr);
@@ -139,23 +144,31 @@ auto evaluate(const SolidGeometry<T>& g,const SolidParameters& p,
         Space3::Tensor<double> grad{};
         for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) for(int J=0;J<3;++J)
             grad[Space3::index(i,J)]+=d[L::dof(a,i)]*q.gradient[a][J];
-        const auto material=[&] {
-            if constexpr(T::affine && Tangent) return affine_material_tangent(e,g,p,grad,chain,lambda,mu);
-            else return solid_response<Tangent>(grad,p,lambda,mu);
+        // Existing affine laws have a cheaper factored contraction. The
+        // general contraction also applies to Tet4 for the tissue laws.
+        const auto material=[&]() -> SolidPiola {
+            if constexpr(T::affine && Tangent) {
+                if(!is_passive_solid(p.law)) return affine_material_tangent(e,g,p,grad,chain,lambda,mu);
+            }
+            const auto response=solid_response<Tangent>(grad,p,lambda,mu);
+            if constexpr(Tangent) {
+                for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i)
+                for(int b=0;b<L::nodes;++b) for(int k=0;k<3;++k) {
+                    double stiffness=0;
+                    if(p.law==SolidLaw::linear)
+                        stiffness=linear_elastic_stiffness(q.gradient[a],q.gradient[b],i,k,lambda,mu);
+                    else for(int J=0;J<3;++J) for(int K=0;K<3;++K)
+                        stiffness+=q.gradient[a][J]*response.tangent[Space3::derivative(i,J,k,K)]*q.gradient[b][K];
+                    e.tangent[L::matrix(L::dof(a,i),L::dof(b,k))]+=chain*q.weight*stiffness;
+                }
+            }
+            return {response.energy,response.first_piola};
         }();
         e.strain_energy+=q.weight*material.energy;
         for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) {
             const int row=L::dof(a,i);
             for(int J=0;J<3;++J)
                 e.residual[row]+=q.weight*material.first_piola[Space3::index(i,J)]*q.gradient[a][J];
-            if constexpr(Tangent && !T::affine) for(int b=0;b<L::nodes;++b) for(int k=0;k<3;++k) {
-                double stiffness=0;
-                if(p.law==SolidLaw::linear)
-                    stiffness=linear_elastic_stiffness(q.gradient[a],q.gradient[b],i,k,lambda,mu);
-                else for(int J=0;J<3;++J) for(int K=0;K<3;++K)
-                    stiffness+=q.gradient[a][J]*material.tangent[Space3::derivative(i,J,k,K)]*q.gradient[b][K];
-                e.tangent[L::matrix(row,L::dof(b,k))]+=chain*q.weight*stiffness;
-            }
         }
     });
     if(p.dt>0) for(int a=0;a<L::nodes;++a) for(int i=0;i<3;++i) for(int b=0;b<L::nodes;++b) {

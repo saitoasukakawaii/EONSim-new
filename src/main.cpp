@@ -309,7 +309,7 @@ void solid_summary(const eonsim::SolidResult& solid,const eonsim::SolidConfig& c
     using eonsim::console::summary;
     if(config.boundaries.empty()) {
         summary("Solid",{{"Tip displacement",solid.tip_displacement},{"Reaction x",solid.reaction_x}});
-        if(!config.transient&&!config.neo_hookean&&config.regions.empty())
+        if(!config.transient&&config.law==eonsim::SolidLaw::linear&&config.regions.empty())
             summary("Error",{{"Max displacement",solid.displacement_error}});
     } else {
         for(const auto& b:solid.boundaries) {
@@ -666,7 +666,7 @@ int main(int argc, char* argv[])
                     std::cout << std::setprecision(16);
                     if(config.solid.boundaries.empty()) {
                         std::cout << "tip_displacement=" << solid.tip_displacement << " reaction_x=" << solid.reaction_x;
-                        if(!config.solid.transient && !config.solid.neo_hookean && config.solid.regions.empty())
+                        if(!config.solid.transient && config.solid.law==eonsim::SolidLaw::linear && config.solid.regions.empty())
                             std::cout << " displacement_max_error=" << solid.displacement_error;
                         std::cout << '\n';
                     } else {
