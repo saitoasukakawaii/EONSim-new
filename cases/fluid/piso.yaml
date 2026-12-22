@@ -1,0 +1,18 @@
+# Change only coupling to compare monolithic, simple, chorin, ipcs and ripcs.
+# PISO defaults to two corrections. Only SIMPLE accepts pressure_relaxation.
+mesh: ../poisson/cube.msh
+output: ../../results/fluid/piso.vtu
+fluid:
+  mode: transient
+  coupling: piso
+  outlet: traction
+  dt: 0.005
+  steps: 10
+  ramp_time: 0.05
+  density: 1
+  viscosity: 1
+  pressure_drop: 1
+solver:
+  relative_tolerance: 1.e-10
+  absolute_tolerance: 1.e-12
+  maximum_iterations: 60
