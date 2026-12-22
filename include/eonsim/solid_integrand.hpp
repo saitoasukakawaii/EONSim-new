@@ -45,22 +45,20 @@ const VolumeGeometry<T>& volume(const SolidGeometry<T>& g) {
     if constexpr(T::affine) return g;
     else return g.volume_geometry();
 }
-// The affine material law evaluates the single exact deformation gradient
-// and checks its determinant. Preserve the direct-action arithmetic there.
-inline void prepare_gradient(const Tet4Geometry&,Tet4Vector::State<double>&,bool) {}
+// A constant translation has zero gradient. Subtract it before multiplying
+// by O(1/h) shape gradients, including for affine tetrahedra.
+template<std::size_t N>
+void remove_translation(std::array<double,N>& d) {
+    for(std::size_t i=3;i<N;++i) d[i]-=d[i%3];
+    d[0]=d[1]=d[2]=0.;
+}
+inline void prepare_gradient(const Tet4Geometry&,Tet4Vector::State<double>& d,bool) {
+    remove_translation(d);
+}
 template<class T>
 void prepare_gradient(const MappedSolidGeometry<T>& g,std::array<double,3*T::nodes>& d,bool finite_strain) {
-    // Remove the common translation before forming gradients. A translation
-    // alone leaves the entire previously certified reference Jacobian intact.
-    bool changed=false;
-    for(int i=0;i<3;++i) {
-        const double shift=d[i];
-        for(int a=0;a<T::nodes;++a) {
-            d[3*a+i]-=shift;
-            changed|=d[3*a+i]!=0.;
-        }
-    }
-    if(!finite_strain || !changed) return;
+    remove_translation(d);
+    if(!finite_strain || std::all_of(d.begin(),d.end(),[](double v){return v==0.;})) return;
     // A local inversion near a corner can escape all volume Gauss points.
     auto deformed=g.coordinates();
     for(int a=1;a<T::nodes;++a) for(int i=0;i<3;++i) deformed[a][i]+=d[3*a+i];

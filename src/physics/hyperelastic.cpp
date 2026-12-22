@@ -350,14 +350,19 @@ void tissue_stress(SolidLaw law,const SolidCoefficients& p,const Matrix<S>& stra
             const auto d=symmetric_product(u,u);
             const S e=contract(x,d);
             const S q=b*e*e;
-            // Stable logistic with its exact derivatives, including the
-            // second derivative missing from the approximate svFSI tangent.
-            const S z=exponential((primal(e)>=0?-p.k:p.k)*e);
-            const S gate=(primal(e)>=0?S(1.):z)/(1.+z);
-            const S dg=p.k*z/((1.+z)*(1.+z));
-            const S w=exponential_minus_one(q);
-            energy+=.5*a/b*primal(gate)*primal(w);
-            add_scaled(fibers,a*(2*gate*e*exponential(q)+dg*w/b),d);
+            // In compression g=exp(k e)/(1+exp(k e)) can underflow while
+            // exp(q) overflows. Form g exp(q) with exponent e (b e + k).
+            // FMA preserves the difference when the exponents nearly cancel.
+            const bool compressed=primal(e)<0;
+            const S z=exponential((compressed?p.k:-p.k)*e);
+            const S exponent=compressed?e*lift(std::fma(b,primal(e),p.k),b,e):q;
+            const S gated_exp=exponential(exponent)/(1.+z);
+            const S gated_expm1=-gated_exp*exponential_minus_one(-q);
+            // g'=k(1-g)g. Keep both factors differentiable for the exact
+            // tangent, and evaluate 1-g directly even for saturated tension.
+            const S complement=(compressed?S(1.):z)/(1.+z);
+            energy+=.5*a/b*primal(gated_expm1);
+            add_scaled(fibers,a*(2*e*gated_exp+p.k*complement*(gated_expm1/b)),d);
         };
         family(f,p.a4f,p.b4f); family(s,p.a4s,p.b4s);
         const auto d=symmetric_product(f,s);

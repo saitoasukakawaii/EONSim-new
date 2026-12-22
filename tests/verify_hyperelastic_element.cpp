@@ -186,6 +186,47 @@ void verify_passive_materials() {
     }
 }
 
+void verify_ho_compression() {
+    using namespace eonsim;
+    using Tensor=Space3::Tensor<double>;
+    SolidCoefficients m;
+    m.fiber={1,0,0}; m.sheet={0,1,0};
+    m.a=m.b=m.a4s=m.b4s=m.afs=m.bfs=1;
+    m.a4f=m.b4f=1600;
+    // F=diag(t,1,2), t=1/2. At e_f=-3/4, q=900 and k e_f=-897 or -903.
+    // The gated contribution is substantial even though exp(k e_f) rounds
+    // to zero. Values below are W(t), W'(t), W''(t) from 100-digit mpmath
+    // differentiation of the scalar energy, with J=2t, B=J^(-2/3),
+    // D=B (HO) or 1 (HO_MA), G(b,x)=expm1(b x^2)/(1+exp(-k x)):
+    // W=20(J^2-1-2log J)+[expm1(B(t^2+5)-3)+G(1600,Dt^2-1)+G(1,D-1)]/2.
+    const Tensor F{.5,0,0,0,1,0,0,0,2},H{-.5,0,0,0,0,0,0,0,1},dH{1};
+    const auto check=[&](SolidLaw law,double k,double w,double p,double a) {
+        m.k=k;
+        const auto r=passive_solid(F,120,.25,law,m);
+        const auto residual=passive_solid(F,120,.25,law,m,false);
+        const auto action=passive_solid_action(H,dH,120,.25,law,m);
+        if(!(std::abs(r.energy/w-1)<1e-13 && std::abs(r.first_piola[0]/p-1)<1e-13 &&
+             std::abs(r.tangent[0]/a-1)<1e-13 && std::abs(action[0]/a-1)<1e-13 &&
+             residual.energy==r.energy && residual.first_piola==r.first_piola))
+            throw std::runtime_error("HO compressed fiber energy, stress or tangent mismatch");
+    };
+    check(SolidLaw::ho,1196,14.286636379773097,-8089.458692681726,6479800.623393932);
+    check(SolidLaw::ho_ma,1196,14.286636379773097,-12119.956435268052,14566710.025761256);
+    check(SolidLaw::ho,1204,4.268761452363195,-48.31165209839734,16447.194133754443);
+    check(SolidLaw::ho_ma,1204,4.268761452363195,-58.23587439305822,36226.53048673037);
+
+    // Unrepresentable energies must still reject a trial. With b=3200 the
+    // combined compression exponent exceeds 890. Tension also overflows.
+    m.b4f=3200;
+    for(auto law:{SolidLaw::ho,SolidLaw::ho_ma}) for(bool tangent:{false,true})
+    for(const auto& f:{F,Tensor{2,0,0,0,1,0,0,0,.5}}) {
+        bool rejected=false;
+        try { (void)passive_solid(f,120,.25,law,m,tangent); }
+        catch(const StepRejected&) { rejected=true; }
+        if(!rejected) throw std::runtime_error("HO accepted an overflowing fiber energy");
+    }
+}
+
 // Passive GETPK2CC from svFSI 7bdb74c, ST91 for split laws, no active stress.
 // Convert with P=F S and A_iJkL=delta_ik S_LJ+F_iI CC_IJKL F_kK.
 // HO uses exact sigmoid derivatives here and is checked by the energy oracle.
@@ -435,6 +476,7 @@ int main() {
     using namespace eonsim;
     verify_reference_columns();
     verify_passive_materials();
+    verify_ho_compression();
     verify_svfsi_samples();
     verify_solid_fields_and_actions();
     verify_hyperelastic(SolidLaw::neo_hookean,neo_hookean);
