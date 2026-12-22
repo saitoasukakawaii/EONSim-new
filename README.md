@@ -375,7 +375,7 @@ SNES + SuperLU_DIST 为当前小算例基线，PETSc `-snes_*`、`-ksp_*`、`-pc
 
 单位立方体的平面 Poiseuille 基准：x 方向流动、y 无滑移、z 对称。
 默认两端给定抛物线速度并在原点固定压力；`outlet: traction` 改用出口解析牵引并取消压力点约束。
-参考解 `u_x=pressure_drop*y*(1-y)/(2*viscosity)`。
+参考解 `u_x=pressure_drop*y*(1-y)/(2*viscosity)`。配置 `regions` 时，入口、出口和误差基准使用各区域共同的黏度。若各区黏度不同，请显式设置 `fluid.boundaries`。
 仿射 Tet4 的 SUPG/PSPG 残量与解析切线采用解析矩积分。默认 tau 由上一步已接受速度与当前有效时间步长确定，
 整个 Newton 求解中保持不变，稳态初值为零。BE 每步收敛后才提交速度历史。
 
@@ -658,9 +658,10 @@ B1 固定网格流体现在可使用任意正 physical tag 配置边界；不需
 前两类可增加 `origin: [x0,y0,z0]` 和三行 `gradient`，表示 `value + gradient*(x-origin)`。
 瞬态可在每条条件中配置 `ramp_time`，全局 `dt/steps` 用法不变。标签模式不接受旧通道专用的
 `pressure_drop/outlet/ramp_time` 顶层参数；省略 `boundaries` 时继续运行原有通道基准。
-标签模式允许多个互不共享节点的流体域。用 `-inspect` 查看连通域总数 `fluid_domains` 和法向速度封闭的域数 `closed_fluid_domains`。
+标签模式允许多个互不共享节点的流体域。纯 Tet4 网格会拒绝仅通过点或边连接的腔体和共享面同侧重叠的相邻单元。用 `-inspect` 查看连通域总数 `fluid_domains` 和法向速度封闭的域数 `closed_fluid_domains`。
 只有一个封闭域时，可用 `fluid.pressure_gauge: {node: 原始网格ID, value: 压力}` 指定该域内的点，也可选零均压。
 多个封闭域请用 `fluid.pressure_normalization: mean`。所有域都开放时应省略这两项。
+对 `stokes` 和 `steady`，每个域的速度约束还需消除三种平移和三种刚体转动。若报 `Underconstrained steady fluid velocity`，请按 `domain_min_node` 找到对应腔体，核实壁面和分量条件。`rigid_mode_rank=5/6` 表示仍有一个自由刚体模态。
 程序对每个封闭域按 `ramp_time` 分组检查净通量。出现 `Incompatible prescribed net boundary flux` 时，`domain_min_node` 是出错域的最小原始节点 ID。可结合启动时间、净通量和各分量通量绝对值之和检查边界数据。
 
 每个标签输出 `area`、`outward_flow` 和 `mean_pressure`，另输出整体 `net_outward_flow` 与 `divergence_l2`。

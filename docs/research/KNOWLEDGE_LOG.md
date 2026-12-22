@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-22 | 稳态流体的六个刚体模态
+
+[算法草稿](../../website/drafts/steady-fluid-velocity-constraints.md)从速度的对称梯度推导逐域秩检验，给出大坐标下的归一化、分布式选行和全自然、部分约束反例。实现见 `915929f`，`bf12493` 的 `tagged_fluid_verification` 在 1、2 进程通过。同步[通量草稿](../../website/drafts/fluid-flux-compatibility.md)的远原点舍入界。两篇均待人工审核。
+
 ## 2026-12-22 | 三维固体球面弧长法
 
 [算法草稿](../../website/drafts/solid-arc-length.md)记录 `9751ec7`、`ed01100`、`87fb821` 的静力增广方程、带指定位移的切线、升降载路径和残量尺度回归。单位切线起步必须给结构方程提供有意义的参考范数。含解析解、实现与小规模验证，未测性能。

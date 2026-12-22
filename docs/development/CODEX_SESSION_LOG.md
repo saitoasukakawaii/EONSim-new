@@ -1,5 +1,36 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 流体求解审查 01–15
+
+从 `735d6a0` 出发，先交付两项高风险检查及 Prism6 对称求积，再分批修复其余项。`fd94813` 同步主分支 `85c47ee`，保留固体弧长法与流体两侧的记录。以下验证使用 GCC 15.3、Open MPI 5.0.8、PETSc 3.23.7、Release、单机 1/2/4 进程，按测试使用 OpenMP。
+
+| 编号与实现 | 原因、修复和观测 |
+| --- | --- |
+| 01、02 `915929f` | 仅检查全局存在速度标签，未排除个别域的刚体运动。全压力腔、只固定 z 分量的腔体在原算例中分别只达 0/6、3/6。大原点还会放大仿射舍入裕量。补偿求值、按域尺度限幅并逐域判秩后，原全自然、部分约束、净通量 −1 和角点冲突四例在 1/2 进程的预检及求解均拒绝。保留小数舍入合法例。 |
+| 03 `54b7c11` | 原三角形 Duffy 变换对重编号不对称。改用 16 点八阶对称规则，乘以四点轴向规则。上下三角形同步循环两位、双边还原切线，顶高 (0.1,1,1) 时固定 τ 的相对差由 2.7865% 降至 2.23×10⁻¹⁶。独立 48×48×6 积分参考下仍约有 0.523% 切线误差，不能外推全局误差。 |
+| 04、05 `bf12493` | 共节点会合并互相抵消流量的腔体，面计数会放过同侧四面体。校验顶点邻域连通和诱导面方向。已制分区可复用验证标志，缺标志时按节点归属补齐邻接。共点、共边、重叠输入失败，合法对侧输入通过。 |
+| 06 `ee61463` | 压力零空间投影前校验 P2 物理边迹净通量。两种速度基、1/2 进程拒绝 10⁻¹² 单边外流，同时保留平衡小流量。 |
+| 07 `0673595` | 原先按全程终点缩放容差，会吞掉早期事件。按下一目标截断、终点按相邻浮点值归一。10¹⁰ 长时程首步到 10⁻⁵，0.3×3 末事件被接受。 |
+| 08、09 `01ac399` | 内置剖面和误差取实际区域黏度，均匀黏度 2 的四种输入流量均为 0.0390625。库入口提前核对报告、预检和相关开关。双进程原来单边打开报告会超时，修正后两边均返回选项不一致。 |
+| 10 `b204a1a` | 旧索引可能指向两代分片。先分阶段写入临时目录，确认成功后替换，失败回滚。只读分片和只读索引的故障注入均保留原六个文件。范围为独立流体并行 VTU，未模拟掉电、强杀或并发读取窗口。 |
+| 11 `6d670d4` | 补齐非线性 ALE 网格对已接受几何、材料权重及增量的导数。零态网格 x 行列从 0 修正到 −0.2592844964892，中心差分为 −0.2592844964893。回归还检查非零变形的 12 列。 |
+| 12 `4ab377a` | 三角形先插值绝对坐标会丢失小坐标差。改在顶点求仿射牵引。平移 0、10¹²、10¹⁵ 后的零牵引压力均为 0。 |
+| 13 `9f843d6` | 预检签名原只报告 rank 0。改按 rank 顺序列出各本地签名。仅改变 rank 1 的面编号时，首项相同、第二项不同，磁盘重启格式未改。 |
+| 14、15 `8d80c77`、`039653c` | 直接、缓存和批量梯度统一使用节点差，恒速网格扰动的流体行均为零。以 hypot 合成频率，四拓扑黏度 10⁻¹⁷⁰ 与 10¹⁵⁵ 的单元探针均给出正有限 τ，驱动对无效 τ 集体报错。 |
+
+在 `bf12493` 合并后的代码上执行下列命令。两个构建目标组均成功，27 项选测通过，配置单测 6 项通过。`99e04fd` 仅新增声明阶次的三角形重心矩验证，最后两条命令另通过 1 项，未重跑无关测试。独立高阶求积和原始失败输入为本轮审查对照，仓库回归用解析压力二次型及重编号、有限差分、错误码与字段值复核。
+
+```bash
+cmake --build build/release --target eonsim verify_fsi_element verify_fsi_diagnostics verify_time_integration verify_hex_fluid_element verify_checkpoint verify_fluid_element verify_stokes2d_element -j4
+cmake --build build/release -j4 --target verify_boundary_geometry verify_stokes2d_layout
+ctest --test-dir build/release -j4 --output-on-failure -R '^((generic_|tagged_|hex_)?fluid_.*|fsi_element_jacobian|fsi_diagnostics(_mpi)?|stokes2d_.*|checkpoint_publication(_mpi)?|case_schema|time_integration|console_output|regions_verification|solid_verification|boundary_geometry|time_retry_verification)$'
+python3 tests/test_case_schema.py --source-root "$PWD"
+cmake --build build/release --target verify_quadrature -j4
+ctest --test-dir build/release -R '^quadrature_moments$' --output-on-failure
+```
+
+未运行全量、Debug、历史兼容锁或多节点性能测试。正式 PR 状态以远端最新提交的检查为准。
+
 ## 2026-12-22 | 三维固体球面弧长法
 
 基线为 #218 的 `f0aba67`。`9751ec7` 将静力载荷因子加入分布式未知量，按节点均方根度量建立球面约束。`ed01100` 修正起步和弧长场验收，发布 CSV 并验证缩弧及指定位移。`87fb821` 验证峰后应力、最小体积比与 HGO 解。[算法推导与边界](../../website/drafts/solid-arc-length.md)及[用户入口](../../README.md#静力弧长法)。

@@ -70,7 +70,9 @@ mpiexec -n 2 eonsim -case run/case.json -partition run/parts -inspect
 
 `fluid_domains` 和 `closed_fluid_domains` 分别报告连通域总数和需要定压的域数。标签流体按共享节点识别连通域，重复使用材料或边界标签不会连接两个腔体。通过相邻面的节点法向积分之和判断自由速度分量能否改变净通量。
 
-有多个封闭域时用 `fluid.pressure_normalization: mean`，每个封闭域增加一行临时压力约束。只有一个封闭域时也可用该域内的 `fluid.pressure_gauge`。全开放时不接受额外定标。内置通道只接受一个连通域。
+有多个封闭域时用 `fluid.pressure_normalization: mean`，每个封闭域增加一行临时压力约束。只有一个封闭域时也可用该域内的 `fluid.pressure_gauge`。全开放时不接受额外定标。内置通道只接受一个连通域。使用 `regions` 时，通道剖面取区域黏度，各区域黏度必须一致。不同黏度要使用显式标签边界。
+
+稳态标签流体在每域检查固定速度分量对六个刚体模态的秩。`domain_min_node` 标识缺约束的域，`unconstrained_rigid_modes` 是缺少的独立约束数。压力定标不能补足速度约束。瞬态流体预检的 `restart_signature` 仍为字符串，单进程是一个十进制签名，多进程用逗号分隔，依次列出从 rank 0 开始的各进程签名。检查点格式不变。
 
 流体检查的 `stages_evaluated` 始终为 `0`。`evaluation_time` 为初始时刻 0 或瞬态 checkpoint 的已接受时间。可检查已到终点的 checkpoint，正常续算仍要求有剩余时间步。检查不评价时间步残量或切线，也不验证实际求解时才建立的预条件器。
 
