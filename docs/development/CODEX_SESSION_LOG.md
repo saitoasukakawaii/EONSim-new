@@ -1,5 +1,25 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 独立固体分级加载与随动压力
+
+基线为 #216 的合并提交 `a64af82`。在 `e6b9bc5` 增加静力路径、Tri3/Quad4 随动压力、四类体单元方向导数与 VTU 单元场。在 `3b15166` 把线弹性输出的体积比从一阶近似改为实际 det(F)，补齐回退、输出与撤载重启回归。[算法和算例](../../website/drafts/solid-follower-pressure.md)给出公式、源文件及边界。
+
+原版 `cases/solid/hyperelastic.yaml` 加 `-snes_max_it 3` 后满载牛顿法返回 DIVERGED_MAX_IT。开启 `load_control: {}` 后，相同迭代上限下出现 5 次减载，接受 6 个增量，端位移 0.232989374388 m，反力 −19.99999999996 N。首版检查点失败测试误用静态模式，被命令行提前拒绝。改为 unload 的预加载后，确认达到重试或增量上限都不写部分状态。线性材料在单侧压力下可能出现受力面仅平移、体单元翻转的情况。故加载时额外验证变形后的线性单元。静水压 10 Pa 的三个支座反力均约 9.27231089616 N，组装切线与 PETSc 有限差分的最大相对 Frobenius 差为 3.99765e−8。
+
+锁定 PETSc 3.23.7、GCC 15.3、Open MPI 5.0.8，沿用已配置的 Release 和 BUILD_TESTING=ON。分批按以下命令选测，共 17 项不同 CTest 通过，最多 4 个本地进程。单元测试、通用固体、区域材料及超弹性在输出调整后重跑。另有 6 项 Python Schema 测试通过，独立 Draft 2020-12 分类和原生检查通过，记录 58 条、执行 71 个命令。未运行全量、Debug、历史依赖或多节点性能测试。
+
+```bash
+cmake --build --preset release --target eonsim verify_hyperelastic_element verify_hex_solid_element verify_solid_element verify_fsi_diagnostics -j4
+cmake --build --preset release --target verify_parallel_hdf5 -j4
+ctest --preset release -R '^(hyperelastic_element_jacobian|fsi_diagnostics|fsi_diagnostics_mpi|solid_element_jacobian|hex_solid_element_jacobian|case_schema)$' -V
+ctest --preset release -R '^(solid_time_verification|solid_alpha_verification)$' -V
+ctest --preset release -R '^(solid_verification|hyperelastic_element_jacobian|fsi_diagnostics|fsi_diagnostics_mpi|solid_element_jacobian|hex_solid_element_jacobian|generic_solid_verification|regions_verification|hyperelastic_verification|parallel_hdf5|parallel_hdf5_mpi|poisson_verification|poisson_parallel|tagged_fluid_verification)$' -V
+python3 tests/test_case_schema.py
+python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec "$CONDA_PREFIX"/bin/mpiexec --work-parent "$PWD"/build/release/case-schema --qualify-jsonschema
+```
+
+最后一条使用安装了 jsonschema 的 Python 解释器。两进程预加载后重启与连续组装解的位移 RMS 差为 2.87e−17 m（BDF2）和 3.03e−17 m（广义 α）。结果可在 `build/release/solid_{time,alpha}_verification/results.json` 和 `build/release/case-schema/run-*/` 复核。
+
 ## 2026-12-22 | VEM 边界值与单向温度传递
 
 从 `9e0fa40` 开发 `a7f3f45`。参考 [VEMhub](../research/VEMHUB.md)，核对热边界函数与参数表的不一致，按外圈热、内圈冷验证。初版选测目标名与文件名不一致，按既有校验约定更正并登记应用，51 项选测规则测试通过。外部泊松网格另发现迭代误差进入规定值，首次检查 1.547e−12 超过 1e−12。`c2781c2` 保留原残量验收，在对称消元后恢复给定值，增加逐值检查，修正后偏差为零。Release、PETSc 3.23.7，数值算例 1 秩，另验多秩和求解失败的拒绝分支。[实测与复现](../research/data/vem-01/README.md)。

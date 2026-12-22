@@ -1,9 +1,13 @@
 """Analytic traction patch, reaction, unloaded BE energy and MPI consistency."""
 import argparse
+import json
+import math
 import re
 import subprocess
 from pathlib import Path
 import xml.etree.ElementTree as ET
+from verify_poisson import read_piece
+
 p=argparse.ArgumentParser()
 p.add_argument('--executable',type=Path,required=True); p.add_argument('--mpiexec',required=True)
 p.add_argument('--case',type=Path,required=True); p.add_argument('--work',type=Path,required=True)
@@ -45,4 +49,153 @@ for mode in ('static','unload'):
         assert energies[-1]<energies[0]*.8
         assert abs(metric(serial,'tip_displacement')-.01)>.001
     print(mode,serial.strip().splitlines()[-2])
+
+def same_solution(x, y):
+    assert x.keys() == y.keys()
+    assert max(abs(v-w) for node in x for v,w in zip(x[node],y[node])) < 2e-10
+
+mesh = (a.case.parent/'poisson/cube.msh').resolve()
+def write_case(name, mode='static', **options):
+    path = a.work/(name+'.json')
+    path.write_text(json.dumps(dict(mesh=str(mesh), output=str((a.work/(name+'.vtu')).resolve()),
+                                    solid=dict(mode=mode, **options))))
+    return path
+
+def rejected(case, message, *args):
+    r = subprocess.run([a.executable, '-case', case, *args], text=True, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, timeout=60)
+    assert r.returncode and message in r.stdout, r.stdout
+    return r.stdout
+
+def continuation():
+    # Force actual SNES rejection both at zero and after accepting some increments.
+    base = a.case/'hyperelastic.yaml'
+    ref = a.work/'reference.vtu'
+    run([a.executable, '-case', base, '-output', ref])
+    limit = ['-snes_max_it', '3']
+    rejected(base, 'DIVERGED_MAX_IT', *limit, '-output', a.work/'one-shot.vtu')
+    material = dict(material='neo_hookean', traction=20)
+    control = {}
+    case = write_case('path', **material, load_control=control)
+    log = run([a.executable, '-case', case, *limit])
+    accepted = 0.
+    cutbacks = []
+    for line in log.splitlines():
+        if line.startswith('solid_load_retry='):
+            assert metric(line, 'accepted_factor') == accepted
+            assert 0 < metric(line, 'next_increment') < metric(line, 'attempted_factor')-accepted
+            cutbacks.append(accepted)
+        elif line.startswith('solid_load_step='):
+            target = metric(line, 'load_factor')
+            assert accepted < target <= 1 and metric(line, 'iterations') <= 3
+            accepted = target
+    assert 0 in cutbacks and max(cutbacks)>0 and accepted == 1
+    assert log.count('solid_step=') == 1 and abs(metric(log,'reaction_x')+20) < 1e-8
+    same_solution(values(ref,1), values(case.with_suffix('.vtu'),1))
+    # No physical state or checkpoint may be published at a partial equilibrium.
+    for params, message in ((dict(max_retries=0), 'Solid load retries exhausted'),
+                            (dict(minimum_increment=.5), 'Solid load retries exhausted'),
+                            (dict(initial_increment=.125,max_increments=1), 'exhausted max_increments'),
+                            (dict(initial_increment=.25,maximum_increment=.1), 'minimum_increment <='),
+                            (dict(reduction=1), 'Invalid solid.load_control')):
+        case = write_case('exhausted', mode='unload', **material, load_control=params)
+        checkpoint = a.work/'partial-checkpoint'
+        error = rejected(case, message, *limit, '-checkpoint', checkpoint)
+        assert 'solid_step=' not in error and not checkpoint.exists() and not case.with_suffix('.vtu').exists()
+        if 'max_increments' in params:
+            assert 'solid_load_step=1 ' in error
+
+def load_types():
+    # Orthogonal displacement, reference pressure and traction produce an
+    # exactly affine solution at nu=0. Stored energy scales as factor squared.
+    boundaries = [dict(type='displacement', tag=2*i+1, components=[i], value=[0,0,0]) for i in range(3)]
+    boundaries += [dict(type='displacement', tag=2, components=[0], value=[.02,0,0]),
+                   dict(type='pressure', tag=4, value=3), dict(type='traction', tag=6, value=[0,0,1])]
+    case = write_case('mixed', poisson=0, boundaries=boundaries,
+                      load_control=dict(initial_increment=.5, growth=1))
+    log = run([a.executable, '-case', case])
+    energies = [metric(l,'load_energy') for l in log.splitlines() if l.startswith('solid_load_step=')]
+    assert math.dist(energies, [.07/4,.07]) < 1e-11
+    # The x face translates without changing its area. A pressure p > E
+    # would invert the volume even though the current face stays regular.
+    boundaries[3] = dict(type='follower_pressure', tag=2, value=200)
+    boundaries[4]['value'] = 0
+    boundaries[5]['value'] = [0,0,0]
+    case = write_case('inverted', poisson=0, boundaries=boundaries, load_control=dict(max_retries=0))
+    rejected(case, 'Solid load retries exhausted')
+    boundaries[3]['components'] = [0]
+    rejected(write_case('component', boundaries=boundaries), 'solid.boundaries.follower_pressure.components')
+
+def hydrostatic():
+    case = a.case/'follower_pressure.yaml'
+    output = a.work/'pressure.vtu'
+    serial = run([a.executable, '-case', case, '-solver_report', '-pc_type', 'jacobi', '-output', output])
+    assert re.search(r'\bmatrix_free_actions=[1-9]', serial)
+    # The assembled path includes a nonsymmetric geometric tangent for each open face.
+    assembled = a.work/'assembled.yaml'
+    assembled.write_text(case.read_text().replace('../poisson/cube.msh',str(mesh))
+                          .replace('matrix_free: true','matrix_free: false'))
+    ref = a.work/'assembled.vtu'
+    log = run([a.executable, '-case', assembled, '-output', ref, '-snes_test_jacobian'])
+    ratios = list(map(float,re.findall(r'\|\|J - Jfd\|\|_F/\|\|J\|\|_F = ([\deE+.-]+)', log)))
+    assert ratios and max(ratios)<2e-6
+    same_solution(values(ref,1),values(output,1))
+    parallel = run([a.mpiexec, '-n', 2, a.executable, '-case', case, '-partition', partition,
+                    '-output', a.work/'parallel.vtu', '-vtu_format', 'binary', '-solver_report',
+                    '-nonlinear_matrix_free_pc_interval', '2'])
+    assert re.search(r'\bmatrix_free_actions=[1-9]', parallel)
+    p = 10.
+    bulk = 100/(3*(1-2*.3))
+    jac = bulk/(bulk+p)
+    stretch = jac**(1/3)
+    energy = bulk*(jac-1-math.log(jac))
+    for text in (serial, log, parallel):
+        assert text.count('solid_step=') == 1
+        assert abs(metric(text,'strain_energy')-energy) < 1e-10
+        for axis in 'xyz':
+            assert abs(metric(text,'support_reaction_'+axis)-p*stretch**2) < 1e-9
+    def diagonal(v):
+        return [v,0,0,0,v,0,0,0,v]
+    expected = dict(cauchy_stress=diagonal(-p), strain=diagonal(.5*(stretch**2-1)), von_mises=[0],
+                    jacobian=[jac], min_jacobian=[jac], strain_energy_density=[energy])
+    index = ET.parse(a.work/'parallel.pvtu')
+    meta = {f.get('Name'):int(f.get('NumberOfComponents','1')) for f in index.findall('.//PCellData/PDataArray')}
+    assert all(meta[name] == len(vals) for name,vals in expected.items())
+    assert len(index.findall('.//Piece')) == 2
+    boundary = ET.parse(a.work/'parallel_boundary.pvtu')
+    assert not set(expected).intersection(f.get('Name') for f in boundary.findall('.//PCellData/PDataArray'))
+    def check(piece):
+        cells = piece['number_of_cells']
+        arrays = piece['arrays']
+        for name, vals in expected.items():
+            field = arrays['CellData', name]
+            assert field['components'] == len(vals)
+            assert max(abs(x-y) for x,y in zip(field['values'],vals*cells)) < 1e-9, name
+        xyz = arrays['Points','']['values']
+        u = arrays['PointData','displacement']['values']
+        assert max(abs(d-(stretch-1)*x) for x,d in zip(xyz,u)) < 1e-10
+        return set(arrays['CellData','mesh_element_id']['values'])
+    ids = check(read_piece(output))
+    seen = set()
+    for link in index.findall('.//Piece'):
+        piece = read_piece(a.work/link.get('Source'))
+        assert piece['binary']
+        owned = check(piece)
+        assert not seen.intersection(owned)
+        seen.update(owned)
+    assert ids == seen
+    rejected(case, 'solid.cell_fields requires', '-vtu_format', 'hdf5', '-output', a.work/'unsupported.vtu')
+    # After preload remove all three pressures. The cube must rebound.
+    unload = a.work/'pressure-release.yaml'
+    unload.write_text(assembled.read_text().replace('mode: static', 'mode: unload\n  steps: 2')
+                      .replace('matrix_free: false', 'matrix_free: true'))
+    released = run([a.executable, '-case', unload, '-output', a.work/'released.vtu'])
+    steps = [line for line in released.splitlines() if line.startswith('solid_step=')]
+    assert len(steps) == 3 and abs(metric(steps[0],'strain_energy')-energy) < 1e-10
+    assert metric(steps[-1],'kinetic_energy')>0 and metric(steps[-1],'total_energy')<energy
+    print('hydrostatic pressure, support, max Jacobian discrepancy', p, p*stretch**2, max(ratios))
+
+continuation()
+load_types()
+hydrostatic()
 print('solid verification passed')

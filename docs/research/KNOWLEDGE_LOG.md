@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-22 | 随动压力与静力分级加载
+
+[算法草稿](../../website/drafts/solid-follower-pressure.md)基于 `e6b9bc5`、`3b15166` 的解析面力推导和 Release 回归。压力必须随试探位移更新有向面积，面不折叠仍可能伴随体翻转。静力路径只向时间推进器交付满载平衡。含三维静水压解析解与双进程重启误差，未测规模性能。
+
 ## 2026-12-22 | 从边界迹计算虚拟元投影
 
 [算法草稿](../../website/drafts/vem-polygon-projection.md)记录梯度与仿射投影、稳定化、热应变和约束恢复。[研究索引](VEMHUB.md)覆盖 16 篇站内摘要，[八组源码笔记](VEMHUB_CODE.md)核对离散与边界条件。源码 `c2781c2`，见[数值验证](data/vem-01/README.md)。草稿未发布，无并行性能结论。

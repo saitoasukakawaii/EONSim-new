@@ -39,12 +39,23 @@ struct PointField {
     int components=1;
     std::vector<double> values;
 };
+/// One tuple per local volume cell in mesh order. Tensors are full row-major 3x3.
+struct CellField {
+    std::string name;
+    int components=1; ///< 1 for a scalar or 9 for a tensor.
+    std::vector<double> values;
+};
 /// VTU writes local point fields without communication. HDF5 is collective on
 /// the configured communicator and writes each owned node and cell once.
 void write_fields(const std::filesystem::path& path, const MeshPartition& mesh,
                   const std::vector<PointField>& fields);
+/// ASCII/binary VTU only. All ranks supply the same field names and widths,
+/// including ranks with no cells. Boundary pieces receive only point fields.
+void write_fields(const std::filesystem::path& path, const MeshPartition& mesh,
+                  const std::vector<PointField>& fields, const std::vector<CellField>& cell_fields);
+/// Rank zero after successful piece writes. Uses field metadata only.
 void write_field_index(const std::filesystem::path& path, int ranks,
-                       const std::vector<PointField>& fields);
+                       const std::vector<PointField>& fields, const std::vector<CellField>& cell_fields={});
 // Writes volume solution and, when enabled, a companion *_boundary.vtu with physical tags.
 void write_vtu(const std::filesystem::path& path, const MeshPartition& mesh,
                const std::vector<double>& values, const std::vector<double>& exact);
