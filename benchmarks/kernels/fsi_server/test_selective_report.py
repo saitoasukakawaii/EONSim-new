@@ -39,6 +39,33 @@ class TestReport(unittest.TestCase):
         page = target.read_text(encoding='utf8')
         return json.loads(page.split('id="payload">')[1].split('</script>')[0])
 
+    def full_records(self):
+        self.record('full','data')
+        (self.root/'257-full-probes.log').write_text(
+            'trace_drift correction=18 probe=residual schur_rel=.05\n'
+            'pressure_audit correction=18 probe=residual two_solve_rel=.04\n'
+            'full_schur_audit correction=18 probe=residual valid=1 status=ok reason=2 iterations=12 '
+            'scaled=1 true_rel=1e-10 reference=0.5 schur_rel=.03 target_gap_rel=.02 '
+            'two_solve_gap_rel=.01 seconds=.4\n'
+            'full_schur_audit correction=35 probe=residual valid=0 status=diverged '
+            'true_rel=.8 schur_rel=42 target_gap_rel=10 two_solve_gap_rel=-1\n'
+            'selective_refresh correction=18 kind=delta drift=.05 fallback=0 after_fit=0\n'
+            'selective_refresh correction=35 kind=pressure drift=.05 fallback=1 after_fit=.03\n'
+            'selective_refresh correction=48 kind=pressure drift=.2 fallback=1 after_fit=-1\n')
+        self.record('invalid','data')
+        (self.root/'257-invalid-probes.log').write_text('full_schur_audit valid=0 status=invalid_options\n')
+
+    def test_full_reference_and_fit(self):
+        self.full_records()
+        runs = {r['name']:r for r in self.build()['runs']}
+        self.assertEqual({r['source'] for r in runs.values()},{'full'})
+        p = runs['full']['probes']
+        valid,invalid = p['full_schur_audit']
+        self.assertEqual(valid['schur_rel'],.03)
+        self.assertEqual(invalid,dict(correction=35,probe='residual',valid=0,status='diverged'))
+        self.assertEqual([x.get('after_fit') for x in p['selective_refresh']],[0,.03,None])
+        self.assertEqual(runs['invalid']['probes']['full_schur_audit'],[dict(valid=0,status='invalid_options')])
+
     def test_exclusions_and_diagnostic_scope(self):
         self.record('ok')
         self.record('missing','partial')
@@ -81,6 +108,7 @@ class TestReport(unittest.TestCase):
         self.record('scale64',ranks=64)
         self.record('scale128',ranks=128)
         self.record('diag','data')
+        self.full_records()
         self.build()
         # Only execute the freshly generated script in this temporary fixture.
         js = r"""
@@ -102,6 +130,23 @@ const test=()=>{
   fields.window.value='prod-200'; fields.window.onchange();
   fields.candidate.value=String(pool.find(g=>g.reuse===240).id); fields.candidate.onchange();
   assert.equal(bb.reuse,240);
+  const full=runs.find(r=>r.name==='full');
+  fields.audit.value=String(full.idx);fields.audit.onchange();
+  const points=samples(full);
+  assert.equal(points.length,1);assert.equal(points[0].schur_rel,.05);
+  assert.equal(points[0].two_solve_rel,.04);assert.equal(points[0].full_error,.03);
+  assert.equal(points[0].target_gap_rel,.02);assert.equal(points[0].two_solve_gap_rel,.01);
+  assert.equal(points[0].full_true_rel,1e-10);
+  fields.error.value='full_error';fields.error.onchange();
+  assert.match(fields.auditBody.innerHTML,/全轮有效 1 次，无效 1 次（diverged × 1）/);
+  assert.match(fields.auditBody.innerHTML,/保留近似对完整耦合<\/td><td>1<\/td><td>3.00%/);
+  assert.equal(fields.auditBody.innerHTML.match(/<circle/g).length,4);
+  fields.events.value=String(full.idx);fields.events.onchange();
+  assert.match(fields.eventBody.innerHTML,/拟合后复核/);
+  assert.match(fields.eventBody.innerHTML,/<td>2<\/td><td>1<\/td><td>1<\/td><td>5.00%<\/td><td>2.12%/);
+  fields.audit.value=String(runs.find(r=>r.name==='invalid').idx);fields.audit.onchange();
+  assert.match(fields.auditBody.innerHTML,/全轮有效 0 次，无效 1 次（invalid_options × 1）/);
+  assert(fields.error.disabled);assert(!fields.auditBody.innerHTML.includes('<svg'));
   for(const el of Object.values(fields))assert(!/undefined|NaN|Infinity/.test(el.innerHTML||''));
 };
 require('node:vm').runInNewContext(code+'\n('+test.toString()+')()', {document,fields,assert});

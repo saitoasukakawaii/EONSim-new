@@ -1,6 +1,6 @@
 # 单体 FSI 的压力局部刷新与独立复用
 
-[试验入口](README.md) · [结构粗空间](solid_coarse.md) · [AMG 和 Schwarz](multigrid/README.md) · [BDDC](bddc/README.md)
+[试验入口](README.md) · [完整压力消元的独立参考](full_schur_reference.md) · [结构粗空间](solid_coarse.md) · [AMG 和 Schwarz](multigrid/README.md) · [BDDC](bddc/README.md)
 
 ## 一次线性化中哪些量会变化
 
@@ -66,6 +66,7 @@ python3 -B "$d/series.py" 34 check "$NEW" inputs/34/metric.json inputs/34/parts6
 python3 -B "$d/scale_series.py" 257 "$NEW" --inputs inputs --partitions partitions --profile controls/257-base.opts --results results --launcher mpirun
 sha256sum "$OLD" | cut -d' ' -f1 > results/baseline.txt
 python3 -B "$d/selective_report.py" --results results --aux aux --out index.html
+python3 -B "$d/selective_tables.py" results tables
 python3 -B -m unittest discover -s "$d" -p 'test*.py'
 ```
 

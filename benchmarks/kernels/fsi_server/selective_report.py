@@ -33,7 +33,9 @@ PROBES = {
     'trace_drift': 'correction probe age rank interface_schur_rel schur_rel solve_rel',
     'pressure_audit': 'correction probe d_rel chb_rel coupling_rel local_inverse_rel wall_rel base_pc_res '
                       'velocity_true nodal_rel two_solve_rel',
-    'selective_refresh': 'correction kind drift rank seconds fallback',
+    'full_schur_audit': 'correction probe valid status reason iterations scaled true_rel reference '
+                        'schur_rel target_gap_rel two_solve_gap_rel seconds',
+    'selective_refresh': 'correction kind drift rank seconds fallback after_fit',
     'solid_coarse': 'generation builds rank coverage reason',
     'trace_adapt': 'generation rebuilt rank captured',
 }
@@ -70,12 +72,18 @@ def probes(path):
                     key,sep,val = token.partition('=')
                     if not sep or key not in PROBES[tag].split():
                         continue
-                    if key in ('kind','probe','reason'):
+                    if key in ('kind','probe','reason','status'):
                         row[key] = val
                     else:
                         v = float(val)
-                        if math.isfinite(v):
+                        if math.isfinite(v) and not (key == 'after_fit' and v < 0):
                             row[key] = int(v) if v.is_integer() else v
+                if tag == 'full_schur_audit':
+                    # Failed references carry sentinel or partial norms. Keep
+                    # their status for counts, never export them as errors.
+                    for key in ('true_rel','reference','schur_rel','target_gap_rel','two_solve_gap_rel'):
+                        if row.get('valid') != 1 or row.get(key,-1) < 0:
+                            row.pop(key,None)
                 records[tag].append(row)
     return records
 
@@ -90,6 +98,7 @@ def configuration(path):
         'pc_trace_impedance':'阻抗先验', 'pc_trace_regions':'区域数',
         'eon_pressure_refresh_interval':'压力检查间隔', 'eon_pressure_refresh_tolerance':'触发阈值',
         'eon_pressure_max_age':'压力最大年龄', 'eon_pressure_delta_rank':'增量秩上限',
+        'eon_full_schur_interval':'完整 Schur 诊断间隔', 'eon_full_schur_scale':'完整参考缩放',
         'eon_solid_refresh_interval':'结构刷新间隔', 'eon_ale_refresh_interval':'ALE 刷新间隔',
         'eon_solid_coarse_type':'结构校正', 'eon_solid_coarse_rank':'粗空间秩上限',
         'eon_solid_coarse_modes':'结构模态', 'eon_solid_coarse_energy':'目标能量',
@@ -156,7 +165,8 @@ def read_run(path):
     # Diagnostic costs are not comparable across kinds of instrumentation.
     traced = path.with_name(prefix+'-levels.log').is_file()
     audit = p.get('trace_drift') or p.get('pressure_audit')
-    source = 'prod' if prod else ('mg' if traced else 'audit' if audit else 'diag')
+    source = 'prod' if prod else ('mg' if traced else 'full' if p.get('full_schur_audit')
+                                  else 'audit' if audit else 'diag')
     history = raw.get('steps',[])
     if not isinstance(history,list):
         history = []
@@ -341,7 +351,7 @@ footer{margin:22px 0 32px;font-size:12px;color:var(--muted)}
 SCRIPT = r"""'use strict';
 const $=id=>document.getElementById(id);
 const data=JSON.parse($('payload').textContent);
-const modes={prod:'生产计时',diag:'分块诊断',audit:'压力诊断',mg:'AMG 插桩'};
+const modes={prod:'生产计时',diag:'分块诊断',audit:'压力诊断',full:'完整 Schur 诊断',mg:'AMG 插桩'};
 const grids={'34':'34 万 · 336,428 单元','257':'257 万 · 2,575,978 单元'};
 const A='#50679f',B='#008371',gold='#bd733b',ink='#163946';
 const esc=x=>String(x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -474,7 +484,7 @@ function setup(){
 }
 function meshChanged(){
   local=runs.filter(r=>r.size===$('mesh').value);
-  const score=r=>(r.scale?500:0)+['prod','diag','audit','mg'].indexOf(r.source)*100+(r.steps===200?0:r.steps>=500?5:20);
+  const score=r=>(r.scale?500:0)+Object.keys(modes).indexOf(r.source)*100+(r.steps===200?0:r.steps>=500?5:20);
   const comparable=r=>groups.filter(q=>r.size===q.size&&q.win===r.win&&q.ranks===r.ranks).length>1;
   const list=[...local].sort((a,b)=>Math.floor(score(a)/100)-Math.floor(score(b)/100)||Number(comparable(b))-Number(comparable(a))||score(a)-score(b)||b.steps-a.steps);
   select('window',unique(list.map(r=>r.win)).map(k=>[k,windowLabel(list.find(r=>r.win===k))]),list[0].win);
@@ -627,25 +637,40 @@ function showBlocks(){
   html('blockBody',text);
 }
 const directions={residual:'真实压力右端',constant:'常量',smooth:'低频平滑',high:'高频',holdout:'预留方向',independent:'独立正弦'};
-const errNames={schur_rel:'保留近似作用误差',interface_schur_rel:'界面项误差',d_rel:'压力块变化',chb_rel:'节点速度项变化',
+const fullGaps={full_error:'保留近似对完整耦合',target_gap_rel:'节点速度逆与结构求解对完整耦合',two_solve_gap_rel:'双求解对完整耦合'};
+const errNames={...fullGaps,full_true_rel:'完整参考真残差',
+  schur_rel:'保留近似对节点速度逆与结构求解',interface_schur_rel:'界面项误差',d_rel:'压力块变化',chb_rel:'节点速度项变化',
   coupling_rel:'界面耦合变化',local_inverse_rel:'局部逆近似',wall_rel:'结构响应差异',base_pc_res:'基础 PC 作用残差',
-  nodal_rel:'速度节点逆近似差异',two_solve_rel:'双参考求解差异',solve_rel:'结构参考真残差',velocity_true:'速度参考真残差'};
+  nodal_rel:'节点速度逆与结构求解对双求解',two_solve_rel:'保留近似对双求解',solve_rel:'结构参考真残差',velocity_true:'速度参考真残差'};
 function samples(r){
   const rows=new Map();
   for(const q of [...(r.probes.trace_drift||[]),...(r.probes.pressure_audit||[])]){
     const tag=q.probe+'@'+q.correction;
     rows.set(tag,{...rows.get(tag),...q});
   }
+  // The two logs both name their action error schur_rel, with different references.
+  for(const q of r.probes.full_schur_audit||[]){
+    if(q.valid!==1||!q.probe||!ok(q.correction))continue;
+    const tag=q.probe+'@'+q.correction;
+    rows.set(tag,{...rows.get(tag),probe:q.probe,correction:q.correction,full_error:q.schur_rel,
+      target_gap_rel:q.target_gap_rel,two_solve_gap_rel:q.two_solve_gap_rel,full_true_rel:q.true_rel});
+  }
   return [...rows.values()].sort((x,y)=>x.correction-y.correction);
 }
 function loadAudit(){
-  const rs=local.filter(r=>r.probes.trace_drift||r.probes.pressure_audit).sort((a,b)=>b.steps-a.steps||byRef(a,b));
-  select('audit',options(rs),(rs.find(r=>byMatch(r,bb))||rs.find(r=>r.probes.pressure_audit)||rs[0])?.idx);
+  const rs=local.filter(r=>r.probes.trace_drift||r.probes.pressure_audit||r.probes.full_schur_audit)
+    .sort((a,b)=>b.steps-a.steps||byRef(a,b));
+  const hasFull=r=>r.probes.full_schur_audit?.some(q=>q.valid===1);
+  const best=rs.find(r=>r.idx===bb.idx)||rs.find(r=>byMatch(r,bb)&&hasFull(r))||
+    rs.find(r=>byMatch(r,bb))||rs.find(hasFull)||rs.find(r=>r.probes.pressure_audit)||rs[0];
+  select('audit',rs.map(r=>[r.idx,trial(r)+(r.probes.full_schur_audit?' · 完整 Schur':'')]),best?.idx);
   auditChanged();
 }
 function auditChanged(){
   const rs=$('audit').disabled?[]:samples(runs[+$('audit').value]);
-  select('probe',unique(rs.map(x=>x.probe)).map(k=>[k,directions[k]||k]),'residual');
+  const full=rs.filter(x=>ok(x.full_error));
+  const preferred=full.find(q=>q.probe==='residual')||full[0];
+  select('probe',unique(rs.map(x=>x.probe)).map(k=>[k,directions[k]||k]),preferred?.probe||'residual');
   probeChanged();
 }
 function probeChanged(){
@@ -654,8 +679,17 @@ function probeChanged(){
   showAudit();
 }
 function showAudit(){
-  if($('error').disabled){html('auditBody',noRecords('尚无独立压力参考数据。刷新触发量见下节'));return}
+  if($('audit').disabled){html('auditBody',noRecords('尚无独立压力参考数据。刷新触发量见下节'));return}
   const r=runs[+$('audit').value],k=$('error').value;
+  const full=r.probes.full_schur_audit||[],invalid=full.filter(q=>q.valid!==1);
+  let text='';
+  if(full.length){
+    const reasons=invalid.map(q=>q.status||'未知');
+    const counts=unique(reasons).map(s=>esc(s)+' × '+reasons.filter(t=>t===s).length);
+    text+=callout('完整耦合参考全轮有效 '+(full.length-invalid.length)+' 次，无效 '+invalid.length+' 次'+
+      (counts.length?'（'+counts.join('，')+'）':'')+'。仅有效参考计入完整耦合误差。');
+  }
+  if($('error').disabled){html('auditBody',text+noRecords('本轮没有可用的方向误差'));return}
   const points=samples(r).filter(v=>v.probe===$('probe').value);
   const series=key=>points.filter(q=>ok(q[key])).map(q=>[q.correction,q[key]*100,'修正 '+q.correction+' · '+pct(q[key])+' · 年龄 '+(q.age??'—')]);
   const keys=Object.keys(errNames).filter(key=>points.some(p=>ok(p[key])));
@@ -663,9 +697,14 @@ function showAudit(){
     const valid=points.filter(q=>ok(q[key])),peak=valid.reduce((b,x)=>x[key]>b[key]?x:b);
     return [errNames[key],valid.length,pct(Math.sqrt(avg(valid.map(q=>q[key]**2)))),pct(peak[key]),peak.correction];
   });
-  let text=plot([[errNames[k],B,series(k)]],'线性修正序号','相对量 · %');
+  const gaps=Object.keys(fullGaps).map((key,i)=>[errNames[key],[B,A,gold][i],series(key)]);
+  if(gaps.some(s=>s[2].length)){
+    text+='<h3>同一完整耦合参考下的方向误差</h3>'+plot(gaps,'线性修正序号','相对误差 · %');
+    text+=note('完整参考联合求解速度、结构、ALE 等全部非压力自由度。三条曲线均以完整 Schur 作用的范数归一化。参考求解须收敛且独立真残差不超过 10⁻⁸。');
+  }else if(full.length)text+=note('所选方向没有通过校验的完整耦合参考。');
+  text+=plot([[errNames[k],B,series(k)]],'线性修正序号','相对量 · %');
   text+=table(['独立诊断项','样本数','RMS','最大','峰值修正序号'],rows,keys.map(key=>key===k?'active':''));
-  text+=note('方向误差采用同一步的独立参考作用。保留近似和界面项以当前节点速度逆及完整结构响应为参照。双参考另用速度块求解。各项不可直接相加，也不能解读成物理末场误差。');
+  text+=note('表中“对”字后为参考。节点速度逆与结构求解采用当前节点逆和完整结构响应，界面项也用该参考归一化。双求解分别求解速度块和结构块。真残差衡量参考解的收敛性。各项不可直接相加，也不能解读成物理末场误差。');
   html('auditBody',text);
 }
 const kinds={parent:['整体',ink],pressure:['压力',B],solid:['结构',A],ale:['ALE','#ba6f37'],delta:['低秩','#8b62a8'],retain:['保留','#90a7ab']};
@@ -702,7 +741,19 @@ function showEvents(){
     return [esc(kinds[k]?.[0]||k),events.length,sec.length?num(sum(sec),4):'—',sum(events.map(t=>t.fallback||0))];
   }));
   const drift=rows.filter(q=>ok(q.drift)&&q.drift>=0);
-  if(drift.length)text+=plot([['触发漂移',gold,drift.map(q=>[q.correction,100*q.drift])]],'线性修正序号','漂移 · %')+note('漂移用于决定是否刷新。未采样的点不插值计入统计。');
+  const fits=drift.filter(q=>ok(q.after_fit)&&q.after_fit>=0);
+  if(drift.length){
+    text+=plot([['触发漂移',gold,drift.map(q=>[q.correction,100*q.drift])],
+      ['拟合后复核',B,fits.map(q=>[q.correction,100*q.after_fit,'修正 '+q.correction+' · '+pct(q.after_fit)+
+        (q.fallback?' · 回退':' · 接受')])]],'线性修正序号','漂移 · %');
+    text+=note('漂移在预留压力右端上检查当前节点速度逆的影响，界面项保持冻结。它用于决定是否刷新，与完整 Schur 方向误差和物理末场误差的口径不同。');
+  }
+  if(fits.length){
+    const rms=key=>pct(Math.sqrt(avg(fits.map(q=>q[key]**2))));
+    text+=table(['复核配对数','接受增量','回退至压力重建','拟合前 RMS','复核 RMS'],[
+      [fits.length,fits.filter(q=>q.kind==='delta').length,fits.filter(q=>q.fallback===1).length,rms('drift'),rms('after_fit')]]);
+    text+=note('仅统计同一修正中拟合前后都有测量值的样本。复核超限时使用压力重建，复核值记录的是回退前的漂移。');
+  }
   html('eventBody',text);
 }
 function showCoarse(){
