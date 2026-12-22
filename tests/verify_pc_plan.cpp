@@ -352,6 +352,23 @@ inline void verify_trace_woodbury(MPI_Comm comm) {
     correction.finish();
     expect_error(PETSC_ERR_MAT_LU_ZRPVT);
     common_check(comm,!correction.prepared,"ill-conditioned pressure projection was cached");
+    for(int singular=0;singular<2;++singular) {
+        if(singular) {
+            correction.reset(comm);
+            set(t.get(),0.,2.);
+            correction.add(b.get(),c.get(),u.get(),t.get());
+            correction.finish();
+        }
+        set(y.get(),.25,-.75,2.);
+        set(wall.get(),3.,-1.);
+        EONSIM_PETSC(VecCopy(y.get(),expected.get()));
+        EONSIM_PETSC(correction.force(wall.get()));
+        EONSIM_PETSC(correction.correct(pc.get(),y.get(),true));
+        PetscBool equal=PETSC_FALSE;
+        EONSIM_PETSC(VecEqual(y.get(),expected.get(),&equal));
+        common_check(comm,equal&&!correction.dim&&!correction.prepared,
+                     "rejected shared projection modified the base pressure response");
+    }
 }
 } // namespace eonsim
 
@@ -2427,10 +2444,10 @@ void verify_local_refresh(MPI_Comm comm,int rank,int size) {
         catch(const std::runtime_error&) { refused=true; }
         check(comm,refused,"invalid or inconsistent Schur delta rank accepted");
     }
-    for(int mode=0;mode<3;++mode) {
+    for(int mode=0;mode<4;++mode) {
         ScopedOptions extra;
-        if(mode==1) extra.set("-eon_pressure_refresh_tolerance","0.10");
-        if(mode==2) extra.set("-eon_pressure_delta_rank","3");
+        if(mode==1||mode==3) extra.set("-eon_pressure_refresh_tolerance","0.10");
+        if(mode>=2) extra.set("-eon_pressure_delta_rank","3");
         PetscOwner<Mat,MatDestroy> a;
         EONSIM_PETSC(MatCreateAIJ(comm,layout.owned,layout.owned,14,14,layout.owned,nullptr,
                                   14-layout.owned,nullptr,a.put()));
@@ -2463,8 +2480,21 @@ void verify_local_refresh(MPI_Comm comm,int rank,int size) {
                 EONSIM_PETSC(VecSetValue(rhs.get(),3,3.,INSERT_VALUES));
             EONSIM_PETSC(VecAssemblyBegin(rhs.get()));
             EONSIM_PETSC(VecAssemblyEnd(rhs.get()));
-            for(int repeat=0;repeat<2;++repeat) EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
-            const double expected=3./((mode==1&&phase==1?6.:d)+.125);
+            if(mode==3) {
+                // First RHS monitors row 3. Training sees only the other
+                // pressure row, so the projected update must fail validation.
+                EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+                PetscOwner<Vec,VecDestroy> other;
+                EONSIM_PETSC(VecDuplicate(rhs.get(),other.put()));
+                EONSIM_PETSC(VecSet(other.get(),0.));
+                if(layout.begin<=7&&layout.begin+layout.owned>7)
+                    EONSIM_PETSC(VecSetValue(other.get(),7,2.,INSERT_VALUES));
+                EONSIM_PETSC(VecAssemblyBegin(other.get()));
+                EONSIM_PETSC(VecAssemblyEnd(other.get()));
+                EONSIM_PETSC(PCApply(pc,other.get(),x.get()));
+            } else EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+            EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+            const double expected=3./(((mode==1||mode==3)&&phase==1?6.:d)+.125);
             const PetscScalar* y;
             EONSIM_PETSC(VecGetArrayRead(x.get(),&y));
             bool valid=layout.begin>3||layout.begin+layout.owned<=3||std::abs(y[3-layout.begin]-expected)<1.e-10;

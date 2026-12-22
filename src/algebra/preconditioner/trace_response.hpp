@@ -317,7 +317,7 @@ struct TraceResponse {
         if(s.shared&&s.shared->dim) {
             PC pc=nullptr;
             PetscCall(KSPGetPC(pressure,&pc));
-            PetscCall(s.shared->correct(pc,y));
+            PetscCall(s.shared->correct(pc,y,true));
         }
         if(s.request_load) {
             // The solver can converge in fewer corrections than the

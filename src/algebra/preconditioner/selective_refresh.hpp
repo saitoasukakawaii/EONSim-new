@@ -38,10 +38,20 @@ struct SelectiveRefresh {
         EONSIM_PETSC(VecAYPX(diff,-1.,current.get()));
     }
 
+    double monitored_drift(const SchurDelta& delta) {
+        difference(delta.monitor.get(),change.get());
+        EONSIM_PETSC(VecSet(tmp.get(),0.));
+        delta.action(delta.monitor.get(),tmp.get());
+        EONSIM_PETSC(VecAXPY(change.get(),-1.,tmp.get()));
+        const double scale=TraceResponse::length(current.get());
+        return scale>1.e-30?TraceResponse::length(change.get())/scale:-1.;
+    }
+
     void advance(Mat j,bool full) {
         auto& response=*old->response;
         auto& delta=response.delta;
         const auto& opt=delta.policy;
+        delta.used_monitor=false;
         ++index;
         if(full) {
             delta.dim=delta.seen=delta.count=delta.next=0;
@@ -74,25 +84,27 @@ struct SelectiveRefresh {
         Mat pre=nullptr;
         EONSIM_PETSC(PCGetOperators(pc,nullptr,&pre));
         common_check(old->comm,pre==old->p.get(),"pressure solver lost its USER matrix");
-        double drift=-1.;
+        double drift=-1.,after_fit=-1.;
         bool rebuild=true,failed=false;
         const auto previous=age;
         if(!forced&&(opt.tolerance||opt.rank)) {
             probe.extract_inverse(j,!probe.b.get());
             if(sample&&opt.tolerance) {
-                difference(delta.monitor.get(),change.get());
-                EONSIM_PETSC(VecSet(tmp.get(),0.));
-                delta.action(delta.monitor.get(),tmp.get());
-                EONSIM_PETSC(VecAXPY(change.get(),-1.,tmp.get()));
-                const double scale=TraceResponse::length(current.get());
-                if(scale>1.e-30) drift=TraceResponse::length(change.get())/scale;
+                delta.used_monitor=true;
+                drift=monitored_drift(delta);
                 if(std::isfinite(drift)&&drift>=0.&&drift<=opt.tolerance) rebuild=false;
             }
-            if(rebuild&&opt.rank) {
+            if(rebuild&&opt.rank&&(!opt.tolerance||drift>opt.tolerance)) {
                 const int ok=delta.fit(pc,[&](Vec q,Vec y){difference(q,y);});
                 int all=0;
                 EONSIM_PETSC(MPI_Allreduce(&ok,&all,1,MPI_INT,MPI_MIN,old->comm));
                 failed=!all;
+                // A well-conditioned fit can still miss the direction that
+                // triggered it. Test the held-out RHS before accepting Z.
+                if(!failed&&opt.tolerance) {
+                    after_fit=monitored_drift(delta);
+                    failed=!(after_fit>=0.&&after_fit<=opt.tolerance);
+                }
                 rebuild=failed;
             }
         }
@@ -106,8 +118,8 @@ struct SelectiveRefresh {
         }
         if(opt.report) EONSIM_PETSC(PetscPrintf(old->comm,
             "selective_refresh correction=%" PetscInt_FMT " age=%" PetscInt_FMT
-            " kind=%s drift=%.10g rank=%d rcond=%.10g fallback=%d seconds=%.10g\n",
+            " kind=%s drift=%.10g rank=%d rcond=%.10g fallback=%d seconds=%.10g after_fit=%.10g\n",
             index,previous,rebuild?"pressure":(opt.tolerance&&drift>=0.&&drift<=opt.tolerance?"retain":"delta"),
-            drift,delta.dim,delta.dim?delta.rcond:0.,int(failed),MPI_Wtime()-start));
+            drift,delta.dim,delta.dim?delta.rcond:0.,int(failed),MPI_Wtime()-start,after_fit));
     }
 };

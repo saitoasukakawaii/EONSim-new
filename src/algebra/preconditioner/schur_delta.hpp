@@ -51,6 +51,7 @@ struct SchurDelta {
     RefreshPolicy policy;
     KSP pressure=nullptr; // borrowed only while the owning split is active
     int dim=0,count=0,next=0,seen=0;
+    bool used_monitor=false;
     Vector monitor;
     std::array<Vector,cap> samples,z,u,w;
     PetscScalar lu[cap*cap]{};

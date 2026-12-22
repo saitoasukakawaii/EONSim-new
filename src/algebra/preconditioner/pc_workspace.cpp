@@ -366,7 +366,7 @@ struct TraceAudit {
             " probe=%s rank=%d reason=%d solve_rel=%.12g interface_schur_rel=%.12g"
             " schur_rel=%.12g reference=%.12g zero_load=%d decision_probe=%d\n",correction_id,last_generation,age,
             label,wood?wood->dim:0,int(reason),rel,wall,total,denom,int(empty),
-            int(retained->response->delta.policy.tolerance>0.&&std::string(label)=="residual")));
+            int(retained->response->delta.used_monitor&&std::string(label)=="residual")));
     }
 
     void inspect(Mat root) {
