@@ -523,6 +523,28 @@ void verify_mixed_mesh_transport() {
     }
 }
 
+void verify_uniform_flow_mesh_columns() {
+    // On a skewed cell, summing absolute field values against gradients can
+    // leave spurious momentum even when velocity is uniform and p=0.
+    FsiElementData cell({Point{0,0,0},Point{1.1,.1,0},Point{.2,.9,.1},Point{.1,.2,1.2}});
+    cell.fluid={1000.,.001,.07,1.e-5,true};
+    Tet4Ale::State<double> x{};
+    for(int a=0;a<4;++a)for(int i=0;i<3;++i)
+        x[Tet4Ale::dof(a,i)]=cell.previous_fluid[Tet4Flow::dof(a,i)]=10.*(1+i);
+    for(int mode=0;mode<3;++mode) {
+        cell.regular_metric_dt=mode?cell.fluid.dt:0.;
+        cell.residual_vms=mode==2;
+        const auto e=fsi_element(cell,x);
+        for(int row=0;row<Tet4Ale::dofs;++row)if(!Tet4Ale::is_mesh(Tet4Ale::component(row))) {
+            if(e.residual[row]!=0.)throw std::runtime_error("Uniform ALE flow gained a residual");
+            for(int col=0;col<Tet4Ale::dofs;++col)if(Tet4Ale::is_mesh(Tet4Ale::component(col)))
+                if(e.tangent[Tet4Ale::matrix(row,col)]!=0.)
+                    throw std::runtime_error("Uniform ALE flow depends on mesh displacement");
+        }
+        verify_action_columns(cell,x,e.tangent);
+    }
+}
+
 void verify_zero_relative_transport_tangent() {
     // u = w = (x,0,0), p = y, zero inertia. Double each mesh time scale
     // while preserving w. Geometric derivatives cancel in the difference,
@@ -1065,6 +1087,7 @@ int main(int argc,char** argv) {
         verify_vms(x); // Nonzero passive history and mixed wall/interior mesh rates.
     }
     verify_mixed_mesh_transport();
+    verify_uniform_flow_mesh_columns();
     verify_zero_relative_transport_tangent();
     verify_pressure_columns();
     verify_assembly_components();
