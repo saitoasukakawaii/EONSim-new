@@ -76,6 +76,7 @@ class PressureCorrection {
     MPI_Comm comm_;
     PetscOwner<IS,ISDestroy> u_,p_;
     const FluidConfig& config_;
+    const std::size_t depth_;
     static BlockMatrix block(Mat j,IS rows,IS columns) {
         BlockMatrix result;
         EONSIM_PETSC(MatCreateSubMatrix(j,rows,columns,MAT_INITIAL_MATRIX,result.put()));
@@ -107,10 +108,52 @@ class PressureCorrection {
             EONSIM_PETSC(MatAXPY(s.get(),1.,c,DIFFERENT_NONZERO_PATTERN));
         }
     };
+    // Restarted Anderson mixing of the outer pressure iteration. The norm
+    // uses only pressure increments (no mixing of Pa and m/s). Apply the
+    // same affine combination to the paired velocity and pressure states.
+    // Store QR directions and their images instead of normal equations.
+    struct Direction { BlockVector pressure,state; };
+    std::vector<Direction> basis_;
+    BlockVector previous_dp_,previous_state_;
+    void mix(Vec dp,Vec x) {
+        if(!depth_) return;
+        if(!previous_dp_.get()) {
+            previous_dp_=duplicate(dp);
+            previous_state_=duplicate(x);
+            EONSIM_PETSC(VecCopy(dp,previous_dp_.get()));
+            EONSIM_PETSC(VecCopy(x,previous_state_.get()));
+            return;
+        }
+        if(basis_.size()==depth_) basis_.clear();
+        auto q=duplicate(dp),y=duplicate(x);
+        EONSIM_PETSC(VecWAXPY(q.get(),-1.,previous_dp_.get(),dp));
+        EONSIM_PETSC(VecWAXPY(y.get(),-1.,previous_state_.get(),x));
+        EONSIM_PETSC(VecCopy(dp,previous_dp_.get()));
+        EONSIM_PETSC(VecCopy(x,previous_state_.get()));
+        PetscReal scale,norm;
+        EONSIM_PETSC(VecNorm(q.get(),NORM_2,&scale));
+        for(const auto& v:basis_) {
+            PetscScalar alpha;
+            EONSIM_PETSC(VecDot(v.pressure.get(),q.get(),&alpha));
+            EONSIM_PETSC(VecAXPY(q.get(),-alpha,v.pressure.get()));
+            EONSIM_PETSC(VecAXPY(y.get(),-alpha,v.state.get()));
+        }
+        EONSIM_PETSC(VecNorm(q.get(),NORM_2,&norm));
+        if(norm>1e-8*scale&&std::isfinite(1./norm)) {
+            EONSIM_PETSC(VecScale(q.get(),1./norm));
+            EONSIM_PETSC(VecScale(y.get(),1./norm));
+            basis_.push_back({std::move(q),std::move(y)});
+        }
+        for(const auto& v:basis_) {
+            PetscScalar alpha;
+            EONSIM_PETSC(VecDot(v.pressure.get(),dp,&alpha));
+            EONSIM_PETSC(VecAXPY(x,-alpha,v.state.get()));
+        }
+    }
 public:
     PetscInt momentum_solves=0,pressure_solves=0;
-    PressureCorrection(MPI_Comm comm,const AlgebraLayout& layout,const FluidConfig& config)
-        :comm_(comm),config_(config) {
+    PressureCorrection(MPI_Comm comm,const AlgebraLayout& layout,const FluidConfig& config,std::size_t depth)
+        :comm_(comm),config_(config),depth_(depth) {
         const auto& u=layout.fields.at("velocity");
         const auto& p=layout.fields.at("pressure");
         EONSIM_PETSC(ISCreateGeneral(comm,u.size(),u.data(),PETSC_COPY_VALUES,u_.put()));
@@ -161,6 +204,7 @@ public:
         }
         add(x,u_.get(),du.get());
         add(x,p_.get(),dp.get(),simple?config_.pressure_relaxation:1.);
+        mix(dp.get(),x);
         return count;
     }
     /// Frozen stabilized FE projection. H is the inverse lumped transient

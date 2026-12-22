@@ -11,6 +11,7 @@ struct ProgressOptions {
     bool table=false,phases=false,convergence=false,physics=false;
     double heartbeat=0;
     std::string path;
+    bool block_iterations=false;
     bool enabled() const { return phases||convergence||physics||heartbeat>0||!path.empty(); }
 };
 
@@ -34,7 +35,7 @@ public:
 
     void begin(int step,double dt);
     void reject(std::string_view reason);
-    void accepted(MPI_Comm comm,double time,long long snes,long long ksp,double residual,bool sampled);
+    void accepted(MPI_Comm comm,double time,long long iterations,long long ksp,double residual,bool sampled);
     void finish(MPI_Comm comm,double elapsed);
     void close(bool success,std::string_view error={});
 };

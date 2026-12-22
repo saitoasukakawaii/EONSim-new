@@ -137,14 +137,43 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
     const auto comm=communicator_;
     int invalid=initial.size()!=l.local_to_global.size()||constraints.size()!=prescribed.size()||
         !iteration.advance||(iteration.project&&!l.fields.count(iteration.projected_field)),any=0;
+    if(!config.fields.empty()) {
+        if(config.fields.size()!=l.fields.size()) invalid=1;
+        for(const auto& f:l.fields) if(!config.fields.count(f.first))invalid=1;
+    }
     if(MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any)
-        throw std::runtime_error("Invalid block iteration or state layout");
+        throw std::runtime_error("Invalid block iteration, solver fields or state layout");
     FieldAcceptance acceptance(comm,l,config,constraints);
+    // The same globally reduced residual must lead all ranks to the same
+    // collective (next predictor, projection, final assembly or rejection).
+    std::vector<double> policy{double(config.maximum_iterations)};
+    for(const auto& f:acceptance.values) {
+        const auto& t=f.tolerance;
+        policy.insert(policy.end(),{double(iteration.project&&iteration.projected_field==f.name),
+            t.residual_scale,t.absolute_tolerance,t.relative_tolerance,t.constraint_scale,t.constraint_tolerance});
+    }
+    auto reference=policy;
+    if(MPI_Bcast(reference.data(),reference.size(),MPI_DOUBLE,0,comm)!=MPI_SUCCESS)
+        throw std::runtime_error("Block iteration policy broadcast failed");
+    invalid=reference!=policy;
+    if(MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any)
+        throw std::runtime_error("Block iteration policy differs between ranks");
     std::vector<double> state,direction;
     Context context{comm,l,constraints,prescribed,assemble,acceptance,scratch_.get(),local_trial_,
         coo_enabled_?&coo_values_:nullptr,residual_coo_enabled_?&residual_coo_rows_:nullptr,
         residual_coo_enabled_?&residual_coo_values_:nullptr,residual_coo_vectors_,state,direction,{}};
     context.progress=config.progress;
+    struct Profile {
+        Context& c;
+        std::chrono::steady_clock::time_point start=std::chrono::steady_clock::now();
+        double linear=0;
+        ~Profile() {
+            if(c.progress&&c.progress->profiling())c.progress->nonlinear(
+                std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count(),
+                c.assembly_seconds,c.callback_seconds,c.ghost_seconds,c.assembly_finalize_seconds,
+                c.constraint_seconds,linear,c.jacobian_seconds,c.residual_seconds);
+        }
+    } profile{context};
     Vec x=solution_.get(),r=residual_.get();
     Mat j=matrix_.get();
     PetscScalar* a;
@@ -153,6 +182,15 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
     for(std::size_t i=0;i<constraints.size();++i) a[constraints[i]-l.begin]=prescribed[i];
     EONSIM_PETSC(VecRestoreArray(x,&a));
     NonlinearResult result;
+    const auto apply=[&](const BlockIteration::Update& update) {
+        const auto start=std::chrono::steady_clock::now();
+        result.linear_iterations+=update(j,r,x,local_trial_);
+        profile.linear+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+        // Iterative subsolves can introduce roundoff on identity rows.
+        EONSIM_PETSC(VecGetArray(x,&a));
+        for(std::size_t i=0;i<constraints.size();++i) a[constraints[i]-l.begin]=prescribed[i];
+        EONSIM_PETSC(VecRestoreArray(x,&a));
+    };
     for(;;) {
         context.evaluate(x,r,j,false);
         context.apply_constraints(r,nullptr);
@@ -169,7 +207,7 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
         if(acceptance.has_constraints)
             EONSIM_PETSC(MatZeroRowsColumns(j,constraints.size(),constraints.data(),1.,nullptr,nullptr));
         if(ready) {
-            result.linear_iterations+=iteration.project(j,r,x,local_trial_);
+            apply(iteration.project);
             acceptance.measure(r);
             EONSIM_PETSC(VecNorm(r,NORM_2,&result.residual_norm));
             if(!acceptance.passes()||!std::isfinite(result.residual_norm))
@@ -180,7 +218,7 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
             acceptance.report(std::cout);
             throw StepRejected("Block iteration limit reached before field convergence");
         }
-        result.linear_iterations+=iteration.advance(j,r,x,local_trial_);
+        apply(iteration.advance);
         ++result.iterations;
     }
     // Report actual reactions even for fractional steps, where the final
