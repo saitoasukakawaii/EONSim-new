@@ -17,8 +17,15 @@ struct SolidBoundarySummary {
     Point mean_displacement{},mean_velocity{},reaction{};
     Space3::Vector<bool> constrained{};
 };
+/// One accepted static equilibrium. Arc error is the relative radius defect.
+struct SolidArcPoint {
+    double load_factor,radius,displacement_rms,arc_error,strain_energy,residual;
+    PetscInt iterations;
+    int retries;
+};
 struct SolidResult {
     NonlinearResult nonlinear;
+    std::vector<SolidArcPoint> arc_path; ///< Empty for ordinary static and unload solves.
     std::vector<PointField> fields;
     std::vector<CellField> cell_fields; ///< 可选的末次接受状态体单元场，顺序与本地网格一致。
     std::vector<SolidBoundarySummary> boundaries; ///< 仅显式标签模式；所有 rank 返回相同摘要。

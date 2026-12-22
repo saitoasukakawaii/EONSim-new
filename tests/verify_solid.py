@@ -105,6 +105,68 @@ def continuation():
         if 'max_increments' in params:
             assert 'solid_load_step=1 ' in error
 
+def arc_length():
+    # Homogeneous StVK compression, F=diag(stretch,1,1). The five equally
+    # populated x planes in cube.msh give mean(x^2)=3/8 over physical nodes.
+    rms_x = math.sqrt(3/8)
+    def check_path(log):
+        steps = [line for line in log.splitlines() if line.startswith('solid_arc_step=')]
+        assert len(steps) == 10, log
+        previous_tip = previous_factor = 0.
+        path = []
+        for index, line in enumerate(steps, 1):
+            assert metric(line, 'solid_arc_step') == index, line
+            tip = metric(line, 'tip_displacement')
+            factor = metric(line, 'load_factor')
+            radius = metric(line, 'radius')
+            stretch = 1+tip
+            force = 50*(stretch-stretch**3)
+            assert -1 < tip < previous_tip, line
+            assert abs(40*factor-force) < 1e-8, line
+            assert abs(metric(line, 'reaction_x')-force) < 1e-8, line
+            assert abs(metric(line, 'strain_energy')-12.5*(stretch**2-1)**2) < 1e-9, line
+            assert abs(metric(line, 'displacement_rms')+tip*rms_x) < 1e-9, line
+            assert abs(radius-min(.075, .05*1.2**(index-1))) < 1e-12, line
+            # Reconstruct the sphere directly, independent of the reported error.
+            chord = math.hypot(rms_x*(tip-previous_tip), factor-previous_factor)
+            assert abs(chord-radius) < 1e-9 and abs(metric(line, 'arc_error')) < 1e-9, line
+            assert 0 <= metric(line, 'residual') < 1e-8, line
+            path.append((tip, factor))
+            previous_tip, previous_factor = tip, factor
+        # Both branches are represented, with at least two decreasing loads.
+        peak = max(range(len(path)), key=lambda i: path[i][1])
+        assert 0 < peak < len(path)-2, path
+        assert 1+path[peak][0] > 1/math.sqrt(3) > 1+path[peak+1][0], path
+        assert 0 <= 2.5/(3*math.sqrt(3))-path[peak][1] < .002, path
+        for i in range(1, len(path)):
+            assert (path[i][1]-path[i-1][1])*(1 if i <= peak else -1) > 0, path
+        summary, = [line for line in log.splitlines() if line.startswith('tip_displacement=')]
+        assert abs(metric(summary, 'tip_displacement')-tip) < 1e-10
+        assert abs(metric(summary, 'reaction_x')-force) < 1e-8
+        return path
+
+    case = a.case/'arc_length.yaml'
+    output = a.work/'arc.vtu'
+    path = check_path(run([a.executable, '-case', case, '-output', output]))
+    # At the limit point the homogeneous branch can compete with localized
+    # solutions. Check every node, including the interior x planes.
+    arrays = read_piece(output)['arrays']
+    xyz = arrays['Points','']['values']
+    d = arrays['PointData','displacement']['values']
+    assert max(abs(v-(path[-1][0]*xyz[i] if i%3 == 0 else 0.)) for i,v in enumerate(d)) < 1e-9
+    mf = a.work/'arc-mf.yaml'
+    mf.write_text(case.read_text().replace('../poisson/cube.msh', str(mesh))
+                  .replace('matrix_free: false', 'matrix_free: true'))
+    parallel = a.work/'arc-mf.vtu'
+    log = run([a.mpiexec, '-n', 2, a.executable, '-case', mf, '-partition', partition,
+               '-output', parallel, '-solver_report'])
+    assert re.search(r'\bmatrix_free_actions=[1-9]\d*', log), log
+    other = check_path(log)
+    assert max(math.dist(x,y) for x,y in zip(path,other)) < 1e-9
+    same_solution(values(output,1), values(parallel,2))
+    print('StVK arc peak and final factor', max(f for _,f in path), path[-1][1])
+
+
 def load_types():
     # Orthogonal displacement, reference pressure and traction produce an
     # exactly affine solution at nu=0. Stored energy scales as factor squared.
@@ -196,6 +258,7 @@ def hydrostatic():
     print('hydrostatic pressure, support, max Jacobian discrepancy', p, p*stretch**2, max(ratios))
 
 continuation()
+arc_length()
 load_types()
 hydrostatic()
 print('solid verification passed')

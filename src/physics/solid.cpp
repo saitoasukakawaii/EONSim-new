@@ -57,6 +57,231 @@ public:
             <<" attempted_factor="<<factor<<" next_increment="<<increment<<'\n';
     }
 };
+
+// Unknowns are (w,lambda), where u=w+lambda*lift and w has homogeneous
+// constraints. The last rank owns lambda. Keep all physical global IDs and
+// the original physical owned+ghost order outside the bordered system.
+class SolidArcPath {
+    using State=std::vector<double>;
+    MPI_Comm comm;
+    const MeshPartition& mesh;
+    const AlgebraLayout& physical;
+    const SolidArcLength& options;
+    const bool owner;
+    const std::size_t slot;
+    const double weight;
+    State lift,unit;
+    bool ready=false;
+    double slope=0,accepted=0,radius;
+    int count=0,retries=0;
+
+    State unpack(const State& z) const {
+        State u=z;
+        u.erase(u.begin()+slot);
+        for(std::size_t i=0;i<u.size();++i) u[i]+=z[slot]*lift[i];
+        return u;
+    }
+    State pack(const State& u,double lambda) const {
+        State z=u;
+        for(std::size_t i=0;i<u.size();++i) z[i]-=lambda*lift[i];
+        z.insert(z.begin()+slot,lambda);
+        return z;
+    }
+
+    // g = (mean_nodes |du|^2 + (load_scale*dlambda)^2)/radius^2 - 1.
+    // Only owned displacements contribute. PETSc sums the remote row, so no
+    // collective is needed inside either the residual or the MatShell callback.
+    void sphere(const State& u,const State& base,double dl,Vec r,Mat j,
+                const State* direction=nullptr,double dl_direction=0) const {
+        const double c=options.load_scale/radius;
+        double value=0,derivative=0;
+        State row(j?physical.owned:0);
+        for(PetscInt i=0;i<physical.owned;++i) {
+            const double d=(u[i]-base[i])/radius;
+            const double a=2*weight*d/radius;
+            value+=direction?a*(*direction)[i]:weight*d*d;
+            if(j) { row[i]=a; derivative+=a*lift[i]; }
+        }
+        if(owner) {
+            value+=direction?2*(c*dl)*c*dl_direction:(c*dl)*(c*dl)-1;
+            derivative+=2*(c*dl)*c;
+        }
+        const auto id=physical.global;
+        EONSIM_PETSC(VecSetValue(r,id,value,ADD_VALUES));
+        if(j) {
+            if(physical.owned) EONSIM_PETSC(MatSetValues(j,1,&id,physical.owned,
+                physical.local_to_global.data(),row.data(),ADD_VALUES));
+            EONSIM_PETSC(MatSetValue(j,id,id,derivative,ADD_VALUES));
+        }
+    }
+
+    // Normalize the initial tangent, then each accepted physical secant.
+    void normalize(State increment,double dl,double length) {
+        if(!(length>0&&std::isfinite(length))) throw StepRejected("Invalid solid arc direction");
+        for(auto& v:increment) v/=length;
+        unit=std::move(increment);
+        slope=dl/length;
+        ready=true;
+    }
+public:
+    SolidArcPath(MPI_Comm communicator,const MeshPartition& m,const AlgebraLayout& l,const SolidArcLength& arc,
+                 const std::vector<PetscInt>& bc,const State& prescribed)
+        :comm(communicator),mesh(m),physical(l),options(arc),owner(m.rank==m.ranks-1),
+         slot(owner?std::size_t(l.owned):l.local_to_global.size()),weight(1./m.global_nodes),
+         lift(l.local_to_global.size(),0),radius(arc.radius) {
+        if(l.global==std::numeric_limits<PetscInt>::max())
+            throw std::runtime_error("Arc-length border exceeds PETSc index range");
+        for(std::size_t i=0;i<bc.size();++i) lift[bc[i]-l.begin]=prescribed[i];
+        // A face/cell owner may need prescribed data from another rank.
+        PetscOwner<Vec,VecDestroy> buffer;
+        EONSIM_PETSC(VecCreateGhostWithArray(comm,l.owned,l.global,l.local_to_global.size()-l.owned,
+            l.local_to_global.data()+l.owned,lift.data(),buffer.put()));
+        EONSIM_PETSC(VecGhostUpdateBegin(buffer.get(),INSERT_VALUES,SCATTER_FORWARD));
+        EONSIM_PETSC(VecGhostUpdateEnd(buffer.get(),INSERT_VALUES,SCATTER_FORWARD));
+    }
+    AlgebraLayout layout() const {
+        auto l=physical;
+        const auto id=l.global++;
+        l.local_to_global.insert(l.local_to_global.begin()+slot,id);
+        for(auto& n:owner?l.diagonal:l.off_diagonal) ++n;
+        auto& rows=l.fields["arc_length"];
+        if(owner) {
+            ++l.owned;
+            rows.push_back(id);
+            l.diagonal.push_back(l.owned);
+            l.off_diagonal.push_back(l.global-l.owned);
+        }
+        return l;
+    }
+    const State& lifting() const { return lift; }
+    // Insert the extra K*lift term in the load column. The direct derivative
+    // of the external force is inserted separately, even at lambda=0.
+    void lift_column(Mat j,int n,const PetscInt* ids,const double* k,const double* local_lift) const {
+        std::array<double,24> column{}; // 3 components, at most Hex8
+        for(int i=0;i<n;++i) for(int b=0;b<n;++b) column[i]+=k[n*i+b]*local_lift[b];
+        EONSIM_PETSC(MatSetValues(j,n,ids,1,&physical.global,column.data(),ADD_VALUES));
+    }
+
+    template<class Assemble,class Action>
+    NonlinearResult correct(NonlinearSystem& system,const Config& config,const State& base,
+                            const std::vector<PetscInt>& bc,const Assemble& assemble,
+                            const Action& action,double& factor) {
+        SolverConfig solver=config.solver;
+        if(!solver.fields.empty()&&!solver.fields.count("arc_length")) {
+            auto& t=solver.fields["arc_length"];
+            t.absolute_tolerance=solver.absolute_tolerance;
+            t.relative_tolerance=solver.relative_tolerance;
+        }
+        const State zeros(bc.size(),0);
+        NonlinearAssemblyPhases phases;
+        if(!ready) {
+            // At the stress-free origin solve K(0)*du + R_lambda(0)*dl = 0,
+            // dl = 1. This initialization uses the same bordered graph as the
+            // corrector, and avoids solving with K alone near a limit point.
+            const auto tangent=[&](const State& z,Vec r) {
+                action(base,unpack(z),r,0.,z[slot]);
+                if(owner) EONSIM_PETSC(VecSetValue(r,physical.global,z[slot],ADD_VALUES));
+            };
+            const auto initial=[&](const State& z,Vec r,Mat j) {
+                tangent(z,r);
+                if(j) assemble(base,r,j,0.);
+                if(owner) {
+                    EONSIM_PETSC(VecSetValue(r,physical.global,-1.,ADD_VALUES));
+                    if(j) {
+                        // Preallocate the complete border on first assembly.
+                        EONSIM_PETSC(MatSetValue(j,physical.global,physical.global,1.,ADD_VALUES));
+                    }
+                }
+                if(j&&physical.owned) {
+                    State row(physical.owned,0.);
+                    EONSIM_PETSC(MatSetValues(j,1,&physical.global,physical.owned,
+                        physical.local_to_global.data(),row.data(),ADD_VALUES));
+                }
+            };
+            if(config.solid.matrix_free)
+                phases.jacobian_action=[&](const State&,const State& h,Vec y){tangent(h,y);};
+            const auto start=system.solve(solver,pack(base,0),bc,zeros,initial,phases);
+            auto du=unpack(start.values);
+            double local=0,global=0;
+            for(PetscInt i=0;i<physical.owned;++i) local+=du[i]*du[i];
+            collective::check(comm,MPI_Allreduce(&local,&global,1,MPI_DOUBLE,MPI_SUM,comm));
+            if(!(global>0)) throw std::runtime_error("Solid arc_length requires a nonzero displacement or effective load");
+            const double dl=start.values[slot];
+            normalize(std::move(du),dl,std::hypot(std::sqrt(weight*global),options.load_scale*dl));
+        }
+        auto predictor=base;
+        for(std::size_t i=0;i<predictor.size();++i) predictor[i]+=radius*unit[i];
+        const auto residual=[&](const State& z,Vec r,Mat j) {
+            const auto u=unpack(z);
+            assemble(u,r,j,z[slot]);
+            sphere(u,base,z[slot]-accepted,r,j);
+        };
+        if(config.solid.matrix_free) phases.jacobian_action=[&](const State& z,const State& h,Vec y) {
+            const auto u=unpack(z),v=unpack(h);
+            action(u,v,y,z[slot],h[slot]);
+            sphere(u,base,z[slot]-accepted,y,nullptr,&v,h[slot]);
+        };
+        auto result=system.solve(solver,pack(predictor,accepted+radius*slope),bc,zeros,residual,phases);
+        factor=result.values[slot];
+        result.values=unpack(result.values);
+        result.raw_residual.erase(result.raw_residual.begin()+slot);
+        return result;
+    }
+
+    bool accept(const State& base,double factor,SolidResult& result,bool tagged) {
+        const auto& u=result.nonlinear.values;
+        const double dl=factor-accepted,c=options.load_scale;
+        auto du=u;
+        for(std::size_t i=0;i<du.size();++i) du[i]-=base[i];
+        double local[6]{},sum[6]{};
+        for(PetscInt i=0;i<physical.owned;++i) {
+            local[0]+=du[i]*du[i];
+            local[1]+=du[i]*unit[i];
+            local[2]+=u[i]*u[i];
+        }
+        if(!tagged) for(std::size_t i=0;i<mesh.owned_nodes;++i) {
+            const double x=mesh.nodes[i].position[0];
+            if(std::abs(x-1)<1.e-12) { local[3]+=u[3*i]; local[4]+=1; }
+            if(std::abs(x)<1.e-12) local[5]+=result.nonlinear.raw_residual[3*i];
+        }
+        collective::check(comm,MPI_Allreduce(local,sum,6,MPI_DOUBLE,MPI_SUM,comm));
+        const double length=std::hypot(std::sqrt(weight*sum[0]),c*dl);
+        if(!(weight*sum[1]+(c*dl)*(c*slope)>0))
+            throw StepRejected("Solid arc corrector reversed the accepted path direction");
+        const double error=std::abs(length/radius-1);
+        if(!std::isfinite(error)||error>1.e-7)
+            throw StepRejected("Solid arc corrector missed the requested radius");
+        normalize(std::move(du),dl,length);
+        accepted=factor;
+        result.arc_path.push_back({factor,radius,std::sqrt(weight*sum[2]),error,result.strain_energy,
+            result.nonlinear.residual_norm,result.nonlinear.iterations,retries});
+        ++count;
+        if(mesh.rank==0) {
+            std::cout<<std::setprecision(16)<<"solid_arc_step="<<count<<" load_factor="<<factor
+                <<" radius="<<radius<<" displacement_rms="<<result.arc_path.back().displacement_rms;
+            if(!tagged) std::cout<<" tip_displacement="<<sum[3]/sum[4]<<" reaction_x="<<sum[5];
+            std::cout<<" arc_error="<<error<<" iterations="<<result.nonlinear.iterations
+                <<" strain_energy="<<result.strain_energy<<" residual="<<result.nonlinear.residual_norm<<'\n';
+        }
+        radius=std::min(options.maximum_radius,radius*options.growth);
+        retries=0;
+        return count==options.steps;
+    }
+    void reject(const StepRejected& error) {
+        if(!ready) throw StepRejected(std::string("Solid arc initial tangent failed: ")+error.what());
+        const double reduced=std::max(options.minimum_radius,radius*options.reduction);
+        if(retries>=options.max_retries||!(reduced<radius)) {
+            std::ostringstream message;
+            message<<"Solid arc retries exhausted (accepted_steps="<<count<<" load_factor="<<accepted
+                   <<" radius="<<radius<<" retries="<<retries<<"): "<<error.what();
+            throw StepRejected(message.str());
+        }
+        radius=reduced;
+        ++retries;
+        if(mesh.rank==0) std::cout<<std::setprecision(16)<<"solid_arc_retry="<<retries
+            <<" accepted_steps="<<count<<" accepted_factor="<<accepted<<" next_radius="<<radius<<'\n';
+    }
+};
 }
 
 SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
@@ -198,13 +423,18 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         if(!clock.active(config.stop_after)) throw std::runtime_error("Restart must precede requested final step");
     }
     int step=first;
-    NonlinearSystem system(comm,layout);
+    std::optional<SolidArcPath> arc;
+    if(s.arc_length) {
+        if(s.transient||s.load_control) throw std::runtime_error("Arc length requires static mode without load_control");
+        arc.emplace(comm,mesh,layout,*s.arc_length,bc,prescribed);
+    }
+    NonlinearSystem system(comm,arc?arc->layout():layout);
     console::StepTable table(config,clock,mesh.rank);
     std::optional<StaticLoadPath> loading;
     if(s.load_control) loading.emplace(*s.load_control);
     const bool log_load=mesh.rank==0&&!table.enabled();
     while(step==0 || (s.transient&&clock.active(config.stop_after))) {
-        const double factor=step==0&&loading?loading->trial():1;
+        double factor=step==0&&loading?loading->trial():1;
         if(bdf2&&velocity_history.previous_dt>0) clock.next_dt=std::min(clock.next_dt,2*velocity_history.previous_dt);
         const double dt=step?clock.dt():0,time=clock.time+dt;
         const auto derivative=step?time_derivative(alpha?TimeScheme::backward_euler:config.time_integration.scheme,dt,velocity_history.previous_dt):TimeDerivative{};
@@ -224,7 +454,31 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         const auto& reference_d=(bdf2&&step)||alpha_step?effective_d:displacement;
         const auto& reference_v=(bdf2&&step)||alpha_step?effective_v:velocity;
         try {
-        const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
+        // External residual at a given factor. The explicit load column
+        // differentiates the factor at fixed physical displacement.
+        const auto loads=[&](const std::vector<double>& x,Vec r,Mat j,double scale) {
+            const auto insert=[&](int n,const PetscInt* ids,const double* unit) {
+                std::array<double,12> values{};
+                for(int i=0;i<n;++i) values[i]=scale*unit[i];
+                EONSIM_PETSC(VecSetValues(r,n,ids,values.data(),ADD_VALUES));
+                if(j&&arc) EONSIM_PETSC(MatSetValues(j,n,ids,1,&layout.global,unit,ADD_VALUES));
+            };
+            for(const auto& [id,load]:traction) insert(1,&id,&load);
+            for(const auto& load:boundary_plan.loads) insert(load.dofs,load.ids.data(),load.residual.data());
+            for(const auto& load:boundary_plan.followers) {
+                auto pressure=load.evaluate(x,1.,j!=nullptr);
+                insert(load.dofs,load.ids.data(),pressure.residual.data());
+                if(!j) continue;
+                for(int i=0;i<load.dofs*load.dofs;++i) pressure.tangent[i]*=scale;
+                EONSIM_PETSC(MatSetValues(j,load.dofs,load.ids.data(),load.dofs,load.ids.data(),pressure.tangent.data(),ADD_VALUES));
+                if(arc) {
+                    std::array<double,12> lift{};
+                    for(int i=0;i<load.dofs;++i) lift[i]=arc->lifting()[3*load.nodes[i/3]+i%3];
+                    arc->lift_column(j,load.dofs,load.ids.data(),pressure.tangent.data(),lift.data());
+                }
+            }
+        };
+        const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j,double scale) {
             if(step==0&&has_linear_follower) check_linear_volumes(x);
             const auto assemble_cells=[&](auto with_tangent) {
                 constexpr bool tangent=decltype(with_tangent)::value;
@@ -236,27 +490,17 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                         geometry,parameters(material,integration_dt,displacement_dt),gather(x),
                         step?gather(reference_d):State{},step?gather(reference_v):State{});
                     EONSIM_PETSC(VecSetValues(r,L::dofs,ids.data(),local.residual.data(),ADD_VALUES));
-                    if constexpr(tangent)
+                    if constexpr(tangent) {
                         EONSIM_PETSC(MatSetValues(j,L::dofs,ids.data(),L::dofs,ids.data(),local.tangent.data(),ADD_VALUES));
+                        if(arc) arc->lift_column(j,L::dofs,ids.data(),local.tangent.data(),gather(arc->lifting()).data());
+                    }
                 });
             };
             if(j) assemble_cells(std::true_type{});
             else assemble_cells(std::false_type{});
-            if(step==0) for(const auto& [id,load]:traction)
-                EONSIM_PETSC(VecSetValue(r,id,factor*load,ADD_VALUES));
-            if(step==0) for(const auto& load:boundary_plan.loads) {
-                auto residual=load.residual;
-                for(int i=0;i<load.dofs;++i) residual[i]*=factor;
-                EONSIM_PETSC(VecSetValues(r,load.dofs,load.ids.data(),residual.data(),ADD_VALUES));
-            }
-            if(step==0) for(const auto& load:boundary_plan.followers) {
-                const auto pressure=load.evaluate(x,factor,j!=nullptr);
-                EONSIM_PETSC(VecSetValues(r,load.dofs,load.ids.data(),pressure.residual.data(),ADD_VALUES));
-                if(j) EONSIM_PETSC(MatSetValues(j,load.dofs,load.ids.data(),load.dofs,load.ids.data(),pressure.tangent.data(),ADD_VALUES));
-            }
+            if(step==0) loads(x,r,j,scale);
         };
-        NonlinearAssemblyPhases phases;
-        if(s.matrix_free) phases.jacobian_action=[&](const auto& x,const auto& direction,Vec y) {
+        const auto action=[&](const auto& x,const auto& direction,Vec y,double scale,double dl) {
             visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
                 using L=decltype(layout_tag);
                 using State=typename L::template State<double>;
@@ -265,14 +509,23 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     gather(x),gather(direction),step?gather(reference_d):State{});
                 EONSIM_PETSC(VecSetValues(y,L::dofs,ids.data(),action.data(),ADD_VALUES));
             });
+            if(step==0&&dl!=0) loads(x,y,nullptr,dl);
             if(step==0) for(const auto& load:boundary_plan.followers) {
-                const auto action=load.action(x,direction,factor);
+                const auto action=load.action(x,direction,scale);
                 EONSIM_PETSC(VecSetValues(y,load.dofs,load.ids.data(),action.data(),ADD_VALUES));
             }
         };
-        auto step_values=step?std::vector<double>(prescribed.size(),0):prescribed;
-        if(factor!=1) for(auto& value:step_values) value*=factor;
-        result.nonlinear=system.solve(config.solver,step?velocity:displacement,bc,step_values,assemble,phases);
+        if(arc) result.nonlinear=arc->correct(system,config,displacement,bc,assemble,action,factor);
+        else {
+            NonlinearAssemblyPhases phases;
+            if(s.matrix_free) phases.jacobian_action=[&](const auto& x,const auto& h,Vec y) {
+                action(x,h,y,factor,0.);
+            };
+            auto step_values=step?std::vector<double>(prescribed.size(),0):prescribed;
+            if(factor!=1) for(auto& value:step_values) value*=factor;
+            result.nonlinear=system.solve(config.solver,step?velocity:displacement,bc,step_values,
+                [&](const auto& x,Vec r,Mat j){assemble(x,r,j,factor);},phases);
+        }
         // 所有未知量收敛后统一接受；回调从不修改这些历史。
         auto next_d=displacement,next_v=velocity,next_a=acceleration;
         if(step) {
@@ -305,6 +558,10 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         // stability is in a history-dependent norm, not this instantaneous sum.
         if(step && !bdf2 && !alpha && total>previous_energy+1e-9*std::max(1.,previous_energy))
             throw StepRejected("Unloaded BE solid gained energy");
+        if(arc&&!arc->accept(displacement,factor,result,tagged)) {
+            displacement=std::move(next_d);
+            continue;
+        }
         if(step==0&&loading) {
             loading->accept(factor,result.nonlinear,energy[0],log_load);
             if(factor<1) {
@@ -341,6 +598,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         step=clock.step+1;
         } catch(const StepRejected& error) {
             if(step==0) {
+                if(arc) { arc->reject(error); continue; }
                 if(!loading) throw;
                 loading->reject(factor,error,log_load);
                 continue;
@@ -441,7 +699,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     double tip=0,global_tip=0;
     for(std::size_t n=0;n<mesh.owned_nodes;++n) {
         for(int c=0;c<Space3::dimension;++c) {
-            const double exact=s.traction/s.young*(c==0?1:-s.poisson)*mesh.nodes[n].position[c];
+            const double exact=(arc?result.arc_path.back().load_factor:1)*s.traction/s.young*(c==0?1:-s.poisson)*mesh.nodes[n].position[c];
             local[0]=std::max(local[0],std::abs(displacement[components*n+c]-exact));
         }
         if(std::abs(mesh.nodes[n].position[0])<1e-12) local[1]+=result.nonlinear.raw_residual[components*n];
