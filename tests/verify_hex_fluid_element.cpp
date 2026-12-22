@@ -120,6 +120,11 @@ void check_prism_numbering() {
 }
 
 void check_stabilization(const HexFluidGeometry& cube) {
+    // Rates remain representable even when their squares overflow or underflow.
+    for(double scale:{1.e-170,1.e155}) {
+        const double rate=volume_inverse_time<Hex8Topology>(cube,{3,4,0},scale,scale,true);
+        check(rate/scale,std::sqrt(10.*10+12.*12),"scaled stabilization rate");
+    }
     // On the unit cube u=(xy,0,0), p=0 gives strong momentum (rho*x*y^2,-mu,0).
     // Its y component comes solely from grad(div u). Integrate the stabilization
     // increment exactly using one-dimensional polynomial moments.

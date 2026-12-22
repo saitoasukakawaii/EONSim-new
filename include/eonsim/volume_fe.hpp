@@ -190,6 +190,6 @@ template<class T> double volume_inverse_time(const VolumeGeometry<T>& g,const Po
         adv=2*density*std::sqrt(std::max(0.,transport));
         visc=4*viscosity*(G[0][0]+G[1][1]+G[2][2]);
     }
-    return std::sqrt(adv*adv+visc*visc);
+    return std::hypot(adv,visc);
 }
 } // namespace eonsim

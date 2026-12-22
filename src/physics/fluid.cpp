@@ -698,17 +698,22 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                                         +af*boundary_scale(c.ramp_time,time,transient));
         }
         std::vector<FluidParameters> parameters(cells.size());
-        cells.visit([&](auto tag,std::size_t e,const auto& nodes,const auto& geometry) {
-            using T=decltype(tag);
-            const auto& material=materials[e];
-            Point velocity{};
-            for(auto n:nodes)for(int c=0;c<3;++c)
-                velocity[c]+=accepted[FlowNode::dof(n,c)]*(1.0/T::nodes);
-            const bool convection=f.mode!=FluidConfig::Mode::stokes;
-            const double time=transient ? 2*material.density/f.stabilization_time_scale.value_or(integration_dt) : 0;
-            const double spatial=volume_inverse_time<T>(geometry,velocity,material.density,material.viscosity,convection);
-            parameters[e]={material.density,material.viscosity,transient?integration_dt:0,
-                f.stabilization_tau.value_or(1/std::hypot(time,spatial)),convection,f.grad_div_viscosity};
+        collective::local_stage(comm,"Fluid stabilization",[&] {
+            cells.visit([&](auto tag,std::size_t e,const auto& nodes,const auto& geometry) {
+                using T=decltype(tag);
+                const auto& material=materials[e];
+                Point velocity{};
+                for(auto n:nodes)for(int c=0;c<3;++c)
+                    velocity[c]+=accepted[FlowNode::dof(n,c)]*(1.0/T::nodes);
+                const bool convection=f.mode!=FluidConfig::Mode::stokes;
+                const double time=transient ? 2*material.density/f.stabilization_time_scale.value_or(integration_dt) : 0;
+                const double spatial=volume_inverse_time<T>(geometry,velocity,material.density,material.viscosity,convection);
+                const double tau=f.stabilization_tau?*f.stabilization_tau:1/std::hypot(time,spatial);
+                if(!(tau>0)||!std::isfinite(tau))
+                    throw std::runtime_error("Fluid stabilization tau must be positive and finite");
+                parameters[e]={material.density,material.viscosity,transient?integration_dt:0,
+                    tau,convection,f.grad_div_viscosity};
+            });
         });
         using Timer=std::chrono::steady_clock;
         double kernel_seconds=0,insert_seconds=0;
