@@ -2402,6 +2402,82 @@ void verify_packed_icc(MPI_Comm comm) {
 // Row 8 is the sole trace component. Row 11 is a solid interior row on
 // a different owner at size 4. H* = (4-a*b/5)^-1 is a true restricted
 // global inverse even though the trace itself is one-dimensional.
+void verify_local_refresh(MPI_Comm comm,int rank,int size) {
+    auto layout=pc_test_layout(rank,size);
+    layout.owned_interface.assign(layout.owned,0);
+    for(PetscInt i=0;i<layout.owned;++i) layout.owned_interface[i]=layout.begin+i==8;
+    ScopedOptions opts;
+    opts.set("-pc_plan_schur_approx","nodal_trace");
+    opts.set("-pc_trace_compact","true");
+    opts.set("-select_fieldsplit_solid_pc_type","jacobi");
+    opts.set("-select_fieldsplit_fluid_fieldsplit_velocity_pc_type","jacobi");
+    opts.set("-select_fieldsplit_fluid_fieldsplit_pressure_pc_type","jacobi");
+    opts.set("-select_fieldsplit_mesh_pc_type","jacobi");
+    opts.set("-eon_pressure_refresh_interval","1");
+    opts.set("-eon_pressure_max_age","3");
+    opts.set("-eon_solid_refresh_interval","2");
+    opts.set("-eon_ale_refresh_interval","3");
+    opts.set("-eon_refresh_report","true");
+    const auto plan=make_pc_plan(comm,layout,"physics");
+    {
+        ScopedOptions bad;
+        bad.set("-eon_pressure_delta_rank",rank==0?(size==1?"9":"1"):"2");
+        bool refused=false;
+        try { (void)pc_detail::TraceResponse::create(comm,plan); }
+        catch(const std::runtime_error&) { refused=true; }
+        check(comm,refused,"invalid or inconsistent Schur delta rank accepted");
+    }
+    for(int mode=0;mode<3;++mode) {
+        ScopedOptions extra;
+        if(mode==1) extra.set("-eon_pressure_refresh_tolerance","0.10");
+        if(mode==2) extra.set("-eon_pressure_delta_rank","3");
+        PetscOwner<Mat,MatDestroy> a;
+        EONSIM_PETSC(MatCreateAIJ(comm,layout.owned,layout.owned,14,14,layout.owned,nullptr,
+                                  14-layout.owned,nullptr,a.put()));
+        PetscOwner<KSP,KSPDestroy> outer;
+        EONSIM_PETSC(KSPCreate(comm,outer.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(outer.get(),"select_"));
+        EONSIM_PETSC(KSPSetType(outer.get(),KSPFGMRES));
+        PetscOwner<Vec,VecDestroy> rhs,x;
+        EONSIM_PETSC(MatCreateVecs(a.get(),x.put(),rhs.put()));
+        PcSchurUpdates updates;
+        for(int phase=0;phase<5;++phase) {
+            const double d=phase==1?6.1:6.+phase;
+            for(PetscInt i=layout.begin;i<layout.begin+layout.owned;++i) {
+                EONSIM_PETSC(MatSetValue(a.get(),i,i,i==3?d:i==0?4.:4.+phase,INSERT_VALUES));
+                if(i==0) EONSIM_PETSC(MatSetValue(a.get(),0,3,-1.,INSERT_VALUES));
+                if(i==3) EONSIM_PETSC(MatSetValue(a.get(),3,0,.5,INSERT_VALUES));
+            }
+            EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+            EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+            if(!phase) configure_pc_plan(comm,outer.get(),a.get(),plan,&updates);
+            if(phase==4) updates.refresh(a.get());
+            const bool full=phase==0||phase==4;
+            check(comm,bool(updates.advance),"missing selective refresh callback");
+            updates.advance(a.get(),full);
+            PC pc=nullptr;
+            EONSIM_PETSC(KSPGetPC(outer.get(),&pc));
+            EONSIM_PETSC(PCSetReusePreconditioner(pc,full?PETSC_FALSE:PETSC_TRUE));
+            EONSIM_PETSC(VecSet(rhs.get(),0.));
+            if(layout.begin<=3&&layout.begin+layout.owned>3)
+                EONSIM_PETSC(VecSetValue(rhs.get(),3,3.,INSERT_VALUES));
+            EONSIM_PETSC(VecAssemblyBegin(rhs.get()));
+            EONSIM_PETSC(VecAssemblyEnd(rhs.get()));
+            for(int repeat=0;repeat<2;++repeat) EONSIM_PETSC(PCApply(pc,rhs.get(),x.get()));
+            const double expected=3./((mode==1&&phase==1?6.:d)+.125);
+            const PetscScalar* y;
+            EONSIM_PETSC(VecGetArrayRead(x.get(),&y));
+            bool valid=layout.begin>3||layout.begin+layout.owned<=3||std::abs(y[3-layout.begin]-expected)<1.e-10;
+            EONSIM_PETSC(VecRestoreArrayRead(x.get(),&y));
+            check(comm,valid,"selective pressure refresh or projected update mismatch");
+            pc_detail::trace_load::State* state=nullptr;
+            EONSIM_PETSC(PCShellGetContext(pc,&state));
+            check(comm,state->response->delta.dim==(mode==2&&phase>0&&phase<3?1:0),
+                  "dependent pressure snapshots not truncated or old correction survived rebuild");
+        }
+    }
+}
+
 void verify_trace_response(MPI_Comm comm,int rank,int size) {
     auto layout=pc_test_layout(rank,size);
     layout.owned_interface.assign(layout.owned,0);
@@ -3414,6 +3490,7 @@ void run(MPI_Comm comm) {
     eonsim::verify_trace_history(comm);
     eonsim::verify_trace_woodbury(comm);
     verify_trace_response(comm,rank,size);
+    verify_local_refresh(comm,rank,size);
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
     verify_frozen_ritz(comm,rank,size,false);
     verify_frozen_ritz(comm,rank,size,true);

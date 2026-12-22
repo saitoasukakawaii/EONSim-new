@@ -1,0 +1,113 @@
+#pragma once
+// Included by pc_workspace.cpp after its private NodalSchur definition.
+// The retained velocity, pressure and interface matrices stay untouched
+// until an update is accepted. Never modify a preconditioner inside Arnoldi.
+struct SelectiveRefresh {
+    using Vector=TraceResponse::Vector;
+    std::shared_ptr<NodalSchur> old;
+    NodalSchur probe;
+    Vector bq,hbq,tmp,current,change;
+    PetscInt index=0,age=0,since_probe=0;
+    PetscObjectState pattern=0;
+    PetscObjectId id=0;
+
+    SelectiveRefresh(const PcBlock& node,const std::shared_ptr<NodalSchur>& state,Mat root)
+        :old(state),probe(state->comm,node,nullptr) {
+        EONSIM_PETSC(MatGetNonzeroState(root,&pattern));
+        EONSIM_PETSC(PetscObjectGetId((PetscObject)root,&id));
+        auto& delta=old->response->delta;
+        if(!delta.policy.pressure) return;
+        delta.allocate(state->p.get());
+        EONSIM_PETSC(MatCreateVecs(state->b.get(),tmp.put(),bq.put()));
+        EONSIM_PETSC(VecDuplicate(bq.get(),hbq.put()));
+        EONSIM_PETSC(VecDuplicate(tmp.get(),current.put()));
+        EONSIM_PETSC(VecDuplicate(tmp.get(),change.put()));
+    }
+
+    // Evaluate D-C H B at the current velocity nodes. Keep the old trace
+    // contribution in both actions; C and B are extracted independently.
+    void difference(Vec q,Vec diff) {
+        EONSIM_PETSC(MatMult(probe.b.get(),q,bq.get()));
+        EONSIM_PETSC(MatMult(probe.h.get(),bq.get(),hbq.get()));
+        EONSIM_PETSC(MatMult(probe.c.get(),hbq.get(),tmp.get()));
+        EONSIM_PETSC(MatMult(probe.d.get(),q,current.get()));
+        EONSIM_PETSC(VecAXPY(current.get(),-1.,tmp.get()));
+        EONSIM_PETSC(MatMult(old->trace->chb.get(),q,tmp.get()));
+        EONSIM_PETSC(VecAXPY(current.get(),-1.,tmp.get()));
+        EONSIM_PETSC(MatMult(old->p.get(),q,diff));
+        EONSIM_PETSC(VecAYPX(diff,-1.,current.get()));
+    }
+
+    void advance(Mat j,bool full) {
+        auto& response=*old->response;
+        auto& delta=response.delta;
+        const auto& opt=delta.policy;
+        ++index;
+        if(full) {
+            delta.dim=delta.seen=delta.count=delta.next=0;
+            age=since_probe=0;
+            if(response.refresh_children) response.refresh_children(j,true);
+            if(opt.report) EONSIM_PETSC(PetscPrintf(old->comm,
+                "selective_refresh correction=%" PetscInt_FMT " kind=parent pressure_interval=%" PetscInt_FMT
+                " solid_interval=%" PetscInt_FMT " ale_interval=%" PetscInt_FMT " rank_limit=%" PetscInt_FMT "\n",
+                index,opt.pressure,opt.solid,opt.mesh,opt.rank));
+            return;
+        }
+        PetscObjectState graph;
+        PetscObjectId object;
+        EONSIM_PETSC(MatGetNonzeroState(j,&graph));
+        EONSIM_PETSC(PetscObjectGetId((PetscObject)j,&object));
+        common_check(old->comm,graph==pattern&&object==id&&(!opt.pressure||delta.pressure),
+                     "independent update requires a stable tangent graph and the original pressure solver");
+        if(response.refresh_children) response.refresh_children(j,false);
+        const bool sample=delta.seen>0;
+        delta.seen=0;
+        if(!opt.pressure) return;
+        ++age;
+        ++since_probe;
+        const bool forced=opt.limit&&age>=opt.limit;
+        if(!forced&&since_probe<opt.pressure) return;
+        since_probe=0;
+        const auto start=MPI_Wtime();
+        PC pc;
+        EONSIM_PETSC(KSPGetPC(delta.pressure,&pc));
+        Mat pre=nullptr;
+        EONSIM_PETSC(PCGetOperators(pc,nullptr,&pre));
+        common_check(old->comm,pre==old->p.get(),"pressure solver lost its USER matrix");
+        double drift=-1.;
+        bool rebuild=true,failed=false;
+        const auto previous=age;
+        if(!forced&&(opt.tolerance||opt.rank)) {
+            probe.extract_inverse(j,!probe.b.get());
+            if(sample&&opt.tolerance) {
+                difference(delta.monitor.get(),change.get());
+                EONSIM_PETSC(VecSet(tmp.get(),0.));
+                delta.action(delta.monitor.get(),tmp.get());
+                EONSIM_PETSC(VecAXPY(change.get(),-1.,tmp.get()));
+                const double scale=TraceResponse::length(current.get());
+                if(scale>1.e-30) drift=TraceResponse::length(change.get())/scale;
+                if(std::isfinite(drift)&&drift>=0.&&drift<=opt.tolerance) rebuild=false;
+            }
+            if(rebuild&&opt.rank) {
+                const int ok=delta.fit(pc,[&](Vec q,Vec y){difference(q,y);});
+                int all=0;
+                EONSIM_PETSC(MPI_Allreduce(&ok,&all,1,MPI_INT,MPI_MIN,old->comm));
+                failed=!all;
+                rebuild=failed;
+            }
+        }
+        if(rebuild) {
+            delta.dim=0;
+            old->update_matrix(j,false,true);
+            ++old->revision;
+            EONSIM_PETSC(PCSetReusePreconditioner(pc,PETSC_FALSE));
+            EONSIM_PETSC(PCSetUp(pc));
+            age=0;
+        }
+        if(opt.report) EONSIM_PETSC(PetscPrintf(old->comm,
+            "selective_refresh correction=%" PetscInt_FMT " age=%" PetscInt_FMT
+            " kind=%s drift=%.10g rank=%d rcond=%.10g fallback=%d seconds=%.10g\n",
+            index,previous,rebuild?"pressure":(opt.tolerance&&drift>=0.&&drift<=opt.tolerance?"retain":"delta"),
+            drift,delta.dim,delta.dim?delta.rcond:0.,int(failed),MPI_Wtime()-start));
+    }
+};
