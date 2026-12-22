@@ -486,6 +486,12 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                 load.dofs=3*nodes;
                 for(int a=0;a<nodes;++a) for(int c=0;c<3;++c)
                     load.ids[3*a+c]=layout.local_to_global[stride*face.nodes[a]+c];
+                // Evaluate the affine field before interpolation. Forming an
+                // absolute quadrature coordinate first loses small offsets on
+                // translated meshes, even for a face with zero traction.
+                std::array<Point,4> nodal{};
+                if(b.type==FluidBoundary::Type::traction)
+                    for(int a=0;a<nodes;++a)nodal[a]=evaluate(b,mesh.nodes[face.nodes[a]].position);
                 for(const auto& q:rule) {
                     Point traction{};
                     if(b.type==FluidBoundary::Type::pressure) {
@@ -493,7 +499,10 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                         // Its absolute value is supplied at the time integrator stage.
                         const double pressure=b.pressure_time?1.:b.pressure;
                         for(int c=0;c<3;++c) traction[c]=-pressure*q.normal[c];
-                    } else traction=evaluate(b,q.position);
+                    } else {
+                        for(int a=0;a<nodes;++a)for(int c:b.components)
+                            traction[c]+=q.value[a]*nodal[a][c];
+                    }
                     for(int a=0;a<nodes;++a) for(int c:b.components)
                         load.residual[3*a+c]-=q.weight*q.value[a]*traction[c];
                 }

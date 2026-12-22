@@ -274,6 +274,22 @@ for exponent in (50, 60):
         mixed['fluid']['boundaries'][1] = dict(tag=2,type='velocity',value=[0,0,0])
         run(cmd+['-case',case_file(f'remote_corner_{exponent}',mixed)],'Conflicting velocity')
 
+# On x=xmax this affine traction vanishes identically, even far from zero.
+translated = a.work/'translated_traction.msh'
+write_mesh(translated, 2)
+lines = translated.read_text().splitlines()
+offset = 10**12
+for i in range(lines.index('$Nodes')+2,lines.index('$EndNodes')):
+    node,x,y,z = lines[i].split()
+    lines[i] = f'{node} {float(x)+offset} {y} {z}'
+translated.write_text('\n'.join(lines)+'\n')
+wall = [dict(tag=t,type='velocity',value=[0,0,0]) for t in range(1,7)]
+wall[1] = dict(tag=2,type='traction',origin=[offset+1,0,0],value=[0,0,0],
+               gradient=[[1,0,0],[0,0,0],[0,0,0]])
+translated_case = case_file('translated_traction',dict(mesh=str(translated.resolve()),output='translated.vtu',
+                                                      fluid=dict(mode='stokes',boundaries=wall)))
+assert abs(summary(run([a.executable,'-case',translated_case]))[2][2]) < 1.e-12
+
 # Keep one normal component free. Shrinking the mesh must not make a
 # pressure gauge legal on this open boundary.
 small_mesh = a.work/'small.msh'
