@@ -368,7 +368,9 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     if(tagged) {
         boundary_plan=prepare_fluid_boundaries(comm,mesh,layout,f);
     } else {
-        int seen[6]{},all[6]{},gauge=0,total_gauge=0;
+        int seen[6]{},all[6]{};
+        // Pressure is fixed by the free outlet trace or by a single point.
+        int reference_nodes=0,total_reference_nodes=0;
         double flux[2]{},total[2]{};
         collective::local_stage(comm,"Channel topology",[&] {
             for(const auto& node:mesh.nodes)for(double v:node.position)
@@ -400,22 +402,25 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 const auto& tags=mesh.node_boundary_tags[n];
                 auto has=[&](int tag){return std::find(tags.begin(),tags.end(),tag)!=tags.end();};
                 const auto& xyz=mesh.nodes[n].position;
-                const bool wall=has(1)||(has(2)&&!f.traction_outlet)||has(3)||has(4);
-                for(int c=0;c<Space3::dimension;++c) if(wall||(c==2&&(has(5)||has(6)))) {
+                const bool fixed=has(1)||(has(2)&&!f.traction_outlet)||has(3)||has(4);
+                if(has(2)&&!fixed) ++reference_nodes;
+                for(int c=0;c<Space3::dimension;++c) if(fixed||(c==2&&(has(5)||has(6)))) {
                     const double value=c==0?f.pressure_drop/(2*f.viscosity)*xyz[1]*(1-xyz[1]):0.;
                     if(!std::isfinite(value)) throw std::runtime_error("Nonfinite channel boundary velocity");
                     boundary_plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,c)],value,f.ramp_time});
                 }
                 if(!f.traction_outlet&&std::abs(xyz[0])+std::abs(xyz[1])+std::abs(xyz[2])<1e-12) {
                     boundary_plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,FlowNode::pressure)],f.pressure_drop,f.ramp_time});
-                    ++gauge;
+                    ++reference_nodes;
                 }
             }
         });
         collective::check(comm,MPI_Allreduce(seen,all,6,MPI_INT,MPI_MAX,comm));
         for(int v:all) if(!v) throw std::runtime_error("Channel boundary tag missing");
-        collective::check(comm,MPI_Allreduce(&gauge,&total_gauge,1,MPI_INT,MPI_SUM,comm));
-        if(total_gauge!=(f.traction_outlet?0:1)) throw std::runtime_error("Channel needs exactly one pressure gauge at origin");
+        collective::check(comm,MPI_Allreduce(&reference_nodes,&total_reference_nodes,1,MPI_INT,MPI_SUM,comm));
+        if(f.traction_outlet&&!total_reference_nodes)
+            throw std::runtime_error("Channel traction outlet requires a free normal velocity node");
+        if(!f.traction_outlet&&total_reference_nodes!=1) throw std::runtime_error("Channel needs exactly one pressure gauge at origin");
         if(!f.traction_outlet && f.pressure_drop!=0) {
             collective::check(comm,MPI_Allreduce(flux,total,2,MPI_DOUBLE,MPI_SUM,comm));
             if(std::abs(total[1]-total[0])>1e-11*std::max(total[0],total[1]))
@@ -560,7 +565,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         // Count unique owned graph entries, independent of repeated COO coordinates.
         for(std::size_t i=0;i<layout.diagonal.size();++i)
             plan.owned_graph_entries+=layout.diagonal[i]+layout.off_diagonal[i];
-        plan.gauge=f.mean_pressure?"mean":(tagged?bool(f.pressure_gauge):!f.traction_outlet)?"point":"none";
+        if(f.mean_pressure) plan.gauge="mean";
+        else if(f.pressure_gauge||(!tagged&&!f.traction_outlet)) plan.gauge="point";
         plan.preconditioner=config.solver.pc_recipe.empty()?"LU default, PETSc options apply at solve":config.solver.pc_recipe;
         if(transient) {
             plan.time_scheme=alpha?"generalized_alpha":bdf2?"bdf2":"be";

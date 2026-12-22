@@ -229,14 +229,29 @@ ramps = copy.deepcopy(tiny)
 ramps['fluid'].update(mode='transient', dt=.02, steps=2)
 ramps['fluid']['boundaries'][0]['ramp_time'] = .1
 ramps['fluid']['boundaries'][1]['ramp_time'] = .2
+conflict = copy.deepcopy(leak)
+for b in conflict['fluid']['boundaries']: del b['components']
+sealed = dict(tiny, fluid=dict(mode='stokes', outlet='traction'))
 for ranks in (1, 2):
     command = ([a.mpiexec, '-n', ranks] if ranks > 1 else []) + [a.executable]
     if ranks > 1: command += ['-partition', corner_parts]
     rows = summary(run(command + ['-case', case_file('tiny', tiny), '-output', a.work/f'tiny{ranks}.vtu']))
     assert abs(rows[1][1]+1e-12) < 1e-25 and abs(rows[2][1]-1e-12) < 1e-25
     run(command + ['-case', case_file('leak', leak)], 'Incompatible prescribed net boundary flux')
+    run(command + ['-case', case_file('conflict', conflict)], 'Conflicting velocity')
+    run(command + ['-case', case_file('sealed', sealed), '-inspect'], 'requires a free normal velocity node')
     text = run(command + ['-case', case_file('ramps', ramps), '-inspect'], 'Incompatible prescribed net boundary flux')
     assert 'ramp_time=0.1' in text and 'status=validated' not in text
+
+# At x=1 the outlet profile is 0.3 - 0.1*3. Its evaluation error is
+# bounded by the affine data, independently of any absolute flux floor.
+cancel = copy.deepcopy(leak)
+cancel['fluid']['boundaries'][0]['value'][0] = 0.
+cancel['fluid']['boundaries'][1].update(value=[.3, 0, 0], origin=[-2, 0, 0],
+                                      gradient=[[-.1, 0, 0], [0, 0, 0], [0, 0, 0]])
+run([a.executable, '-case', case_file('cancel', cancel)])
+cancel['fluid']['boundaries'][1]['value'][0] += 1e-12
+run([a.executable, '-case', case_file('affine_leak', cancel)], 'Incompatible prescribed net boundary flux')
 
 # Keep one normal component free. Shrinking the mesh must not make a
 # pressure gauge legal on this open boundary.

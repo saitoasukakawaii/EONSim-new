@@ -9,30 +9,43 @@
 #include <stdexcept>
 namespace eonsim {
 namespace {
-Point evaluate(const FluidBoundary& b,const Point& x) {
+Point evaluate(const FluidBoundary& b,const Point& x,Point* roundoff=nullptr) {
     Point v=b.value;
-    for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) v[i]+=b.gradient[Space3::index(i,j)]*(x[j]-b.origin[j]);
+    for(int i=0;i<Space3::dimension;++i) for(int j=0;j<Space3::dimension;++j) {
+        const double term=b.gradient[Space3::index(i,j)]*(x[j]-b.origin[j]);
+        v[i]+=term;
+        if(roundoff) (*roundoff)[i]=std::max((*roundoff)[i],std::abs(term));
+    }
     for(double value:v) if(!std::isfinite(value)) throw std::runtime_error("Nonfinite evaluated boundary value");
+    // Near cancellation, the affine products can be much larger than the
+    // result. Allow for their evaluation in compatibility tests only, without
+    // changing the prescribed values or adding a floor to constant profiles.
+    if(roundoff) for(double& bound:*roundoff) bound*=16*std::numeric_limits<double>::epsilon();
     return v;
 }
-bool equal(double a,double b) { return std::abs(a-b)<=1e-12*std::max({1.,std::abs(a),std::abs(b)}); }
 struct NodalBoundary {
     Space3::Vector<bool> fixed{};
-    Point value{},ramp{};
+    Point value{},ramp{},roundoff{};
 };
 NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const std::vector<FluidBoundary>& boundaries,
-                              const std::map<int,std::vector<std::size_t>>& lookup,bool transient) {
+                              const std::map<int,std::vector<std::size_t>>& lookup,bool transient,bool fluid) {
     NodalBoundary result;
     for(int tag:mesh.node_boundary_tags[node]) if(!lookup.count(tag))
         throw std::runtime_error("Missing condition for boundary tag "+std::to_string(tag));
     for(int tag:mesh.node_boundary_tags[node]) for(auto index:lookup.at(tag)) {
         const auto& b=boundaries.at(index);
         if(b.type!=FluidBoundary::Type::velocity) continue;
-        const auto value=evaluate(b,mesh.nodes[node].position);
+        Point roundoff{};
+        const auto value=evaluate(b,mesh.nodes[node].position,fluid?&roundoff:nullptr);
         for(int c:b.components) {
-            if(result.fixed[c]&&(!equal(value[c],result.value[c])||(transient&&value[c]!=0&&result.ramp[c]!=b.ramp_time)))
-                throw std::runtime_error("Conflicting velocity/displacement conditions at mesh node "+std::to_string(mesh.nodes[node].global_id));
-            result.fixed[c]=true; result.value[c]=value[c]; result.ramp[c]=b.ramp_time;
+            if(result.fixed[c]) {
+                const double scale=std::max({fluid?0.:1.,std::abs(value[c]),std::abs(result.value[c])});
+                const double tolerance=1e-12*scale+roundoff[c]+result.roundoff[c];
+                const bool nonzero=std::abs(value[c])>roundoff[c]||(fluid&&std::abs(result.value[c])>result.roundoff[c]);
+                if(std::abs(value[c]-result.value[c])>tolerance||(transient&&nonzero&&result.ramp[c]!=b.ramp_time))
+                    throw std::runtime_error("Conflicting velocity/displacement conditions at mesh node "+std::to_string(mesh.nodes[node].global_id));
+            }
+            result.fixed[c]=true; result.value[c]=value[c]; result.ramp[c]=b.ramp_time; result.roundoff[c]=roundoff[c];
         }
     }
     return result;
@@ -50,7 +63,7 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     if(gauge) for(const auto& b:boundaries) ramps.emplace(transient?b.ramp_time:0,ramps.size());
     // Accumulate both signed and absolute contributions for each independent
     // ramp. The compatibility test must not depend on the units of volume flow.
-    std::vector<long double> local(2*ramps.size(),0),global(local.size());
+    std::vector<long double> local(3*ramps.size(),0),global(local.size());
     int gauge_count=0,gauge_total=0;
     double free_normal=0,max_free_normal=0;
     FluidBoundaryPlan plan;
@@ -70,15 +83,16 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                 }
                 plan.moments.push_back(moment);
                 if(stride!=FlowNode::components)continue;
-                const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient);
+                const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient,true);
                 for(int c=0;c<3;++c) {
                     if(!b.fixed[c]) {
                         for(const auto& q:rule) free_normal=std::max(free_normal,std::abs(q.normal[c]));
                     } else if(gauge) {
-                        const auto offset=2*ramps.at(transient?b.ramp[c]:0);
-                        const long double flux=static_cast<long double>(moment.outward[c])*b.value[c];
+                        const auto offset=3*ramps.at(transient?b.ramp[c]:0);
+                        const long double weight=moment.outward[c],flux=weight*b.value[c];
                         local[offset]+=flux;
                         local[offset+1]+=std::abs(flux);
+                        local[offset+2]+=std::abs(weight)*b.roundoff[c];
                     }
                 }
             }
@@ -108,7 +122,7 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
             }
         });
         for(std::size_t n=0;n<mesh.owned_nodes;++n) {
-            const auto b=merged_boundary(mesh,n,boundaries,lookup,transient);
+            const auto b=merged_boundary(mesh,n,boundaries,lookup,transient,stride==FlowNode::components);
             for(int c=0;c<Space3::dimension;++c) if(b.fixed[c])
                 plan.constraints.push_back({layout.local_to_global[stride*n+c],b.value[c],b.ramp[c]});
             if(gauge&&mesh.nodes[n].global_id==gauge->node) {
@@ -130,8 +144,9 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     if(gauge) {
         collective::check(comm,MPI_Allreduce(local.data(),global.data(),static_cast<int>(global.size()),MPI_LONG_DOUBLE,MPI_SUM,comm));
         for(const auto& [ramp,index]:ramps) {
-            const auto net=global[2*index],magnitude=global[2*index+1];
-            if(!std::isfinite(net)||!std::isfinite(magnitude)||std::abs(net)>1e-11L*magnitude) {
+            const auto net=global[3*index],magnitude=global[3*index+1],roundoff=global[3*index+2];
+            if(!std::isfinite(net)||!std::isfinite(magnitude)||!std::isfinite(roundoff)||
+               std::abs(net)>1e-11L*magnitude+roundoff) {
                 std::ostringstream reason;
                 reason<<"Incompatible prescribed net boundary flux: ramp_time="<<ramp
                       <<" net_flux="<<net<<" sum_abs_flux="<<magnitude;
