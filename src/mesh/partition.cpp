@@ -3,6 +3,8 @@
 #include "eonsim/scalar_hex_space.hpp"
 #include "eonsim/scalar3d_element.hpp"
 #include "eonsim/reference_projection.hpp"
+#include "tet4_topology.hpp"
+#include "../core/collective_stage.hpp"
 #include <chrono>
 #include <cmath>
 #include <hdf5.h>
@@ -222,6 +224,7 @@ void save(const MeshPartition& mesh, const std::filesystem::path& path) {
     write<GlobalId>(file.id, "meta", {(mesh.general3d||mesh.reference_projection)?4:(mesh.topological_dimension==2?3:2), mesh.rank, mesh.ranks, static_cast<GlobalId>(mesh.owned_nodes), mesh.owned_begin, mesh.global_nodes, mesh.global_cells});
     if(mesh.general3d)write<int>(file.id,"general3d",{1});
     if(mesh.disjoint_volumes)write<int>(file.id,"disjoint_volumes",{1});
+    if(mesh.verified_tet4_faces)write<int>(file.id,"verified_tet4_faces",{1});
     write<std::uint64_t>(file.id, "fingerprint", {mesh.fingerprint});
     write<int>(file.id,"topological_dimension",{mesh.topological_dimension});
     if(mesh.reference_projection) {
@@ -476,6 +479,7 @@ void prepare_partitions(const MeshPartition& mesh, int ranks, const std::filesys
     for (int rank = 0; rank < ranks; ++rank) {
         MeshPartition local;local.general3d=mesh.general3d; local.topological_dimension=mesh.topological_dimension; local.physical_names=mesh.physical_names;
         local.disjoint_volumes=mesh.disjoint_volumes;
+        local.verified_tet4_faces=mesh.verified_tet4_faces;
         local.rank = rank; local.ranks = ranks; local.global_nodes = nn; local.global_cells = ne;
         local.owned_begin = begins[rank]; local.owned_nodes = begins[rank+1]-begins[rank]; local.fingerprint = mesh_fingerprint;
         // Buckets keep input cell/face order. Sorting only the rank's vertex
@@ -587,6 +591,11 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
             throw std::runtime_error("Invalid disjoint volume partition metadata");
         mesh.disjoint_volumes=true;
     }
+    if(input.has("verified_tet4_faces")) {
+        if(mesh.general3d||mesh.topological_dimension!=3||input.array<int>("verified_tet4_faces")!=std::vector<int>{1})
+            throw std::runtime_error("Invalid Tet4 face verification metadata");
+        mesh.verified_tet4_faces=true;
+    }
     if(input.has("name_keys")) {
         const auto keys=input.array<int>("name_keys"),bytes=input.array<int>("name_bytes"),offsets=input.array<int>("name_offsets");
         if(keys.size()%2||offsets.size()!=keys.size()/2+1||offsets.front()!=0||offsets.back()!=static_cast<int>(bytes.size())||!std::is_sorted(offsets.begin(),offsets.end())) throw std::runtime_error("Invalid physical names");
@@ -665,6 +674,73 @@ MeshPartition read_partition(const std::filesystem::path& directory, int rank, i
     if (!valid_csr(mesh.row_offsets, mesh.owned_nodes, mesh.row_columns.size())) throw std::runtime_error("Invalid adjacency offsets");
     for (auto col : mesh.row_columns) if (col < 0 || col >= mesh.global_nodes) throw std::runtime_error("Invalid adjacency column");
     return mesh;
+}
+
+void validate_fluid_tet4_partition(MPI_Comm comm,const MeshPartition& mesh) {
+    int ranks=0;
+    collective::check(comm,MPI_Comm_size(comm,&ranks));
+    if(ranks==1) {
+        if(!mesh.verified_tet4_faces)validate_tet4_faces(mesh.cells,mesh.nodes.size(),nullptr,true);
+        return;
+    }
+    // New partitions carry the global import check, independent of the
+    // physics used to prepare them. Older and packed files need a fallback.
+    const int verified=mesh.verified_tet4_faces;
+    int all_verified=0;
+    collective::check(comm,MPI_Allreduce(&verified,&all_verified,1,MPI_INT,MPI_MIN,comm));
+    if(all_verified)return;
+
+    // A rank's local cells can legitimately meet only at a vertex because
+    // the intervening cells belong to a peer. Complete each owned star by
+    // sending just the interface cells, once per remote vertex owner.
+    std::vector<int> counts,offsets,recv_counts,recv_offsets;
+    std::vector<GlobalId> sent,received;
+    constexpr auto limit=std::numeric_limits<int>::max();
+    collective::local_stage(comm,"Tet4 interface cells",[&] {
+        counts.resize(ranks);offsets.resize(ranks);
+        recv_counts.resize(ranks);recv_offsets.resize(ranks);
+        std::vector<std::vector<GlobalId>> buckets(ranks);
+        for(const auto& cell:mesh.cells) {
+            Tet4Topology::Nodal<int> owners{};
+            for(int i=0;i<Tet4Topology::nodes;++i)owners[i]=mesh.owners.at(cell.nodes[i]);
+            std::sort(owners.begin(),owners.end());
+            const auto end=std::unique(owners.begin(),owners.end());
+            for(auto it=owners.begin();it!=end;++it)if(*it!=mesh.rank)
+                for(auto n:cell.nodes)buckets.at(*it).push_back(mesh.algebra_ids.at(n));
+        }
+        for(int r=0;r<ranks;++r) {
+            if(buckets[r].size()>limit-sent.size())throw std::runtime_error("Tet4 interface exceeds MPI count range");
+            offsets[r]=static_cast<int>(sent.size());
+            counts[r]=static_cast<int>(buckets[r].size());
+            sent.insert(sent.end(),buckets[r].begin(),buckets[r].end());
+        }
+    });
+    collective::check(comm,MPI_Alltoall(counts.data(),1,MPI_INT,recv_counts.data(),1,MPI_INT,comm));
+    collective::local_stage(comm,"Tet4 interface sizes",[&] {
+        int total=0;
+        for(int r=0;r<ranks;++r) {
+            if(recv_counts[r]>limit-total)throw std::runtime_error("Tet4 interface exceeds MPI count range");
+            recv_offsets[r]=total;
+            total+=recv_counts[r];
+        }
+        received.resize(total);
+    });
+    collective::check(comm,MPI_Alltoallv(sent.data(),counts.data(),offsets.data(),MPI_INT64_T,
+        received.data(),recv_counts.data(),recv_offsets.data(),MPI_INT64_T,comm));
+    collective::local_stage(comm,"Tet4 fluid topology",[&] {
+        std::unordered_map<GlobalId,LocalId> nodes;
+        for(std::size_t i=0;i<mesh.algebra_ids.size();++i)nodes.emplace(mesh.algebra_ids[i],static_cast<LocalId>(i));
+        auto cells=mesh.cells;
+        for(std::size_t i=0;i<received.size();) {
+            Tet4 cell{};
+            for(auto& node:cell.nodes) {
+                if(nodes.size()>=std::numeric_limits<LocalId>::max())throw std::runtime_error("Tet4 interface exceeds local index range");
+                node=nodes.emplace(received[i++],static_cast<LocalId>(nodes.size())).first->second;
+            }
+            cells.push_back(cell);
+        }
+        validate_tet4_faces(cells,mesh.owned_nodes,nullptr,true);
+    });
 }
 
 void save_scalar_p2_space(const std::filesystem::path& directory,const MeshPartition& mesh,const ScalarP2Space& space) {

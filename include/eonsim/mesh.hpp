@@ -76,6 +76,7 @@ struct MeshPartition {
     std::vector<int> owners;
     std::vector<std::vector<int>> node_boundary_tags, node_cell_tags;
     std::vector<GlobalId> row_offsets, row_columns;
+    bool verified_tet4_faces=false; ///< Opposite interior orientations and face-connected stars at every Tet4 vertex.
 };
 
 /// First-order volume inventory in report order. Connectivity has already
@@ -97,7 +98,8 @@ inline auto volume_counts(const MeshPartition& mesh) {
 MeshPartition read_gmsh22(const std::filesystem::path& path);
 /// Keep legacy Tet4 ownership; classify other conforming first-order cells natively.
 /// Only tagged standalone flow opts into disjoint general3d volumes.
-MeshPartition read_mechanics_mesh(const std::filesystem::path& path,bool allow_disjoint=false);
+MeshPartition read_mechanics_mesh(const std::filesystem::path& path,bool allow_disjoint=false,
+                                  bool require_fluid_topology=false);
 /// Gmsh 2.2/4.1 normalized first-order XY scalar mesh; validates conforming edges.
 MeshPartition read_gmsh2d(const std::filesystem::path& path);
 /// Conforming first-order volumes with oriented Tri3/Quad4 exterior faces.

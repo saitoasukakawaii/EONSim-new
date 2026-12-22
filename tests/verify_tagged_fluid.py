@@ -465,4 +465,6 @@ for ranks in (1, 2):
         assert max(abs(v-w) for v, w in zip(state, [.2, 0, 0, 0])) < 2e-9, state
 from fluid_rigid_modes import check_fluid_rigid_modes
 check_fluid_rigid_modes(a, run, case_file)
+from fluid_tet_topology import check_fluid_tet_topology
+check_fluid_tet_topology(a, run, case_file)
 print('tagged fluid verification passed')

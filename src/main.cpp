@@ -563,7 +563,7 @@ int main(int argc, char* argv[])
                 if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
                 if(config.is(PhysicsModel::scalar3d))return eonsim::read_gmsh3d(config.mesh);
                 if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
-                if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh,tagged_fluid);
+                if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh,tagged_fluid,config.is(PhysicsModel::fluid));
                 return config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
             };
             if (prepare) {

@@ -9,6 +9,7 @@
 #include "eonsim/mechanics_faces.hpp"
 #include "eonsim/checkpoint.hpp"
 #include "../core/collective_stage.hpp"
+#include "../mesh/tet4_topology.hpp"
 #include "eonsim/fluid_element.hpp"
 #include "eonsim/field_layout.hpp"
 #include "eonsim/problem_plan.hpp"
@@ -324,7 +325,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     const bool transient=f.mode==FluidConfig::Mode::transient;
     // Library calls bypass CLI agreement. A rank-local exception here or
     // a divergent inspect/report path would strand peers in later collectives.
-    const std::array<int,12> execution{domain_report,boundary_history,config.inspect,tagged,
+    const std::array<int,13> execution{domain_report,boundary_history,config.inspect,tagged,mesh.general3d,
         static_cast<int>(f.mode),f.mean_pressure,f.pressure_gauge.has_value(),config.restart.empty(),
         config.checkpoint.empty(),config.stop_after,f.steps,static_cast<int>(config.time_integration.scheme)};
     auto minimum=execution,maximum=execution;
@@ -337,6 +338,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         throw std::runtime_error("-fluid_domain_report requires tagged fluid boundaries");
     if(boundary_history&&(!tagged||!transient))
         throw std::runtime_error("-fluid_boundary_history requires transient fluid with tagged boundaries");
+    if(!mesh.general3d)validate_fluid_tet4_partition(comm,mesh);
     const auto materials=cell_materials(comm,mesh,f.regions,FluidMaterial{f.density,f.viscosity});
     // The implicit channel prescribes a Poiseuille velocity and uses that
     // same reference for its error norm. Both need the actual uniform mu.
