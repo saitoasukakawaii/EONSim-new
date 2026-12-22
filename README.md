@@ -443,6 +443,17 @@ E=100、nu=.3、入口压力 1：dt=.02 的 10 步后界面平均位移 0.002232
 `P*thickness/(lambda+2*mu)=0.001857142857` 则在 200 步后以 1e-8 误差阈值验证。
 Debug/Release 的共享界面几何/速度、全局 Jacobian、1/2 rank、零压力与刚体回归通过。
 
+## 三维多面体固体 VEM
+
+独立的 `eonsim-vem3d` 与下文固体 FEM 并列。支持凸多面体上的一阶虚拟元、超弹性、隐式 Newmark 动力学和固定无摩擦平面接触。MPI 按单元分区，输出 PVTU、时间序列和 CSV。
+
+```bash
+cmake --build --preset release --target eonsim-vem3d
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/oblique.yaml results/oblique.pvtu
+```
+
+[斜面碰撞输入](cases/vem3d/oblique.yaml)可同时检查四项能力。打开 `results/oblique.pvd` 查看采样步，按 `displacement` 显示变形。网格、材料、载荷及适用范围见[三维 VEM 手册](docs/development/VEM3D.md)。
+
 ## 独立固体求解与应力输出
 
 [随动压力算例](cases/solid/follower_pressure.yaml)把单位立方体沿三个方向均匀压缩。用下列命令运行，检查输出的三个 `support_reaction` 分量。压强为 10 Pa 时，变形后每个受压面的面积约为 0.927231 m²，对应反力约为 9.27231 N。
