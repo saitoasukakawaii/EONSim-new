@@ -71,6 +71,32 @@ int main() {
         catch(const std::runtime_error&) {invalid_clock=true;}
         if(!invalid_clock||resumed.time!=full.time) throw std::runtime_error("Nonfinite correction corrupted accepted clock");
     }
+    {
+        TimeControl options;
+        options.events={1.e-5,1.1e-5};
+        options.step_sizes={.1};
+        TimeStepper full(1.e5,100000,options),restart=full;
+        if(full.at_event()||full.dt()!=options.events[0])throw std::runtime_error("Early event skipped");
+        full.accept();
+        restart.restore(full.step,full.time,full.next_dt,false,full.correction());
+        for(auto* clock:{&full,&restart}) {
+            if(!clock->at_event()||clock->time!=options.events[0])throw std::runtime_error("Lost first event");
+            clock->accept();
+            if(!clock->at_event()||clock->time!=options.events[1])throw std::runtime_error("Skipped adjacent event");
+            clock->accept();
+            if(clock->at_event())throw std::runtime_error("Repeated event");
+        }
+        options.events={.9};
+        options.step_sizes.clear();
+        TimeStepper decimal(.3,3,options);
+        for(int i=0;i<3;++i)decimal.accept();
+        if(!decimal.at_event()||decimal.active()||decimal.time!=decimal.end_time())
+            throw std::runtime_error("Missed decimal endpoint");
+        options.events={.9001};
+        bool rejected=false;
+        try {(void)TimeStepper(.3,3,options);}catch(const std::runtime_error&) {rejected=true;}
+        if(!rejected)throw std::runtime_error("Out-of-range event accepted");
+    }
     for(bool event:{false,true}) {
         // The first two steps leave a negative correction. Applying it to
         // the remaining distance would put the clock one ULP beyond .06.

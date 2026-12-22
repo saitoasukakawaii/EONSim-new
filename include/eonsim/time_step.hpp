@@ -15,16 +15,24 @@ public:
     TimeStepper(double dt,int steps,const TimeControl& options):next_dt(dt),end_(dt*steps),options_(options) {
         if(!(dt>0&&end_>0)||!std::isfinite(end_)) throw std::runtime_error("Invalid final time");
         if(!options_.step_sizes.empty()) next_dt=options_.step_sizes.front();
-        for(double event:options_.events) if(event>end_) throw std::runtime_error("Time event exceeds final time");
+        // A decimal endpoint can round one representable value away from
+        // dt*steps. Normalize only that endpoint, never an early event.
+        double previous=0;
+        for(double& event:options_.events) {
+            if(!std::isfinite(event)||!(event>0))throw std::runtime_error("Invalid time event");
+            if(std::nextafter(event,end_)==end_)event=end_;
+            if(event>end_)throw std::runtime_error("Time event exceeds final time");
+            if(!(event>previous))throw std::runtime_error("Time events must be distinct and increasing");
+            previous=event;
+        }
     }
     int step=0,retries=0;
     double time=0,next_dt;
     double dt() const { return std::min(next_dt,step_limit()-time); }
     bool at_event() const {
-        for(double event:options_.events) if(std::abs(time-event)<=32*std::numeric_limits<double>::epsilon()*end_) return true;
-        return false;
+        return std::binary_search(options_.events.begin(),options_.events.end(),time);
     }
-    bool active(int stop_after=0) const { return time<end_-32*std::numeric_limits<double>::epsilon()*end_ && (!stop_after||step<stop_after); }
+    bool active(int stop_after=0) const { return time<end_ && (!stop_after||step<stop_after); }
     double end_time() const { return end_; }
     double correction() const { return time_correction_; }
     /// Inspection may read the final accepted checkpoint without scheduling a step.
@@ -54,7 +62,9 @@ public:
         const double updated=time+increment;
         // A clipped step already uses the distance from the stored clock.
         // Carrying the previous summation error across this target counts it twice.
-        if(h==remaining||updated>limit) {
+        // Snap the accepted sum to its own target when one ULP short.
+        // The next target is selected by strict ordering, even after restart.
+        if(h==remaining||updated>=std::nextafter(limit,0.)) {
             time=limit; time_correction_=0;
         } else {
             time_correction_=(updated-time)-increment;
@@ -76,9 +86,8 @@ public:
     }
 private:
     double step_limit() const {
-        for(double event:options_.events)
-            if(event>time+32*std::numeric_limits<double>::epsilon()*end_) return event;
-        return end_;
+        const auto next=std::upper_bound(options_.events.begin(),options_.events.end(),time);
+        return next==options_.events.end()?end_:*next;
     }
     double end_;
     double time_correction_=0;
