@@ -1,5 +1,15 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 三维被动固体材料
+
+基线 `9e0fa40`。在 `b6371f6` 引入被动材料、参数、单元、FSI 和重启身份，`a09ed5b` 补[拉伸算例](../../cases/solid/hgo.yaml)及集成测试。`3647726` 分离纯体积导数，改善大转动下近零能量的计算，并在每个进程共享壁材料快照。
+
+环境恢复首次因 HOME 下没有可写的 conda 注册目录失败。改用工作区 HOME 后，仓库锁定的 PETSc 3.23.7、GCC 15.3、OpenMPI 5.0.8 恢复成功。并行开发时第一次链接早于 `solid_young_derivative` 的实现，增量重建后通过。稀疏检出最初缺少 `research/experiments`，补齐后 `python3 scripts/cloud/selection.py --base origin/main --output /workspace/selected --offline` 的 5 个 Python 脚本共 42 项通过。该命令只生成数值选测清单，不代表已执行清单内全部 CTest。
+
+用 `bash run.sh` 从 svFSI `7bdb74c` 编译材料子程序，`bash align_ho.sh` 单独生成开关导数对齐版，`bash compare.sh` 比较每组 9 个应力和 81 个切线分量。首次对照发现共同切线偏差约 355.21 Pa，定位为 nHK 的投影项重复求导。修正后原版 17 组非 HO 组合归一化差均低于 1.4e−15。原版 6 组 HO 的应力、切线差分别约 1.35e−4、1.02e−3，导数对齐后低于 9e−16。仅一个混合变形点，详见[推导与参数](../../website/drafts/passive-solid-tangents.md)。全矩阵驱动和输出随本次任务交付，仓库保留六组原版锚点和独立能量检验。
+
+Release 配置 `cmake --preset release -DBUILD_TESTING=ON`，按目标增量构建 `eonsim verify_reference_interface verify_hyperelastic_element verify_solid_element verify_hex_solid_element`。三项单元 CTest 通过。`a09ed5b` 的 `ctest --preset release -R '^(hyperelastic_verification|solid_verification|regions_verification|generic_solid_verification|reference_interface|case_schema)$' -V` 六项通过，含 1/2 进程和参考界面检查。`3647726` 仅复测受影响的 `ctest --preset release -R '^(hyperelastic_element_jacobian|solid_element_jacobian|hex_solid_element_jacobian|hyperelastic_verification)$' -V`，4/4 通过。其余五项复用上述结果。HGO-ma 单进程组装与两进程矩阵自由末步位移分别为 0.012178187101099492 和 0.012178187101099493 m。另用 `python3 solid-sweep.py` 对 11 个独立固体新选项施加 60 Pa 名义牵引，单位立方体反力最大绝对误差 3.13e−9 N 以内。未跑本地全量、Debug、旧版 PETSc 或多节点性能测试。
+
 ## 2026-12-22 | FSI 界面响应采样与 H4 联合试验
 
 在 #212 基线上新增可选界面响应模型。复测 1、2、4 秩 PC 计划和 12 项 Python 测试。原服务器完成 134 轮短测、90 轮百步诊断和 66 轮百步生产复测。核验 41,048 次修正的原切线真残差、四出口时程、末场与各层计时。257 万网格的均值收益主要来自复用，低秩联合方案未进入速度首选。见[完整记录](../../website/drafts/fsi-adaptive-trace.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。

@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-22 | 三维被动固体材料
+
+`b6371f6`、`a09ed5b`、`3647726` 接入两种 StVK、Mooney–Rivlin、两种 HGO、Guccione 和两种 HO。独立固体、分区与弹性 FSI 共用输入。九项不同的 Release 选测通过，包含 HGO 分区重启和两进程 HGO-ma FSI。HO 的平滑导数与 svFSI 原版有差异。见[材料表](../../README.md#三维固体材料)和[验证记录](CODEX_SESSION_LOG.md#2026-12-22--三维被动固体材料)。
+
 ## 2026-12-22 | 自适应阻抗和多向量界面校正
 
 新增按区域与方向有界拟合、快照谱、冻结多列压力校正、压力载荷历史和独立参考解验证。156 轮独立百步计算中，34 万网格沿用固定倍率 0.04 和复用 12，均值 32.647 s。257 万网格采用 H4、三分区法切向 20% 混合和复用 240，均值 274.082 s。固定 0.1 和复用 48 为 274.379 s。保持原默认值。见[完整记录](../../website/drafts/fsi-adaptive-trace.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
