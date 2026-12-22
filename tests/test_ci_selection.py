@@ -530,7 +530,10 @@ class SelectionTests(unittest.TestCase):
                      'apps/vem3d_main.cpp', 'cases/vem3d/impact.yaml'):
             self.assertIn('vem3d_solid', s.classify([path], POLICY)['tests'])
         self.assertEqual(set(s.classify(['src/physics/vem3d_element.cpp'], POLICY)['tests']),
-                         {'vem3d_element', 'vem3d_solid'})
+                         {'vem3d_element', 'vem3d_solid', 'vem3d_contact', 'vem3d_interfaces', 'vem3d_scaling'})
+        for path in ('src/physics/vem3d_contact.cpp', 'include/eonsim/vem3d_contact.hpp'):
+            self.assertTrue({'vem3d_contact', 'vem3d_interfaces', 'vem3d_scaling'} <= set(s.classify([path], POLICY)['tests']))
+        self.assertIn('vem3d_scaling', s.classify(['benchmarks/vem3d/scaling.py'], POLICY)['tests'])
 
     def test_inventory_drift_and_missing_selected_name(self):
         catalog={'a':{},'b':{}}

@@ -123,6 +123,7 @@ eonsim_module(kernels SOURCES
     src/physics/solid_element.cpp
     src/physics/hex_solid_element.cpp
     src/physics/vem3d_element.cpp
+    src/physics/vem3d_contact.cpp
     src/meshopt/ale_kernels.cpp
     PUBLIC_DEPS eonsim_geometry)
 
@@ -186,6 +187,7 @@ eonsim_module(vem3d SOURCES
     src/core/vem3d_case.cpp
     src/mesh/vem3d_partition.cpp
     src/physics/vem3d.cpp
+    src/physics/vem3d_interface.cpp
     src/io/vem3d_output.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels
     PRIVATE_DEPS eonsim_io yaml-cpp::yaml-cpp)

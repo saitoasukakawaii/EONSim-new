@@ -50,9 +50,7 @@ struct Surface {
 };
 using Surfaces=std::map<Face,Surface>;
 
-// A free body at zero applied load would pass a residual-only test. Check that
-// supports remove all six infinitesimal rigid motions of each connected body.
-void supports(const Mesh& mesh) {
+std::vector<int> components(const Mesh& mesh) {
     std::vector<int> parent(mesh.nodes.size());
     std::iota(parent.begin(),parent.end(),0);
     auto root=[&](int i) {
@@ -61,8 +59,15 @@ void supports(const Mesh& mesh) {
     };
     for(const auto& cell:mesh.cells)
         for(const auto& f:cell) for(int i:f) parent[root(i)]=root(cell.front().front());
+    for(auto& id:parent) id=root(id);
+    return parent;
+}
+
+// A free body at zero applied load would pass a residual-only test. Check that
+// supports remove all six infinitesimal rigid motions of each connected body.
+void supports(const Mesh& mesh,const std::vector<int>& parent) {
     std::map<int,Face> groups;
-    for(int i=0;i<static_cast<int>(parent.size());++i) groups[root(i)].push_back(i);
+    for(int i=0;i<static_cast<int>(parent.size());++i) groups[parent[i]].push_back(i);
     using Row=std::array<double,6>;
     for(const auto& [id,nodes]:groups) {
         auto origin=mesh.nodes[id].x;
@@ -162,6 +167,102 @@ Surfaces prepare(Mesh& mesh,const Vec3& body,double density) {
     return surfaces;
 }
 
+// Reference AABB tree. A query only visits faces that can reach a slave
+// under the declared total motion bound. Exact projections use trial geometry.
+struct Box {
+    Vec3 lo,hi;
+    void include(const Vec3& p) {
+        for(int d=0;d<3;++d) {
+            lo[d]=std::min(lo[d],p[d]);
+            hi[d]=std::max(hi[d],p[d]);
+        }
+    }
+    bool near(const Vec3& p,double distance) const {
+        for(int d=0;d<3;++d)
+            if(p[d]<lo[d]-distance||p[d]>hi[d]+distance) return false;
+        return true;
+    }
+};
+struct Tree {
+    struct Entry { Box bounds; int begin,end,left=-1,right=-1; };
+    std::vector<Box> boxes;
+    std::vector<int> order;
+    std::vector<Entry> tree;
+    int build(int begin,int end) {
+        Box b=boxes[order[begin]];
+        for(int i=begin+1;i<end;++i) {
+            b.include(boxes[order[i]].lo);
+            b.include(boxes[order[i]].hi);
+        }
+        int index=static_cast<int>(tree.size());
+        tree.push_back({b,begin,end});
+        if(end-begin>8) {
+            int d=0;
+            for(int c=1;c<3;++c) if(b.hi[c]-b.lo[c]>b.hi[d]-b.lo[d]) d=c;
+            const int mid=begin+(end-begin)/2;
+            std::nth_element(order.begin()+begin,order.begin()+mid,order.begin()+end,[&](int a,int z) {
+                return boxes[a].lo[d]+boxes[a].hi[d]<boxes[z].lo[d]+boxes[z].hi[d];
+            });
+            tree[index].left=build(begin,mid);
+            tree[index].right=build(mid,end);
+        }
+        return index;
+    }
+    void query(int k,const Vec3& p,double distance,Face& indices) const {
+        const Entry& t=tree[k];
+        if(!t.bounds.near(p,distance)) return;
+        if(t.left<0) {
+            for(int i=t.begin;i<t.end;++i)
+                if(boxes[order[i]].near(p,distance)) indices.push_back(order[i]);
+        } else {
+            query(t.left,p,distance,indices);
+            query(t.right,p,distance,indices);
+        }
+    }
+};
+
+void candidates(Mesh& mesh,const std::vector<int>& body_id,const std::vector<Face>& masters,
+                bool self,double bound) {
+    std::set<int> slave_bodies,master_bodies;
+    Tree index;
+    for(const Face& f:masters) {
+        const auto x=mesh.nodes[f[0]].x;
+        Box b{x,x};
+        for(int j:f) {
+            require(!mesh.nodes[j].contact_area,"Master and slave patches share a vertex");
+            b.include(mesh.nodes[j].x);
+            master_bodies.insert(body_id[j]);
+            mesh.nodes[j].contact_master=1;
+        }
+        index.order.push_back(static_cast<int>(index.boxes.size()));
+        index.boxes.push_back(b);
+    }
+    index.build(0,static_cast<int>(masters.size()));
+    for(int j=0;j<static_cast<int>(mesh.nodes.size());++j) {
+        if(!mesh.nodes[j].contact_area) continue;
+        slave_bodies.insert(body_id[j]);
+        Face hits;
+        index.query(0,mesh.nodes[j].x,bound,hits);
+        if(hits.empty()) continue;
+        std::sort(hits.begin(),hits.end()); // deterministic tie order, also on partition boundaries
+        Candidate point;
+        point.slave=j;
+        for(int k:hits) point.masters.push_back(masters[k]);
+        mesh.contacts.push_back(std::move(point));
+    }
+    require(slave_bodies.size()==1&&master_bodies.size()==1,"One connected body per contact patch required");
+    require(self==(slave_bodies==master_bodies),"Contact type does not match connected bodies");
+    require(!mesh.contacts.empty(),"No master candidate within search_distance");
+    if(self) for(const auto& cell:mesh.cells) {
+        bool master=false,slave=false;
+        for(const auto& face:cell) for(int i:face) {
+            master|=mesh.nodes[i].contact_master!=0;
+            slave|=mesh.nodes[i].contact_area>0;
+        }
+        require(!(master&&slave),"Self-contact patches must not be incident on the same cell");
+    }
+}
+
 void parse(const Y& y,Options& o,Mesh& mesh) {
     keys(y,{"points","cells","model","young","poisson","density","steps","dt","max_iterations",
             "dirichlet","velocity","loads","body","traction","contact","output_interval"});
@@ -220,7 +321,8 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         for(int c=0;c<3;++c) load[c]+=force[c];
     }
     const auto surfaces=prepare(mesh,y["body"]?triple(y["body"]):Vec3{},density);
-    if(!o.dt) supports(mesh);
+    const auto body_id=components(mesh);
+    if(!o.dt) supports(mesh,body_id);
     auto exterior=[&](const Y& face)->const Surface& {
         auto it=surfaces.find(key(face.as<Face>()));
         require(it!=surfaces.end()&&!it->second.internal,"Expected an exterior face");
@@ -234,24 +336,47 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
             mesh.nodes[face.ids[i]].load[c]+=traction[c]*face.area[i];
     }
     if(const Y contact=y["contact"]) {
-        keys(contact,{"normal","offset","penalty","faces"});
+        const auto type=contact["type"]?contact["type"].as<std::string>():"plane";
+        require(type=="plane"||type=="deformable"||type=="self","Invalid contact type");
         auto& plane=o.contact;
-        plane.normal=triple(contact["normal"]);
-        double norm=std::hypot(plane.normal[0],plane.normal[1],plane.normal[2]);
-        require(norm>0&&std::isfinite(norm),"Invalid plane normal");
-        for(double& x:plane.normal) x/=norm;
-        plane.offset=number(contact["offset"]);
+        if(type=="plane") {
+            keys(contact,{"type","normal","offset","penalty","faces","friction","tangential_penalty"});
+            plane.normal=triple(contact["normal"]);
+            double norm=std::hypot(plane.normal[0],plane.normal[1],plane.normal[2]);
+            require(norm>0&&std::isfinite(norm),"Invalid plane normal");
+            for(double& x:plane.normal) x/=norm;
+            plane.offset=number(contact["offset"]);
+        } else {
+            keys(contact,{"type","penalty","faces","master_faces","search_distance","friction","tangential_penalty"});
+            o.search_distance=number(contact["search_distance"]);
+            require(o.search_distance>0,"Expected positive contact search_distance");
+        }
         plane.penalty=number(contact["penalty"]);
         require(plane.penalty>0,"Non-positive contact penalty");
+        if(contact["friction"]) plane.friction=number(contact["friction"]);
+        if(contact["tangential_penalty"]) plane.tangential_penalty=number(contact["tangential_penalty"]);
+        require(plane.friction>=0&&plane.tangential_penalty>=0&&
+                ((plane.friction>0)==(plane.tangential_penalty>0)),
+                "Positive friction and tangential_penalty must be supplied together");
         std::set<Face> seen;
         for(const auto& f:list(contact,"faces",true)) {
             const auto& face=exterior(f);
             require(seen.insert(face.ids).second,"Duplicate contact face");
             for(std::size_t i=0;i<face.ids.size();++i) mesh.nodes[face.ids[i]].contact_area+=face.area[i];
         }
+        if(o.search_distance) {
+            std::vector<Face> master;
+            for(const auto& f:list(contact,"master_faces",true)) {
+                const auto& face=exterior(f);
+                require(seen.insert(face.ids).second,"Repeated contact master face");
+                master.push_back(face.ids);
+            }
+            candidates(mesh,body_id,master,type=="self",o.search_distance);
+        }
     }
     for(const Node& node:mesh.nodes) {
-        require(std::isfinite(node.mass)&&(!o.dt||node.mass>0)&&std::isfinite(node.contact_area*o.contact.penalty),
+        require(std::isfinite(node.mass)&&(!o.dt||node.mass>0)&&std::isfinite(node.contact_area*o.contact.penalty)&&
+                std::isfinite(node.contact_area*o.contact.tangential_penalty),
                 "Invalid nodal mass or contact coefficient");
         for(double x:node.load) require(std::isfinite(x),"Non-finite assembled load");
     }

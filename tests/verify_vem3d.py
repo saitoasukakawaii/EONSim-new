@@ -102,7 +102,7 @@ def topology(piece, gids, ids, cells, points):
 
 
 def fields(path, ranks, shape):
-    points, cells = mesh(shape)
+    points, cells = shape if isinstance(shape, tuple) else mesh(shape)
     sources = [p.attrib["Source"] for p in ET.parse(path).findall("PUnstructuredGrid/Piece")]
     require(len(sources) == len(set(sources)) == ranks, "PVTU partition count")
     nodes, elements = {}, {}

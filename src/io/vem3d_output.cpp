@@ -24,24 +24,25 @@ constexpr const char* names[]={"displacement","velocity","acceleration","reactio
 
 void write_piece(const fs::path& path,const Partition& m,const Step& s) {
     auto out=open(path);
-    const auto np=m.nodes.size(),nc=m.cells.size();
+    // Extra contact ghosts do not belong to this VTU piece's geometry.
+    const std::size_t np=m.cell_nodes,nc=m.cells.size();
     out<<"<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" byte_order=\"LittleEndian\">\n"
         <<"<UnstructuredGrid><Piece NumberOfPoints=\""<<np<<"\" NumberOfCells=\""<<nc<<"\">\n";
     output_detail::ArrayWriter writer(out,false);
-    auto field=[&](const char* name,int n,const std::vector<double>& v) {
-        writer.array<double>("Float64",name,n,v.size(),[&](auto emit){for(auto x:v) emit(x);});
+    auto field=[&](const char* name,int n,const std::vector<double>& v,std::size_t size) {
+        writer.array<double>("Float64",name,n,size,[&](auto emit){for(std::size_t i=0;i<size;++i) emit(v[i]);});
     };
     writer.markup("<PointData>\n");
-    writer.array<int>("Int32","GlobalId",1,np,[&](auto emit){for(int i:m.ids) emit(i);});
+    writer.array<int>("Int32","GlobalId",1,np,[&](auto emit){for(std::size_t i=0;i<np;++i) emit(m.ids[i]);});
     const std::vector<double>* fields[]={&s.displacement,&s.velocity,&s.acceleration,&s.reaction,&s.contact};
-    for(int i=0;i<5;++i) field(names[i],3,*fields[i]);
+    for(int i=0;i<5;++i) field(names[i],3,*fields[i],3*np);
     writer.markup("</PointData><CellData>\n");
     writer.array<int>("Int32","GlobalId",1,nc,[&](auto emit){for(const auto& e:m.cells) emit(e.id);});
-    field("J",1,s.jacobian);
-    field("cauchy",9,s.cauchy);
+    field("J",1,s.jacobian,nc);
+    field("cauchy",9,s.cauchy,9*nc);
     writer.markup("</CellData><Points>\n");
     writer.array<double>("Float64","Points",3,3*np,[&](auto emit){
-        for(const auto& n:m.nodes) for(double x:n.x) emit(x);
+        for(std::size_t i=0;i<np;++i) for(double x:m.nodes[i].x) emit(x);
     });
     writer.markup("</Points><Cells>\n");
     std::size_t connectivity=0,faces=0;
@@ -111,14 +112,16 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
         if(output.has_parent_path()) fs::create_directories(output.parent_path());
         history<<std::setprecision(17)
                <<"step,time,iterations,residual,min_J,strain_energy,kinetic_energy,contact_energy,"
-                 "contact_force,active_nodes,linear_iterations,domain_rejections\n";
+                 "contact_force,active_nodes,linear_iterations,domain_rejections,"
+                 "friction_force,friction_dissipation,sliding_nodes\n";
     });
     // Store only the history and file names on rank zero, never the global solution.
     // Write the indices after all ranks have closed the data of every accepted frame.
     const auto last=solve(comm,problem,[&](const Step& s) {
         if(!rank) history<<s.index<<','<<s.time<<','<<s.iterations<<','<<s.residual<<','<<s.min_j<<','
                          <<s.strain<<','<<s.kinetic<<','<<s.contact_energy<<','<<s.contact_force<<','
-                         <<s.active_nodes<<','<<s.linear_iterations<<','<<s.rejections<<'\n';
+                         <<s.active_nodes<<','<<s.linear_iterations<<','<<s.rejections<<','
+                         <<s.friction_force<<','<<s.friction_dissipation<<','<<s.sliding_nodes<<'\n';
         if(s.index!=o.steps&&(!o.output_interval||s.index%o.output_interval)) return;
         auto path=output;
         if(s.index!=o.steps)

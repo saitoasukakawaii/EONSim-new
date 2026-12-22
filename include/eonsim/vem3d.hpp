@@ -11,6 +11,7 @@ namespace eonsim::vem3d {
 struct Plane {
     Vec3 normal{};                   ///< 指向允许区域的单位法向。
     double offset=0,penalty=0;       ///< n·x >= offset (m)，面罚刚度 (N/m³)。
+    double friction=0,tangential_penalty=0; ///< 库仑系数与单位面积切向刚度 (N/m³)。
 };
 
 struct Options {
@@ -18,6 +19,7 @@ struct Options {
     double young=0,poisson=0,dt=0;   ///< Pa、无量纲、秒。dt=0 表示比例静力加载。
     Plane contact;
     int steps=1,max_iterations=40,output_interval=0;
+    double search_distance=0;       ///< 正值启用可变形主面，给出两侧总运动上限 (m)。
 };
 
 struct Problem {
@@ -31,6 +33,8 @@ struct Step {
     double time=0,residual=0,min_j=0; ///< 静力的 time 为载荷因子。
     double strain=0,kinetic=0,contact_energy=0,contact_force=0;
     int active_nodes=0;
+    int sliding_nodes=0;
+    double friction_force=0,friction_dissipation=0; ///< 从节点切向力模之和 (N)，本步耗散 (J)。
     // 分区局部顺序（含 ghost），节点场按 XYZ 排列，约束以外的反力为零。
     std::vector<double> displacement,velocity,acceleration,reaction,contact;
     std::vector<double> jacobian,cauchy; ///< 单元 J 及行主序的 3×3 应力 (Pa)。

@@ -1,4 +1,5 @@
 #include "eonsim/vem3d.hpp"
+#include "vem3d_interface.hpp"
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/time_step.hpp"
 #include "../core/collective_stage.hpp"
@@ -14,23 +15,6 @@ struct Element {
     std::vector<PetscInt> dofs;
 };
 
-struct Contact {
-    double penetration=0,force=0,stiffness=0;
-};
-
-// The plane is fixed in space. The force on the body is positive along n.
-// Areas stay in the reference configuration, so there is no follower term.
-Contact contact(const Node& node,const Plane& plane,const double* u) {
-    if(!node.contact_area) return {};
-    double gap=-plane.offset;
-    for(int c=0;c<3;++c) gap+=plane.normal[c]*(node.x[c]+u[c]);
-    if(!std::isfinite(gap)) throw StepRejected("Non-finite contact gap");
-    if(gap>=0) return {};
-    double k=node.contact_area*plane.penalty;
-    if(!std::isfinite(k*gap)) throw StepRejected("Non-finite contact force");
-    return {-gap,-k*gap,k};
-}
-
 std::vector<Vec3> gather(const Cell& cell,const std::vector<double>& u) {
     std::vector<Vec3> local(cell.nodes.size());
     for(std::size_t a=0;a<cell.nodes.size();++a)
@@ -42,11 +26,9 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
             const NonlinearResult& result,Step& state) {
     const auto& o=problem.options;
     const auto& mesh=problem.mesh;
-    double local[4]={},sum[4]={};
+    double local[2]={},sum[2]={};
     double min_j=std::numeric_limits<double>::infinity();
-    int active=0;
     collective::local_stage(comm,"VEM3D accepted fields",[&] {
-        state.contact.resize(state.displacement.size());
         state.reaction.resize(state.displacement.size());
         state.jacobian.resize(mesh.cells.size());
         state.cauchy.resize(mesh.cells.size()*9);
@@ -60,31 +42,21 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
         }
         for(std::size_t i=0;i<mesh.nodes.size();++i) {
             const auto& node=mesh.nodes[i];
-            auto hit=contact(node,o.contact,&state.displacement[3*i]);
             const bool owned=i<std::size_t(mesh.layout.owned/3);
-            if(owned) {
-                active+=hit.penetration>0;
-                local[2]+=.5*hit.force*hit.penetration;
-                local[3]+=hit.force;
-            }
             for(int c=0;c<3;++c) {
                 const auto d=3*i+c;
                 state.reaction[d]=node.mask[c]?result.raw_residual[d]:0.;
-                state.contact[d]=hit.force*o.contact.normal[c];
                 if(owned) local[1]+=.5*node.mass*state.velocity[d]*state.velocity[d];
                 if(!std::isfinite(state.reaction[d])||!std::isfinite(state.acceleration[d]))
                     throw std::runtime_error("Non-finite VEM3D nodal field");
             }
         }
     });
-    collective::check(comm,MPI_Allreduce(local,sum,4,MPI_DOUBLE,MPI_SUM,comm));
+    collective::check(comm,MPI_Allreduce(local,sum,2,MPI_DOUBLE,MPI_SUM,comm));
     collective::check(comm,MPI_Allreduce(&min_j,&state.min_j,1,MPI_DOUBLE,MPI_MIN,comm));
-    collective::check(comm,MPI_Allreduce(&active,&state.active_nodes,1,MPI_INT,MPI_SUM,comm));
     for(double x:sum) if(!std::isfinite(x)) throw std::runtime_error("Non-finite VEM3D energy or force");
     state.strain=sum[0];
     state.kinetic=sum[1];
-    state.contact_energy=sum[2];
-    state.contact_force=sum[3];
     state.residual=result.residual_norm;
     state.iterations=result.iterations;
     state.linear_iterations=result.linear_iterations;
@@ -102,11 +74,13 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     // displacements and dividing the difference by dt² at small time steps.
     const double du=dt?.25*dt*dt:1.;
     Step state;
+    Interface contact(comm,problem);
     std::vector<Element> plan;
     std::vector<PetscInt> fixed;
     std::vector<double> prescribed,predictor,u;
     collective::local_stage(comm,"VEM3D reference geometry",[&] {
         state.displacement.assign(count,0.);
+        state.contact.assign(count,0.);
         state.velocity.resize(count);
         state.acceleration.resize(count);
         predictor.resize(count);
@@ -121,17 +95,21 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
             e.geometry=project(x,cell.faces);
             plan.push_back(std::move(e));
         }
+    });
+    // Both sides can carry a nonzero initial pressure. Assemble their
+    // balanced nodal forces before recovering free initial accelerations.
+    contact.accept(state,state.displacement);
+    collective::local_stage(comm,"VEM3D initial state",[&] {
         for(std::size_t i=0;i<mesh.nodes.size();++i) {
             const auto& node=mesh.nodes[i];
             // Stress free reference state. Initial inertia balances all dead
             // loads and any initial penetration, on free components only.
-            auto hit=contact(node,o.contact,&state.displacement[3*i]);
             for(int c=0;c<3;++c) {
                 const auto d=3*i+c;
                 if(node.mask[c]&&d<std::size_t(layout.owned)) fixed.push_back(layout.local_to_global[d]);
                 if(dt&&!node.mask[c]) {
                     state.velocity[d]=node.velocity[c];
-                    state.acceleration[d]=(node.load[c]+hit.force*o.contact.normal[c])/node.mass;
+                    state.acceleration[d]=(node.load[c]+state.contact[d])/node.mass;
                     if(!std::isfinite(state.acceleration[d])) throw std::runtime_error("Invalid initial acceleration");
                 }
             }
@@ -170,26 +148,23 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
                     EONSIM_PETSC(MatSetValues(jacobian,n,ids,n,ids,r.tangent.data(),ADD_VALUES));
                 }
             }
-            // Element forces are additive across ranks. Already integrated
-            // nodal loads, inertia and contact are inserted once by the owner.
+            contact.assemble(u,state.displacement,residual,jacobian,du);
+            // Dead loads and lumped inertia were integrated before partitioning.
             for(PetscInt d=0;d<layout.owned;d+=3) {
                 const auto& node=mesh.nodes[d/3];
                 const auto* ids=&layout.local_to_global[d];
-                const auto hit=contact(node,o.contact,&u[d]);
-                const auto& normal=o.contact.normal;
                 const double mass=dt?node.mass:0.;
                 Vec3 rhs{};
-                for(int c=0;c<3;++c) rhs[c]=mass*x[d+c]-factor*node.load[c]-hit.force*normal[c];
+                for(int c=0;c<3;++c) rhs[c]=mass*x[d+c]-factor*node.load[c];
                 EONSIM_PETSC(VecSetValues(residual,3,ids,rhs.data(),ADD_VALUES));
-                if(jacobian&&(mass||hit.stiffness)) {
-                    double block[9];
-                    for(int c=0;c<3;++c) for(int k=0;k<3;++k)
-                        block[3*c+k]=(c==k?mass:0.)+du*hit.stiffness*normal[c]*normal[k];
+                if(jacobian&&mass) {
+                    const double block[9]={mass,0,0,0,mass,0,0,0,mass};
                     EONSIM_PETSC(MatSetValues(jacobian,3,ids,3,ids,block,ADD_VALUES));
                 }
             }
         };
         auto result=system.solve(solver,dt?state.acceleration:state.displacement,fixed,prescribed,assemble);
+        state.displacement.swap(u); // keep previous accepted coordinates for friction
         if(dt) {
             for(std::size_t i=0;i<count;++i) {
                 state.displacement[i]=predictor[i]+du*result.values[i];
@@ -199,6 +174,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
         } else state.displacement=std::move(result.values);
         state.index=step+1;
         state.time=dt?(step+1)*dt:factor;
+        contact.accept(state,u);
         report(comm,problem,plan,result,state);
         if(accepted) collective::local_stage(comm,"VEM3D step output",[&] { accepted(state); });
     }
