@@ -91,11 +91,12 @@ class TestReport(unittest.TestCase):
         p = self.record('case',steps=2)
         (self.root/'257-case-sol.csv').write_text('accepted_dt\n0.1\n0.25\n')
         (self.root/'257-case.json').write_text('{"interface":{"velocity":{"max_abs":0.004}}}')
-        (self.root/'257-case-force.json').write_text('{"normalized":0.03,"net_l2":1,"step":2}')
+        (self.root/'257-case-force.json').write_text('{"normalized":0.03,"net_l2":1,"step":2,"free_normalized":1e-11}')
         r = report.read_run(p)
         self.assertAlmostEqual(r['duration'],.35)
         self.assertEqual(r['interface']['velocity'],.004)
         self.assertEqual(r['interface']['normalized'],.03)
+        self.assertEqual(r['interface']['free_normalized'],1.e-11)
 
     @unittest.skipUnless(shutil.which('node'),'Node required for interaction check')
     def test_selector_grouping(self):

@@ -10,6 +10,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -28,27 +29,112 @@ def copy_data(path, target):
         shutil.copyfileobj(src, dst)
 
 
-def interface_load(path, step, ranks):
-    """Replay the signed force on all trace rows, including support reactions."""
-    files = list(path.glob('sol_power_step'+str(step)+'_rank*_terms.csv'))
-    if len(files) != ranks:
-        raise ValueError('incomplete interface force replay')
-    vectors = {}
-    for file in files:
-        with file.open() as src:
-            for row in csv.DictReader(src):
-                key = (int(row['node']), int(row['component']))
-                entry = vectors.setdefault(key, [0., 0.])
-                entry[0] += float(row['fluid_residual'])
-                entry[1] += float(row['solid_residual'] or 0.)
+def _partition_boundaries(file):
+    # partition.cpp stores node.global_id in node_ids. The boundary lists
+    # are local CSR by this same ordering, including each ghost's full tags.
+    data = subprocess.check_output(['h5dump', '-y', '-w', '0', '-d', '/node_ids', '-d',
+                                    '/boundary_offsets', '-d', '/boundary_tags', str(file)],
+                                   stderr=subprocess.PIPE, timeout=120).decode('ascii', 'replace')
+    arrays = {}
+    for name, body in re.findall(r'DATASET\s+"/?(\w+)"\s*\{.*?\bDATA\s*\{([^}]*)\}', data, re.S):
+        arrays[name] = [int(item) for item in body.split(',')] if body.strip() else []
+    ids, offsets, tags = (arrays[name] for name in ('node_ids', 'boundary_offsets', 'boundary_tags'))
+    if (len(offsets) != len(ids)+1 or offsets[0] != 0 or offsets[-1] != len(tags)
+            or any(a > b for a, b in zip(offsets, offsets[1:])) or len(ids) != len(set(ids))):
+        raise ValueError('invalid node boundary CSR')
+    return ids, offsets, tags
+
+
+def _split_loads(path, ranks, partition, vectors):
+    if partition is None:
+        return dict(constraint_status='partition_not_supplied')
+    try:
+        domains = json.loads((path/'case.json').read_text())['fsi']['domains']
+        constraints = {}
+        for bc in domains['solid_constraints']:
+            tag, components = int(bc['tag']), set(bc['components'])
+            if tag <= 0 or tag in constraints or not components or not components <= {0, 1, 2}:
+                raise ValueError('invalid solid constraint')
+            constraints[tag] = components
+        # Conforming meshes omit the two joined faces from the exterior
+        # tags. reduced_layout.cpp still applies solid_interface constraints
+        # to every trace row, and uses the solid component as the master.
+        shared = constraints.get(domains.get('solid_interface'), set())
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        return dict(constraint_status='invalid_or_missing_case_constraints')
+    partition = Path(partition)
+    if (partition/'partition.h5').exists():
+        return dict(constraint_status='unsupported_packed_partition')
+    nodes = {node for node, _ in vectors}
+    masks = {}
+    for rank in range(ranks):
+        file = partition/('rank_%d.h5' % rank)
+        if not file.is_file():
+            return dict(constraint_status='missing_partition', constraint_rank=rank)
+        try:
+            ids, offsets, tags = _partition_boundaries(file)
+        except FileNotFoundError:
+            return dict(constraint_status='missing_h5dump')
+        except (OSError, subprocess.SubprocessError):
+            return dict(constraint_status='h5dump_failed', constraint_rank=rank)
+        except (ValueError, KeyError):
+            return dict(constraint_status='invalid_boundary_data', constraint_rank=rank)
+        for i, node in enumerate(ids):
+            if node not in nodes:
+                continue
+            mask = shared.copy()
+            for tag in tags[offsets[i]:offsets[i+1]]:
+                mask.update(constraints.get(tag, ()))
+            if masks.setdefault(node, mask) != mask:
+                return dict(constraint_status='inconsistent_ghost_constraints', constraint_rank=rank)
+    if len(masks) != len(nodes):
+        return dict(constraint_status='missing_interface_nodes', missing_nodes=len(nodes)-len(masks))
+    free, fixed = {}, {}
+    for key, values in vectors.items():
+        node, component = key
+        (fixed if component in masks[node] else free)[key] = values
+    f, c = _force_metrics(free), _force_metrics(fixed)
+    denominator = f['fluid_l2']+f['solid_l2']
+    # R_f+R_s on constrained components is the reaction exerted by the
+    # support on the system. Its signed resultant can hide cancellation.
+    return dict(constraint_status='ok', free_rows=f['rows'], free_fluid_l2=f['fluid_l2'],
+                free_solid_l2=f['solid_l2'], free_net=f['net'], free_net_l2=f['net_l2'],
+                free_resultant_l2=math.sqrt(math.fsum(x*x for x in f['net'])),
+                free_denominator=denominator, free_normalized=f['net_l2']/denominator if denominator else None,
+                free_status='ok' if denominator else ('zero_denominator' if free else 'no_free_rows'),
+                constrained_rows=c['rows'], reaction=c['net'], reaction_l2=c['net_l2'],
+                reaction_resultant_l2=math.sqrt(math.fsum(x*x for x in c['net'])))
+
+
+def _force_metrics(vectors):
     components = [[] for _ in range(3)]
     for (_, component), pair in vectors.items():
         components[component].append(sum(pair))
     norms = [math.sqrt(math.fsum(item[i]**2 for item in vectors.values())) for i in range(2)]
     net = [math.fsum(c) for c in components]
     imbalance = math.sqrt(math.fsum(v*v for c in components for v in c))
-    return dict(step=step, rows=len(vectors), fluid_l2=norms[0], solid_l2=norms[1],
+    return dict(rows=len(vectors), fluid_l2=norms[0], solid_l2=norms[1],
                 net=net, net_l2=imbalance, normalized=imbalance/max(sum(norms), 1.e-30))
+
+
+def interface_load(path, step, ranks, partition=None):
+    """Replay all trace forces, then optionally separate constrained components."""
+    files = [path/('sol_power_step%d_rank%d_terms.csv' % (step, r)) for r in range(ranks)]
+    if set(files) != set(path.glob('sol_power_step'+str(step)+'_rank*_terms.csv')):
+        raise ValueError('incomplete interface force replay')
+    vectors = {}
+    for file in files:
+        with file.open() as src:
+            for row in csv.DictReader(src):
+                key = (int(row['node']), int(row['component']))
+                if key[1] not in (0, 1, 2):
+                    raise ValueError('invalid interface component')
+                entry = vectors.setdefault(key, [0., 0.])
+                entry[0] += float(row['fluid_residual'])
+                entry[1] += float(row['solid_residual'] or 0.)
+    report = _force_metrics(vectors)
+    report.update(step=step, **_split_loads(path, ranks, partition, vectors))
+    return report
 
 
 def run(a):
@@ -95,7 +181,7 @@ def run(a):
                 shutil.copyfile(p, folder/(a.name+'-'+p.name))
             raise RuntimeError('Trial failed, see '+key)
         if '-fsi_power_audit_step' in opts:
-            load = interface_load(path, int(opts['-fsi_power_audit_step']), ranks)
+            load = interface_load(path, int(opts['-fsi_power_audit_step']), ranks, a.partition)
             (out/(key+'-force.json')).write_text(json.dumps(load, allow_nan=False))
         lines = (path/'run.log').read_text(errors='replace').splitlines()
         unused = [s for s in lines if s.startswith('Option left:') and 'source: code' not in s]

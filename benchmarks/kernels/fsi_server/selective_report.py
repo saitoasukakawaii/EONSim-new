@@ -140,8 +140,9 @@ def interface(prefix,path):
     force = path.with_name(prefix+'-force.json')
     if force.is_file():
         load = json.loads(force.read_text(encoding='utf8'))
-        for key in ('normalized','net_l2','step'):
-            out[key] = load[key]
+        for key in ('normalized','net_l2','step','free_net_l2','free_normalized','reaction_l2'):
+            if key in load:
+                out[key] = load[key]
     return out
 
 
@@ -584,12 +585,13 @@ function accuracy(){
     text+=table(['量','A 相对 L2','B 相对 L2','A 最大绝对差','B 最大绝对差','B 最大相对差','B 近零处绝对差'],labels.map(k=>[esc(k),worst(aa,k,0),worst(bb,k,0),worst(aa,k,1),worst(bb,k,1),worst(bb,k,3),worst(bb,k,4)]));
   }else text+=noRecords('所选记录未附同窗口末场差异文件');
   const gapLabels={displacement:'界面位移最大差',velocity:'流固速度最大差',mesh_velocity:'网格与结构速度最大差',
-    net_l2:'界面合力残量 L2',normalized:'归一化合力残量'};
+    free_net_l2:'自由分量残量 L2',free_normalized:'自由分量归一化不平衡',reaction_l2:'约束反力 L2',
+    net_l2:'全部分量残量 L2',normalized:'含约束的归一化残量'};
   const peak=(g,k)=>extrema(vals(g.reps.map(r=>r.interface?.[k])));
   const gaps=Object.keys(gapLabels).filter(k=>[aa,bb].some(g=>ok(peak(g,k))));
   if(gaps.length){
     text+='<h3>界面连续性与作用平衡</h3>'+table(['独立核验','A','B'],gaps.map(k=>[gapLabels[k],sci(peak(aa,k)),sci(peak(bb,k))]));
-    text+=note('连续性在末场共用活动节点核对，力残量含约束反力，按各轮观测最大值统计。');
+    text+=note('连续性在末场共用活动节点核对。自由分量按结构约束的标签与方向筛选，以两侧各自力范数之和归一化。全部分量包含支座反力。按各轮观测最大值统计。');
   }
   html('fieldBody',text);
 }
