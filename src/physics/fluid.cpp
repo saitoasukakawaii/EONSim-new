@@ -306,15 +306,31 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
 {
     const auto& f=config.fluid;
     PetscBool element_report=PETSC_FALSE,coo=PETSC_FALSE,coo_set=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_element_report",&element_report,nullptr));
+    PetscBool boundary_history=PETSC_FALSE,domain_report=PETSC_FALSE;
+    PetscInt cache_mb=32;
+    constexpr std::size_t mib=1024*1024;
+    collective::local_stage(comm,"Fluid execution options",[&] {
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_element_report",&element_report,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_coo",&coo,&coo_set));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_domain_report",&domain_report,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_boundary_history",&boundary_history,nullptr));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fluid_geometry_cache_mb",&cache_mb,nullptr));
+        if(cache_mb<0||static_cast<std::size_t>(cache_mb)>std::numeric_limits<std::size_t>::max()/mib)
+            throw std::runtime_error("-fluid_geometry_cache_mb requires a nonnegative, addressable size");
+    });
     auto* progress=config.solver.progress;
     const bool measure_elements=element_report||(progress&&progress->profiling());
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_coo",&coo,&coo_set));
-    PetscBool boundary_history=PETSC_FALSE,domain_report=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_domain_report",&domain_report,nullptr));
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fluid_boundary_history",&boundary_history,nullptr));
     const bool tagged=!f.boundaries.empty();
     const bool transient=f.mode==FluidConfig::Mode::transient;
+    // Library calls bypass CLI agreement. A rank-local exception here or
+    // a divergent inspect/report path would strand peers in later collectives.
+    const std::array<int,12> execution{domain_report,boundary_history,config.inspect,tagged,
+        static_cast<int>(f.mode),f.mean_pressure,f.pressure_gauge.has_value(),config.restart.empty(),
+        config.checkpoint.empty(),config.stop_after,f.steps,static_cast<int>(config.time_integration.scheme)};
+    auto minimum=execution,maximum=execution;
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,minimum.data(),execution.size(),MPI_INT,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,maximum.data(),execution.size(),MPI_INT,MPI_MAX,comm));
+    if(minimum!=maximum)throw std::runtime_error("Fluid execution options differ between ranks");
     if(!transient&&(!config.time_control.step_sizes.empty()||!config.time_control.events.empty()))
         throw std::runtime_error("Time step sizes and events require transient fluid");
     if(domain_report&&!tagged)
@@ -322,14 +338,17 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     if(boundary_history&&(!tagged||!transient))
         throw std::runtime_error("-fluid_boundary_history requires transient fluid with tagged boundaries");
     const auto materials=cell_materials(comm,mesh,f.regions,FluidMaterial{f.density,f.viscosity});
+    // The implicit channel prescribes a Poiseuille velocity and uses that
+    // same reference for its error norm. Both need the actual uniform mu.
+    double channel_viscosity=f.viscosity;
+    if(!tagged&&!f.regions.empty()) {
+        channel_viscosity=f.regions.begin()->second.viscosity;
+        for(const auto& region:f.regions)if(region.second.viscosity!=channel_viscosity)
+            throw std::runtime_error("Channel requires uniform viscosity; use tagged fluid boundaries for varying viscosity");
+    }
     const auto layout=make_field_layout(mesh,FlowNode::components,{{"velocity",{0,1,2}},{"pressure",{FlowNode::pressure}}},
         {{DofDomain::fluid,DofQuantity::velocity,0},{DofDomain::fluid,DofQuantity::velocity,1},
          {DofDomain::fluid,DofQuantity::velocity,2},{DofDomain::fluid,DofQuantity::pressure,0}});
-    PetscInt cache_mb=32;
-    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fluid_geometry_cache_mb",&cache_mb,nullptr));
-    constexpr std::size_t mib=1024*1024;
-    if(cache_mb<0||static_cast<std::size_t>(cache_mb)>std::numeric_limits<std::size_t>::max()/mib)
-        throw std::runtime_error("-fluid_geometry_cache_mb requires a nonnegative, addressable size");
     const std::size_t budget=static_cast<std::size_t>(cache_mb)*mib;
     std::size_t remaining=budget,cached_cells=0;
     using fluid_detail::FixedCell;
@@ -413,7 +432,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 const bool fixed=has(1)||(has(2)&&!f.traction_outlet)||has(3)||has(4);
                 if(has(2)&&!fixed) ++reference_nodes;
                 for(int c=0;c<Space3::dimension;++c) if(fixed||(c==2&&(has(5)||has(6)))) {
-                    const double value=c==0?f.pressure_drop/(2*f.viscosity)*xyz[1]*(1-xyz[1]):0.;
+                    const double value=c==0?f.pressure_drop/(2*channel_viscosity)*xyz[1]*(1-xyz[1]):0.;
                     if(!std::isfinite(value)) throw std::runtime_error("Nonfinite channel boundary velocity");
                     boundary_plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,c)],value,f.ramp_time});
                 }
@@ -448,7 +467,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     if(bdf2&&!transient) throw std::runtime_error("BDF2 requires transient fluid");
     TimeHistory history(bdf2?accepted.size():0);
     const int steps=transient ? f.steps : 1;
-    std::vector<double> signature_parameters{double(f.mode),f.density,f.viscosity,f.pressure_drop,f.dt,f.ramp_time,double(f.traction_outlet)};
+    std::vector<double> signature_parameters{double(f.mode),f.density,channel_viscosity,f.pressure_drop,f.dt,f.ramp_time,double(f.traction_outlet)};
     if(tagged) {
         const auto boundary_parameters=fluid_boundary_signature(f);
         signature_parameters.insert(signature_parameters.end(),boundary_parameters.begin(),boundary_parameters.end());
@@ -623,7 +642,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 metrics[7]+=squared;
                 if(domain_report)metrics[offset+1]+=squared;
                 if(tagged)return;
-                u[0]-=f.pressure_drop/(2*f.viscosity)*y*(1-y);
+                u[0]-=f.pressure_drop/(2*channel_viscosity)*y*(1-y);
                 for(double v:u)metrics[6]+=q.weight*v*v;
             };
             if(tagged)for_each_gradient_point<decltype(tag)>(geometry,evaluate);

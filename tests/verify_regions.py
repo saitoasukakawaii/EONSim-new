@@ -28,6 +28,10 @@ def fields(path,ranks):
  return result
 solid=dict(mode='static',boundaries=[dict(tag=1,type='displacement',components=[0],value=[0,0,0]),dict(tag=2,type='traction',value=[1,0,0]),dict(tag=3,type='displacement',components=[1],value=[0,0,0]),dict(tag=4,type='traction',value=[0,0,0]),dict(tag=5,type='displacement',components=[2],value=[0,0,0]),dict(tag=6,type='traction',value=[0,0,0])],regions=[dict(tag=tag,young=E,poisson=0,density=1) for tag,E in ((10,100),(20,200))])
 fluid=dict(mode='stokes',pressure_normalization='mean',boundaries=[dict(tag=t,type='velocity',components=[(t-1)//2],value=[.2,0,0]) for t in range(1,7)],regions=[dict(tag=t,density=1,viscosity=mu) for t,mu in ((10,1),(20,2))])
+nonuniform=a.work/'nonuniform_channel.yaml'
+nonuniform.write_text(json.dumps(dict(mesh=str(mesh.resolve()),output='nonuniform_channel.vtu',
+                                     fluid=dict(mode='stokes',regions=fluid['regions']))))
+run([a.executable,'-case',nonuniform,'-inspect'],'Channel requires uniform viscosity')
 for physics,cfg in (('solid',solid),('fluid',fluid)):
  case=a.work/f'{physics}.yaml';base=dict(mesh=str(mesh.resolve()),output=str((a.work/'out.vtu').resolve()));base[physics]=cfg;case.write_text(json.dumps(base))
  part=a.work/'parts';run([a.executable,'-case',case,'-prepare',part,'-parts',2]);solutions=[]

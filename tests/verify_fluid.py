@@ -1,5 +1,6 @@
 """Channel refinement, accepted BE history, partition consistency and failure exit."""
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -56,6 +57,17 @@ for n in (4,8):
             x,y=values(out,1),values(out2,2)
             assert x.keys()==y.keys()
             assert max(abs(v-w) for node in x for v,w in zip(x[node],y[node]))<2e-10
+            if mode=='stokes':
+                # Explicit and regional descriptions of the same uniform
+                # material must impose exactly the same inlet and reference.
+                for i,material in enumerate((dict(viscosity=2),dict(regions=[dict(tag=10,density=1,viscosity=2)]))):
+                    uniform=a.work/f'uniform{i}.json'
+                    uniform.write_text(json.dumps(dict(mesh=str(mesh.resolve()),output=str(out.resolve()),
+                                                      fluid=dict(mode='stokes',**material))))
+                    text=run([a.executable,'-case',uniform])
+                    observed=[metric(text,k) for k in ('inlet_flow','pressure_drop','velocity_l2_error')]
+                    if i==0: reference=observed
+                    else: assert max(abs(u-v) for u,v in zip(reference,observed))<1e-12
             if mode=='transient':
                 assert serial.count('fluid_step=')==10
                 # BE stabilization contains dt: compare its own equilibrium, not the

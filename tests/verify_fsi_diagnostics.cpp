@@ -1,6 +1,7 @@
 #include "eonsim/fsi_diagnostics.hpp"
 #include "eonsim/fsi.hpp"
 #include "eonsim/fluid_boundary.hpp"
+#include "eonsim/fluid.hpp"
 #include "eonsim/time_step.hpp"
 #include <petscsys.h>
 #include <algorithm>
@@ -165,6 +166,19 @@ int main(int argc,char** argv) {
         // Stop on communicator disagreement before layout or projection
         // validation. The intentionally empty mesh must never be consumed.
         if(mesh.ranks==2) {
+            for(const char* key:{"-fluid_domain_report","-fluid_boundary_history","inspect"}) {
+                Config config;
+                const bool inspect=std::string(key)=="inspect";
+                if(inspect)config.inspect=mesh.rank!=0;
+                else EONSIM_PETSC(PetscOptionsSetValue(nullptr,key,mesh.rank?"true":"false"));
+                bool caught=false;
+                try {(void)solve_fluid(PETSC_COMM_WORLD,mesh,config);}
+                catch(const std::runtime_error& error) {
+                    caught=std::string(error.what()).find("Fluid execution options differ between ranks")!=std::string::npos;
+                }
+                if(!inspect)EONSIM_PETSC(PetscOptionsClearValue(nullptr,key));
+                check(caught);
+            }
             auto expect_failure=[&](const Config& config,const char* message) {
                 bool caught=false;
                 try {(void)solve_fsi(PETSC_COMM_WORLD,mesh,config);}
