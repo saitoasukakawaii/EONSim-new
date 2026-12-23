@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-23 | 从约束后的 AIJ 构造 BSR 与 VBR 算子
+
+[算法草稿](../../website/drafts/bsr-vbr-operators.md) 记录块行并集、变宽矩形块、零值覆盖、远端列分组与转置归约。[实现 0003114f](https://github.com/saitoasukakawaii/EONSim-new/tree/0003114f576ff3c7d2dfeafb7860df97e52ba9af) 保留 AIJ 供预条件使用。[PETSc 3.23.7 Release 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51233301974) 202 项通过，0 失败，0 跳过。证据包括等价性推导、实现和数值验证，尚无速度或内存优势的测量。复核重点为部分远端列与约束打断同一节点时的块边界。
+
 ## 2026-12-22 | 复用期压力误差和整体耗时的关系
 
 257 万相同双内核和 ALE 下，复用上限 48、240、480 的历史方向压力矩阵误差 RMS 分别为 0.357%、1.145%、1.605%。复用 480 最快，复用 240 的均值仅慢 1.147 s。在固定复用期内，低秩界面校正未明显改善真实载荷的整体压力作用误差。对齐主分支后的 27 轮集成复测保持两套网格的迭代数、压力误差量级以及按需重训次数。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。

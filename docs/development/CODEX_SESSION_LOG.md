@@ -1,5 +1,22 @@
 # EONSim Codex Session Log
 
+## 2026-12-23 | 约束后按块执行矩阵乘法
+
+[PR #224](https://github.com/saitoasukakawaii/EONSim-new/pull/224) 基于 `25b72f88`。首版 `aad306af` 在 `src/algebra/linear/block_operator.cpp` 接入 PETSc BAIJ、显式 VBR 存储和 PetscSF。`src/algebra/nonlinear/snes_callbacks.cpp` 先完成原装配与约束，再刷新求解算子。物理场、装配回调和预条件矩阵的编号不变。测试与实现见 [0003114f](https://github.com/saitoasukakawaii/EONSim-new/tree/0003114f576ff3c7d2dfeafb7860df97e52ba9af)。
+
+[首轮 Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51230479806) 编译成功，202 项中 200 项通过。`block_operators_mpi1` 与 `block_operators_mpi2` 在故意扩展 AIJ 参考矩阵时失败，报错位置分别为 (1,8) 和 (1,20)。堆栈指向 `MatSetValue(src.get(),...)`。首次组装已压紧预分配，参考矩阵禁止为新位置重新分配。仅在该测试的参考矩阵上显式允许结构增长，并让两个格式分别触发新增列，保留生产装配检查和原容差。补入单向 halo、OuterSpMV 同源对照、三维拉伸、旋转通道和双域 Neo-Hookean FSI 验证。
+
+本地使用 GCC 14.2.0，环境中没有 PETSc。运行以下命令，优化与 ASan/UBSan 两种构建各通过 600 组局部矩阵，三个选测规则检查通过。当前沙箱下 LeakSanitizer 无法在跟踪进程内运行，关闭泄漏检测后重跑，未验证内存泄漏。
+
+```bash
+g++ -std=c++17 -O3 -DNDEBUG -Wall -Wextra -Werror -pedantic -Iinclude tests/verify_block_rows.cpp -o ../verify_block_rows && ../verify_block_rows
+g++ -std=c++17 -O2 -Wall -Wextra -fsanitize=undefined,address -fno-omit-frame-pointer -Iinclude tests/verify_block_rows.cpp -o ../verify_block_rows_san
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ../verify_block_rows_san
+python3 -B tests/test_ci_selection.py SelectionTests.test_extracted_modules_keep_their_original_coverage SelectionTests.test_existing_production_paths_have_mappings SelectionTests.test_unknown_never_falls_back_to_all
+```
+
+[PETSc 3.23.7 Release 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51233301974) 202 项通过，0 失败，0 跳过。云端在锁定环境运行 `scripts/cloud/run.sh '3.23.7' 'release' explicit .cloud build/ci/plan.json`。GitHub 合并测试提交 `8fe580dc` 的 CTest 日志路径为 `build/cloud-3.23.7-release/evidence/ctest.log`，增量证据检查也已通过。新增算子的 MPI 对照为 1 和 2 个进程，三项物理场扩展均为 2 个进程。选择变块边界和刷新零系数是可复用的实现细节，已整理[草稿](../../website/drafts/bsr-vbr-operators.md)。未运行旧版 PETSc、Debug、GPU 或多节点计时。涉及 `scripts/cloud/selection.json`，须人工审查。
+
 ## 2026-12-22 | 200 步压力漂移与 ALE 复测
 
 在 #213 基线上验证 e7e73a9、d752da3 改动。增量构建因归档时间早于旧对象而复用错误二进制，通过哈希和未消费选项发现，重新构建并重跑受影响的 22 轮短测。WSL Release 的 MPI 与 FSI 8 项选测、13 项 Python 测试通过。服务器有效 77 轮短测、61 轮诊断、63 轮生产。全部 24,800 步和 64,356 次线性修正验收通过。独立构建 c2c0961 和 db6dc7a，在同一节点完成 27 轮 200 步复测。9 项 WSL Release 选测通过，包含 FSI 单元 Jacobian。合入 #222 的独立流体压力校正后，d56c65a 再次通过这 9 项选测和 13 项 Python 测试。最终两套网格各复核 200 步，合计有效长测 153 轮、30,600 步、78,972 次线性修正。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
