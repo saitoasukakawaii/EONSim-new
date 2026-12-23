@@ -18,20 +18,24 @@ def mpi_session(cmd, log, env):
     def interrupted(signum, frame):
         raise SystemExit(128 + signum)
 
-    previous = signal.signal(signal.SIGTERM, interrupted)
+    previous = {s: signal.signal(s, interrupted) for s in (signal.SIGTERM, signal.SIGINT)}
     child = None
     try:
         child = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         yield child
     finally:
-        signal.signal(signal.SIGTERM, previous)
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
         if child is not None and child.poll() is None:
             # Let mpirun propagate cancellation to its ranks on sampler errors.
             child.terminate()
             try:
                 child.wait(timeout=15)
             except subprocess.TimeoutExpired:
-                child.kill()
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
                 child.wait()
 
 
@@ -104,6 +108,7 @@ def run():
     parser.add_argument('case', type=Path)
     parser.add_argument('partition', type=Path)
     parser.add_argument('out', type=Path)
+    parser.add_argument('--batch-timeout', type=int, default=0)
     parser.add_argument('--steps', type=int, required=True)
     parser.add_argument('--history', type=int, choices=range(7), default=0)
     parser.add_argument('--retain', action='store_true', help='keep verified directions during numeric PC refresh')
@@ -130,6 +135,8 @@ def run():
     parser.add_argument('--profile', type=Path)
     parser.add_argument('--tuning', type=Path, help='small two-column overlay on the selected profile')
     args = parser.parse_args()
+    if args.batch_timeout and (args.batch_timeout < 1 or args.steps > 200):
+        parser.error('Invalid bounded trial')
     if args.steps < 1 or args.reuse < 1:
         parser.error('positive steps and reuse required')
     exe = args.exe.resolve()
@@ -240,7 +247,8 @@ def run():
     meta = dict(command=cmd, placement=args.placement, exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                 job=env.get('SLURM_JOB_ID'), host=os.uname().nodename, size=args.size, steps=args.steps,
                 screen_only=args.screen_only)
-    (out/'run.json').write_text(json.dumps(meta, indent=1))
+    (out/'run.json.tmp').write_text(json.dumps(meta, indent=1))
+    (out/'run.json.tmp').replace(out/'run.json')
     peak = peak_rank = peak_pss = samples = max_ranks = 0
     guard = False
     start = time.monotonic()
@@ -254,19 +262,23 @@ def run():
                 peak_pss = max(peak_pss, pss)
             samples += 1
             avail = int(Path('/proc/meminfo').read_text().split('MemAvailable:')[1].split()[0])
-            if avail < 8 * 1024**2 or shutil.disk_usage(str(out)).free < 5 * 1024**3:
+            if (avail < (20 if args.batch_timeout else 8) * 1024**2
+                    or shutil.disk_usage(str(out)).free < (20 if args.batch_timeout else 5) * 1024**3
+                    or (args.batch_timeout and time.monotonic()-start >= args.batch_timeout)):
                 guard = True
-                os.killpg(p.pid, signal.SIGTERM)
                 break
             try:
                 p.wait(timeout=.25)
             except subprocess.TimeoutExpired:
                 pass
-        rc = p.wait()
+        if not guard:
+            p.wait()
+    rc = p.returncode
     meta.update(process_seconds=time.monotonic()-start, sampled_peak_kib=peak, samples=samples,
                 max_ranks=max_ranks, resource_guard=guard, exit=rc,
                 rank_peak_kib=peak_rank, sampled_pss_kib=peak_pss or None)
-    (out/'run.json').write_text(json.dumps(meta, indent=1))
+    (out/'run.json.tmp').write_text(json.dumps(meta, indent=1))
+    (out/'run.json.tmp').replace(out/'run.json')
     log = (out/'run.log').read_text(errors='replace').splitlines()
     totals = [line for line in log if line.startswith('phase_total ')]
     print(out.name, 'rc', rc, 'time', meta['process_seconds'], 'KiB', peak, 'ranks', max_ranks, flush=True)

@@ -164,8 +164,10 @@ def run(a):
         profile.write_text(''.join(k+' '+v+'\n' for k, v in opts.items()))
         cmd = [sys.executable, str(HERE/'run.py'), a.size, str(a.exe), str(a.case),
                str(a.partition), str(path), '--ranks', str(ranks), '--steps', str(a.steps),
-               '--history', '4', '--retain', '--reuse', str(a.reuse), '--profile', str(profile),
+               '--history', str(a.history), '--reuse', str(a.reuse), '--profile', str(profile),
                '--placement', a.placement]
+        if a.history:
+            cmd.append('--retain')
         if a.diagnostic:
             cmd += ['--block-trace', '--sample-pss']
         if not (a.reference or a.save_reference):
@@ -214,16 +216,16 @@ def run(a):
             (out/(key+'.json')).write_text(json.dumps(comparison))
         if a.diagnostic:
             try:
-                meta, trace = parse(path)
+                meta, trace = parse(path, a.protocol)
             except ValueError as error:
                 # Some nested third-party solvers do not expose a complete
                 # trace. Keep the independently validated total separately.
-                meta = read(path)
+                meta = read(path, a.protocol)
                 meta.update(trace_error=str(error), profile=a.profile.stem)
                 (out/(key+'-partial.json')).write_text(json.dumps(meta))
                 raise
         else:
-            meta = read(path)
+            meta = read(path, a.protocol)
         meta.update(profile=a.profile.stem, placement=a.placement, unused=len(unused),
                     profile_sha256=hashlib.sha256(profile.read_bytes()).hexdigest(),
                     rank_peak_kib=info['rank_peak_kib'], sampled_pss_kib=info['sampled_pss_kib'])
@@ -246,6 +248,8 @@ if __name__ == '__main__':
     p.add_argument('--reuse', type=int, required=True)
     p.add_argument('--ranks', type=int, choices=(16, 32, 64, 128))
     p.add_argument('--placement', choices=('default', 'local', 'compact', 'spread'), default='default')
+    p.add_argument('--history', type=int, choices=(0, 4), default=4)
+    p.add_argument('--protocol', choices=('fixed', 'ew2'), default='fixed')
     p.add_argument('--diagnostic', action='store_true')
     ref = p.add_mutually_exclusive_group()
     ref.add_argument('--save-reference', type=Path)

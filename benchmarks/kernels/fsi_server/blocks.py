@@ -102,8 +102,8 @@ def correction(events, shells, pipeline=False, outer=None):
     return cost
 
 
-def parse(folder):
-    meta = read(folder)
+def parse(folder, protocol='fixed'):
+    meta = read(folder, protocol)
     command = json.loads((folder/'run.json').read_text())['command']
     pipeline = '-ksp_type' in command and command[command.index('-ksp_type')+1] == 'pipefgmres'
     detailed = False
