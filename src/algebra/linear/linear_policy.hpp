@@ -7,6 +7,10 @@
 namespace eonsim::nonlinear_detail {
 struct LinearPolicy {
     bool inexact=false;
+    PetscBool guarded=PETSC_FALSE,staged=PETSC_FALSE;
+    bool strict=false,used_guess=false;
+    const char* tightening="fixed";
+    double first_rhs=0;
     PetscInt capacity=0,deflation_capacity=0,forcing_solves=0,projections=0;
     double initial_eta=.1,maximum_eta=.5,gamma=.9,alpha=1.5;
     double base_rtol=0,base_atol=0,base_dtol=0,requested_rtol=0,previous_rhs=0,previous_eta=0;

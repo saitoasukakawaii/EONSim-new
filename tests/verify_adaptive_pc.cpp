@@ -864,6 +864,15 @@ void verify_step_prediction(MPI_Comm comm) {
     curvature=.1;
     const auto plain=solve(1,0);
     EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_predict","true"));
+    for(auto name:{"-nonlinear_inexact_newton","-nonlinear_forcing_guard","-nonlinear_forcing_staged"})
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,name,"true"));
+    EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-nonlinear_krylov_history","4"));
+    solve(1,1);
+    const auto combined=solve(2,2);
+    check(comm,combined.inexact_linear_solves==combined.iterations&&combined.iterations>1,
+          "H4 skipped a forcing update");
+    for(auto name:{"-nonlinear_inexact_newton","-nonlinear_forcing_guard","-nonlinear_forcing_staged","-nonlinear_krylov_history"})
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,name));
     const auto first=solve(1,1);
     check(comm,first.recycle_vectors==2&&first.iterations==plain.iterations&&first.linear_iterations<plain.linear_iterations&&
           first.true_residual_checks>=first.iterations,"First-step Krylov prediction failed");

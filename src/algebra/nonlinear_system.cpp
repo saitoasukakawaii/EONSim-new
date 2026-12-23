@@ -31,7 +31,21 @@ using solver_diagnostics::local_solver_report;
 
 namespace {
 PetscErrorCode report_iteration(SNES,PetscInt iteration,PetscReal norm,void* pointer) {
-    const auto& diagnostics=*static_cast<LinearDiagnostics*>(pointer);
+    auto& diagnostics=*static_cast<LinearDiagnostics*>(pointer);
+    auto& d=diagnostics;
+    if(d.correction_report&&d.active&&d.active->current) {
+        const auto now=MPI_Wtime();
+        const auto assembly=d.active->current->jacobian_seconds;
+        if(iteration>0) {
+            const auto jac=assembly-d.cycle_assembly;
+            PetscCall(PetscPrintf(d.active->current->comm,
+                "correction_time step=%d newton=%d pc_attempt=%d jacobian=%.12g pre_ksp_other=%.12g linear_window=%.12g search_window=%.12g total=%.12g norm=%.16e\n",
+                int(d.step),int(iteration),int(d.pc_attempt),jac,d.linear_start-d.cycle_start-jac,
+                d.linear_finish-d.linear_start,now-d.linear_finish,now-d.cycle_start,double(norm)));
+        }
+        d.cycle_start=now;
+        d.cycle_assembly=assembly;
+    }
     if(diagnostics.progress) diagnostics.progress->iteration(iteration,norm);
     return PETSC_SUCCESS;
 }
@@ -368,7 +382,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     diagnostics.progress=config.progress;
     // SNES owns a list of monitors. Append once to the retained workspace
     // and resolve its borrowed observer afresh for each solve.
-    if(config.progress&&!diagnostics.monitor_installed) {
+    if((config.progress||diagnostics.correction_report)&&!diagnostics.monitor_installed) {
         EONSIM_PETSC(SNESMonitorSet(snes.get(),report_iteration,&diagnostics,nullptr));
         if(!report&&!workspace.linear_policy.active())
             EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
@@ -379,7 +393,9 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         // A physical step can still be rejected after a successful SNES solve.
         // Discard predictions on a retry, a gap, or an unnumbered solve.
         auto& policy=workspace.linear_policy;
-        int adjacent=phases.attempt==1&&phases.step>1&&policy.stored_step==phases.step-1;
+        int adjacent=phases.attempt==1&&phases.step>1&&policy.stored_step==phases.step-1&&
+            policy.previous_time==phases.preconditioner_context;
+        policy.previous_time=phases.preconditioner_context;
         int keep=0;
         if(MPI_Allreduce(&adjacent,&keep,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Krylov history agreement failed");
@@ -520,7 +536,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             auto guarded=std::make_unique<KrylovConvergence>();
             guarded->callbacks=&workspace.callbacks;
             guarded->verify_residual=workspace.verify_true_residual;
-            guarded->rhs_gate=!diagnostics.protocol_hash.empty()||workspace.linear_policy.krylov_predict;
+            guarded->rhs_gate=!diagnostics.protocol_hash.empty()||workspace.linear_policy.krylov_predict||workspace.linear_policy.inexact;
             EONSIM_PETSC(KSPGetAndClearConvergenceTest(ksp,&guarded->original,
                 &guarded->original_context,&guarded->original_destroy));
             EONSIM_PETSC(KSPSetConvergenceTest(ksp,guarded_krylov_convergence,guarded.get(),

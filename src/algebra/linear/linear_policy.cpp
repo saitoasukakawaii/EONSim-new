@@ -34,6 +34,8 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
         if(spmm) spmm_prediction=std::make_unique<HistoryProduct>();
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_ordinals",&prediction_ordinals,&ordinals_set));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_inexact_newton",&requested,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_forcing_guard",&guarded,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_forcing_staged",&staged,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_newton",&predict_newton,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_recycle",&capacity,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_deflation",&deflation_capacity,nullptr));
@@ -48,7 +50,7 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
                            double(deflation_capacity),double(predict_newton),double(history_depth),
                            double(predict),double(prediction_depth),double(depth_set),
                            double(batched),double(prediction_ordinals),double(ordinals_set),double(spmm),
-                           double(type&&std::strcmp(type,KSPPIPEFGMRES)==0),double(gram)};
+                           double(type&&std::strcmp(type,KSPPIPEFGMRES)==0),double(gram),double(guarded),double(staged)};
     constexpr int n=sizeof(values)/sizeof(values[0]);
     double low[n]{},high[n]{};
     collective::check(comm,MPI_Allreduce(values,low,n,MPI_DOUBLE,MPI_MIN,comm));
@@ -81,12 +83,14 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
     if(deflation_capacity) valid=valid&&type&&std::strcmp(type,KSPFGMRES)==0;
     valid=valid&&predict_newton>=0&&predict_newton<=std::numeric_limits<int>::max()&&(!predict_newton||
         (prediction_eligible&&!requested&&!capacity&&!deflation_capacity));
+    valid=valid&&low[18]==high[18]&&low[19]==high[19]&&(!staged||guarded)&&
+        (!guarded||(prediction_eligible&&requested));
     if(requested) valid=valid&&base_rtol>0&&base_rtol<=initial_eta;
-    if(predict) valid=valid&&prediction_eligible&&!requested&&!capacity&&!deflation_capacity&&!predict_newton&&
+    if(predict) valid=valid&&prediction_eligible&&!capacity&&!deflation_capacity&&!predict_newton&&
         low[16]==high[16];
     if(capacity||deflation_capacity||predict_newton||predict) valid=valid&&!nonzero&&!knoll&&!other_guess;
     int invalid=!valid,any=0; collective::check(comm,MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm));
-    if(any&&high[9]) throw std::runtime_error("-nonlinear_krylov_predict requires fresh assembled FGMRES or PIPEFGMRES, original-residual verification, identical options and no competing forcing or guess");
+    if(any&&high[9]) throw std::runtime_error("-nonlinear_krylov_predict requires fresh assembled FGMRES or PIPEFGMRES, original-residual verification, identical options and no competing guess or PETSc EW");
     if(any&&(high[8]!=1||low[8]!=1)) throw std::runtime_error("History depth two requires a consistent eligible step predictor");
     if(any&&(high[7]!=0||low[7]!=0)) throw std::runtime_error("Step prediction requires one consistent positive Newton index, fresh assembled unscaled flexible GMRES with original-residual verification and no competing forcing/guess");
     if(any) throw std::runtime_error("Inexact Newton/recycling requires ordinary fresh Newton, flexible GMRES, identical bounded forcing options, no diagonal scaling or conflicting initial-guess policy; deflation requires fgmres and cannot combine with correction warm starts");
@@ -110,6 +114,7 @@ void LinearPolicy::begin_solve(KSP ksp) {
         if(!slot.updated) slot.count=0; // No correction at this ordinal in the previous solve.
         slot.updated=false;
     }
+    strict=false; first_rhs=0;
     reset_forcing(ksp);
     if(deflation_capacity) { PC pc=nullptr; EONSIM_PETSC(KSPGetPC(ksp,&pc)); reset_deflated_fgmres_stats(pc); }
 }
@@ -152,7 +157,7 @@ void LinearPolicy::accept_guess(KSP ksp,Mat a,Vec b,Vec x,PetscReal rhs,bool hav
     EONSIM_PETSC(VecAXPY(residual.get(),-1.,b));
     PetscReal norm=0;
     EONSIM_PETSC(VecNorm(residual.get(),NORM_2,&norm));
-    if(predict_newton) prediction_residual=norm;
+    prediction_residual=norm;
     if(have_direction&&std::isfinite(norm)&&norm<rhs) {
         EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_TRUE));
         ++projections;
@@ -161,6 +166,44 @@ void LinearPolicy::accept_guess(KSP ksp,Mat a,Vec b,Vec x,PetscReal rhs,bool hav
 
 void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
     if(!active()) return;
+    // EW uses the original RHS, even when a history slot returns immediately.
+    used_guess=false;
+    tightening="fixed";
+    PetscReal rhs=0;
+    if(inexact||capacity||deflation_capacity) EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
+    if(!std::isfinite(rhs)) throw std::runtime_error("Nonfinite inexact Newton right-hand side");
+    if(inexact) {
+        double eta=initial_eta;
+        if(previous_rhs>0) {
+            eta=gamma*std::pow(rhs/previous_rhs,alpha);
+            // EW-II safeguard avoids an abrupt oversolve after a single
+            // unusually successful Newton step; the original tolerance
+            // is the lower bound, never a relaxed final acceptance gate.
+            const double safeguard=gamma*std::pow(previous_eta,alpha);
+            if(safeguard>.1) eta=std::max(eta,safeguard);
+        }
+        requested_rtol=std::clamp(eta,base_rtol,maximum_eta);
+        tightening=previous_rhs>0?"ew2":"initial";
+        if(!forcing_solves) first_rhs=rhs;
+        if(guarded) {
+            if(previous_rhs>0&&rhs>=.9*previous_rhs) {
+                strict=true;
+                invalidate_prediction();
+                tightening="stagnation";
+            } else if(strict) tightening="recovery";
+            else if(ordinal>=2||(!staged&&ordinal>0&&rhs<=.02*first_rhs)) {
+                strict=true;
+                tightening="terminal";
+            } else if(staged&&ordinal==1) {
+                requested_rtol=std::min(requested_rtol,std::max(base_rtol,1e-4));
+                tightening="stage2";
+            }
+            if(strict) requested_rtol=base_rtol;
+        }
+        if(rhs==0) { requested_rtol=base_rtol; tightening="zero"; }
+        previous_eta=requested_rtol; previous_rhs=rhs; ++forcing_solves;
+        EONSIM_PETSC(KSPSetTolerances(ksp,requested_rtol,base_atol,base_dtol,maximum_iterations));
+    }
     if(predict_newton||krylov_predict) {
         // Clear the flag even on other Newton ordinals and on a rebuild retry.
         EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_FALSE));
@@ -256,22 +299,6 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
         }
         seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
         return;
-    }
-    PetscReal rhs=0; EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
-    if(!std::isfinite(rhs)) throw std::runtime_error("Nonfinite inexact Newton right-hand side");
-    if(inexact) {
-        double eta=initial_eta;
-        if(previous_rhs>0) {
-            eta=gamma*std::pow(rhs/previous_rhs,alpha);
-            // EW-II safeguard avoids an abrupt oversolve after a single
-            // unusually successful Newton step; the original tolerance
-            // is the lower bound, never a relaxed final acceptance gate.
-            const double safeguard=gamma*std::pow(previous_eta,alpha);
-            if(safeguard>.1) eta=std::max(eta,safeguard);
-        }
-        requested_rtol=std::clamp(eta,base_rtol,maximum_eta);
-        previous_eta=requested_rtol; previous_rhs=rhs; ++forcing_solves;
-        EONSIM_PETSC(KSPSetTolerances(ksp,requested_rtol,base_atol,base_dtol,maximum_iterations));
     }
     if(deflation_capacity) {
         const auto start=std::chrono::steady_clock::now();

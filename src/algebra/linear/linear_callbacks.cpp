@@ -151,12 +151,13 @@ PetscErrorCode check_refined_step(SNESLineSearch search,Vec state,Vec step,Petsc
 PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
 {
     auto& d=*static_cast<LinearDiagnostics*>(pointer);
+    if(d.correction_report) d.linear_start=MPI_Wtime();
     if(d.progress) d.progress->stage("linear solve");
     if(d.enabled) { ++d.started; d.begin=std::chrono::steady_clock::now(); }
     try {
         if(!d.evidence_prefix.empty()&&d.step<1)
             throw std::runtime_error("Linear evidence requires a positive physical step number");
-        if(d.policy&&(d.policy->predict_newton||d.policy->krylov_predict)) {
+        if(d.policy&&(d.policy->predict_newton||d.policy->krylov_predict||d.policy->guarded)) {
             if(d.adaptive_pc&&d.adaptive_pc->enabled&&d.adaptive_pc->pending_rebuild&&
                (!d.policy->krylov_predict||d.adaptive_pc->reset_history))
                 d.policy->invalidate_prediction();
@@ -165,7 +166,13 @@ PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
             d.policy->ordinal=index;
             d.policy->selected=d.policy->writing_step>0&&index==d.policy->predict_newton-1;
         }
-        if(d.policy) d.policy->before(ksp,b,x);
+        if(d.policy) {
+            if(d.policy->guarded&&(d.pc_attempt>1||d.attempt>1)) d.policy->strict=true;
+            d.policy->before(ksp,b,x);
+            PetscBool accepted=PETSC_FALSE;
+            EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&accepted));
+            d.policy->used_guess=accepted;
+        }
         if(d.operator_step) {
             const int selected=d.step==d.operator_step;
             int ranks=0,count=0;
@@ -250,6 +257,22 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                     if(d.componentwise) out<<" wide_norm="<<wide<<" backward_error="<<backward;
                 } else if(d.policy&&d.policy->active()) out<<" requested_rtol="<<d.policy->requested_rtol
                     <<" requested_atol="<<d.policy->base_atol<<" forcing="<<d.policy->inexact;
+                if(d.policy&&d.correction_report&&!tagged) {
+                    PetscInt index=0;
+                    EONSIM_PETSC(SNESGetIterationNumber(d.snes,&index));
+                    const auto fixed=std::max(d.policy->base_atol,d.policy->base_rtol*rhs);
+                    const auto target=std::max(d.policy->base_atol,d.policy->requested_rtol*rhs);
+                    if(!d.policy->active()) out<<" requested_rtol="<<d.policy->base_rtol
+                        <<" requested_atol="<<d.policy->base_atol<<" forcing=0";
+                    out<<" step="<<d.step<<" attempt="<<d.attempt<<" pc_attempt="<<d.pc_attempt
+                       <<" newton="<<index+1<<" nonzero_guess="<<d.policy->used_guess
+                       <<" ksp_iterations="<<iterations<<" ksp_reason="<<int(reason)
+                       <<" limit="<<target<<" fixed_limit="<<fixed<<" ratio="<<(target?norm/target:0)
+                       <<" fixed_ratio="<<(fixed?norm/fixed:0)<<" tightening="<<d.policy->tightening
+                       <<" staged="<<int(d.policy->staged)<<" guard="<<int(d.policy->guarded)
+                       <<" history="<<(d.policy->krylov_predict?d.policy->prediction_depth:0)
+                       <<" linear_seconds="<<linear_seconds;
+                }
                 out<<'\n';
                 for(const auto& f:d.fields->values)
                     out<<prefix<<"_field_residual solve="<<d.completed<<" name="<<f.name<<identity.str()
@@ -365,13 +388,26 @@ PetscErrorCode linear_complete(KSP ksp,Vec b,Vec x,void* pointer)
             }
         }
     }
-    try { if(d.policy) d.policy->after(ksp,b,x); }
+    try {
+        if(d.policy) {
+            d.policy->after(ksp,b,x);
+            // H4 commits by rotating Vec handles and returns before the
+            // generic recycling epilogue. Never leak eta into another solve.
+            if(d.policy->inexact&&d.policy->krylov_predict)
+                EONSIM_PETSC(KSPSetTolerances(ksp,d.policy->base_rtol,d.policy->base_atol,
+                    d.policy->base_dtol,d.policy->maximum_iterations));
+        }
+    }
     catch(const std::exception& e) {
         if(!d.protocol_hash.empty()||!d.evidence_prefix.empty()) (void)linear_end(ksp,b,x,pointer);
         d.policy_error=e.what();
         return PETSC_ERR_LIB;
     }
-    if(d.enabled) return linear_end(ksp,b,x,pointer);
+    if(d.enabled) {
+        const auto result=linear_end(ksp,b,x,pointer);
+        if(d.correction_report) d.linear_finish=MPI_Wtime();
+        return result;
+    }
     if(d.progress) d.progress->stage("nonlinear solve");
     return PETSC_SUCCESS;
 }

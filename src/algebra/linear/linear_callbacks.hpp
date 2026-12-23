@@ -22,6 +22,9 @@ struct LinearDiagnostics {
     double solve_seconds=0,diagnostic_seconds=0;
     PetscInt started=0,completed=0;
     bool enabled=false;
+    PetscBool correction_report=PETSC_FALSE;
+    ActiveContext* active=nullptr;
+    double cycle_start=0,cycle_assembly=0,linear_start=0,linear_finish=0;
     bool monitor_installed=false;
     SolveProgress* progress=nullptr; // Borrowed only while the enclosing nonlinear solve is active.
     std::string protocol_hash;

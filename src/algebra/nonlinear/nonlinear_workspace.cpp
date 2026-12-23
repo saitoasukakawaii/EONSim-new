@@ -427,6 +427,8 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     diagnostics.adaptive_pc=&adaptive_pc;
     linear_policy.initialize(comm,ksp,r,reusable,verify_true_residual&&!matrix_free);
     diagnostics.policy=&linear_policy;
+    diagnostics.active=&callbacks;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_correction_report",&diagnostics.correction_report,nullptr));
     if(linear_policy.active()) EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
     if(reusable) {
         SNESLineSearch line_search;
