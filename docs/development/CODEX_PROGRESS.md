@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-23 | 压力子块独立刷新与分区性能
+
+在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
+
 ## 2026-12-22 | 压力历史选秩与双域稀疏求解
 
 新增历史载荷加权选秩、按需重训、保留 PC 期间的独立压力参考解、连续列段 SpMV 与紧凑三分量 ICC。34 万 200 步从 61.045 s 降至 60.141 s，257 万从 512.492 s 降至 495.599 s。两网格速度首选保留 H4，不启用低秩校正。主分支 c2c0961 与合并版 db6dc7a 又完成独立的 27 轮验证。34 万均值由 60.847 s 降至 60.327 s，257 万由 516.442 s 降至 495.754 s。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
