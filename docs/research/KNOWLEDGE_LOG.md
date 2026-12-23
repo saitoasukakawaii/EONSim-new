@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-23 | 终步验收与矩阵来源
+
+H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹只作探索。紧凑扫描可以借用 Nest 下三角块，乘法分裂的对角建立仍需验证整块行访问条件。见[开发记录](../../website/drafts/fsi-newton-matnest.md)。
+
 ## 2026-12-23 | 压力近似的数值漂移和全耦合误差
 
 257 万 128 秩 200 步每 48 次局部刷新使真实载荷方向矩阵 RMS 从 1.605% 降至 0.356%，4 个完整消元探针却从 9.958% 升至 11.634%。小样本随取样时刻变化。速度节点逆、冻结误差与最终场误差应分别报告。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

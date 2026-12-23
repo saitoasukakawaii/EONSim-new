@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-23 | 非精确 Newton 与嵌套切线
+
+在 #223 上联合 EW-II、H4 和两种 MatNest 转换路径。1、2、4 秩验证通过，5 步小型 RCR 协议回放将 N6 标为探索。生产排名待单次批处理完成后审查。见[开发记录](../../website/drafts/fsi-newton-matnest.md)。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-23 | FSI-NM-01 分阶段核验
+
+本地开发与一次性执行脚本已完成。后续独立任务读取交接文件、核对完整三轮、筛选失败和误差与耗时，再决定保留方案。本阶段不合并。见[开发记录](../../website/drafts/fsi-newton-matnest.md)。
+
 ## 2026-12-23 | 完成局部压力更新与效率对照
 
 同方向复核、长复用误差诊断和两网格单节点扩展已完成。下一步考察一次低成本局部速度逆残差校正，同时验证不同分区下的应用成本。257 万 64 秩目前只有 200 步正式数据，完整周期与多节点长期验证未完成。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

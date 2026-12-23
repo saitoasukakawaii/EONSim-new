@@ -1,5 +1,9 @@
 # EONSim Codex Session Log
 
+## 2026-12-23 | H4 提前返回与嵌套矩阵诊断
+
+将 EW 更新移到预测分支前，原始 AIJ 独立复核残差。PETSc 3.23.7 的 Nest 不支持 MatGetInfo，改从子块读取。小通道压力 AMG 耗尽迭代预算，局部 LU 验证了三种路径。11 项 Release CTest 和 36 项 Python 测试通过。见[开发记录](../../website/drafts/fsi-newton-matnest.md)。
+
 ## 2026-12-23 | 独立压力更新与完整消元核验
 
 计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
