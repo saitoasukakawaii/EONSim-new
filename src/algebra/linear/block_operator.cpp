@@ -3,6 +3,7 @@
 #include "../../core/collective_stage.hpp"
 #include <petscsf.h>
 #include <cstring>
+#include <limits>
 #include <memory>
 
 namespace eonsim::blocked {
@@ -224,6 +225,8 @@ PetscOwner<Mat,MatDestroy> create(MPI_Comm comm,const AlgebraLayout& l,bool matr
         }
         if(mode==bsr) {
             if(!specified) size=l.nodal_width;
+            if(size>0&&size>std::numeric_limits<PetscInt>::max()/size)
+                throw std::invalid_argument("BSR dense block exceeds the PETSc index range");
             if(size<=0||l.owned%size||l.begin%size||l.global%size)
                 throw std::invalid_argument("BSR requires an aligned nodal layout or -eon_block_size dividing every local size. Use vbr for mixed layouts");
         }
@@ -251,7 +254,7 @@ PetscOwner<Mat,MatDestroy> create(MPI_Comm comm,const AlgebraLayout& l,bool matr
         EONSIM_PETSC(MatShellSetOperation(result.get(),MATOP_MULT,reinterpret_cast<Operation>(Vbr::multiply<false>)));
         EONSIM_PETSC(MatShellSetOperation(result.get(),MATOP_MULT_TRANSPOSE,reinterpret_cast<Operation>(Vbr::multiply<true>)));
     }
-    if(report) EONSIM_PETSC(PetscPrintf(comm,"eon_matrix format=%s block_size=%" PetscInt_FMT " assembly=aij pc=aij\n",
+    if(report) EONSIM_PETSC(PetscPrintf(comm,"eon_matrix format=%s block_size=%" PetscInt_FMT " assembled=aij pc=aij\n",
                                        mode==bsr?"bsr":mode==vbr?"vbr":"csr",size));
     return result;
 }
