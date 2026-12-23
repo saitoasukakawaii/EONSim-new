@@ -39,7 +39,7 @@ struct State {
     std::vector<double> h,g,c,s,y,work,gram;
     int ld=0,cols=0,limit=0,extra=0,batches=0,cycles=0;
     bool packed=false,lagged=false;
-    double previous_diag=0.,previous_rhs=0.;
+    double previous_diag=0.,previous_rhs=0.,pack_seconds=0.;
     PetscInt n=0;
     MPI_Comm comm=MPI_COMM_NULL;
     Mat A=nullptr;
@@ -72,7 +72,9 @@ struct State {
             for(int i=0;i<m;++i) { make(storage[i]); z[i]=storage[i].get(); }
         }
         EONSIM_PETSC(KSPGetOperators(ksp,&A,nullptr));
+        const auto begin=opt.report?MPI_Wtime():0.;
         packed=opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse,opt.stream);
+        if(opt.report) pack_seconds=MPI_Wtime()-begin;
         extra=batches=cycles=cols=0;
     }
     void product(Vec x,Vec w) {
@@ -391,8 +393,8 @@ struct State {
         }
         if(!ksp->reason) ksp->reason=KSP_DIVERGED_ITS;
         if(opt.report) EONSIM_PETSC(PetscPrintf(comm,
-            "outer_pack packed=%d cache_hit=%d residual_products=%d\n",
-            int(packed),int(packed&&op.cache_hit()),residual_products));
+            "outer_pack packed=%d cache_hit=%d residual_products=%d prepare_seconds=%.12g\n",
+            int(packed),int(packed&&op.cache_hit()),residual_products,pack_seconds));
     }
 };
 

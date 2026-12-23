@@ -50,14 +50,15 @@ PetscErrorCode report_iteration(SNES,PetscInt iteration,PetscReal norm,void* poi
     return PETSC_SUCCESS;
 }
 
-void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks) {
+void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks,const FsiNest& nest) {
     Mat a=nullptr,p=nullptr;
     decltype(&jacobian) effective=nullptr;
     void* context=nullptr;
     PetscBool mf_operator=PETSC_FALSE,mf=PETSC_FALSE;
     EONSIM_PETSC(SNESGetJacobian(snes,&a,&p,&effective,&context));
     EONSIM_PETSC(SNESGetUseMatrixFree(snes,&mf_operator,&mf));
-    const int invalid=effective!=jacobian||context!=&callbacks||a!=assembled||p!=assembled||mf_operator||mf;
+    const int invalid=effective!=jacobian||context!=&callbacks||a!=(nest.root()?nest.a():assembled)||p!=(nest.root()?nest.p():assembled)||
+        (nest.root()&&nest.source!=assembled)||mf_operator||mf;
     int any=0;
     if(MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Step prediction Jacobian provenance check failed");
@@ -432,13 +433,13 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         ~CallbackScope() { solve.capture(*callbacks.current); callbacks.current=nullptr; }
     } callback_scope{workspace.callbacks,context,scope};
     if(workspace.linear_policy.predict_newton||workspace.linear_policy.krylov_predict) {
-        require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
+        require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks,workspace.nest);
         if(!solver_reused) {
             // SNES setup can still install MFFD or change the Jacobian on the shared DM.
             // Bind this solve's solution before setup, as SNESSolve normally does.
             EONSIM_PETSC(SNESSetSolution(snes.get(),x.get()));
             EONSIM_PETSC(SNESSetUp(snes.get()));
-            require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
+            require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks,workspace.nest);
         }
     }
     if(workspace.pc_configured&&semantic) context.pc_updates=&workspace.pc_updates;
@@ -513,6 +514,19 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         EONSIM_PETSC(KSPSetOperators(ksp,workspace.action_matrix.get(),j.get()));
         EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
         bind_exact_multigrid_action(ksp,workspace.action_matrix.get());
+    }
+    auto& nest=workspace.nest;
+    if(nest.mode&&workspace.pc_configured) {
+        if(!nest.root()) {
+            PetscObject split=nullptr;
+            EONSIM_PETSC(PetscObjectQuery((PetscObject)pc,"EONSimTraceFields",&split));
+            if(!split) throw std::runtime_error("FSI MatNest needs the compact trace shell");
+            nest.init(j.get(),workspace.plan);
+            EONSIM_PETSC(SNESSetJacobian(snes.get(),nest.a(),nest.p(),jacobian,&workspace.callbacks));
+            EONSIM_PETSC(KSPSetOperators(ksp,nest.a(),nest.p()));
+            EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+        }
+        context.nest=&nest;
     }
     if(workspace.linear_policy.deflation_capacity) {
         configure_deflated_fgmres(ksp,workspace.linear_policy.deflation_capacity);
@@ -766,7 +780,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             effective<<" krylov_predict=1 krylov_history="<<workspace.linear_policy.prediction_depth;
         if(workspace.linear_policy.batched_prediction) effective<<" krylov_batched=1";
         if(workspace.linear_policy.spmm_prediction)
-            effective<<" krylov_spmm=1 krylov_spmm_calls="<<workspace.linear_policy.spmm_calls;
+            effective<<" krylov_spmm=1 krylov_spmm_calls="<<workspace.linear_policy.spmm_calls
+                     <<" krylov_spmm_fallbacks="<<workspace.linear_policy.spmm_fallbacks;
         if(workspace.linear_policy.gram_prediction)
             effective<<" krylov_gram_batches="<<workspace.linear_policy.gram_batches
                      <<" krylov_gram_fallbacks="<<workspace.linear_policy.gram_fallbacks;

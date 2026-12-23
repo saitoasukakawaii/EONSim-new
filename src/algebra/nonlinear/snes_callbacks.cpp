@@ -1,4 +1,5 @@
 #include "snes_callbacks.hpp"
+#include "fsi_nest.hpp"
 #include "../../core/collective_stage.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
 #include "eonsim/pc_plan.hpp"
@@ -76,6 +77,7 @@ void Context::prepare_preconditioner(SNES snes,Mat j,bool user_current) {
         refresh=adaptive_pc->decide(j);
         EONSIM_PETSC(SNESSetLagPreconditioner(snes,refresh?1:-1));
     }
+    if(nest) nest->refresh(refresh,user_current);
     if(refresh&&!user_current) refresh_user_schur(j);
     if(pc_updates&&pc_updates->advance) pc_updates->advance(j,refresh);
     if(pc_updates&&pc_updates->inspect) pc_updates->inspect(j);
@@ -258,6 +260,10 @@ PetscErrorCode jacobian(SNES snes,Vec x,Mat j,Mat p,void* pointer)
             EONSIM_PETSC(MatAssemblyBegin(j,MAT_FINAL_ASSEMBLY));
             EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
             return PETSC_SUCCESS;
+        }
+        if(c.nest) {
+            if(j!=c.nest->a()||p!=c.nest->p()) throw std::runtime_error("Unexpected FSI operator substitution");
+            j=c.nest->source;
         }
         if(c.consume_initial_jacobian(x,j)) {
             c.prepare_preconditioner(snes,j,true);

@@ -59,16 +59,27 @@ struct CompactSweep {
             }
         });
     }
-    PetscErrorCode refresh(Mat p) {
+    static PetscErrorCode borrow(Mat nest,int row,int col,PetscOwner<Mat,MatDestroy>& target) {
+        PetscFunctionBeginUser;
+        Mat block=nullptr;
+        PetscCall(MatNestGetSubMat(nest,row,col,&block));
+        PetscCall(PetscObjectReference((PetscObject)block));
+        target={};
+        *target.put()=block;
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+    PetscErrorCode refresh(Mat p,Mat nest=nullptr) {
         PetscFunctionBeginUser;
         const auto mode=sf.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX;
-        PetscCall(MatCreateSubMatrix(p,rows[1].get(),rows[0].get(),mode,sf.put()));
+        if(nest) PetscCall(borrow(nest,1,0,sf));
+        else PetscCall(MatCreateSubMatrix(p,rows[1].get(),rows[0].get(),mode,sf.put()));
         if(sparse) {
             // ALE normally sees the solid trace alone. Check every numeric
             // refresh, including explicit zeros and off-rank fluid columns.
             // A null IS means every row has a nonzero entry.
             PetscOwner<IS,ISDestroy> nonzero;
-            PetscCall(MatCreateSubMatrix(p,rows[2].get(),rows[0].get(),mode,mf.put()));
+            if(nest) PetscCall(borrow(nest,2,0,mf));
+            else PetscCall(MatCreateSubMatrix(p,rows[2].get(),rows[0].get(),mode,mf.put()));
             PetscCall(MatFindNonzeroRows(mf.get(),nonzero.put()));
             PetscInt count=0;
             if(nonzero.get()) PetscCall(ISGetSize(nonzero.get(),&count));
@@ -78,7 +89,8 @@ struct CompactSweep {
         // change as fluid couplings appear or disappear on the same graph.
         auto& coupling=solid_only?ms:mfs;
         const auto reuse=coupling.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX;
-        PetscCall(MatCreateSubMatrix(p,rows[2].get(),solid_only?rows[1].get():previous.get(),reuse,coupling.put()));
+        if(nest&&solid_only) PetscCall(borrow(nest,2,1,ms));
+        else PetscCall(MatCreateSubMatrix(p,rows[2].get(),solid_only?rows[1].get():previous.get(),reuse,coupling.put()));
         if(!solid_only&&!prior.get()) PetscCall(MatCreateVecs(mfs.get(),prior.put(),nullptr));
         if(mode==MAT_INITIAL_MATRIX) {
             PetscCall(MatCreateVecs(sf.get(),solution[0].put(),load[1].put()));
@@ -232,13 +244,29 @@ inline PetscErrorCode setup(PC pc) {
     PetscCall(PCShellGetContext(pc,&s));
     Mat p=nullptr;
     PetscCall(PCGetOperators(pc,nullptr,&p));
-    // The outer Amat can be matrix-free. Both the split and trace are built on P.
+    PetscBool report=PETSC_FALSE;
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_correction_report",&report,nullptr));
+    const double start=report?MPI_Wtime():0.;
+    // PETSc 3.23 multiplicative splits request a complete row with a
+    // null column IS. Keep their diagonal setup on the original AIJ.
+    PetscObject split=nullptr;
+    PetscCall(PetscObjectQuery((PetscObject)p,"EONSimSplitAIJ",&split));
+    Mat nest=split?p:nullptr;
+    if(nest) {
+        PetscCheck(s->compact,PetscObjectComm((PetscObject)p),PETSC_ERR_SUP,"Missing compact MatNest consumer");
+        p=(Mat)split;
+    }
     PetscCall(PCSetOperators(s->fields.get(),p,p));
     PetscBool reuse=PETSC_FALSE;
     PetscCall(PCGetReusePreconditioner(pc,&reuse));
     PetscCall(PCSetReusePreconditioner(s->fields.get(),reuse));
     PetscCall(PCSetUp(s->fields.get()));
-    if(s->compact&&(!reuse||!s->compact->sf.get())) PetscCall(s->compact->refresh(p));
+    const double fields_ready=report?MPI_Wtime():0.;
+    const bool refresh=s->compact&&(!reuse||!s->compact->sf.get());
+    if(refresh) PetscCall(s->compact->refresh(p,nest));
+    if(report) PetscCall(PetscPrintf(PetscObjectComm((PetscObject)p),
+        "trace_setup nest=%d refresh=%d split_seconds=%.12g coupling_seconds=%.12g\n",
+        int(nest!=nullptr),int(refresh),fields_ready-start,MPI_Wtime()-fields_ready));
     if(s->response&&s->response->shared&&(!reuse||!s->response->shared_ready)) {
         PetscCallCXX(project_solid(*s->response,s->compact->child[1]));
         s->response->shared_ready=true;

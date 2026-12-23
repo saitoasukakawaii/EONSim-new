@@ -4136,12 +4136,49 @@ void run(MPI_Comm comm) {
     if(rank==0) std::cout<<"PC plan matrix provenance and collective negative cases passed\n";
 }
 }
+#include "../src/algebra/nonlinear/fsi_nest.hpp"
+static void nest_parity(MPI_Comm comm) {
+    using namespace eonsim;
+    using nonlinear_detail::FsiNest;
+    int rank,size;
+    MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
+    PcBlock plan;
+    plan.children.resize(3);
+    plan.children[0].name="fluid"; plan.children[1].name="solid"; plan.children[2].name="mesh";
+    auto& fluid=plan.children[0];
+    fluid.children.resize(2);
+    const int local=(rank==0?5:0)+(rank==size-1?3:0);
+    FsiNest::Matrix j;
+    EONSIM_PETSC(MatCreateAIJ(comm,local,local,8,8,0,nullptr,0,nullptr,j.put()));
+    EONSIM_PETSC(MatSetOption(j.get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
+    const int field[]={0,2,0,1,1,0,1,2};
+    for(int i=rank?5:0;i<(rank?5:0)+local;++i) {
+        plan.children[field[i]].parent_rows.push_back(i);
+        if(!field[i]) fluid.children[i==2].parent_rows.push_back(i==5?2:i/2);
+        for(int k=0;k<8;++k) if(k!=7||i!=0)
+            EONSIM_PETSC(MatSetValue(j.get(),i,k,i==1?(i==k):double(7*i-3*k+2),INSERT_VALUES));
+    }
+    auto assemble=[&] {
+        EONSIM_PETSC(MatAssemblyBegin(j.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(j.get(),MAT_FINAL_ASSEMBLY));
+    };
+    assemble();
+    FsiNest nest; nest.mode=2; nest.check=PETSC_TRUE;
+    nest.init(j.get(),plan);
+    EONSIM_PETSC(MatScale(j.get(),2.));
+    nest.refresh(false);
+    if(!rank) EONSIM_PETSC(MatSetValue(j.get(),0,7,-15.,INSERT_VALUES));
+    assemble();
+    nest.refresh(true);
+    if(nest.updates!=3) throw std::runtime_error("MatNest numeric refresh lost");
+}
+
 int main(int argc,char** argv) {
     PetscInitialize(&argc,&argv,nullptr,nullptr);
     int result=0;
     PetscBool frozen=PETSC_FALSE;
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_frozen_spectral",&frozen,nullptr));
     if(frozen) result=frozen_spectral::run();
-    else try {run(PETSC_COMM_WORLD);} catch(const std::exception& e) {std::cerr<<e.what()<<'\n';result=1;}
+    else try {nest_parity(PETSC_COMM_WORLD);run(PETSC_COMM_WORLD);} catch(const std::exception& e) {std::cerr<<e.what()<<'\n';result=1;}
     PetscFinalize();return result;
 }

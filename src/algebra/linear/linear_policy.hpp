@@ -34,7 +34,7 @@ struct LinearPolicy {
     static constexpr PetscInt max_history=6,max_ordinals=4;
     PetscInt prediction_depth=2,prediction_ordinals=2;
     bool batched_prediction=false,gram_prediction=false;
-    PetscInt gram_batches=0,gram_fallbacks=0,spmm_calls=0;
+    PetscInt gram_batches=0,gram_fallbacks=0,spmm_calls=0,spmm_fallbacks=0;
     std::unique_ptr<HistoryProduct> spmm_prediction;
     struct Recent {
         std::array<PetscOwner<Vec,VecDestroy>,max_history> corrections;

@@ -1,4 +1,5 @@
 #include "linear_callbacks.hpp"
+#include "../nonlinear/fsi_nest.hpp"
 #include "../nonlinear/snes_callbacks.hpp"
 #include "linear_policy.hpp"
 #include "iterative_refinement.hpp"
@@ -167,7 +168,11 @@ PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
             d.policy->selected=d.policy->writing_step>0&&index==d.policy->predict_newton-1;
         }
         if(d.policy) {
-            if(d.policy->guarded&&(d.pc_attempt>1||d.attempt>1)) d.policy->strict=true;
+            if(d.policy->guarded&&(d.pc_attempt>1||d.attempt>1||
+               (d.active&&d.active->current&&d.active->current->domain_rejections))) {
+                d.policy->strict=true;
+                d.policy->invalidate_prediction();
+            }
             d.policy->before(ksp,b,x);
             PetscBool accepted=PETSC_FALSE;
             EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&accepted));
@@ -226,7 +231,17 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                 <<" ksp_reason="<<int(reason)
                 <<" reason="<<(scaled?"diagonal_scaling":"unconverged")<<'\n';
         } else {
-            Mat a; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
+            Mat a,p;
+            EONSIM_PETSC(KSPGetOperators(ksp,&a,&p));
+            MatType at,pt;
+            EONSIM_PETSC(MatGetType(a,&at)); EONSIM_PETSC(MatGetType(p,&pt));
+            // Independent reference for M2, including all boundary rows.
+            auto* active=d.active?d.active->current:nullptr;
+            if(active&&active->nest) {
+                if(a!=active->nest->a()||p!=active->nest->p())
+                    throw std::runtime_error("KSP changed the registered FSI operator pair");
+                a=active->nest->source;
+            }
             EONSIM_PETSC(MatMult(a,x,d.residual.get()));
             if(!d.evidence_prefix.empty()) write_linear_evidence(d,ksp,b,x,d.residual.get());
             EONSIM_PETSC(VecAXPY(d.residual.get(),-1.,b));
@@ -269,7 +284,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                        <<" ksp_iterations="<<iterations<<" ksp_reason="<<int(reason)
                        <<" limit="<<target<<" fixed_limit="<<fixed<<" ratio="<<(target?norm/target:0)
                        <<" fixed_ratio="<<(fixed?norm/fixed:0)<<" tightening="<<d.policy->tightening
-                       <<" staged="<<int(d.policy->staged)<<" guard="<<int(d.policy->guarded)
+                       <<" A="<<at<<" P="<<pt<<" staged="<<int(d.policy->staged)<<" guard="<<int(d.policy->guarded)
                        <<" history="<<(d.policy->krylov_predict?d.policy->prediction_depth:0)
                        <<" linear_seconds="<<linear_seconds;
                 }

@@ -109,7 +109,7 @@ void LinearPolicy::reset_forcing(KSP ksp) {
 
 void LinearPolicy::begin_solve(KSP ksp) {
     forcing_solves=projections=dot_batches=dot_products=vector_creations=0; seconds=0;
-    gram_batches=gram_fallbacks=spmm_calls=0;
+    gram_batches=gram_fallbacks=spmm_calls=spmm_fallbacks=0;
     if(krylov_predict) for(auto& slot:recent) {
         if(!slot.updated) slot.count=0; // No correction at this ordinal in the previous solve.
         slot.updated=false;
@@ -337,8 +337,10 @@ void LinearPolicy::project_batched(KSP ksp,Vec b,Vec x,const Recent& slot) {
     }
     if(spmm_prediction&&slot.count==HistoryProduct::width&&spmm_prediction->apply(a,d,ad))
         ++spmm_calls;
-    else
+    else {
+        if(spmm_prediction&&slot.count==HistoryProduct::width) ++spmm_fallbacks;
         for(PetscInt i=0;i<slot.count;++i) EONSIM_PETSC(MatMult(a,d[i],ad[i]));
+    }
     if(gram_prediction) {
         if(history_gram(*this,ksp,a,b,x,slot.count,d,ad)) return;
         ++gram_fallbacks;
