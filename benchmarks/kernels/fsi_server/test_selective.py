@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from selective_profiles import profiles
 from series import interface_load
+from run import mpi_session, rank_memory
 
 
 def dump(ids, offsets, tags):
@@ -20,6 +21,32 @@ def dump(ids, offsets, tags):
 
 
 class TrialTest(unittest.TestCase):
+    def test_launcher_cleanup_on_sampler_failure(self):
+        with patch('run.subprocess.Popen') as launch:
+            child = launch.return_value
+            child.poll.return_value = None
+            with self.assertRaises(ProcessLookupError):
+                with mpi_session(['mpirun'], None, {}):
+                    raise ProcessLookupError()
+            child.terminate.assert_called_once()
+            child.wait.assert_called_once_with(timeout=15)
+
+    def test_pid_exit_during_sampling(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ('10', '20', '30', '40', 'self'):
+                (root/name).mkdir()
+            (root/'30'/'status').write_text('VmRSS: 90 kB')
+            (root/'40'/'status').write_text('VmRSS: 80 kB')
+            (root/'40'/'smaps_rollup').write_text('Pss: 70 kB')
+            def link(file):
+                if Path(file).parent.name == '10':
+                    raise ProcessLookupError()
+                return 'eonsim'
+            with patch('run.os.readlink', side_effect=link):
+                self.assertEqual(rank_memory('eonsim', True, root), (170, 2, 90, 70, 1))
+                self.assertEqual(rank_memory('eonsim', False, root), (170, 2, 90, 0, 0))
+
     def test_profiles(self):
         for size in ('34', '257'):
             settings = list(profiles(size))

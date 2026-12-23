@@ -55,6 +55,16 @@ $$
 
 ## 复现
 
+在双路 EPYC 7763 上，200 步正式计时中 34 万和 257 万都优先使用 64 秩、每秩单线程。分别选 [34 万保留配置](34-pressure-retained.opts) 和 [257 万保留配置](257-pressure-retained.opts)，后者需要真正的 64 秩分区。设置 `--ranks 64`，分别传 `--reuse 12` 或 `--reuse 480`。34 万的 `--reuse 16` 与 12 近似持平。257 万的 500 步结论仅覆盖 128 秩。
+
+同前缀的 `pressure-adaptive.opts`、`pressure-periodic.opts` 分别为阈值和定期局部刷新方案。257 万的局部刷新正式对照使用 128 秩。各文件都是完整的两列求解器选项，作为 `--profile` 使用。H4 与保留设置由 `series.py` 统一启用。生产用 `run.py` 时须同时传 `--history 4 --retain`。
+
+```bash
+d=benchmarks/kernels/fsi_server
+python3 -B "$d/run.py" 34 "$NEW" inputs/34/metric.json inputs/34/parts64 run34 --profile "$d/34-pressure-retained.opts" --ranks 64 --history 4 --retain --reuse 12 --steps 200
+python3 -B "$d/run.py" 257 "$NEW" inputs/257/metric.json partitions/257/parts64 run257 --profile "$d/257-pressure-retained.opts" --ranks 64 --history 4 --retain --reuse 480 --steps 200
+```
+
 用同一初值，分别指定参考可执行文件和待测可执行文件。目录中应有对应的 `metric.json` 和真实 `partsN`，私有输入不随仓库发布。每轮使用新名字，参考和测试保持相同步数。脚本保留 CSV 和压缩日志，参考场以 gzip 存储。生产轮自动去掉诊断开关。
 
 ```bash
