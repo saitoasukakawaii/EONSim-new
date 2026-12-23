@@ -193,6 +193,28 @@
     endforeach()
     set_tests_properties(coo_jacobian coo_jacobian_mpi2 coo_jacobian_mpi4 PROPERTIES TIMEOUT 60
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_block_rows tests/verify_block_rows.cpp)
+    target_include_directories(verify_block_rows PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    add_test(NAME block_rows COMMAND verify_block_rows)
+    add_executable(verify_block_operators tests/verify_block_operators.cpp)
+    target_link_libraries(verify_block_operators PRIVATE EONSim::algebra)
+    foreach(ranks IN ITEMS 1 2)
+        add_test(NAME block_operators_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_block_operators> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(block_operators_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
+    foreach(format IN ITEMS bsr vbr)
+        set(block_args -eon_matrix_format ${format})
+        if(format STREQUAL "bsr")
+            list(APPEND block_args -eon_block_size 2)
+        endif()
+        add_test(NAME coo_${format}_mpi2 COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" 2
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_coo_jacobian> ${MPIEXEC_POSTFLAGS}
+            ${block_args} -ksp_type fgmres -pc_type jacobi -ksp_rtol 1e-12 -nonlinear_reuse)
+        set_tests_properties(coo_${format}_mpi2 PROPERTIES TIMEOUT 60 PROCESSORS 2
+            LABELS "core;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     add_executable(verify_linear_lifetime tests/verify_linear_lifetime.cpp)
     target_link_libraries(verify_linear_lifetime PRIVATE EONSim::algebra)
     add_test(NAME linear_lifetime COMMAND verify_linear_lifetime)

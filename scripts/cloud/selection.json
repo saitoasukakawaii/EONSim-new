@@ -1,6 +1,11 @@
 {
   "schema": 1,
   "tests": {
+    "block_rows": {"targets":["verify_block_rows"],"ranks":[1]},
+    "block_operators_mpi1": {"targets":["verify_block_operators"],"ranks":[1]},
+    "block_operators_mpi2": {"targets":["verify_block_operators"],"ranks":[2]},
+    "coo_bsr_mpi2": {"targets":["verify_coo_jacobian"],"ranks":[2]},
+    "coo_vbr_mpi2": {"targets":["verify_coo_jacobian"],"ranks":[2]},
     "generic_poisson_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_fluid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_solid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
@@ -233,6 +238,7 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["tests/verify_block_rows.cpp", "tests/verify_block_operators.cpp", "tests/verify_coo_jacobian.cpp", "include/eonsim/linear_system.hpp", "src/fem/field_layout.cpp", "src/algebra/linear_system.cpp", "src/core/petsc_runtime.cpp", "src/algebra/linear/*", "src/algebra/nonlinear/*", "src/algebra/preconditioner/*", "src/algebra/nonlinear_system.cpp", "cmake/EONSimTests.cmake", "cmake/EONSimModules.cmake", "CMakeLists.txt"], "tests": ["block_rows","block_operators_mpi1","block_operators_mpi2","coo_bsr_mpi2","coo_vbr_mpi2"], "python":[]},
     {"paths": ["docs/research/reproductions/balanced_projection.py", "src/algebra/pc_plan.cpp", "tests/verify_pc_plan.cpp"], "tests": [], "python": ["docs/research/reproductions/balanced_projection.py", "docs/research/reproductions/trace_schur.py"]},
     {"paths": ["docs/research/reproductions/trace_schur.py"], "tests": [], "python": ["docs/research/reproductions/trace_schur.py"]},
     {"paths": ["src/main.cpp", "src/physics/poisson.cpp", "src/fem/problem_plan.cpp", "include/eonsim/volume_fe.hpp", "include/eonsim/mechanics_cells.hpp", "tests/verify_generic_poisson.py", "cases/mechanics/*", "cmake/EONSimTests.cmake", "cmake/EONSimModules.cmake", "CMakeLists.txt"], "tests": ["generic_poisson_verification"], "python": []},

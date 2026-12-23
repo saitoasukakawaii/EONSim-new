@@ -38,6 +38,7 @@ struct Context {
     Vec initial_trial=nullptr;
     Mat initial_jacobian=nullptr;
     bool matrix_free=false;
+    Mat blocked_action=nullptr; // Separate exact operator. Physical assembly always targets AIJ P.
     Vec direction_ghost=nullptr;
     PetscInt assembled_pc_interval=1,matrix_free_actions=0,assembled_pc_reuses=0;
     PetscInt matrix_free_preparations=0,matrix_free_overlapped_actions=0;

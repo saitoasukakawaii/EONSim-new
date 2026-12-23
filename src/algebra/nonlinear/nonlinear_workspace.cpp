@@ -1,4 +1,5 @@
 #include "nonlinear_workspace.hpp"
+#include "../linear/block_operator.hpp"
 #include "../../core/collective_stage.hpp"
 #include "eonsim/schur_solver.hpp"
 #include "eonsim/rcr_port_pc.hpp"
@@ -70,6 +71,7 @@ NonlinearSystem::Workspace::Workspace(MPI_Comm comm,const AlgebraLayout& layout,
 
 void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free) {
     matrix_free=use_matrix_free;
+    action_matrix=blocked::create(comm,l,matrix_free);
     EONSIM_PETSC(SNESCreate(comm,snes.put()));
     EONSIM_PETSC(SNESSetFunction(snes.get(),r,function,&callbacks));
     if(matrix_free) {
@@ -83,7 +85,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         collective::check(comm,MPI_Allreduce(&assembled_pc_interval,&high,1,MPIU_INT,MPI_MAX,comm));
         if(low!=high||low<1||high>1000) throw std::runtime_error("Matrix-free P interval must be identical and between 1 and 1000");
     }
-    EONSIM_PETSC(SNESSetJacobian(snes.get(),matrix_free?action_matrix.get():j,j,jacobian,&callbacks));
+    EONSIM_PETSC(SNESSetJacobian(snes.get(),action_matrix.get()?action_matrix.get():j,j,jacobian,&callbacks));
     EONSIM_PETSC(SNESSetTolerances(snes.get(),config.absolute_tolerance,config.relative_tolerance,0,config.maximum_iterations,10000));
     EONSIM_PETSC(SNESSetConvergenceTest(snes.get(),convergence,&callbacks,nullptr));
     KSP ksp; PC pc;

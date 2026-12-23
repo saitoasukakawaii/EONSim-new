@@ -16,6 +16,7 @@ AlgebraLayout make_field_layout(const MeshPartition& mesh, int components,
         if (c < 0 || c >= components || !seen.insert(c).second) throw std::runtime_error("Invalid field component grouping");
     if (seen.size() != static_cast<std::size_t>(components)) throw std::runtime_error("Field groups must cover every component");
     AlgebraLayout layout;
+    layout.nodal_width=components;
     layout.owned = mesh.owned_nodes*components; layout.global = mesh.global_nodes*components; layout.begin = mesh.owned_begin*components;
     for (auto id : mesh.algebra_ids) for (int c = 0; c < components; ++c) layout.local_to_global.push_back(id*components+c);
     for (std::size_t i = 0; i < mesh.owned_nodes; ++i) {

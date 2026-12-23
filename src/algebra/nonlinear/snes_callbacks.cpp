@@ -1,4 +1,5 @@
 #include "snes_callbacks.hpp"
+#include "../linear/block_operator.hpp"
 #include "../../core/collective_stage.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
 #include "eonsim/pc_plan.hpp"
@@ -256,6 +257,14 @@ PetscErrorCode jacobian(SNES snes,Vec x,Mat j,Mat p,void* pointer)
             // retained. Its action always consumes the new frozen state.
             EONSIM_PETSC(MatAssemblyBegin(j,MAT_FINAL_ASSEMBLY));
             EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
+            return PETSC_SUCCESS;
+        }
+        if(c.blocked_action) {
+            if(j!=c.blocked_action||j==p) throw std::runtime_error("Unexpected blocked SNES operator");
+            const bool startup=c.consume_initial_jacobian(x,p);
+            if(!startup) c.evaluate(x,c.scratch,p,true,false);
+            blocked::refresh(j,p);
+            c.prepare_preconditioner(snes,p,startup);
             return PETSC_SUCCESS;
         }
         if(c.consume_initial_jacobian(x,j)) {
