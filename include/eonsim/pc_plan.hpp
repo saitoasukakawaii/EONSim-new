@@ -86,6 +86,8 @@ struct PcSchurUpdates {
     // Optional observer of every constrained Newton tangent, including
     // corrections which deliberately retain the previous numerical PC.
     std::function<void(Mat)> inspect;
+    /// Executed between Newton corrections, before the independent observer.
+    std::function<void(Mat,bool)> advance;
     void refresh(Mat matrix) const { for(const auto& update:refreshers) update(matrix); }
 };
 /// Collective, assembled AIJ; creates fresh IS/PC objects, never changes physical fields or root numbering.
