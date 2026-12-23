@@ -249,8 +249,14 @@ Provider 自动读取 `PETSC_DIR`、`PETSC_ARCH`；也可用 `EONSIM_PETSC_ROOT`
 `EONSIM_PETSC_ARCH`、`EONSIM_PETSC_PKG_CONFIG_PATH` 覆盖提示。环境中的 `PETSC_ARCH`
 在显式架构为空时仍会被 Provider 采用；切换到无架构安装前缀时，需同时取消该环境变量。
 
-BLAS 可显式设置 `-DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS|SYSTEM|MKL|BLIS_FLAME|ACCELERATE`。
-此选项控制 EONSim 直接依赖，已安装 PETSc 自身使用的 BLAS 不会随之改变。
+按 CPU 或发行目标选择数学库，见 [BLAS 与 LAPACK 后端选型](docs/architecture/L1_LAYERS_AND_DEPENDENCIES.md#blas-与-lapack-后端选型)。
+CMake 默认的 `AUTO` 不区分 CPU 品牌，在 macOS 上使用 Accelerate，在其他平台优先查找 OpenBLAS。
+
+构建通用发行版时，请显式指定 `-DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS`。用户可将该值改为
+`MKL`（Intel oneMKL）、`BLIS_FLAME`、`SYSTEM` 或 `ACCELERATE`（仅 macOS）。
+测试 AMD AOCL 时，选择 `BLIS_FLAME`，将 `EONSIM_BLIS_LIBRARY` 和 `EONSIM_FLAME_LIBRARY`
+分别指向同一套 AOCL 中的 BLIS 和 libFLAME 库文件。切换后端只影响 EONSim 直接链接的数学库，不会改变已安装 PETSc 的 BLAS 配置。
+
 机器路径用本地命令或忽略的 `CMakeUserPresets.json` 设置。历史本地环境曾在 PATH 中混入 ParaView 的 MPICH 启动器；本项目验证使用 OpenMPI。手工环境可通过 `-DMPIEXEC_EXECUTABLE=/usr/bin/mpiexec`
 设置匹配的启动器，多 rank 求解必须传入匹配的分区目录。
 
