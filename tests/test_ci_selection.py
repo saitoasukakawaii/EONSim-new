@@ -501,6 +501,18 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(got['tests'],[])
         self.assertEqual(got['python'],['tests/test_benchmark_layout.py','tests/test_script_entrypoints.py'])
 
+    def test_valve_source_selection(self):
+        names = {f'verify_valve_{part}' for part in
+                 ('shell', 'contact', 'immersed', 'seal', 'dry', 'coupled')}
+        for path in ('include/eonsim/valve/types.hpp', 'src/physics/valve/shell.cpp',
+                     'tests/valve/immersed.cpp', 'apps/valve_main.cpp', 'cmake/EONSimValve.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(names <= set(s.classify([path], POLICY)['tests']))
+        self.assertEqual(set(s.targets_for(sorted(names), POLICY['tests'])), names | {'eonsim_valve'})
+        self.assertIn('eonsim_valve', POLICY['tests']['verify_valve_coupled']['targets'])
+        for name in names:
+            self.assertEqual(POLICY['tests'][name]['ranks'], [1])
+
     def test_declared_targets_and_ranks(self):
         self.assertEqual(s.targets_for(['poisson_verification'],POLICY['tests']),['eonsim'])
         self.assertEqual(s.targets_for(['pc_plan_mpi1','pc_plan_mpi2'],POLICY['tests']),['verify_pc_plan'])
@@ -508,13 +520,20 @@ class SelectionTests(unittest.TestCase):
             self.assertTrue(entry['ranks'])
             self.assertTrue(set(entry['ranks']) <= {1,2,4})
             for target in entry['targets']:
-                # Installed applications have explicit source paths; keep all
-                # verification executables subject to the existing source check.
+                # Explicit paths for applications and verification targets
+                # in subdirectories. Every selected source must exist.
                 applications = {'eonsim': 'src/main.cpp',
                                 'eonsim-meshopt': 'apps/meshopt_main.cpp',
                                 'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
                                 'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',
-                                'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp'}
+                                'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp',
+                                'eonsim_valve': 'apps/valve_main.cpp',
+                                'verify_valve_shell': 'tests/valve/shell.cpp',
+                                'verify_valve_contact': 'tests/valve/contact.cpp',
+                                'verify_valve_immersed': 'tests/valve/immersed.cpp',
+                                'verify_valve_seal': 'tests/valve/seal.cpp',
+                                'verify_valve_dry': 'tests/valve/dry.cpp',
+                                'verify_valve_coupled': 'tests/valve/coupled.cpp'}
                 source = applications.get(target, f'tests/{target}.cpp')
                 self.assertTrue((ROOT/source).is_file(), target)
 
