@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 TABLES = {'trace_sample': 'samples', 'trace_gain': 'gains',
+          'trace_adapt': 'adapt', 'trace_drift': 'drift',
           'trace_basis': 'basis', 'trace_spectrum': 'spectrum'}
 
 
@@ -23,13 +24,25 @@ def parse(lines):
         if generation <= 0 or any(not math.isfinite(float(v)) for k, v in row.items()
                                   if k not in ('probe', 'label')):
             raise ValueError('invalid trace response generation or nonfinite metric')
-        key = (kind, generation, row.get('label'), row.get('probe'), row.get('index'), row.get('component'))
+        ordinal = int(row['correction']) if kind == 'drift' else generation
+        key = (kind, ordinal, row.get('label'), row.get('probe'), row.get('index'), row.get('component'))
         if key in seen:
             raise ValueError('duplicate metric in trace response generation')
         seen.add(key)
-        if kind == 'samples':
+        if kind == 'adapt':
+            if (not 0 <= int(row['rank']) <= int(row['cap']) <= 12 or not 0 <= int(row['loads']) <= 11 or
+                    any(int(row[k]) not in (0, 1) for k in ('checked', 'rebuilt', 'weighted')) or
+                    any(not 0 <= float(row[k]) <= 1 for k in ('target', 'captured', 'drift'))):
+                raise ValueError('invalid adaptive trace decision')
+        if kind in ('samples', 'drift'):
             if int(row['reason']) <= 0 or not 0 <= float(row['solve_rel']) <= 1.e-8:
                 raise ValueError('unverified structural reference')
+        if kind == 'drift':
+            if (not 0 <= int(row['age']) < ordinal or not 0 <= int(row['rank']) <= 12 or
+                    float(row['reference']) <= 0 or float(row['interface_schur_rel']) < 0 or
+                    float(row['schur_rel']) < 0 or row['probe'] not in ('constant', 'holdout', 'independent', 'residual')):
+                raise ValueError('invalid retained pressure measurement')
+        if kind == 'samples':
             if float(row['reference']) <= 0 or float(row['error']) < 0 or not math.isclose(
                     float(row['schur_rel']), float(row['error'])/float(row['reference']),
                     rel_tol=3.e-10, abs_tol=1.e-18):
@@ -74,6 +87,6 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with args.log.open(errors='replace') as stream:
         data = parse(stream)
-    if not data['samples'] or not data['basis']:
+    if not (data['drift'] or data['adapt'] or (data['samples'] and data['basis'])):
         parser.error('missing trace reports')
     write(args.out, data)

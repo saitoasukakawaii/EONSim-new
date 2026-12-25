@@ -29,16 +29,20 @@ inline void linear(long long dofs,long long iterations,double residual) {
 }
 
 struct Iterations {
-    long long snes=-1,ksp=-1;
+    long long nonlinear=-1,ksp=-1;
     double residual=0;
     long long mesh_ksp=-1;
 };
+
+inline bool uses_block_iterations(const Config& config) {
+    return config.is(PhysicsModel::fluid)&&config.fluid.coupling!=FluidConfig::Coupling::monolithic;
+}
 
 class StepTable {
     using Clock=std::chrono::steady_clock;
     const TimeStepper& clock_;
     const int interval_,stop_after_,initial_step_;
-    const bool print_,transient_;
+    const bool print_,transient_,block_;
     unsigned rows_=0;
     Clock::time_point start_;
     std::string line_;
@@ -61,8 +65,8 @@ class StepTable {
 
     void header(Iterations its,Metrics values) {
         column("Step",step_width_); column("Time",time_width_); column("dt",9);
-        if(its.snes>=0) column("SNES",4);
-        if(its.ksp>=0) { column("KSP",4); column(its.snes>=0?"Residual":"True resid",10); }
+        if(its.nonlinear>=0) column(block_?"Block":"SNES",block_?5:4);
+        if(its.ksp>=0) { column("KSP",4); column(its.nonlinear>=0?"Residual":"True resid",10); }
         if(its.mesh_ksp>=0) column("MeshKSP",7);
         for(const auto& field:values) column(field.first,11);
         column("Wall (s)",8);
@@ -74,7 +78,7 @@ public:
     StepTable(const Config& config,const TimeStepper& clock,int rank)
         :clock_(clock),interval_(config.solver.table_interval),stop_after_(config.stop_after),
          initial_step_(clock.step),print_(rank==0&&interval_>0),
-         transient_(config.transient()||config.is(PhysicsModel::motion)) {
+         transient_(config.transient()||config.is(PhysicsModel::motion)),block_(uses_block_iterations(config)) {
         if(!enabled()||!transient_) return;
         std::ostringstream info;
         info<<std::setprecision(15)<<"Time    |  Start "<<clock.time<<"  |  Target "<<clock.end_time();
@@ -106,8 +110,8 @@ public:
         if(!transient_) {
             std::ostringstream out;
             out<<"Solve   |  ";
-            if(its.snes>=0) out<<"SNES "<<its.snes<<"  |  ";
-            out<<"KSP "<<its.ksp<<"  |  "<<(its.snes>=0?"Residual ":"True residual ")
+            if(its.nonlinear>=0) out<<(block_?"Block iterations ":"SNES ")<<its.nonlinear<<"  |  ";
+            out<<"KSP "<<its.ksp<<"  |  "<<(its.nonlinear>=0?"Residual ":"True residual ")
                <<std::scientific<<std::setprecision(4)<<its.residual;
             std::cout<<out.str()<<'\n';
             if(values.size()) summary("Results",values);
@@ -130,7 +134,7 @@ public:
         }
         ++rows_;
         column(step,step_width_); column(time,time_width_); column(digits(buffer,dt,Format::general,4),9);
-        if(its.snes>=0) column(digits(buffer,its.snes),4);
+        if(its.nonlinear>=0) column(digits(buffer,its.nonlinear),block_?5:4);
         if(its.ksp>=0) {
             column(digits(buffer,its.ksp),4);
             column(digits(buffer,its.residual,Format::scientific,3),10);

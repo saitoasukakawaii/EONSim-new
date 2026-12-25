@@ -327,6 +327,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
             q[3+(c+1)%3]=x[(c+2)%3];
             q[3+(c+2)%3]=-x[(c+1)%3];
             leaf.solid_candidates.push_back(q);
+            if(options.solid_modes==7) leaf.velocity_reference_coordinates.push_back(x);
             leaf.solid_interface.push_back(layout.owned_interface.empty()?2:layout.owned_interface[i]);
         }
         common_check(comm,valid,"solid modes require finite P1 vertex reference geometry");

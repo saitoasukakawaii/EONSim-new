@@ -249,8 +249,14 @@ Provider 自动读取 `PETSC_DIR`、`PETSC_ARCH`；也可用 `EONSIM_PETSC_ROOT`
 `EONSIM_PETSC_ARCH`、`EONSIM_PETSC_PKG_CONFIG_PATH` 覆盖提示。环境中的 `PETSC_ARCH`
 在显式架构为空时仍会被 Provider 采用；切换到无架构安装前缀时，需同时取消该环境变量。
 
-BLAS 可显式设置 `-DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS|SYSTEM|MKL|BLIS_FLAME|ACCELERATE`。
-此选项控制 EONSim 直接依赖，已安装 PETSc 自身使用的 BLAS 不会随之改变。
+按 CPU 或发行目标选择数学库，见 [BLAS 与 LAPACK 后端选型](docs/architecture/L1_LAYERS_AND_DEPENDENCIES.md#blas-与-lapack-后端选型)。
+CMake 默认的 `AUTO` 不区分 CPU 品牌，在 macOS 上使用 Accelerate，在其他平台优先查找 OpenBLAS。
+
+构建通用发行版时，请显式指定 `-DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS`。用户可将该值改为
+`MKL`（Intel oneMKL）、`BLIS_FLAME`、`SYSTEM` 或 `ACCELERATE`（仅 macOS）。
+测试 AMD AOCL 时，选择 `BLIS_FLAME`，将 `EONSIM_BLIS_LIBRARY` 和 `EONSIM_FLAME_LIBRARY`
+分别指向同一套 AOCL 中的 BLIS 和 libFLAME 库文件。切换后端只影响 EONSim 直接链接的数学库，不会改变已安装 PETSc 的 BLAS 配置。
+
 机器路径用本地命令或忽略的 `CMakeUserPresets.json` 设置。历史本地环境曾在 PATH 中混入 ParaView 的 MPICH 启动器；本项目验证使用 OpenMPI。手工环境可通过 `-DMPIEXEC_EXECUTABLE=/usr/bin/mpiexec`
 设置匹配的启动器，多 rank 求解必须传入匹配的分区目录。
 
@@ -324,6 +330,31 @@ solver:
 
 ## P2 独立流体
 
+### 速度与压力如何求解
+
+省略 `fluid.coupling` 即用原全耦合算法。运行[牵引出口示例](cases/fluid/piso.yaml)可先检查 PISO，再只改 `coupling` 复算同一问题。用不同的 `-output` 文件保存各次结果。
+
+```bash
+./build/release/eonsim -case cases/fluid/piso.yaml -output results/fluid/piso.vtu
+```
+
+| `fluid.coupling` | `fluid.mode` | 每次迭代或时间步的处理 |
+| --- | --- | --- |
+| `monolithic` | stokes、steady、transient | SNES 同时求速度和压力，保留现有预条件与时间积分选项 |
+| `piso` | transient | 每次动量预测后做多次压力与速度校正，`fluid.piso_correctors` 为 2 到 10，默认 2 |
+| `simple` | stokes、steady、transient | 外迭代每次校正一次，`fluid.pressure_relaxation` 取 (0, 1]，默认 0.3 |
+| `chorin` | transient | 预测时清除旧压力梯度，投影后得到新压力 |
+| `ipcs` | transient | 预测时保留上一步压力，投影求压力增量 |
+| `ripcs` | transient | 在 IPCS 压力更新中减去预测速度散度乘动力黏度的节点投影 |
+
+五个选项限三维独立固定网格流体。瞬态支持 BE 与变步 BDF2，BDF2 首步采用 BE。切换算法请从初始条件重新算，检查点需匹配方法、PISO 校正次数和 SIMPLE 松弛因子。广义 α、`solver.pc_recipe`、`-schur_pc` 和 `-block_pc` 请用全耦合路径。
+
+PISO、SIMPLE 逐字段检查原方程残量，`solver.maximum_iterations` 限制外迭代次数。默认对外迭代做深度 6 的 Anderson 加速，`-fluid_anderson_depth 0` 可关闭，允许 0 到 12。投影法每步求一次压力，迭代上限用于动量预测。`stage_residual` 检查预测和校正方程，`unsplit_residual` 另报校正后原方程的残量。后者含分裂误差，应结合流量、散度和时间步细化判断。VTU 中的 `momentum_residual` 始终取最终场重新装配的结果。
+
+分块子求解使用 PETSc 前缀 `-fluid_momentum_`、`-fluid_pressure_`，投影另有 `-fluid_mass_`。例如 `-fluid_pressure_ksp_monitor` 可观察压力迭代。动量、质量以及 PISO/SIMPLE 压力默认直接求解。投影的压力算子用一致质量逆作用，FGMRES 用集中质量近似构成预条件。实现和量化对照见[算法记录](website/drafts/fem-pressure-correction.md)。
+
+### 固定网格装配
+
 固定网格独立流体有三种 Jacobian 写入方式。
 
 ```bash
@@ -370,10 +401,13 @@ FSI、给定运动 ALE 和其它物理入口会明确拒绝。装配方式不改
 MPI 运行复用 P1 的 `-prepare` / `-partition`。速度/压力节点交错，
 SNES + SuperLU_DIST 为当前小算例基线，PETSc `-snes_*`、`-ksp_*`、`-pc_*` 可覆盖默认值。
 
+可先运行 `./build/release/eonsim -case cases/fluid/transient.yaml -inspect`。程序检查网格、材料、边界、压力定标、字段容差和重启状态，输出[原生执行计划](docs/schema/README.md#独立三维流体)，不迭代或写场文件。
+`stokes` 和 `steady` 模式不接受非空的 `time_control.step_sizes` 或 `time_control.events`。
+
 单位立方体的平面 Poiseuille 基准：x 方向流动、y 无滑移、z 对称。
 默认两端给定抛物线速度并在原点固定压力；`outlet: traction` 改用出口解析牵引并取消压力点约束。
-参考解 `u_x=pressure_drop*y*(1-y)/(2*viscosity)`。
-四点 Tet4 积分用于 SUPG/PSPG 残量与解析切线；tau 由上一步 accepted 速度与当前 dt 冻结，
+参考解 `u_x=pressure_drop*y*(1-y)/(2*viscosity)`。配置 `regions` 时，入口、出口和误差基准使用各区域共同的黏度。若各区黏度不同，请显式设置 `fluid.boundaries`。
+仿射 Tet4 的 SUPG/PSPG 残量与解析切线采用解析矩积分。默认 tau 由上一步已接受速度与当前有效时间步长确定，
 整个 Newton 求解中保持不变，稳态初值为零。BE 每步收敛后才提交速度历史。
 
 VTU 包含 velocity、pressure 和约束替换前的 momentum_residual；后者为离散节点动量残量，
@@ -659,11 +693,18 @@ B1 固定网格流体现在可使用任意正 physical tag 配置边界；不需
 前两类可增加 `origin: [x0,y0,z0]` 和三行 `gradient`，表示 `value + gradient*(x-origin)`。
 瞬态可在每条条件中配置 `ramp_time`，全局 `dt/steps` 用法不变。标签模式不接受旧通道专用的
 `pressure_drop/outlet/ramp_time` 顶层参数；省略 `boundaries` 时继续运行原有通道基准。
-法向速度封闭时需要 `fluid.pressure_gauge: {node: 原始网格ID, value: 压力}` 或零均压策略；
-压力规范与存在自由法向速度的边界并用会报错。
-重复/缺失/多余标签、矛盾速度约束和不相容的全速度边界净通量在求解前失败。
+标签模式允许多个互不共享节点的流体域。纯 Tet4 网格会拒绝仅通过点或边连接的腔体和共享面同侧重叠的相邻单元。用 `-inspect` 查看连通域总数 `fluid_domains` 和法向速度封闭的域数 `closed_fluid_domains`。
+只有一个封闭域时，可用 `fluid.pressure_gauge: {node: 原始网格ID, value: 压力}` 指定该域内的点，也可选零均压。
+多个封闭域请用 `fluid.pressure_normalization: mean`。所有域都开放时应省略这两项。
+对 `stokes` 和 `steady`，每个域的速度约束还需消除三种平移和三种刚体转动。若报 `Underconstrained steady fluid velocity`，请按 `domain_min_node` 找到对应腔体，核实壁面和分量条件。`rigid_mode_rank=5/6` 表示仍有一个自由刚体模态。
+程序对每个封闭域按 `ramp_time` 分组检查净通量。出现 `Incompatible prescribed net boundary flux` 时，`domain_min_node` 是出错域的最小原始节点 ID。可结合启动时间、净通量和各分量通量绝对值之和检查边界数据。
 
 每个标签输出 `area`、`outward_flow` 和 `mean_pressure`，另输出整体 `net_outward_flow` 与 `divergence_l2`。
+当不同腔体复用同一标签时，加 `-fluid_domain_report` 可分别查看各域的边界量、体积 `volume`、封闭状态 `closed`、净流量和散度 L2 范数。
+域标识 `fluid_domain_min_node` 取该域最小原始节点 ID。流量以向外为正，压力按面积平均。原全局汇总保留。
+瞬态可同时加 `-fluid_boundary_history`，逐个接受步输出带 `fluid_domain_step` 和 `time` 的记录。重启后只报告新增步，最后仍打印不带步号的最终摘要。
+这两个开关适用于显式标签边界。检查模式不生成流场报告。
+
 通用边界模式没有预设解析解，因此不打印旧通道的速度误差。`tagged_fluid_verification` 验证旋转通道
 的三种边界配置、仿射牵引、1/2 rank、瞬态 ramp、同分区重启和错误输入。
 
@@ -693,8 +734,8 @@ solid:
 `support_reaction_x/y/z` 使用已合并的约束，每个自由度只计一次。
 旧 `tip_displacement/reaction_x` 摘要仅在省略标签边界的单位块基准中输出。
 
-`fluid.pressure_normalization: mean` 在一个连通的法向速度封闭流体域中先临时点定标，再减去体积平均压力；
-输出压力及约束反力使用相同基准。它与 `pressure_gauge` 互斥，不是自动多连通域零空间探测。
+`fluid.pressure_normalization: mean` 在每个封闭域分别临时点定标，再减去各自的体积平均压力，同时修正约束反力。开放域保留原压力基准。
+该选项与 `pressure_gauge` 互斥。旧版多域流场需要重新生成检查点。
 双材料精确杆、平移/旋转标签观测、重叠约束反力、混合分量流体及压力归一化见 `tests/verify_regions.py`。
 
 两层 Couette 案例使黏度跳跃直接参与速度梯度和界面牵引：下/上层黏度为 1/4 Pa·s，

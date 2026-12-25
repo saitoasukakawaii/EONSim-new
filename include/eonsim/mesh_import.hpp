@@ -25,6 +25,11 @@ struct MeshImportData {
     int coordinate_dimension=3;
 };
 MeshImportData read_gmsh(const std::filesystem::path& path);
+/// Validate a complete Tet4 mesh or the vertex stars of its first owned
+/// nodes. Return whether the mesh satisfies the additional flow constraints.
+/// Supply the exterior triangles only when checking the complete mesh.
+bool validate_tet4_faces(const std::vector<Tet4>& elements,std::size_t owned,
+                         const std::vector<BoundaryTriangle>* boundary_faces,bool fluid);
 /// Build an oriented conforming volume mesh from already parsed Gmsh entities.
-MeshPartition build_general3d(const MeshImportData& input);
+MeshPartition build_general3d(const MeshImportData& input,bool allow_disjoint=false);
 }

@@ -1,0 +1,4 @@
+-pc_plan_solid_modes coarse
+-eon_solid_coarse_type off
+-eon_solid_coarse_amg gamg
+-eon_solid_coarse_near true

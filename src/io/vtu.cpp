@@ -1,9 +1,11 @@
 #include "eonsim/vtu.hpp"
+#include "../core/collective_stage.hpp"
 #include "parallel_hdf5.hpp"
 #include "vtu_arrays.hpp"
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <fstream>
 #include <iomanip>
@@ -273,6 +275,89 @@ void write_field_index(const std::filesystem::path& path,int ranks,const std::ve
         out<<"</PUnstructuredGrid></VTKFile>\n";
         out.close();
     }
+}
+
+void write_parallel_vtu(MPI_Comm comm,const std::filesystem::path& path,
+                        const MeshPartition& mesh,const std::vector<PointField>& fields) {
+    namespace fs=std::filesystem;
+    int rank=0,ranks=0;
+    collective::check(comm,MPI_Comm_rank(comm,&rank));
+    collective::check(comm,MPI_Comm_size(comm,&ranks));
+    struct File {
+        fs::path staged,target,backup;
+        bool published=false;
+    };
+    std::vector<File> files;
+    fs::path directory;
+    const auto prepare=[&](const std::string& name) {
+        File file{directory/name,path.parent_path()/name,{}};
+        const auto status=fs::symlink_status(file.target);
+        if(fs::exists(status)) {
+            // A rename checks the directory permissions only. Do not replace a
+            // read-only file, directory, device or link that the writer cannot own.
+            constexpr auto writable=fs::perms::owner_write|fs::perms::group_write|fs::perms::others_write;
+            if(!fs::is_regular_file(status)||(status.permissions()&writable)==fs::perms::none||
+               !std::ofstream(file.target,std::ios::app))
+                throw std::runtime_error("Cannot replace VTU output "+file.target.string());
+            // Keep the old name live until the staged file is ready. Hard links
+            // avoid copying the previous snapshot on supporting filesystems.
+            file.backup=directory/std::to_string(files.size());
+            std::error_code error;
+            fs::create_hard_link(file.target,file.backup,error);
+            if(error)fs::copy_file(file.target,file.backup);
+        }
+        files.push_back(std::move(file));
+    };
+    const auto publish=[&](bool indices) {
+        for(auto& file:files) if((file.target.extension()==".pvtu")==indices) {
+            fs::rename(file.staged,file.target);
+            file.published=true;
+        }
+    };
+    const auto cleanup=[&] {
+        std::error_code ignored;
+        if(!directory.empty())fs::remove_all(directory,ignored);
+    };
+    try {
+        collective::local_stage(comm,"Fluid VTU piece write",[&] {
+            if(output_options.hdf5||mesh.rank!=rank||mesh.ranks!=ranks||ranks<2)
+                throw std::runtime_error("Invalid parallel VTU communicator or format");
+            if(!path.parent_path().empty())fs::create_directories(path.parent_path());
+            auto id=std::chrono::steady_clock::now().time_since_epoch().count();
+            for(;;) {
+                auto temp=path.parent_path()/(".eonsim-vtu-"+std::to_string(rank)+"-"+std::to_string(id++));
+                if(fs::create_directory(temp)) { directory.swap(temp); break; }
+            }
+            const auto stem=path.stem().string()+"_rank"+std::to_string(rank);
+            prepare(stem+".vtu");
+            if(output_options.boundary)prepare(stem+"_boundary.vtu");
+            write_fields(directory/path.filename(),mesh,fields);
+        });
+        collective::local_stage(comm,"Fluid PVTU index write",[&] {
+            if(rank)return;
+            prepare(path.stem().string()+".pvtu");
+            if(output_options.boundary)prepare(path.stem().string()+"_boundary.pvtu");
+            write_field_index(directory/path.filename(),ranks,fields);
+        });
+        collective::local_stage(comm,"Fluid VTU piece publication",[&] {publish(false);});
+        collective::local_stage(comm,"Fluid PVTU index publication",[&] {publish(true);});
+    } catch(...) {
+        // Finish every rank's rollback before propagating a collective failure.
+        // Retain backups for recovery if the filesystem also refuses rollback.
+        collective::local_stage(comm,"Fluid VTU rollback",[&] {
+            std::error_code first;
+            for(const auto& file:files) if(file.published) {
+                std::error_code error;
+                if(file.backup.empty())fs::remove(file.target,error);
+                else fs::rename(file.backup,file.target,error);
+                if(error&&!first)first=error;
+            }
+            if(first)throw fs::filesystem_error("Cannot restore previous VTU files",directory,first);
+            cleanup();
+        });
+        throw;
+    }
+    cleanup();
 }
 
 void write_vtu(const std::filesystem::path& path,const MeshPartition& mesh,

@@ -1,6 +1,7 @@
 #pragma once
 #include "pc_internal.hpp"
 #include "trace_model.hpp"
+#include "schur_delta.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -13,10 +14,19 @@ struct TraceResponse {
     using Handle=std::shared_ptr<TraceResponse>;
     using Vector=PetscOwner<Vec,VecDestroy>;
     std::unique_ptr<TraceModel> model;
+    SchurDelta delta;
+    std::unique_ptr<TraceWoodbury> shared;
+    bool shared_ready=false;
+    std::function<void(Mat)> after_projection;
+    Mat shared_b=nullptr,shared_c=nullptr,shared_h=nullptr;
+    std::function<void(Mat,bool)> refresh_children;
     MPI_Comm comm=MPI_COMM_NULL;
     bool coarse=false,report=false,active=false,prepared=false;
     PetscReal impedance=1.;
     PetscInt generation=0;
+    PetscInt audit_interval=0;
+    bool request_load=false,have_load=false;
+    Vector measured_load;
     PetscOwner<IS,ISDestroy> solid;
     std::vector<PetscInt> offsets;
     PetscOwner<Mat,MatDestroy> structure;
@@ -39,22 +49,44 @@ struct TraceResponse {
         if(!scale_set&&choice==1) factor=2.;
         TraceModel::Options config;
         config.read(comm,choice,report);
-        if(choice==2||config.enabled) ok&=!PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&projection,nullptr);
+        RefreshPolicy policy;
+        policy.read(comm);
+        const bool share=policy.share;
+        PetscInt interval=0;
+        ok&=!PetscOptionsGetInt(nullptr,nullptr,"-pc_trace_audit_interval",&interval,nullptr);
+        common_check(comm,!policy.errors||interval>0,"-eon_pressure_error_report requires -pc_trace_audit_interval");
+        if(choice==2||config.enabled||interval||policy.enabled()||share) ok&=!PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&projection,nullptr);
+        if(share) {
+            const bool compact=compact_trace_requested(comm);
+            common_check(comm,plan.nodal_trace&&plan.children.size()==3&&plan.children[1].solid_modes==7&&
+                         compact&&!projection&&choice!=2&&!config.keep&&!policy.enabled(),
+                         "shared trace requires compact coarse solid without another pressure correction or local refresh");
+        }
+        if(policy.enabled()) {
+            const bool compact=compact_trace_requested(comm);
+            common_check(comm,plan.nodal_trace&&choice!=2&&!projection&&!config.keep&&compact,
+                         "independent refresh needs compact nodal_trace without projection or interface low-rank correction");
+        }
+        ok=ok&&interval>=0&&(!interval||(choice!=2&&plan.nodal_trace&&!projection));
         ok=ok&&choice>=0&&std::isfinite(factor)&&factor>=std::numeric_limits<PetscReal>::min()&&
             (!scale_set||choice>0)&&
             (!projection||(choice!=2&&!config.enabled))&&(!(choice||supplied||report)||plan.nodal_trace);
-        const double local[3]={ok?static_cast<double>(choice):-1.,ok?factor:0.,static_cast<double>(report)};
-        double lo[3]{},hi[3]{};
-        if(MPI_Allreduce(local,lo,3,MPI_DOUBLE,MPI_MIN,comm)!=MPI_SUCCESS||
-           MPI_Allreduce(local,hi,3,MPI_DOUBLE,MPI_MAX,comm)!=MPI_SUCCESS)
+        const double local[4]={ok?static_cast<double>(choice):-1.,ok?factor:0.,static_cast<double>(report),double(interval)};
+        double lo[4]{},hi[4]{};
+        if(MPI_Allreduce(local,lo,4,MPI_DOUBLE,MPI_MIN,comm)!=MPI_SUCCESS||
+           MPI_Allreduce(local,hi,4,MPI_DOUBLE,MPI_MAX,comm)!=MPI_SUCCESS)
             throw std::runtime_error("trace response option communication failed");
-        if(lo[0]<0||lo[0]!=hi[0]||lo[1]!=hi[1]||lo[2]!=hi[2])
+        if(lo[0]<0||!std::equal(lo,lo+4,hi))
             throw std::runtime_error("PC plan: -pc_trace_response requires nodal_trace and unanimous nodal, "
                 "impedance, coarse, adaptive or subspace with positive impedance, "
-                "and no competing pressure projection for coarse");
-        if(!choice&&!report) return {};
+                "no competing pressure projection for coarse, and unanimous nonnegative "
+                "-pc_trace_audit_interval (positive requires nodal_trace without coarse/projection)");
+        if(!choice&&!report&&!interval&&!policy.enabled()&&!share) return {};
         auto s=std::make_shared<TraceResponse>();
+        s->delta.policy=policy;
+        if(share) s->shared=std::make_unique<TraceWoodbury>();
         s->comm=comm;
+        s->audit_interval=interval;
         s->impedance=factor;
         s->coarse=choice==2;
         s->report=report;
@@ -63,7 +95,7 @@ struct TraceResponse {
             s->model->opt=config;
             s->model->setup(comm,plan.children.at(0),factor,report);
         }
-        if(!s->coarse&&!s->report&&!s->model) return s;
+        if(!s->coarse&&!s->report&&!s->model&&!interval&&!share) return s;
         const auto& rows=plan.children.at(1).root_rows;
         bool valid=std::is_sorted(rows.begin(),rows.end())&&
             std::adjacent_find(rows.begin(),rows.end())==rows.end();
@@ -117,10 +149,15 @@ struct TraceResponse {
             if(impedance!=1.) EONSIM_PETSC(MatScale(h,1./impedance));
             return;
         }
-        if(model->retrain()||report) start(root,b);
+        if(model->needs_training(b,load.get())||report) start(root,b);
         model->prepare(b,c,h,probe.get(),load.get(),exact.get(),[&]{return solve_response(false);});
     }
     void refresh(Mat root,Mat b,Mat c,Mat h,Mat p) {
+        if(shared) {
+            shared_ready=false;
+            shared->reset(comm);
+            shared_b=b; shared_c=c; shared_h=h;
+        }
         if(model) {
             model->validate(b,c,h,p,probe.get(),load.get(),exact.get(),error.get(),[&]{return solve_response();});
             return;
@@ -164,7 +201,7 @@ struct TraceResponse {
         PetscReal tol=0.,atol=0.,dtol=0.;
         PetscInt maxit=0;
         EONSIM_PETSC(KSPGetTolerances(auxiliary.get(),&tol,&atol,&dtol,&maxit));
-        const bool tighten=model&&reference&&tol>1.e-9;
+        const bool tighten=(model||audit_interval)&&reference&&tol>1.e-9;
         if(tighten) EONSIM_PETSC(KSPSetTolerances(auxiliary.get(),1.e-9,atol,dtol,maxit));
         EONSIM_PETSC(KSPSolve(auxiliary.get(),rhs.get(),solution.get()));
         if(tighten) EONSIM_PETSC(KSPSetTolerances(auxiliary.get(),tol,atol,dtol,maxit));
@@ -276,6 +313,21 @@ struct TraceResponse {
     static PetscErrorCode correct(KSP pressure,Vec rhs,Vec y,void* raw) {
         PetscFunctionBeginUser;
         auto& s=*static_cast<TraceResponse*>(raw);
+        if(s.delta.policy.pressure) PetscCall(s.delta.apply(rhs,y));
+        if(s.shared&&s.shared->dim) {
+            PC pc=nullptr;
+            PetscCall(KSPGetPC(pressure,&pc));
+            PetscCall(s.shared->correct(pc,y,true));
+        }
+        if(s.request_load) {
+            // The solver can converge in fewer corrections than the
+            // history size. Do not score a load about to enter training.
+            const bool in_training=s.model&&s.model->opt.history&&s.model->collected>0&&
+                s.model->collected<static_cast<int>(s.model->previous.size());
+            if(!in_training) PetscCall(VecCopy(rhs,s.measured_load.get()));
+            s.request_load=false;
+            s.have_load=!in_training;
+        }
         if(s.model) {
             PetscCall(s.model->observe(rhs));
             PC pressure_pc=nullptr;
@@ -307,7 +359,8 @@ struct TraceResponse {
         PetscFunctionReturn(PETSC_SUCCESS);
     }
     static void bind(KSP sub,const Handle& owner) {
-        if(!owner||(!owner->coarse&&(!owner->model||(!owner->model->opt.keep&&!owner->model->opt.history&&!owner->report)))) return;
+        if(!owner||(!owner->shared&&!owner->delta.policy.pressure&&!owner->audit_interval&&!owner->coarse&&(!owner->model||(!owner->model->opt.keep&&!owner->model->opt.history&&!owner->report)))) return;
+        if(owner->delta.policy.pressure||owner->delta.policy.errors) owner->delta.pressure=sub;
         PetscOwner<PetscContainer,PetscContainerDestroy> holder;
         EONSIM_PETSC(PetscContainerCreate(owner->comm,holder.put()));
         auto ref=std::make_unique<Handle>(owner);

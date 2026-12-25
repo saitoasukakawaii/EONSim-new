@@ -114,6 +114,17 @@ class SchemaStructure(unittest.TestCase):
         self.assertNotIn('basis', props)
         self.assertEqual(definitions['stokes2d']['properties']['velocity_basis']['enum'], ['nodal', 'hierarchical'])
 
+    def test_standalone_fluid_coupling_defaults(self):
+        definitions = self.schema['$defs']
+        props = definitions['fluid']['properties']
+        self.assertEqual(props['coupling']['enum'], ['monolithic', 'piso', 'simple', 'chorin', 'ipcs', 'ripcs'])
+        self.assertEqual(props['coupling']['default'], 'monolithic')
+        self.assertEqual(props['piso_correctors'], dict(type='integer', minimum=2, maximum=10, default=2))
+        self.assertEqual(props['pressure_relaxation'], dict(type='number', exclusiveMinimum=0, maximum=1, default=.3))
+        for model in PHYSICS - {'fluid'}:
+            definition = self.schema['properties'][model]['$ref'].split('/')[-1]
+            self.assertTrue({'coupling', 'piso_correctors', 'pressure_relaxation'}.isdisjoint(definitions[definition]['properties']))
+
     def test_schema_has_no_environment_paths_or_nonstandard_validation_keywords(self):
         allowed = {'$schema', '$ref', '$defs', 'title', 'description', 'type', 'properties',
                    'additionalProperties', 'required', 'enum', 'const', 'default', 'oneOf', 'anyOf',

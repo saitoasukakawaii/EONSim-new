@@ -304,6 +304,41 @@
     },
     {
       "if": {
+        "required": ["fluid"],
+        "properties": {
+          "fluid": {
+            "required": ["coupling"],
+            "properties": {"coupling": {"not": {"const": "monolithic"}}}
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "time": {"properties": {"scheme": {"enum": ["be", "bdf2"]}}},
+          "solver": {"not": {"required": ["pc_recipe"]}}
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["fluid"],
+        "properties": {
+          "fluid": {"properties": {"mode": {"enum": ["stokes", "steady"]}}}
+        }
+      },
+      "then": {
+        "properties": {
+          "time_control": {
+            "properties": {
+              "step_sizes": {"maxItems": 0},
+              "events": {"maxItems": 0}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "required": [
           "time"
         ],
@@ -1772,6 +1807,22 @@
     "fluid": {
       "type": "object",
       "properties": {
+        "coupling": {
+          "enum": ["monolithic", "piso", "simple", "chorin", "ipcs", "ripcs"],
+          "default": "monolithic"
+        },
+        "piso_correctors": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 10,
+          "default": 2
+        },
+        "pressure_relaxation": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.3
+        },
         "mode": {
           "enum": [
             "stokes",
@@ -1865,6 +1916,18 @@
       ],
       "allOf": [
         {
+          "if": {"properties": {"mode": {"enum": ["stokes", "steady"]}}},
+          "then": {"properties": {"coupling": {"enum": ["monolithic", "simple"]}}}
+        },
+        {
+          "if": {"required": ["piso_correctors"]},
+          "then": {"required": ["coupling"], "properties": {"coupling": {"const": "piso"}}}
+        },
+        {
+          "if": {"required": ["pressure_relaxation"]},
+          "then": {"required": ["coupling"], "properties": {"coupling": {"const": "simple"}}}
+        },
+        {
           "if": {"required": ["stabilization_time_scale"]},
           "then": {
             "properties": {"mode": {"const": "transient"}},
@@ -1924,7 +1987,7 @@
           }
         }
       ],
-      "description": "Legacy standalone fluid parser remains available. Native boundary component, gauge and mode-dependent checks are authoritative; -inspect does not currently support this entry."
+      "description": "Standalone fixed-mesh flow. Native inspection checks mesh, materials, constraints, pressure gauge, graph and restart state without evaluating a time stage. Nonempty time_control.step_sizes and time_control.events require transient flow."
     },
     "solidDirection": {
       "description": "Unit direction in the reference configuration. The native parser checks lengths and model-specific orthogonality.",

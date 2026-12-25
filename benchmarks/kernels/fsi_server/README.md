@@ -1,5 +1,7 @@
 # 双域 FSI 单节点复现实验
 
+[压力局部刷新与独立复用](selective_schur.md) 说明压力矩阵、结构分解和 ALE 层次的独立更新条件、低秩增量、回退、分项诊断和离线报告。默认求解路径保持关闭这些试验选项。
+
 本目录把四轮试验的生产候选与可选实验分开。两套选项对应同一台双路 EPYC 7763、16 组 L3、Open MPI 4.1.8、PETSc 3.23.7 实双精度和 hypre。其他拓扑要重新核对绑核、分区以及收敛情况。运行前为整个作业分配足够的核和内存，节点上同一个二进制一次只跑一组。
 
 | 来源 | 在当前代码中的入口 |
@@ -299,6 +301,45 @@ python3 "$d/run.py" 257 "$NEW_EXE" build/257/metric.json build/257/parts128 buil
 - `-pc_trace_period 0` 在首次拟合后冻结。正数表示每隔指定次数的 PC 数值刷新重训。`-pc_trace_history true` 要求正周期、至少两列且不使用高频训练，保留上代第一个压力右端用于核验，后续右端供训练。每次刷新均按当前矩阵重新建立压力投影。
 - 对照固定倍率时，在 `*-interface.opts` 副本中追加与拟合配置相同的 `-trace_response_*` 结构求解选项，再追加上述报告选项。`-pc_trace_spectrum 1` 用于低成本跟踪，8 用于采样谱。参考解通过独立真残差门槛，训练解仍用显式设置的容差。完整误差轮不进入生产排名。
 - 逐步计时使用本节以外的独立输出目录，按前文开启 `--block-trace`、`-pc_outer_trace true` 和 `-eon_outer_report true`。生产计时关闭全部诊断。使用 `blocks.py`、`compare_fields.py` 和 `summarize.py` 做同分区对照。见[结果及适用范围](../../../website/drafts/fsi-adaptive-trace.md)。
+
+## 真实压力历史、按需重训和复用期误差
+
+200 步生产复测的最低均值配置如下。大网格若要在保留更多刷新机会的同时接近最低均值，可把复用上限和探测间隔共同改为 240。大网格选项文件中的 `agg_nl 1` 指一层激进粗化，V 循环仍为四层。默认参数保持原状。
+
+```bash
+d=benchmarks/kernels/fsi_server
+python3 "$d/run.py" 34 "$NEW_EXE" build/34/metric.json build/34/parts64 build/34-drift12 \
+  --ranks 64 --history 4 --retain --overlap 2 --steps 200 --reuse 12 --tuning "$d/34-drift.opts"
+python3 "$d/run.py" 257 "$NEW_EXE" build/257/metric.json build/257/parts128 build/257-drift480 \
+  --ranks 128 --history 4 --retain --overlap 1 --steps 200 --reuse 480 --tuning "$d/257-drift.opts"
+```
+
+本节比较 #213 的两个获选配置与新内核。34 万取 `34-interface.opts`、64 秩、结构重叠 2、复用 12。257 万取 `257-adaptive.opts`、128 秩、重叠 1、复用 240。保留 H4。下列历史试验使用 257 万复用 48，增加可观察的数值代数。用独立输出目录重复，不要把诊断轮计入生产用时。
+
+```bash
+d=benchmarks/kernels/fsi_server
+s=257
+flags=(--history 4 --retain --ranks 128 --overlap 1 --steps 200 --reuse 48)
+args=("$s" "$NEW_EXE" "build/$s/metric.json" "build/$s/parts128")
+python3 "$d/run.py" "${args[@]}" "build/$s-history" "${flags[@]}" --tuning "$d/$s-history.opts"
+
+# Measure the retained matrix against the current tangent every 17 corrections.
+cp "$d/$s-history.opts" "build/$s-monitor.opts"
+printf '\n-pc_trace_audit_interval 17\n-pc_trace_adapt_report true\n' >> "build/$s-monitor.opts"
+printf '%s\n' '-pc_outer_trace true' '-eon_outer_report true' >> "build/$s-monitor.opts"
+python3 "$d/run.py" "${args[@]}" "build/$s-monitor" "${flags[@]}" --block-trace --tuning "build/$s-monitor.opts"
+python3 "$d/trace_samples.py" "build/$s-monitor/run.log" "build/$s-trace-csv"
+python3 -B -m unittest discover -s "$d" -p test_inner.py
+```
+
+- `-pc_trace_energy` 取 0 固定秩。正值不超过 1，按真实训练载荷的压力误差能量选取 POD 模态，`-pc_trace_rank` 为上限。无可用历史时按奇异值平方排序。实际覆盖率可能受秩上限限制。
+- `-pc_trace_drift` 取 0 保留周期重训。正值不超过 1，要求历史开启，在每个指定检查代用最近收集的训练载荷计算对旧训练空间的投影遗漏。首次有历史时重训，后续超过阈值才重训。检查间隔 `-pc_trace_period` 按 PC 数值代计。对比固定秩二、每代重训时同时设 energy 和 drift 为 0，rank 为 2。
+- `-pc_trace_adapt_report true` 输出 `trace_adapt`。每代记录检查、重训、有效历史列数、漂移、加权状态、秩与能量。没有重训时，能量与加权状态沿用上次训练。每代的第一个压力基准右端留作验证，后续右端用于训练。
+- `-pc_trace_audit_interval N` 为 0 时关闭。正值按受约束的牛顿切线计数，从 1 开始，每 N 次采样。当前支持组装切线的 physics / nodal_trace（不与 coarse 或压力投影合用）。独立存储和求解参考问题，输出 `trace_drift`。固定倍率对照也要复制对应历史配置的 `-trace_response_*` 结构辅助求解参数。age 为当前数值代已复用的修正次数。interface_schur_rel 只比较界面项，schur_rel 还包括压力和速度节点项，分母相同。载荷过小、首个时刻无历史或右端将用于训练时会缺测。诊断对收敛的结构参考解复核真残差，计时包含额外开销。
+- `-eon_outer_stream true` 启用连续列段读取和重复系数共享，需配合现有 `-eon_outer true -eon_outer_spmv true`，与 `-eon_outer_trim true` 互斥。保留 `-eon_outer_reuse true`。
+- `-eon_icc_compact true` 在允许的紧凑三分量局部因子上启用单线程求解。保留 `-eon_icc_tiles true`。`-eon_icc_stream true` 可单独对照补齐尾段，两者同时设置时优先紧凑布局。核实实际路径时临时加 `-eon_icc_report true`。生产计时关闭诊断。
+
+见[原理与 200 步对照](../../../website/drafts/fsi-pressure-refresh.md)。
 
 ## 多步内层和冻结谐 Ritz 子空间
 
