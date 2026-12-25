@@ -3,6 +3,7 @@
 #include "frozen_space.hpp"
 #include "../linear/outer_spmv.hpp"
 #include "trace_response.hpp"
+#include "solid_coarse.hpp"
 #include <algorithm>
 #include <memory>
 
@@ -181,6 +182,50 @@ inline PetscErrorCode destroy(PC pc) {
     delete state;
     PetscFunctionReturn(PETSC_SUCCESS);
 }
+// Coarse-first restricted response: Q + H0 (I - S Q), restricted to
+// interface rows and columns. Subtract the part already seen by H0.
+// U = R Z, T = (R Z - H0 R S Z) E^{-1}. Use solves, never a dense inverse.
+inline void project_solid(TraceResponse& r,KSP solver) {
+    auto& wood=*r.shared;
+    wood.reset(r.comm);
+    EONSIM_PETSC(KSPSetUp(solver));
+    auto* s=solid_coarse::borrow(solver);
+    const int n=s?s->dim:0;
+    if(!n||n>TraceWoodbury::cap) {
+        EONSIM_PETSC(PetscPrintf(r.comm,"trace_shared rank=0 fallback=unsupported_dimension requested=%d\n",n));
+        return;
+    }
+    TraceResponse::Vector u,t,full,z;
+    EONSIM_PETSC(MatCreateVecs(r.shared_h,u.put(),t.put()));
+    EONSIM_PETSC(VecDuplicate(s->z[0],full.put()));
+    EONSIM_PETSC(VecDuplicate(u.get(),z.put()));
+    auto restrict_to_wall=[&](Vec x,Vec y) {
+        const PetscScalar *a=nullptr;
+        PetscScalar *b=nullptr;
+        EONSIM_PETSC(VecGetArrayRead(x,&a));
+        EONSIM_PETSC(VecGetArrayWrite(y,&b));
+        for(std::size_t i=0;i<r.offsets.size();++i) b[i]=a[r.offsets[i]];
+        EONSIM_PETSC(VecRestoreArrayWrite(y,&b));
+        EONSIM_PETSC(VecRestoreArrayRead(x,&a));
+    };
+    for(int j=0;j<n;++j) {
+        restrict_to_wall(s->z[j],u.get());
+        PetscScalar e[TraceWoodbury::cap]{};
+        e[j]=1.;
+        EONSIM_PETSC(s->solve(e,1));
+        EONSIM_PETSC(VecSet(full.get(),0.));
+        EONSIM_PETSC(VecMAXPY(full.get(),n,e,s->az));
+        restrict_to_wall(full.get(),z.get());
+        EONSIM_PETSC(MatMult(r.shared_h,z.get(),t.get()));
+        EONSIM_PETSC(VecSet(full.get(),0.));
+        EONSIM_PETSC(VecMAXPY(full.get(),n,e,s->z));
+        restrict_to_wall(full.get(),z.get());
+        EONSIM_PETSC(VecAYPX(t.get(),-1.,z.get()));
+        wood.add(r.shared_b,r.shared_c,u.get(),t.get());
+    }
+    wood.finish();
+    if(r.report) EONSIM_PETSC(PetscPrintf(r.comm,"trace_shared rank=%d fallback=none\n",n));
+}
 inline PetscErrorCode setup(PC pc) {
     PetscFunctionBeginUser;
     State* s=nullptr;
@@ -194,6 +239,15 @@ inline PetscErrorCode setup(PC pc) {
     PetscCall(PCSetReusePreconditioner(s->fields.get(),reuse));
     PetscCall(PCSetUp(s->fields.get()));
     if(s->compact&&(!reuse||!s->compact->sf.get())) PetscCall(s->compact->refresh(p));
+    if(s->response&&s->response->shared&&(!reuse||!s->response->shared_ready)) {
+        PetscCallCXX(project_solid(*s->response,s->compact->child[1]));
+        s->response->shared_ready=true;
+        if(s->response->after_projection) {
+            auto inspect=std::move(s->response->after_projection);
+            s->response->after_projection={};
+            PetscCallCXX(inspect(p));
+        }
+    }
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 // MULTIPLICATIVE scatters the first split into its own RHS on every apply.
@@ -221,6 +275,7 @@ inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
     PetscCall(VecRestoreArrayWrite(s->wall.get(),&dst));
     PetscCall(VecRestoreArrayRead(rhs,&src));
     PetscCall(MatMult(s->coupling.get(),s->wall.get(),s->pressure.get()));
+    if(s->response&&s->response->shared) PetscCall(s->response->shared->force(s->wall.get()));
     if(s->response&&s->response->model&&s->response->model->wood.dim)
         PetscCall(s->response->model->wood.force(s->wall.get()));
     if(s->response&&s->response->active)
@@ -295,6 +350,42 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     if(compact) {
         state->compact=std::make_unique<CompactSweep>();
         state->compact->prepare(comm,root,children.values);
+        if(response&&(response->delta.policy.solid||response->delta.policy.mesh)) {
+            // FieldSplit owns the child KSP and its square submatrix. Preserve
+            // its symbolic extraction data: copy numeric values from a private
+            // extraction, never replace an object behind the parent's back.
+            struct ChildUpdates {
+                PetscInt step=0,age=0;
+                PetscOwner<Mat,MatDestroy> block[2];
+            };
+            auto work=std::make_shared<ChildUpdates>();
+            auto* sweep=state->compact.get();
+            const auto policy=response->delta.policy;
+            response->refresh_children=[comm,work,sweep,policy](Mat j,bool full) {
+                ++work->step;
+                if(full) { work->age=0; return; }
+                ++work->age;
+                for(int i=1;i<=2;++i) {
+                    const auto interval=i==1?policy.solid:policy.mesh;
+                    if(!interval||work->age%interval) continue;
+                    const auto start=MPI_Wtime();
+                    KSP sub=sweep->child[i];
+                    Mat a=nullptr,p=nullptr;
+                    EONSIM_PETSC(KSPGetOperators(sub,&a,&p));
+                    common_check(comm,a==p,"local refresh needs matching child A and P");
+                    auto& block=work->block[i-1];
+                    auto is=sweep->rows[i].get();
+                    EONSIM_PETSC(MatCreateSubMatrix(j,is,is,block.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX,block.put()));
+                    EONSIM_PETSC(MatCopy(block.get(),p,SAME_NONZERO_PATTERN));
+                    EONSIM_PETSC(KSPSetReusePreconditioner(sub,PETSC_FALSE));
+                    EONSIM_PETSC(KSPSetOperators(sub,p,p));
+                    EONSIM_PETSC(KSPSetUp(sub));
+                    if(policy.report) EONSIM_PETSC(PetscPrintf(comm,
+                        "selective_refresh correction=%" PetscInt_FMT " kind=%s seconds=%.10g\n",
+                        work->step,i==1?"solid":"ale",MPI_Wtime()-start));
+                }
+            };
+        }
     }
     // Also retain the work Vec on the child in case it outlives this shell.
     EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(children.values[0]),

@@ -92,13 +92,13 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     PetscBool set=PETSC_FALSE;
     const auto err=PetscOptionsGetString(nullptr,nullptr,"-pc_plan_solid_modes",mode,sizeof(mode),&set);
     const std::string name=set?mode:"off";
-    const int solid=err?-1:name=="off"?0:name=="probe"?1:name=="rigid"?2:name=="aggregate"?3:name=="rigid_ras"?4:name=="balanced"?5:name=="hpddm"?6:-1;
+    const int solid=err?-1:name=="off"?0:name=="probe"?1:name=="rigid"?2:name=="aggregate"?3:name=="rigid_ras"?4:name=="balanced"?5:name=="hpddm"?6:name=="coarse"?7:name=="bddc"?8:-1;
     if(solid<0||(solid&&choice!=1)) choice=0;
     else choice+=solid*10;
     int lo=0,hi=0;
     collective::check(comm,MPI_Allreduce(&choice,&lo,1,MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&choice,&hi,1,MPI_INT,MPI_MAX,comm));
-    common_check(comm,lo==hi&&lo!=0,"invalid or inconsistent recipe or solid mode (off, probe, rigid, aggregate, rigid_ras, balanced, hpddm, physics only)");
+    common_check(comm,lo==hi&&lo!=0,"invalid or inconsistent recipe or solid mode (off, probe, rigid, aggregate, rigid_ras, balanced, hpddm, coarse, bddc, physics only)");
     PlanOptions result;
     choice%=10;
     result.solid_modes=solid;
@@ -256,7 +256,7 @@ BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix) {
 }
 
 bool requires_flexible_outer(const PcBlock& node) {
-    if(node.solid_modes==5||node.solid_modes==6) return true;
+    if(node.solid_modes==5||node.solid_modes==6||node.solid_modes==7||node.solid_modes==8) return true;
     return node.solid_modes==4||node.nodal_correction||node.nodal_upper||node.coupled_velocity||node.monolithic_mg||node.rcr_ports||node.interface_patch||node.pressure_schur||node.field_amg_velocity||node.added_mass_schur||node.twolevel_velocity||node.gamg_velocity||node.boomeramg_velocity||
         std::any_of(node.children.begin(),node.children.end(),requires_flexible_outer);
 }
@@ -330,6 +330,43 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
         return;
     }
     if(node.children.empty()) {
+        if(node.solid_modes==8) {
+            const std::string base="-"+prefix;
+            bool valid=true;
+            std::string controls;
+            for(std::size_t i=0;i<tokens.size();++i) {
+                if(tokens[i].rfind(base,0)!=0) continue;
+                const auto key=tokens[i].substr(base.size());
+                const std::string value=i+1<tokens.size()?tokens[i+1]:"";
+                if(key=="pc_type")valid&=value=="shell";
+                else if(key=="ksp_type")valid&=value=="preonly";
+                else if(key=="inner_pc_type")valid&=value=="bddc";
+                else if(key.rfind("pc_asm",0)==0||key.rfind("sub_",0)==0||
+                        key.rfind("frozen_",0)==0||key=="ksp_reuse_preconditioner")valid=false;
+                controls+=key+"\n";
+                if(!value.empty()&&(value[0]!='-'||(value.size()>1&&value[1]>='0'&&value[1]<='9')))
+                    controls+=value+"\n";
+            }
+            const auto inner=prefix+"inner_";
+            PetscBool deluxe=PETSC_FALSE,enabled=PETSC_FALSE;
+            PetscReal threshold=0.;
+            valid&=!PetscOptionsGetBool(options,inner.c_str(),"-pc_bddc_use_deluxe_scaling",&deluxe,nullptr);
+            valid&=!PetscOptionsGetReal(options,inner.c_str(),"-pc_bddc_adaptive_threshold",&threshold,&enabled);
+            if(enabled) {
+                valid&=threshold>1.&&threshold<std::numeric_limits<PetscReal>::infinity()&&deluxe;
+#if !defined(PETSC_HAVE_MUMPS) && !defined(PETSC_HAVE_MKL_PARDISO)
+                valid=false;
+#endif
+            }
+            common_check(comm,valid&&controls.size()<=static_cast<std::size_t>(std::numeric_limits<int>::max()),
+                         "solid BDDC requires PREONLY/SHELL and adaptive BDDC requires deluxe scaling, a threshold >1 and a supported factor solver, use "+base+"inner_pc_bddc_*");
+            int length=static_cast<int>(controls.size());
+            collective::check(comm,MPI_Bcast(&length,1,MPI_INT,0,comm));
+            std::string reference=controls;
+            reference.resize(length);
+            if(length) collective::check(comm,MPI_Bcast(reference.data(),length,MPI_CHAR,0,comm));
+            common_check(comm,controls==reference,"solid BDDC options differ across ranks");
+        }
         if(node.solid_modes==6) validate_hpddm(comm,prefix,tokens,false);
         if(node.solid_modes==5) {
             const auto o=balanced_options(comm,prefix);
@@ -450,6 +487,13 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
     while(stream>>token) tokens.push_back(token);
     const char* prefix=nullptr; EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
     const std::string stem="-"+std::string(prefix?prefix:"")+"fieldsplit_";
+    const bool coarse=plan.solid_modes==7||
+        std::any_of(plan.children.begin(),plan.children.end(),[](const PcBlock& child){return child.solid_modes==7;});
+    const bool controls=std::any_of(tokens.begin(),tokens.end(),[](const std::string& t) {
+        return t.rfind("-eon_solid_coarse_",0)==0||t.rfind("-eon_solid_global_",0)==0||t=="-eon_coarse_report";
+    });
+    pc_detail::common_check(comm,!controls||coarse,
+                            "solid coarse controls require -pc_plan_solid_modes coarse");
     const bool frozen=std::any_of(tokens.begin(),tokens.end(),[&](const std::string& t) {
         return t.rfind(stem+"solid_frozen_",0)==0||t.rfind(stem+"mesh_frozen_",0)==0;
     });
@@ -476,7 +520,7 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan) {
             throw std::runtime_error("PC plan: flexible method communication failed");
         if(methods!=local||requested==3||configured==3)
             throw std::runtime_error("PC plan: coupled_velocity, RCR ports, added_mass, twolevel, balanced and AMG require outer FGMRES or PIPEFGMRES for variable inner actions, identical on all ranks");
-        const auto right=[](const PcBlock& block) {return block.solid_modes==5||block.solid_modes==6||block.nodal_trace;};
+        const auto right=[](const PcBlock& block) {return block.solid_modes==5||block.solid_modes==6||block.solid_modes==7||block.solid_modes==8||block.nodal_trace;};
         if(requested==2||configured==2||right(plan)||std::any_of(plan.children.begin(),plan.children.end(),right)) {
             char side[32]{}; PetscBool side_set=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,("-"+std::string(prefix?prefix:"")+"ksp_pc_side").c_str(),side,sizeof(side),&side_set));

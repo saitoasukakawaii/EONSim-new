@@ -68,7 +68,7 @@ struct TraceWoodbury {
         return PETSC_SUCCESS;
     }
 
-    PetscErrorCode correct(PC pc,Vec y) {
+    PetscErrorCode correct(PC pc,Vec y,bool optional_shared=false) {
         PetscFunctionBeginUser;
         if(!dim) PetscFunctionReturn(PETSC_SUCCESS);
         // y = Q b_base. Add QD (I - V^T QD)^-1 (V^T y - U^T wall).
@@ -78,7 +78,10 @@ struct TraceWoodbury {
         shifts={};
         force_failed=false;
         PetscCall(error);
-        if(!prepared) PetscCall(prepare(pc));
+        if(!prepared) {
+            PetscCall(prepare(pc,optional_shared));
+            if(!dim) PetscFunctionReturn(PETSC_SUCCESS); // y is still Q b_base
+        }
         PetscCall(solve(delta));
         Vec images[cap]{};
         for(int i=0;i<dim;++i) {
@@ -167,7 +170,7 @@ private:
         PetscFunctionReturn(PETSC_SUCCESS);
     }
 
-    PetscErrorCode prepare(PC pc) {
+    PetscErrorCode prepare(PC pc,bool optional_shared) {
         PetscFunctionBeginUser;
         PetscReal norm=0.,inverse=0.;
         for(int j=0;j<dim;++j) {
@@ -186,21 +189,35 @@ private:
         const PetscBLASInt k=dim;
         PetscBLASInt info=0;
         LAPACKgetrf_(&k,&k,lu,&k,pivots,&info);
-        PetscCheck(!info,comm,PETSC_ERR_MAT_LU_ZRPVT,"Singular pressure Woodbury matrix");
-        for(int j=0;j<dim;++j) {
+        PetscCheck(info>=0,comm,PETSC_ERR_LIB,"Invalid pressure Woodbury factorization");
+        bool valid=!info;
+        for(int j=0;valid&&j<dim;++j) {
             PetscScalar unit[cap]{};
             unit[j]=1.;
-            PetscCall(solve(unit));
+            const PetscBLASInt one=1;
+            LAPACKgetrs_("N",&k,&one,lu,&k,pivots,unit,&k,&info);
+            PetscCheck(!info,comm,PETSC_ERR_LIB,"Pressure Woodbury inverse estimate failed");
             PetscReal sum=0.;
             for(int i=0;i<dim;++i) sum+=std::abs(unit[i]);
+            valid=std::isfinite(sum);
             inverse=std::max(inverse,sum);
         }
         // Also reject near cancellation of I in every column, which
         // a relative condition number alone would miss even for k=1.
         condition=norm*inverse;
-        PetscCheck(condition>0.&&std::max(norm,1.)*inverse <
-                   1./std::sqrt(std::numeric_limits<PetscReal>::epsilon()),
-                   comm,PETSC_ERR_MAT_LU_ZRPVT,"Unstable pressure Woodbury matrix");
+        valid=valid&&condition>0.&&std::max(norm,1.)*inverse <
+              1./std::sqrt(std::numeric_limits<PetscReal>::epsilon());
+        if(optional_shared) {
+            // Reject only the optional shared projection, never a failed Q.
+            // The wall moment has not yet been applied to the pressure RHS.
+            int ok=valid,all=0;
+            PetscCallMPI(MPI_Allreduce(&ok,&all,1,MPI_INT,MPI_MIN,comm));
+            if(!all) {
+                PetscCall(PetscPrintf(comm,"trace_shared rank=0 fallback=unstable_projection requested=%d\n",dim));
+                dim=0;
+                PetscFunctionReturn(PETSC_SUCCESS);
+            }
+        } else PetscCheck(valid,comm,PETSC_ERR_MAT_LU_ZRPVT,"Unstable pressure Woodbury matrix");
         prepared=true;
         PetscFunctionReturn(PETSC_SUCCESS);
     }
