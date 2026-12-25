@@ -24,7 +24,7 @@ int main(int argc,char** argv) {
     try {
         if(argc<2 || std::string(argv[1])=="--help") {
             std::cerr<<"eonsim_valve single|double|triple|elastic|root [--steps N] [--dt T] "
-                "[--period T] [--pressure P] [--sectors N] [--quadrature N] [--normal B] "
+                "[--period T] [--closing-bias B] [--pressure P] [--sectors N] [--quadrature N] [--normal B] "
                 "[--tangential B] [--young E] [--wall-young E] [--thickness H] [--contact K] "
                 "[--viscosity V] [--vtk PREFIX] [--stride N] [--check-jacobian]\n";
             return argc<2?2:0;
@@ -37,7 +37,7 @@ int main(int argc,char** argv) {
         else if(mode=="elastic") p.model=Case::elastic;
         else if(mode!="root") throw std::invalid_argument("unknown case "+mode);
         std::string prefix;
-        int steps=80,stride=1;
+        int steps=48,stride=1;
         bool check=false;
         for(int i=2;i<argc;++i) {
             const std::string key=argv[i];
@@ -49,6 +49,7 @@ int main(int argc,char** argv) {
             else if(key=="--quadrature") p.quadrature=integer(val);
             else if(key=="--dt") p.dt=number(val);
             else if(key=="--period") p.period=number(val);
+            else if(key=="--closing-bias") p.closing_bias=number(val);
             else if(key=="--pressure") p.pressure=number(val);
             else if(key=="--normal") p.normal=number(val);
             else if(key=="--tangential") p.tangential=number(val);

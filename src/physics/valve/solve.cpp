@@ -76,7 +76,7 @@ struct Problem {
           vel(3*m.grid.size()),mesh(3*m.nf),pressure(m.nf),leaf(3*m.leaf.size()),mass(m.leaf.size()) {
         for(double a:{p.young,p.wall_young,p.viscosity,p.normal,p.tangential,p.contact_k,p.period,p.dt})
             if(!std::isfinite(a)||a<=0) throw std::invalid_argument("valve: invalid positive coefficient");
-        if(!std::isfinite(p.pressure) || p.quadrature<1 || p.quadrature>12)
+        if(!std::isfinite(p.pressure) || !std::isfinite(p.closing_bias) || p.quadrature<1 || p.quadrature>12)
             throw std::invalid_argument("valve: invalid load or quadrature");
         for(int i=0;i<int(m.grid.size());++i) {
             const bool wall=m.boundary(i),end=m.end(i);
@@ -104,19 +104,6 @@ struct Problem {
     State initial() const {
         return {0,Points(m.grid.size()),Points(m.grid.size()),m.leaf,Points(m.leaf.size()),Values(m.nf)};
     }
-    Values guess(const State& s) const {
-        Values y(n);
-        for(int i=0;i<int(m.grid.size());++i) {
-            for(int c=0;c<3;++c) {
-                const int dof=vel[3*i+c].a;
-                if(dof>=0) y[dof]=s.velocity[i][c];
-            }
-            if(i<m.nf) y[pressure[i].a]=s.pressure[i];
-        }
-        for(int i=0;i<int(m.leaf.size());++i) if(m.seam[i].left<0)
-            for(int c=0;c<3;++c) y[leaf[3*i+c].a]=s.v[i][c];
-        return y;
-    }
     State recover(const State& old,double dt,const Values& y) const {
         State s=old;
         s.time+=dt;
@@ -138,7 +125,8 @@ struct Problem {
         d={};
         System a(n,jac);
         const auto s=recover(old,dt,y);
-        d.load=-p.pressure*std::sin(2*pi*s.time/p.period);
+        const double phase=2*pi*s.time/p.period;
+        d.load=p.pressure*(std::cos(2*phase)-std::cos(phase)-p.closing_bias*(1.-std::cos(phase)));
         Points grid(m.grid.begin(),m.grid.begin()+m.nf);
         for(int i=0;i<m.nf;++i) {
             for(int c=0;c<3;++c) grid[i][c]+=s.displacement[i][c];
@@ -248,10 +236,9 @@ struct Problem {
     }
 
     State advance(const State& old,double dt,Diagnostics& d) const {
-        auto y=guess(old);
+        Values y(n,0.);
         // Start with an admissible predictor for the entire shell and wall.
         // This also guarantees a zero-length chord at the first iterate.
-        for(int i=0;i<n;++i) y[i]=0;
         for(int it=0;it<22;++it) {
             auto a=evaluate(old,dt,y,true,d);
             if(d.residual<1.e-9) {

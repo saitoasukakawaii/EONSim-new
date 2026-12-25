@@ -10,9 +10,9 @@ struct Parameters {
     Case model=Case::root;
     int sectors=12, quadrature=2;
     double thickness=.04, young=110., wall_young=700., viscosity=.002;
-    double normal=30., tangential=1., contact_k=8.;
+    double normal=30., tangential=1., contact_k=32.;
     // Smooth reversal starts with a closing pressure.
-    double pressure=0.16, period=4., dt=.05;
+    double pressure=.12, period=6., dt=.125, closing_bias=0.;
 };
 struct Attachment {
     int left=-1,right=-1;
