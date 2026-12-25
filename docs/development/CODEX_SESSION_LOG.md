@@ -182,6 +182,10 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 最后一条使用安装了 jsonschema 的 Python 解释器。两进程预加载后重启与连续组装解的位移 RMS 差为 2.87e−17 m（BDF2）和 3.03e−17 m（广义 α）。结果可在 `build/release/solid_{time,alpha}_verification/results.json` 和 `build/release/case-schema/run-*/` 复核。
 
+## 2026-12-22 | VEM 边界值与单向温度传递
+
+从 `9e0fa40` 开发 `a7f3f45`。参考 [VEMhub](../research/VEMHUB.md)，核对热边界函数与参数表的不一致，按外圈热、内圈冷验证。初版选测目标名与文件名不一致，按既有校验约定更正并登记应用，51 项选测规则测试通过。外部泊松网格另发现迭代误差进入规定值，首次检查 1.547e−12 超过 1e−12。`c2781c2` 保留原残量验收，在对称消元后恢复给定值，增加逐值检查，修正后偏差为零。Release、PETSc 3.23.7，数值算例 1 秩，另验多秩和求解失败的拒绝分支。[实测与复现](../research/data/vem-01/README.md)。
+
 ## 2026-12-22 | 三维被动固体材料
 
 基线 `9e0fa40`。在 `b6371f6` 引入被动材料、参数、单元、FSI 和重启身份，`a09ed5b` 补[拉伸算例](../../cases/solid/hgo.yaml)及集成测试。`3647726` 分离纯体积导数，改善大转动下近零能量的计算，并在每个进程共享壁材料快照。

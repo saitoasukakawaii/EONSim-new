@@ -1,0 +1,43 @@
+VEM element checks passed, max scaled error 2.84217e-14
+poisson max_u=1.332e-15 max_gradient=1.11e-15
+plane_stress max_displacement=3.406e-17 max_stress=1.121e-10
+plane_strain max_displacement=1.19e-16 max_stress=4.584e-10
+thermal_free max_temperature=2.842e-14 max_displacement=2.074e-17 max_stress=7.039e-11
+thermal_fixed max_temperature=1.066e-14 max_displacement=0 max_stress=7.105e-14
+rejected thermal_plane_strain
+n=8 cells=96 interior_rms=0.00221331 gradient_l2=0.0985217
+n=16 cells=384 interior_rms=0.000587384 gradient_l2=0.0495455
+orders interior_rms=1.9138 gradient_l2=0.9917
+n=32 cells=1536 interior_rms=0.000149007 gradient_l2=0.0248357
+orders interior_rms=1.9789 gradient_l2=0.9963
+rejected crossed
+rejected duplicate_cell
+rejected unused_point
+rejected internal_load
+rejected free_constant
+rejected duplicate
+rejected zero_k
+rejected free_rotation
+rejected hanging
+rejected overlap
+rejected duplicate_key
+rejected extra_document
+hub-poisson nodes=66 polygons=32 max_dirichlet_error=0
+Poisson ideal_square_max_u_error=4.73328e-10 max_gradient_error=5.8033e-10
+hub-cook nodes=121 polygons=60 max_dirichlet_error=0
+Cook load_y=1600.00000026 moment=76800.0000362 mean_uy=0.175874227306 uy_at_y52_interpolated=0.175845563225 external_work=281.398763736 projected_work=257.103514959 int_xx=-1.49466359289e-07 int_xy=76800.0000603 relative_affine_balance=3.13e-10
+Cook tip_uy=0.18046664127508
+hub-nonconvex nodes=210 polygons=120 max_dirichlet_error=0
+Nonconvex static patch max_u_error=4.835e-15 max_stress_error=2.54238e-09
+hub-thermal1 cells=218 T_rms=0.632088336 T_max=2.19682006 u_rel=0.00101432032 stress_rel=0.0130994961 Q_hot=14265.3749 Q_rel=0.0022821 flux_balance=8.077e-11 affine_balance=1.673e-12 heat_free=5.426e-10 elastic_free=2.708e-11 stress_recovery_abs=5.863e-11
+hub-thermal2 cells=358 T_rms=0.392189805 T_max=1.405155 u_rel=0.000628373889 stress_rel=0.00878163402 Q_hot=14276.7627 Q_rel=0.0014856 flux_balance=6.208e-11 affine_balance=2.566e-12 heat_free=6.38e-10 elastic_free=2.48e-11 stress_recovery_abs=1.332e-10
+hub-thermal3 cells=822 T_rms=0.156410409 T_max=0.548547148 u_rel=0.000246369034 stress_rel=0.0046786475 Q_hot=14289.7569 Q_rel=0.00057683 flux_balance=3.105e-12 affine_balance=8.59e-13 heat_free=8.85e-10 elastic_free=1.946e-11 stress_recovery_abs=3.736e-10
+TOPvem/mesh1.mat 829 420 vertices=4-7 ok boundary=81 area=200
+TOPvem/mesh2.mat 3979 2000 vertices=4-7 ok boundary=186 area=200
+TOPvem/mesh3.mat 7923 4000 vertices=4-7 ok boundary=257 area=200
+TOPvem/mesh_circular.mat 9913 5000 vertices=4-7 ok boundary=306 area=1178.1
+VEM-Hyperelasticity-2D/mesh.mat 401 200 vertices=4-7 ok boundary=82 area=7.20633
+VEM-spcae-time-dynamic/poly.mat 200 100 vertices=4-7 ok boundary=53 area=5
+VEM-spcae-time-dynamic/quad.mat 156 125 vertices=4-4 ok boundary=60 area=5
+VEMdynamic_Newmark/mesh.mat 505 256 vertices=4-7 ok boundary=66 area=200
+VEMpiezo/matlab.mat 121 60 vertices=4-7 ok boundary=28 area=1440
