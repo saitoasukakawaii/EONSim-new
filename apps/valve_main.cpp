@@ -84,14 +84,15 @@ int run(int argc,char** argv,int rank,int ranks) {
         if(!rank) std::cout<<"step,t,load,inlet,outlet,dVdt,imbalance,tip_radius,tip_z,wall_max,"
             "contact_pairs,penetration,slip_rms,penalty_power,shell_energy,min_volume_ratio,residual,newton,retries,"
             "leaflet_pairs,last_dt,mesh_flux,continuity_error,ib_flux,ib_abs_flux\n";
-        const Observer output=[&](int k,const Anatomy& m,const State& s,const Diagnostics& d) {
-            if(!prefix.empty() && (k%stride==0 || k==steps)) {
-                Points grid=m.grid;
-                for(std::size_t j=0;j<grid.size();++j) for(int c=0;c<3;++c) grid[j][c]+=s.displacement[j][c];
-                write_frame(prefix,k,s.time,grid,m.fluid,m.wall,s.velocity,s.pressure,s.displacement,
-                            s.x,m.faces,s.v,m.label);
-            }
-            std::cout<<k<<','<<s.time<<','<<d.load<<','<<d.flow_in<<','<<d.flow_out<<','<<d.volume_rate
+        Observer frame;
+        if(!prefix.empty()) frame=[&](int k,const Anatomy& m,const State& s,const Diagnostics&) {
+            Points grid=m.grid;
+            for(std::size_t j=0;j<grid.size();++j) for(int c=0;c<3;++c) grid[j][c]+=s.displacement[j][c];
+            write_frame(prefix,k,s.time,grid,m.fluid,m.wall,s.velocity,s.pressure,s.displacement,
+                        s.x,m.faces,s.v,m.label);
+        };
+        const Monitor monitor=[](int k,double time,const Diagnostics& d) {
+            std::cout<<k<<','<<time<<','<<d.load<<','<<d.flow_in<<','<<d.flow_out<<','<<d.volume_rate
                 <<','<<d.flow_in-d.flow_out-d.volume_rate<<','<<d.tip_radius<<','<<d.tip_height<<','<<d.wall_motion
                 <<','<<d.contact.active<<','<<d.contact.penetration<<','<<d.ib.slip<<','<<d.ib.power
                 <<','<<d.energy<<','<<d.min_volume_ratio<<','<<d.residual<<','<<d.iterations<<','<<d.retries
@@ -99,11 +100,14 @@ int run(int argc,char** argv,int rank,int ranks) {
                 <<','<<d.flow_in-d.flow_out-d.mesh_flux<<','<<d.ib.flux<<','<<d.ib.abs_flux<<'\n';
         };
         if(distributed) {
-            const auto stats=solve_distributed(PETSC_COMM_WORLD,p,steps,output);
+            const auto stats=solve_distributed(PETSC_COMM_WORLD,p,steps,frame,stride,monitor);
             if(!rank) std::cerr<<"PETSc ranks="<<ranks<<" dofs="<<stats.global
                 <<" KSP_iterations="<<stats.linear_iterations<<" COO_plans="<<stats.graph_builds
                 <<" max_true_relative_residual="<<stats.worst_linear_relative_residual<<'\n';
-        } else solve(p,steps,output);
+        } else solve(p,steps,[&](int k,const Anatomy& m,const State& s,const Diagnostics& d){
+            monitor(k,s.time,d);
+            if(frame && (k%stride==0 || k==steps)) frame(k,m,s,d);
+        });
     } catch(const std::exception& ex) {
         if(!rank) std::cerr<<"eonsim_valve: "<<ex.what()<<'\n';
         return 1;

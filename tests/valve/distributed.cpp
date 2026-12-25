@@ -1,4 +1,5 @@
 #include "partition_probe.hpp"
+#include "flux_audit.hpp"
 #include "eonsim/valve/distributed.hpp"
 #include <petscsys.h>
 #include <cmath>
@@ -28,7 +29,7 @@ void compare(MPI_Comm comm,Case mode,int steps) {
             expected.push_back(d);
         });
     });
-    double difference=0;
+    double difference=0, face_error=0, audit_error=0;
     int seen=0,pairs=0;
     const auto stats=solve_distributed(comm,p,steps,[&](int k,const Anatomy& m,const State& s,const Diagnostics& d) {
         const auto& r=reference.at(k-1);
@@ -38,6 +39,17 @@ void compare(MPI_Comm comm,Case mode,int steps) {
            std::abs(d.ib.flux)>1.e-8 || d.min_volume_ratio<.9 || s.velocity.size()!=m.grid.size())
             throw std::runtime_error("parallel valve history, contact or conservation");
         pairs=std::max(pairs,d.contact.interfaces);
+        if(p.quadrature==0) {
+            Points grid=m.grid;
+            for(std::size_t i=0;i<grid.size();++i)
+                for(int c=0;c<3;++c) grid[i][c]+=s.displacement[i][c];
+            const auto a=audit_flux(grid,m.fluid,s.velocity,s.x,m.faces,s.v);
+            audit_error=std::max({audit_error,std::abs(a.flux-d.ib.flux),
+                                  std::abs(a.abs_flux-d.ib.abs_flux),std::abs(a.area-d.ib.area)});
+            for(double q:a.face_flux) face_error=std::max(face_error,std::abs(q));
+            if(audit_error>1.e-11 || face_error>1.e-9)
+                throw std::runtime_error("valve: independent surface integral or face constraint");
+        }
         auto scalar=[&](double v,double w) {
             const double error=std::abs(v-w)/(1+std::abs(w));
             if(!std::isfinite(error) || error>2.e-7) throw std::runtime_error("distributed/dense discrepancy");
@@ -60,7 +72,7 @@ void compare(MPI_Comm comm,Case mode,int steps) {
     int total=0;
     MPI_Allreduce(&stats.owned,&total,1,MPI_INT,MPI_SUM,comm);
     eonsim::collective::local_stage(comm,"verify valve ownership",[&]{
-        if(total!=stats.global || stats.linear_iterations<=0 || stats.graph_builds<1 ||
+        if(stats.frames!=steps || total!=stats.global || stats.linear_iterations<=0 || stats.graph_builds<1 ||
            (ranks>1 && (stats.owned>=total || stats.local_nodes>=int(anatomy(p).grid.size()))))
             throw std::runtime_error("invalid distributed valve layout");
         if(rank) return;
@@ -68,8 +80,33 @@ void compare(MPI_Comm comm,Case mode,int steps) {
             throw std::runtime_error("incomplete valve cycle");
         std::cout<<"mode="<<int(mode)<<" ranks="<<ranks<<" dofs="<<total<<" max_scaled_error="
                  <<difference<<" KSP_iterations="<<stats.linear_iterations<<" graph_builds="
-                 <<stats.graph_builds<<" true_relative="<<stats.worst_linear_relative_residual<<'\n';
+                 <<stats.graph_builds<<" audit="<<audit_error<<" face_net="<<face_error
+                 <<" true_relative="<<stats.worst_linear_relative_residual<<'\n';
     });
+}
+void check_output(MPI_Comm comm) {
+    Parameters p;
+    p.model=Case::single;
+    p.sectors=6;
+    int rank=0;
+    MPI_Comm_rank(comm,&rank);
+    for(int stride:{0,2}) {
+        int seen=0,frames=0;
+        Observer frame;
+        if(!rank && stride) frame=[&](int k,const Anatomy&,const State&,const Diagnostics&){
+            if(k!=++frames+1) throw std::runtime_error("incorrect valve frame cadence");
+        };
+        Monitor monitor;
+        if(!rank) monitor=[&](int k,double t,const Diagnostics& d){
+            if(++seen!=k || t!=k*p.dt || d.residual>=1.e-9)
+                throw std::runtime_error("incorrect valve diagnostics");
+        };
+        auto stats=solve_distributed(comm,p,3,frame,stride,monitor);
+        eonsim::collective::local_stage(comm,"verify valve output",[&]{
+            if(stats.frames!=(stride?2:0) || (!rank && (seen!=3 || frames!=stats.frames)))
+                throw std::runtime_error("incorrect valve frame count");
+        });
+    }
 }
 } // namespace
 
@@ -79,6 +116,7 @@ int main(int argc,char** argv) {
     int rc=0;
     try {
         eonsim::valve::check_partition(PETSC_COMM_WORLD);
+        check_output(PETSC_COMM_WORLD);
         compare(PETSC_COMM_WORLD,Case::single,2);
         compare(PETSC_COMM_WORLD,Case::root,48);
     } catch(const std::exception& e) {

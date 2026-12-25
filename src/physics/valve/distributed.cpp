@@ -250,18 +250,19 @@ public:
 
 } // namespace
 
-ParallelStats solve_distributed(MPI_Comm comm,const Parameters& p,int steps,const Observer& output) {
+ParallelStats solve_distributed(MPI_Comm comm,const Parameters& p,int steps,const Observer& output,int stride,const Monitor& monitor) {
     Backend backend(comm,p);
     const auto& part=backend.part;
     const int rank=backend.rank;
-    int enabled=rank==0 && bool(output);
-    collective::check(comm,MPI_Bcast(&enabled,1,MPI_INT,0,comm));
+    int mode[]={int(bool(output)),stride,int(bool(monitor))};
+    collective::check(comm,MPI_Bcast(mode,3,MPI_INT,0,comm));
+    if(mode[0] && mode[1]<1) throw std::invalid_argument("valve: invalid output stride");
     Observer observe;
     std::vector<int> counts(backend.size),offsets(backend.size);
     std::vector<int> owned;
     Anatomy full;
     Values send,receive;
-    if(enabled) {
+    if(mode[0]) {
         // Only the observer needs a complete accepted volume. Within each rank
         // the partition stores volume nodes in increasing global order.
         for(int r:part.owner) counts[r]+=7;
@@ -273,7 +274,14 @@ ParallelStats solve_distributed(MPI_Comm comm,const Parameters& p,int steps,cons
             full=anatomy(p);
             receive.resize(7*full.grid.size());
         }
+    }
+    if(mode[0] || mode[2]) {
         observe=[&](int k,const Anatomy& m,const State& state,const Diagnostics& d){
+            if(mode[2]) collective::local_stage(comm,"valve diagnostics",[&]{
+                if(rank==0) monitor(k,state.time,d);
+            });
+            if(!mode[0] || (k%mode[1] && k!=steps)) return;
+            ++backend.stats.frames;
             int q=0;
             for(int i:owned) {
                 for(double v:state.velocity[i]) send[q++]=v;
