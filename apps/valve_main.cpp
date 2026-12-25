@@ -25,7 +25,7 @@ int run(int argc,char** argv,int rank,int ranks) {
     try {
         if(argc<2 || std::string(argv[1])=="--help") {
             if(!rank) std::cerr<<"eonsim_valve single|double|triple|elastic|root [--steps N] [--dt T] "
-                "[--scheme be|bdf2] [--metric-dt T] [--ib penalty|multiplier] [--period T] [--closing-bias B] [--pressure P] [--sectors N] [--quadrature N] [--normal B] "
+                "[--scheme be|bdf2] [--metric-dt T] [--ib penalty|multiplier] [--period T] [--closing-bias B] [--pressure P] [--sectors N] [--quadrature exact|N] [--normal B] "
                 "[--tangential B] [--young E] [--wall-young E] [--thickness H] [--contact K] "
                 "[--viscosity V] [--vtk PREFIX] [--stride N] [--check-jacobian] [--solver petsc|dense] [--petsc OPTIONS...]\n";
             return argc<2?2:0;
@@ -57,7 +57,7 @@ int run(int argc,char** argv,int rank,int ranks) {
             } else if(key=="--metric-dt") p.metric_dt=number(val);
             else if(key=="--steps") steps=integer(val);
             else if(key=="--sectors") p.sectors=integer(val);
-            else if(key=="--quadrature") p.quadrature=integer(val);
+            else if(key=="--quadrature") p.quadrature=val=="exact"?0:integer(val);
             else if(key=="--dt") p.dt=number(val);
             else if(key=="--period") p.period=number(val);
             else if(key=="--closing-bias") p.closing_bias=number(val);

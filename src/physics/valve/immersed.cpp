@@ -161,6 +161,8 @@ public:
         if (!cells.empty()) build(0,cells.size());
     }
 
+    const std::vector<Cell>& candidates() const { return cells; }
+
     Host find(const Vec& p, std::size_t face, bool required=true) const {
         Host host;
         if (!tree.empty()) query(0,p,host);
@@ -186,6 +188,88 @@ void quadrature(int n, const Apply& apply) {
                     apply(Vec{1-r-w,r,w});
                 }
             }
+}
+
+// A P1 field restricted to one intersection triangle is affine. Its
+// absolute mean must include the exact zero crossing, even for a tiny
+// corner of opposite sign. Areas scale by the product of the edge ratios.
+double absolute_mean(Vec q) {
+    std::sort(q.begin(),q.end());
+    if(q[0]>=0 || q[2]<=0) return std::abs(q[0]+q[1]+q[2])/3;
+    const double a=q[1]>=0?-q[0]:q[2],b=std::abs(q[1]),c=q[1]>=0?q[2]:-q[0];
+    return (b+c-a+2*a*(a/(a+b))*(a/(a+c)))/3;
+}
+
+// Clip in reference Tri3 coordinates. On a shared coplanar facet the cell
+// on the positive normal side owns the integral, independently of rank.
+// A missing half-space at a physical boundary is caught by the area check.
+template<class Integrate>
+double intersect(const Locator& locator,const Points& grid,const Tets& tets,
+                 const Vec& p,const Vec& a,const Vec& b,const Vec& n,
+                 double jac,double& absolute,const Integrate& integrate) {
+    Box bounds{p,p};
+    bounds.include(p+a); bounds.include(p+b);
+    double fraction=0.;
+    for(const auto& c:locator.candidates()) {
+        bool overlap=true;
+        for(int j=0;j<3;++j)
+            if(c.box.hi[j]<bounds.lo[j] || c.box.lo[j]>bounds.hi[j]) overlap=false;
+        if(!overlap) continue;
+        const auto& e=tets[c.index];
+        // H_i(B) is affine in the barycentric coordinates B of the shell.
+        std::array<Vec,4> H{};
+        const Vec d=p-grid[e[0]];
+        for(int i=0;i<4;++i) {
+            const double h0=double(i==0)+dot(c.grad[i],d);
+            H[i]={h0,h0+dot(c.grad[i],a),h0+dot(c.grad[i],b)};
+            for(double& w:H[i]) if(std::abs(w)<c.eps) w=0.;
+        }
+        std::array<Vec,10> polygon{},buffer{};
+        polygon[0][0]=polygon[1][1]=polygon[2][2]=1.;
+        int count=3;
+        for(int k=0;k<4 && count>=3;++k) {
+            if(H[k]==Vec{}) {
+                if(dot(n,c.grad[k])<0.) count=0;
+                continue;
+            }
+            int m=0;
+            for(int j=0;j<count;++j) {
+                const auto& q=polygon[j];
+                const auto& r=polygon[(j+1)%count];
+                const double left=dot(q,H[k]),right=dot(r,H[k]);
+                if(left>=0.) buffer[m++]=q;
+                if((left>0 && right<0) || (left<0 && right>0))
+                    buffer[m++]=q+(left/(left-right))*(r-q);
+            }
+            count=m;
+            polygon.swap(buffer);
+        }
+        auto host=[&](const Vec& B) {
+            Host h{&c,{}};
+            for(int j=0;j<4;++j) h.H[j]=dot(H[j],B);
+            return h;
+        };
+        for(int j=1;j+1<count;++j) {
+            const auto& v=polygon[0];
+            const Vec u=polygon[j]-v,w=polygon[j+1]-v;
+            const double ratio=std::abs(u[1]*w[2]-u[2]*w[1]);
+            if(ratio<tol) continue;
+            fraction+=ratio;
+            const double area=.5*jac*ratio;
+            // Weight zero evaluates the trace without any force or tangent.
+            Vec vn{};
+            for(int l=0;l<3;++l) {
+                const auto& B=polygon[l==0?0:j+l-1];
+                vn[l]=integrate(B,host(B),0.);
+            }
+            absolute+=area*absolute_mean(vn);
+            quadrature(1,[&](const Vec& q) {
+                const auto B=v+q[1]*u+q[2]*w;
+                integrate(B,host(B),area/3);
+            });
+        }
+    }
+    return fraction;
 }
 
 } // namespace
@@ -221,7 +305,7 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
         throw std::invalid_argument("immersed: aliased fields");
     if (grid.size()+x.size()>std::size_t(std::numeric_limits<int>::max()/3))
         throw std::overflow_error("immersed: too many nodes for Cartesian indices");
-    if (subdivisions<1 || beta_n<0 || beta_t<0 || !std::isfinite(beta_n) || !std::isfinite(beta_t))
+    if (subdivisions<0 || beta_n<0 || beta_t<0 || !std::isfinite(beta_n) || !std::isfinite(beta_t))
         throw std::invalid_argument("immersed: invalid penalty or subdivision count");
 
     const int offset = static_cast<int>(grid.size());
@@ -258,19 +342,15 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
         if (!std::isfinite(jac) || jac<=tol*h*h)
             throw std::domain_error("immersed: degenerate Tri3 "+std::to_string(face));
         const Vec n = (1/jac)*normal;
-        if(!owned_points) result.area += jac/2;
-        const double weight = jac/(6.0*subdivisions*subdivisions);
+
         const auto penalty = [&](const Vec& d) {
             return beta_t*d + ((beta_n-beta_t)*dot(d,n))*n;
         };
 
-        quadrature(subdivisions,[&](const Vec& B) {
-            if(owned_points) {
-                if(!(*owned_points)[sample++]) return;
-                result.area+=weight;
-            }
-            const Vec p = x[f[0]]+B[1]*a+B[2]*b;
-            const auto host = locator.find(p,face);
+        // For continuous P1 velocity, a moving cut contributes opposite
+        // boundary terms in the two adjacent tetrahedra. Their sum vanishes.
+        // Differentiate the material integrand at fixed B inside each piece.
+        auto integrate=[&](const Vec& B,const Host& host,double weight) -> double {
             const auto& e = tets[host.cell->index];
             const auto& H = host.H;
             const auto& grad = host.cell->grad;
@@ -281,6 +361,8 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
             for (int i=1; i<4; ++i) d = d+H[i]*(u[e[i]]-u[e[0]]);
             for (int i=1; i<3; ++i) d = d-B[i]*(v[f[i]]-v[f[0]]);
             const double dn = dot(d,n);
+            if(weight==0) return dn;
+            result.area+=weight;
             const Vec traction = penalty(d)+lambda*n;
             if (multiplier) {
                 multiplier->residual[group] += weight*dn;
@@ -288,14 +370,14 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
             }
             result.slip += weight*dn*dn;
             result.flux += weight*dn;
-            result.abs_flux += weight*std::abs(dn);
+            if(subdivisions) result.abs_flux += weight*std::abs(dn);
             const Vec tangent = d-dn*n;
             result.power += weight*(beta_n*dn*dn+beta_t*dot(tangent,tangent));
             for (int i=0; i<7; ++i) {
                 Vec& r = i<4 ? fluid_R[e[i]] : shell_R[f[i-4]];
                 r = r+(weight*C[i])*traction;
             }
-            if (!velocity && !geometry) return;
+            if (!velocity && !geometry) return dn;
 
             for (int k=0; k<3; ++k) {
                 Vec axis{};
@@ -348,7 +430,20 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                     }
                 }
             }
-        });
+            return dn;
+        };
+        if(subdivisions>0) {
+            quadrature(subdivisions,[&](const Vec& B) {
+                if(owned_points && !(*owned_points)[sample++]) return;
+                const Vec p=x[f[0]]+B[1]*a+B[2]*b;
+                integrate(B,locator.find(p,face),jac/(6.0*subdivisions*subdivisions));
+            });
+        } else {
+            const double covered=intersect(locator,grid,tets,x[f[0]],a,b,n,jac,result.abs_flux,integrate);
+            result.coverage.push_back(covered);
+            if(!owned_points && !(std::abs(covered-1)<1.e-9))
+                throw std::domain_error("immersed: incomplete or overlapping face coverage");
+        }
     }
     if (result.area>0) result.slip = std::sqrt(result.slip/result.area);
     return result;

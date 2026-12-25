@@ -8,11 +8,11 @@ namespace eonsim::valve {
 enum class Case { single, double_valve, triple, elastic, root };
 struct Parameters {
     Case model=Case::root;
-    int sectors=12, quadrature=2;
+    int sectors=12, quadrature=0; // Zero integrates each Tri3–Tet4 intersection.
     double thickness=.04, young=110., wall_young=700., viscosity=.002;
     double normal=300., tangential=1., contact_k=32.;
     // Smooth reversal starts with a closing pressure.
-    double pressure=.12, period=6., dt=.125, closing_bias=0.;
+    double pressure=.12, period=6., dt=.125, closing_bias=.05;
     bool bdf2=true, multiplier=true;
     double metric_dt=.125;
 };

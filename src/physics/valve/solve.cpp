@@ -114,7 +114,7 @@ struct Problem {
         for(double a:{p.young,p.wall_young,p.viscosity,p.normal,p.tangential,p.contact_k,p.period,p.dt})
             if(!std::isfinite(a)||a<=0) throw std::invalid_argument("valve: invalid positive coefficient");
         if(!std::isfinite(p.metric_dt) || p.metric_dt<0.) throw std::invalid_argument("valve: invalid VMS metric time");
-        if(!std::isfinite(p.pressure) || !std::isfinite(p.closing_bias) || p.quadrature<1 || p.quadrature>12)
+        if(!std::isfinite(p.pressure) || !std::isfinite(p.closing_bias) || p.quadrature<0 || p.quadrature>12)
             throw std::invalid_argument("valve: invalid load or quadrature");
         for(int i=0;i<int(m.grid.size());++i) {
             const bool wall=m.boundary(i),end=m.end(i);
@@ -199,7 +199,7 @@ struct Problem {
         // is leaving an invalid local geometry trial.
         std::vector<int> candidates;
         parallel->trial([&] {
-            candidates=candidate_hosts(grid,m.fluid,parallel->part.fluid_id,s.x,m.faces,p.quadrature);
+            if(p.quadrature>0) candidates=candidate_hosts(grid,m.fluid,parallel->part.fluid_id,s.x,m.faces,p.quadrature);
         });
         const auto mask=parallel->select(candidates);
         parallel->trial([&] { assemble(step,y,jac,d,a,s,grid,&mask); });

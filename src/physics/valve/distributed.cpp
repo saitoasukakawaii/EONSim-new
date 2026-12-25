@@ -111,6 +111,7 @@ public:
     }
 
     std::vector<unsigned char> select(const std::vector<int>& candidates) override {
+        if(candidates.empty()) return {};
         std::vector<int> ids(candidates.size());
         collective::check(comm,MPI_Allreduce(candidates.data(),ids.data(),int(ids.size()),MPI_INT,MPI_MIN,comm));
         std::vector<unsigned char> mask(ids.size());
@@ -132,6 +133,12 @@ public:
         exchange(rhs.get(),ADD_VALUES,SCATTER_REVERSE);
         EONSIM_PETSC(VecNorm(rhs.get(),NORM_INFINITY,&d.residual));
         auto& g=d.ib;
+        if(!g.coverage.empty()) {
+            collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,g.coverage.data(),int(g.coverage.size()),
+                                                 MPI_DOUBLE,MPI_SUM,comm));
+            for(double w:g.coverage) if(!(std::abs(w-1.)<1.e-9))
+                throw StepRejected("immersed: distributed intersection coverage");
+        }
         double sums[]={d.flow_in,d.flow_out,d.volume_rate,d.mesh_flux,g.area,
                        g.area*g.slip*g.slip,g.power,g.flux,g.abs_flux,g.constraint_power,
                        d.energy,d.contact.energy,d.contact.penetration};

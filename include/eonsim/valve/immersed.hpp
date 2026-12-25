@@ -11,6 +11,7 @@ struct IBResult {
     double constraint_power = 0; // Multiplier work, zero at constraint satisfaction.
     // Relative flow through the material surface, not the gap between patches.
     double flux = 0;      // Signed integral of (u-v).n with Tri3 winding.
+    std::vector<double> coverage; // Intersection area fraction on each Tri3 for the clipped rule.
     double abs_flux = 0;  // Integral of |(u-v).n| without cancellation.
 };
 
@@ -40,7 +41,10 @@ std::vector<int> candidate_hosts(const Points& grid,const Tets& cells,
 // Reassemble after motion: a point on a shared face uses the first incident tet
 // in input order and its one-sided gradient. A missing quadrature host throws.
 // The caller must discard partial assembly on failure.
-// Each face uses a degree-two rule on subdivisions^2 equal subtriangles.
+// Positive subdivisions use a degree-two rule on equal subtriangles.
+// Zero integrates over the actual intersections with the local tetrahedra.
+// Pass a non-null empty owned_points for a partition using this clipped rule.
+// The caller must then reduce and check per-face area coverage collectively.
 IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                   const Points& x, const Faces& faces, const Points& v,
                   double beta_n, double beta_t, Points& fluid_R, Points& shell_R,

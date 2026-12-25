@@ -87,7 +87,59 @@ void cancelling_flux() {
     require(rejected,"out of bounds multiplier group accepted");
 }
 
-void variation(bool mixed) {
+void cut_integrals() {
+    // Plane z=x-.30. With respect to area, z has density (h-z)/(2 h^2)
+    // on [-h,h]. Hence |z| is uniform on [0,h]. The continuous fluid
+    // field |z| n is P1 on each host and the plate translates at c n.
+    constexpr double h=.2,c=.06;
+    const Points x{{.10,.10,-h},{.50,.10,h},{.10,.40,-h}};
+    const double area=.5*.40*.30*std::sqrt(2.);
+    const auto normal=[](double s) {
+        const double d=s/std::sqrt(2.);
+        return Vec{-d,0,d};
+    };
+    Points u;
+    for (const auto& p:grid0) u.push_back(normal(std::abs(p[2])));
+    const Points v(3,normal(c));
+    const double mean=.5*h-c;
+    const double absolute=(c*c+(h-c)*(h-c))/(2*h);
+    const double square=h*h/3-h*c+c*c;
+    for (int sign:{1,-1}) {
+        const Faces surface{sign==1 ? Tri{0,1,2} : Tri{0,2,1}};
+        Points rf(grid0.size()),rs(x.size());
+        const auto q=immersed(grid0,tets0,u,x,surface,v,4,2,rf,rs,{},{},0);
+        require(std::abs(q.area-area)<1.e-14,"incomplete cut triangle area");
+        require(std::abs(q.flux-sign*area*mean)<1.e-14,"cut P1 signed relative flux");
+        require(std::abs(q.abs_flux-area*absolute)<1.e-14,"cut P1 absolute relative flux");
+        require(std::abs(q.slip*q.slip-square)<1.e-14 &&
+                std::abs(q.power-4*area*square)<1.e-14,"cut P1 quadratic moments");
+    }
+}
+
+void coplanar_cut() {
+    // Both closed tetrahedra contain every point on this plate. The
+    // assembled surface must be counted exactly once, in either ordering.
+    auto x=plate;
+    for (auto& p:x) p[2]=0;
+    auto cells=tets0;
+    for (int order=0;order<2;++order) {
+        if (order) std::reverse(cells.begin(),cells.end());
+        for (int sign:{1,-1}) {
+            const Faces surface{sign==1 ? Tri{0,1,2} : Tri{0,2,1}};
+            Points rf(grid0.size()),rs(x.size());
+            const Points u(grid0.size(),Vec{0,0,2}),v(x.size());
+            const auto q=immersed(grid0,cells,u,x,surface,v,4,2,rf,rs,{},{},0);
+            require(std::abs(q.area-.03)<1.e-14 && std::abs(q.flux-sign*.06)<1.e-14 &&
+                    std::abs(q.abs_flux-.06)<1.e-14,"coplanar cut counted twice or missed");
+            for (const auto& f:rs)
+                require(std::abs(f[2]+.08)<1.e-14,"wrong coplanar reaction");
+            require(std::abs(rf[3][2])+std::abs(rf[4][2])<1.e-14,
+                    "coplanar force on opposite vertex");
+        }
+    }
+}
+
+void variation(bool mixed,int subdivisions) {
     // Nonuniform velocities and a sloped triangle spanning two hosts.
     const Points x{{.11,.12,.18},{.46,.15,-.27},{.16,.52,.053}};
     const Points u{{.6,.1,.5},{.2,.3,-.1},{.2,-.3,.1},{.7,.4,-.3},{.6,.2,.1}};
@@ -100,7 +152,7 @@ void variation(bool mixed) {
     Points rf(grid0.size()), rs(x.size());
     const auto q = immersed(grid0,tets0,u,x,face,v,7,1.3,rf,rs,
         [&](int i,int j,double s){Jv[i][j]+=s;},
-        [&](int i,int j,double s){Jx[i][j]+=s;},2,mixed?&normal:nullptr);
+        [&](int i,int j,double s){Jx[i][j]+=s;},subdivisions,mixed?&normal:nullptr);
     require(rf[3]!=Vec{} && rf[4]!=Vec{},"missing one of two active hosts");
     Vec force{},moment{};
     double work=0;
@@ -122,7 +174,8 @@ void variation(bool mixed) {
     if (mixed) require(std::abs(residual[0]-q.flux)<1.e-14,"flux residual");
 
     // Central differences against every Cartesian basis direction. The
-    // perturbations stay within the original host on either side of z=0.
+    // perturbed triangle still crosses the interior facet transversally.
+    // Every sample recomputes the moving intersection from scratch.
     for (bool geometry : {false,true}) {
         const auto& J = geometry ? Jx : Jv;
         double diff=0, scale=0;
@@ -137,7 +190,7 @@ void variation(bool mixed) {
                 else if (node<5) (geometry ? g : w)[node][j%3] += delta;
                 else (geometry ? p : z)[node-5][j%3] += delta;
                 Points f(g.size()), s(p.size());
-                immersed(g,tets0,w,p,face,z,7,1.3,f,s,{},{},2,mixed?&multiplier:nullptr);
+                immersed(g,tets0,w,p,face,z,7,1.3,f,s,{},{},subdivisions,mixed?&multiplier:nullptr);
                 f.insert(f.end(),s.begin(),s.end());
                 if (mixed) f.push_back({r[0],0,0});
                 return f;
@@ -151,17 +204,18 @@ void variation(bool mixed) {
                 if (!geometry) require(std::abs(J[i][j]-J[j][i])<1.e-14,"velocity symmetry");
             }
         }
-        std::cout<<(mixed?"mixed ":"")<<(geometry ? "IB geometry" : "IB velocity")
+        std::cout<<(subdivisions==0?"cut ":"")<<(mixed?"mixed ":"")
+                 <<(geometry ? "IB geometry" : "IB velocity")
                  <<" tangent relative "<<diff/scale<<'\n';
         require(diff<1.e-8*scale,"immersed tangent inconsistent");
     }
 }
 
 void invalid_geometry() {
-    auto check=[](Points grid,Points p) {
+    auto check=[](Points grid,Points p,int subdivisions=1) {
         Points rf(grid.size()),rs(p.size());
         try {
-            immersed(grid,tets0,grid,p,face,p,1,0,rf,rs);
+            immersed(grid,tets0,grid,p,face,p,1,0,rf,rs,{},{},subdivisions);
         } catch (const std::domain_error&) {
             return true;
         }
@@ -176,6 +230,11 @@ void invalid_geometry() {
     p=plate;
     p[2][1]=3;
     require(check(grid0,p),"unlocated point was silently skipped");
+    // A corner protrudes even though all three ordinary quadrature points
+    // are inside. Serial clipping must explicitly check area coverage.
+    p=plate;
+    p[0][0]=-.01;
+    require(check(grid0,p,0),"partially covered cut face accepted");
 }
 
 } // namespace
@@ -184,8 +243,12 @@ int main() {
     try {
         fixed_and_moving();
         cancelling_flux();
-        variation(false);
-        variation(true);
+        cut_integrals();
+        coplanar_cut();
+        for (int subdivisions:{2,0}) {
+            variation(false,subdivisions);
+            variation(true,subdivisions);
+        }
         invalid_geometry();
         return 0;
     } catch (const std::exception& ex) {

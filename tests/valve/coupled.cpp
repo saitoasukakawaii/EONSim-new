@@ -17,6 +17,7 @@ void exercise(Case mode) {
     p.model=mode;
     // Retain the original BE / penalty-only branch as a control.
     p.bdf2=false; p.multiplier=false; p.normal=30.; p.metric_dt=0.;
+    p.quadrature=2; p.closing_bias=0.;
     p.sectors=6;
     const bool flexible=mode==Case::root || mode==Case::elastic;
     const bool multiple=mode==Case::root || mode==Case::double_valve || mode==Case::triple;

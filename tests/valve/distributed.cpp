@@ -18,6 +18,7 @@ void compare(MPI_Comm comm,Case mode,int steps) {
     p.multiplier=true;
     p.closing_bias=.05;
     p.normal=300;
+    if(mode==Case::single) p.quadrature=2;
     std::vector<State> reference;
     std::vector<Diagnostics> expected;
     eonsim::collective::local_stage(comm,"serial valve oracle",[&]{

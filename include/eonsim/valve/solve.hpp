@@ -14,7 +14,7 @@ struct Diagnostics {
     ContactResult contact;
     double load=0, flow_in=0, flow_out=0, volume_rate=0;
     // Instantaneous volume rate is integral(div w) in current geometry.
-    // volume_rate is the backward difference over the last accepted substep.
+    // volume_rate uses the same BE or BDF2 derivative as the last accepted substep.
     double mesh_flux=0, last_dt=0;
     double energy=0, wall_motion=0, tip_radius=0, tip_height=0;
     double residual=0, min_volume_ratio=1;
