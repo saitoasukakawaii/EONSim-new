@@ -14,9 +14,10 @@ public:
 
     /// Evaluate at absolute current positions. Add dU/dx to a pre-sized
     /// gradient and, if requested, emit additive d²U/dx² entries using
-    /// 3*node+component numbering. Return total strain energy.
+    /// 3*node+component numbering. Return strain energy on this slice.
     /// A collapsed triangle or a fold at the angle branch cut is invalid.
-    double assemble(const Points& x, Points& gradient, const Add& add = {}) const;
+    double assemble(const Points& x, Points& gradient, const Add& add = {},
+                    SurfaceSlice slice = {}) const;
 
 private:
     struct Membrane {

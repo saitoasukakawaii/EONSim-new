@@ -147,14 +147,16 @@ Shell::Shell(const Points& X,const Faces& faces,double E,double nu,double t)
     }
 }
 
-double Shell::assemble(const Points& x,Points& gradient,const Add& add) const {
+double Shell::assemble(const Points& x,Points& gradient,const Add& add,SurfaceSlice slice) const {
+    slice.validate();
     if (x.size()!=count_ || gradient.size()!=count_ || &x==&gradient)
         throw std::invalid_argument("Valve shell: incompatible positions or gradient");
     double energy=0;
     const auto constitutive=[nu=nu_](const V& strain) -> V {
         return {strain[0]+nu*strain[1],strain[1]+nu*strain[0],0.5*(1-nu)*strain[2]};
     };
-    for (const auto& tri:membrane_) {
+    for (std::size_t t=slice.first;t<membrane_.size();t+=slice.stride) {
+        const auto& tri=membrane_[t];
         const auto& id=tri.node;
         const auto& G=tri.grad;
         const V e=sub3(x[id[1]],x[id[0]]), c=sub3(x[id[2]],x[id[0]]);
@@ -197,11 +199,14 @@ double Shell::assemble(const Points& x,Points& gradient,const Add& add) const {
         moments.push_back(edge.stiffness*theta);
         gradients.push_back(fold.gradient());
     }
-    for (const auto& pair:couplings_) {
+    // Every edge needs its incident mixed moments. Keep that scalar pass
+    // local, distributing each off-diagonal Hessian pair exactly once.
+    for (std::size_t k=0;k<couplings_.size();++k) {
+        const auto& pair=couplings_[k];
         const auto i=pair.i,j=pair.j;
         moments[i]+=pair.stiffness*angles[j];
         moments[j]+=pair.stiffness*angles[i];
-        if (!add) continue;
+        if (!add || k%slice.stride!=slice.first) continue;
         for (int a=0;a<4;++a) for (int b=0;b<4;++b)
             for (int k=0;k<3;++k) for (int l=0;l<3;++l) {
                 const double v=pair.stiffness*gradients[i][a][k]*gradients[j][b][l];
@@ -210,7 +215,7 @@ double Shell::assemble(const Points& x,Points& gradient,const Add& add) const {
                 add(col,row,v);
             }
     }
-    for (std::size_t e=0;e<edges_.size();++e) {
+    for (std::size_t e=slice.first;e<edges_.size();e+=slice.stride) {
         const auto& edge=edges_[e];
         const auto& id=edge.node;
         const double moment=moments[e];

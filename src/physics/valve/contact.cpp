@@ -187,20 +187,20 @@ void assemble(const Points& x, const Feature& f, double h, double k, Points& g, 
 } // namespace
 
 ContactResult contact(const Points& x, const Faces& f, const std::vector<int>& id,
-                      double h, double k, Points& gradient, const Add& add) {
+                      double h, double k, Points& gradient, const Add& add, SurfaceSlice slice) {
+    slice.validate();
     if (gradient.size()!=x.size() || &x==&gradient || !std::isfinite(h) || !(h>0)
         || !std::isfinite(k) || !(k>0))
         throw std::invalid_argument("Valve contact: invalid gradient, thickness or stiffness");
     const auto b=boxes(x,f,id);
     ContactResult result;
-    std::set<std::pair<int,int>> interfaces;
-    for (size_t i=0;i<f.size();++i) for (size_t j=0;j<i;++j) {
+    for (size_t i=slice.first;i<f.size();i+=slice.stride) for (size_t j=0;j<i;++j) {
         if (id[i]==id[j] || separated(b[i],b[j],h) || incident(f[i],f[j])) continue;
         const Closest p(x,f[i],f[j],std::max(b[i].size,b[j].size));
         const double gap=h-p.distance;
         if (gap<=0) continue;
         ++result.active;
-        if(interfaces.insert(std::minmax(id[i],id[j])).second) ++result.interfaces;
+        result.pairs.insert(std::minmax(id[i],id[j]));
         result.penetration=std::max(result.penetration,gap);
         result.energy+=0.5*k*gap*gap;
         for (int l=0;l<p.count;++l) assemble(x,p.hits[l],h,k/p.count,gradient,add);
@@ -209,14 +209,15 @@ ContactResult contact(const Points& x, const Faces& f, const std::vector<int>& i
 }
 
 double contact_step_limit(const Points& x, const Points& dx, const Faces& f,
-                          const std::vector<int>& id, double safety) {
+                          const std::vector<int>& id, double safety, SurfaceSlice slice) {
+    slice.validate();
     if (dx.size()!=x.size() || !(safety>0 && safety<1))
         throw std::invalid_argument("Valve contact: invalid direction size or safety");
     for (const auto& v : dx) for (double c : v)
         if (!std::isfinite(c)) throw std::invalid_argument("Valve contact: nonfinite direction");
     const auto b=boxes(x,f,id);
     double step=1;
-    for (size_t i=0;i<f.size();++i) for (size_t j=0;j<i;++j) {
+    for (size_t i=slice.first;i<f.size();i+=slice.stride) for (size_t j=0;j<i;++j) {
         if (id[i]==id[j] || incident(f[i],f[j])) continue;
         double bound=0;
         for (int a : f[i]) for (int c : f[j])

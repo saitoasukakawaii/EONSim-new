@@ -33,7 +33,7 @@ void exercise(Case mode) {
                 d.ib.abs_flux<=d.ib.area*d.ib.slip+1.e-13,"inconsistent IB flux moments");
         require(std::abs(d.flow_in-d.flow_out-d.mesh_flux)<1.e-7 && d.last_dt>0 && d.last_dt<=p.dt,
                 "instantaneous flux balance or substep size");
-        interfaces=std::max(interfaces,d.contact.interfaces);
+        interfaces=std::max(interfaces,d.contact.interfaces());
         if(d.contact.active) {if(!first) first=k; last=k;}
         reverse|=d.flow_in<-.001;
         forward|=d.flow_in>.001;

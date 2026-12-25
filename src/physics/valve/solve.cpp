@@ -108,6 +108,7 @@ struct Problem {
     std::vector<Slot> vel,mesh,pressure,leaf;
     Values mass;
     detail::Parallel* parallel;
+    SurfaceSlice slice;
     explicit Problem(const Parameters& params,detail::Parallel* backend=nullptr)
         : p(params),m(backend?std::move(backend->part.local):anatomy(p)),shell(m.leaf,m.faces,p.young,.32,p.thickness),
           vel(3*m.grid.size()),mesh(3*m.nf),pressure(m.nf),leaf(3*m.leaf.size()),mass(m.leaf.size()),parallel(backend) {
@@ -138,6 +139,7 @@ struct Problem {
         if(parallel) {
             // Assign exactly one independent representative to each shared
             // fluid/wall velocity. Interpolated attachments are not DOFs.
+            slice={std::size_t(parallel->rank),std::size_t(parallel->size)};
             const auto& part=parallel->part;
             const int base=7*static_cast<int>(part.owner.size());
             std::vector<detail::Unknown> dofs(n);
@@ -306,14 +308,14 @@ struct Problem {
             }
         }
         Points r(m.leaf.size()),rf(m.nf);
-        // One shell/contact patch owner. Its rows scatter to the algebraic
-        // owners, including remote wall anchors. All ranks integrate their IB points.
-        if(!parallel || parallel->rank==0) {
+        // Surface terms have unique integration owners independent of the
+        // row partition. Wall attachments scatter through the same trace.
+        {
             Add material;
             if(jac) material=[&](int i,int j,double z){a.tangent(leaf[i],leaf[j],dt*z);};
-            d.energy=shell.assemble(s.x,r,material);
-            if(m.tips.size()>1) d.contact=contact(s.x,m.faces,m.label,p.thickness,p.contact_k,r,material);
-            for(int i=0;i<int(mass.size());++i) for(int c=0;c<3;++c) {
+            d.energy=shell.assemble(s.x,r,material,slice);
+            if(m.tips.size()>1) d.contact=contact(s.x,m.faces,m.label,p.thickness,p.contact_k,r,material,slice);
+            for(std::size_t i=slice.first;i<mass.size();i+=slice.stride) for(int c=0;c<3;++c) {
                 r[i][c]+=mass[i]*(s.v[i][c]-old.v[i][c])/dt;
                 if(jac) a.tangent(leaf[3*i+c],leaf[3*i+c],mass[i]/dt);
             }
@@ -347,6 +349,13 @@ struct Problem {
             throw StepRejected("valve: invalid diagnostics");
     }
 
+    double step_limit(const Points& x,const Points& dx) const {
+        if(!parallel) return contact_step_limit(x,dx,m.faces,m.label);
+        double bound=1.;
+        parallel->trial([&]{bound=contact_step_limit(x,dx,m.faces,m.label,.8,slice);});
+        return parallel->minimum_step(bound);
+    }
+
     State advance(const TrialStep& step,Diagnostics& d) const {
         const State& old=step.accepted;
         const double dt=step.derivative.effective_dt;
@@ -371,7 +380,7 @@ struct Problem {
                     Points delta=s.x;
                     for(size_t j=0;j<delta.size();++j)
                         for(int c=0;c<3;++c) delta[j][c]-=old.x[j][c];
-                    if(contact_step_limit(old.x,delta,m.faces,m.label)<1.)
+                    if(step_limit(old.x,delta)<1.)
                         throw StepRejected("valve: unresolved contact trajectory");
                 }
                 return s;
@@ -382,7 +391,7 @@ struct Problem {
                 const auto s=recover(step,y);
                 Points delta(m.leaf.size());
                 for(int j=0;j<int(leaf.size());++j) delta[j/3][j%3]=dt*leaf[j].value(dy);
-                alpha=contact_step_limit(s.x,delta,m.faces,m.label);
+                alpha=step_limit(s.x,delta);
             }
             bool reduced=false;
             for(int line=0;line<16;++line,alpha*=.5) {

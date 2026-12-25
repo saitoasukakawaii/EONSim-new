@@ -31,6 +31,8 @@ class Backend final : public detail::Parallel {
     std::vector<std::map<int,std::size_t>> pattern;
     Values values;
     bool elastic;
+    int leaflets=0;
+    std::vector<int> hits;
     // Sorted owned physical rows precede ghost rows in PETSc local forms.
     // The compact kernel and the PETSc vectors need not use the same order.
     void exchange(::Vec v,InsertMode mode,ScatterMode direction) {
@@ -47,6 +49,8 @@ public:
             part=partition(p,rank,size);
             stats.local_nodes=static_cast<int>(part.global_node.size());
             elastic=!part.local.wall.empty();
+            leaflets=int(part.local.tips.size());
+            hits.resize(1+leaflets*(leaflets-1)/2);
         });
     }
 
@@ -122,6 +126,11 @@ public:
         return mask;
     }
 
+    double minimum_step(double local) override {
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&local,1,MPI_DOUBLE,MPI_MIN,comm));
+        return local;
+    }
+
     void finish(const Values& r, Diagnostics& d) override {
         ::Vec local=nullptr;
         PetscScalar* a=nullptr;
@@ -141,17 +150,27 @@ public:
         }
         double sums[]={d.flow_in,d.flow_out,d.volume_rate,d.mesh_flux,g.area,
                        g.area*g.slip*g.slip,g.power,g.flux,g.abs_flux,g.constraint_power,
-                       d.energy,d.contact.energy,d.contact.penetration};
-        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,sums,13,MPI_DOUBLE,MPI_SUM,comm));
+                       d.energy,d.contact.energy};
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,sums,12,MPI_DOUBLE,MPI_SUM,comm));
         d.flow_in=sums[0]; d.flow_out=sums[1]; d.volume_rate=sums[2]; d.mesh_flux=sums[3];
         g.area=sums[4]; g.slip=std::sqrt(sums[5]/g.area); g.power=sums[6];
         g.flux=sums[7]; g.abs_flux=sums[8]; g.constraint_power=sums[9];
-        d.energy=sums[10]; d.contact.energy=sums[11]; d.contact.penetration=sums[12];
-        int contacts[]={d.contact.active,d.contact.interfaces};
-        collective::check(comm,MPI_Bcast(contacts,2,MPI_INT,0,comm));
-        d.contact.active=contacts[0]; d.contact.interfaces=contacts[1];
-        double peaks[]={d.wall_motion,-d.min_volume_ratio};
-        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,peaks,2,MPI_DOUBLE,MPI_MAX,comm));
+        d.energy=sums[10]; d.contact.energy=sums[11];
+        // One flag per unordered leaflet pair, even if many ranks contribute
+        // triangle pairs. Generated patches have consecutive IDs from zero.
+        std::fill(hits.begin(),hits.end(),0);
+        hits[0]=d.contact.active;
+        int index=1;
+        for(int j=1;j<leaflets;++j) for(int i=0;i<j;++i)
+            hits[index++]=d.contact.pairs.count({i,j});
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,hits.data(),int(hits.size()),MPI_INT,MPI_SUM,comm));
+        d.contact.active=hits[0];
+        index=1;
+        for(int j=1;j<leaflets;++j) for(int i=0;i<j;++i)
+            if(hits[index++]) d.contact.pairs.insert({i,j});
+        double peaks[]={d.wall_motion,-d.min_volume_ratio,d.contact.penetration};
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,peaks,3,MPI_DOUBLE,MPI_MAX,comm));
+        d.contact.penetration=peaks[2];
         d.wall_motion=peaks[0]; d.min_volume_ratio=-peaks[1];
         if(!std::isfinite(d.residual) || !(g.area>0)) throw StepRejected("invalid distributed residual");
     }

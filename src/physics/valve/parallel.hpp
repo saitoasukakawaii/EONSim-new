@@ -22,6 +22,7 @@ struct Parallel {
     virtual void layout(const std::vector<Unknown>& dofs)=0;
     virtual void trial(const std::function<void()>& local)=0;
     virtual std::vector<unsigned char> select(const std::vector<int>& ids)=0;
+    virtual double minimum_step(double local)=0;
     virtual void finish(const Values& local, Diagnostics& d)=0;
     virtual Values correct(const Rows& K)=0;
 };

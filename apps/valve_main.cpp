@@ -96,7 +96,7 @@ int run(int argc,char** argv,int rank,int ranks) {
                 <<','<<d.flow_in-d.flow_out-d.volume_rate<<','<<d.tip_radius<<','<<d.tip_height<<','<<d.wall_motion
                 <<','<<d.contact.active<<','<<d.contact.penetration<<','<<d.ib.slip<<','<<d.ib.power
                 <<','<<d.energy<<','<<d.min_volume_ratio<<','<<d.residual<<','<<d.iterations<<','<<d.retries
-                <<','<<d.contact.interfaces<<','<<d.last_dt<<','<<d.mesh_flux
+                <<','<<d.contact.interfaces()<<','<<d.last_dt<<','<<d.mesh_flux
                 <<','<<d.flow_in-d.flow_out-d.mesh_flux<<','<<d.ib.flux<<','<<d.ib.abs_flux<<'\n';
         };
         if(distributed) {

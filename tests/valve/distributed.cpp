@@ -34,11 +34,11 @@ void compare(MPI_Comm comm,Case mode,int steps) {
     const auto stats=solve_distributed(comm,p,steps,[&](int k,const Anatomy& m,const State& s,const Diagnostics& d) {
         const auto& r=reference.at(k-1);
         const auto& e=expected.at(k-1);
-        if(++seen!=k || r.time!=s.time || d.contact.interfaces!=e.contact.interfaces ||
+        if(++seen!=k || r.time!=s.time || d.contact.pairs!=e.contact.pairs || d.contact.active!=e.contact.active ||
            d.residual>=1.e-9 || std::abs(d.flow_in-d.flow_out-d.mesh_flux)>1.e-7 ||
            std::abs(d.ib.flux)>1.e-8 || d.min_volume_ratio<.9 || s.velocity.size()!=m.grid.size())
             throw std::runtime_error("parallel valve history, contact or conservation");
-        pairs=std::max(pairs,d.contact.interfaces);
+        pairs=std::max(pairs,d.contact.interfaces());
         if(p.quadrature==0) {
             Points grid=m.grid;
             for(std::size_t i=0;i<grid.size();++i)
@@ -66,6 +66,7 @@ void compare(MPI_Comm comm,Case mode,int steps) {
         scalar(d.ib.abs_flux,e.ib.abs_flux); scalar(d.ib.slip,e.ib.slip);
         scalar(d.ib.power,e.ib.power); scalar(d.ib.area,e.ib.area);
         scalar(d.contact.penetration,e.contact.penetration);
+        scalar(d.contact.energy,e.contact.energy); scalar(d.energy,e.energy);
         scalar(d.flow_in,e.flow_in); scalar(d.flow_out,e.flow_out);
         scalar(d.mesh_flux,e.mesh_flux); scalar(d.volume_rate,e.volume_rate);
     });

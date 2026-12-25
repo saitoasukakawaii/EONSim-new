@@ -48,7 +48,7 @@ inline void check_valve_retry() {
             }
             const auto& a=coarse[i];
             const auto& b=measures[i];
-            if(d.last_dt!=b.last_dt || d.contact.interfaces!=b.contact.interfaces ||
+            if(d.last_dt!=b.last_dt || d.contact.pairs!=b.contact.pairs ||
                (i==0 && (d.retries || d.last_dt!=p.dt)))
                 throw std::runtime_error("different accepted substep or contact set");
             auto points=[&](const Points& x,const Points& y) {
