@@ -419,7 +419,7 @@
     {"paths": ["tests/verify_fluid_element_report.py", "src/physics/fluid.cpp", "include/eonsim/mechanics_cells.hpp", "cmake/EONSimTests.cmake", "cases/mechanics/generate.py", "cases/poisson/generate_mesh.py"], "tests": ["fluid_element_report"], "python": []},
     {"paths": ["tests/verify_fluid_time.py"], "tests": ["fluid_alpha_verification", "fluid_time_verification"], "python": []},
     {"paths": ["tests/verify_fsi.py"], "tests": ["rigid_fsi_verification"], "python": []},
-    {"paths": ["tests/check_fsi_inclusion.py", "src/physics/fsi.cpp", "src/physics/fsi/assembly.cpp", "src/physics/fsi/assembly.hpp", "src/physics/fsi/state.cpp", "include/eonsim/config.hpp", "src/core/config.cpp", "cases/fsi/domains/*"], "tests": ["fsi_joined_materials"], "python": []},
+    {"paths": ["tests/check_fsi_inclusion.py", "src/physics/fsi.cpp", "src/physics/fsi/*", "include/eonsim/config.hpp", "include/eonsim/scalar_time_series.hpp", "src/core/config.cpp", "cases/fsi/domains/*"], "tests": ["fsi_joined_materials"], "python": []},
     {"paths": ["tests/verify_fsi_element.cpp"], "tests": ["fsi_element_jacobian"], "python": []},
     {"paths": ["tests/verify_fsi_time.py"], "tests": ["fsi_alpha_verification", "fsi_time_verification"], "python": []},
     {"paths": ["tests/verify_fsi_svfsi_time.py", "cases/fsi/generate_domains.py", "cases/fsi/official_pipe3d_validation_01.yaml", "src/physics/fsi.cpp", "src/physics/fsi/*", "src/physics/fsi_element.cpp", "src/physics/fsi_pressure_operators.cpp", "include/eonsim/fsi_element.hpp", "include/eonsim/time_integration.hpp", "src/core/config.cpp", "include/eonsim/config.hpp", "include/eonsim/scalar_time_series.hpp", "src/io/checkpoint.cpp", "cmake/EONSimTests.cmake"], "tests": ["fsi_svfsi_time_integration"], "python": []},
