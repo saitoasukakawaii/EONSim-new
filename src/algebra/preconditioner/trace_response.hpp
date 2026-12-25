@@ -31,6 +31,9 @@ struct TraceResponse {
     PetscOwner<IS,ISDestroy> solid;
     std::vector<PetscInt> offsets;
     PetscOwner<Mat,MatDestroy> structure;
+    // This experiment is restricted to the M0 compact LOWER path.
+    PetscInt predict_level=0;
+    PetscOwner<Mat,MatDestroy> restricted_L;
     PetscOwner<KSP,KSPDestroy> auxiliary;
     // Entries local to one solid/trace/pressure ownership partition.
     Vector rhs,solution,residual,probe,load,exact,error;
@@ -84,6 +87,13 @@ struct TraceResponse {
                 "-pc_trace_audit_interval (positive requires nodal_trace without coarse/projection)");
         if(!choice&&!report&&!interval&&!policy.enabled()&&!share) return {};
         auto s=std::make_shared<TraceResponse>();
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-pc_trace_predict_level",&s->predict_level,nullptr));
+        if(s->predict_level) {
+            common_check(comm,s->predict_level>=1&&s->predict_level<=2&&plan.nodal_trace&&
+                         (choice==1||choice==3||choice==4)&&!interval&&!policy.enabled()&&
+                         !share&&!projection&&!config.history&&compact_trace_requested(comm),
+                         "predictor requires fixed-generation compact M0 with no competing pressure hooks");
+        }
         s->delta.policy=policy;
         if(share) s->shared=std::make_unique<TraceWoodbury>();
         s->comm=comm;

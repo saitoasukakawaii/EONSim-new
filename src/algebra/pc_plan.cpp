@@ -1,5 +1,6 @@
 #include "../core/collective_stage.hpp"
 #include "preconditioner/pc_internal.hpp"
+#include "preconditioner/rev_mode.hpp"
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -168,7 +169,10 @@ void decorate(MPI_Comm comm,const AlgebraLayout& layout,PcBlock& node,const Plan
 PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOptions& options,
                           bool allow_ports,bool allow_interface=true) {
     const auto choice=options.choice;
-    if(options.nodal_upper||options.nodal_correction) common_check(comm,choice==1&&!options.ports&&!options.patch,
+    const bool rev_on=pc_detail::rev::requested(comm)!=pc_detail::rev::Mode::off;
+    if(rev_on) common_check(comm,choice==1&&options.nodal_trace&&!options.patch&&!options.solid_modes,
+                             "REV needs unmodified physics leaves");
+    if(options.nodal_upper||options.nodal_correction) common_check(comm,choice==1&&(!options.ports||rev_on)&&!options.patch,
         "nodal_upper or nodal_correction requires the unwrapped physics recipe");
     common_check(comm,layout.owned>=0&&layout.begin>=0&&layout.global>0&&
         static_cast<long long>(layout.begin)+layout.owned<=layout.global,"invalid root ownership range");

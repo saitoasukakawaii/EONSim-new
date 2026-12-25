@@ -4,6 +4,7 @@
 #include "solid_bddc.hpp"
 #include "solid_coarse.hpp"
 #include "trace_load.hpp"
+#include "rev_feedback.hpp"
 #include "eonsim/coupled_velocity_pc.hpp"
 #include "eonsim/rcr_port_pc.hpp"
 #include "eonsim/schur_solver.hpp"
@@ -849,6 +850,8 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
                         "RCR bulk monolithic MG requires the original matrix; use monolithic_mg_field_scaling inside MG");
                 }
                 configure(comm,bulk,bulk_plan,matrix,bulk_updates,bulk_cache,report,true);
+                if(bulk_plan.nodal_trace&&rev::requested(comm)!=rev::Mode::off)
+                    rev::bind(comm,bulk,matrix,bulk_plan,*bulk_updates,rev::requested(comm),bulk_cache);
             },updates);
         return;
     }
@@ -999,7 +1002,9 @@ void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,P
     SchurCache schur_cache;
     schur_cache.response=TraceResponse::create(comm,plan);
     configure(comm,solver,plan,matrix,updates,schur_cache,report_requested(comm),true);
-    if(plan.nodal_trace) trace_load::bind(comm,solver,matrix,plan,schur_cache.trace_load(plan.children.at(0)),
+    if(plan.nodal_trace&&rev::requested(comm)!=rev::Mode::off)
+        rev::bind(comm,solver,matrix,plan,*updates,rev::requested(comm),schur_cache);
+    else if(plan.nodal_trace) trace_load::bind(comm,solver,matrix,plan,schur_cache.trace_load(plan.children.at(0)),
                                          schur_cache.response);
     measure_outer_orthogonalization(solver);
 }

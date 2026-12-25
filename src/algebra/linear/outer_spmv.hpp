@@ -2,6 +2,9 @@
 #include "eonsim/linear_system.hpp"
 #include "../../core/collective_stage.hpp"
 #include <petscsf.h>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 #include "fsi_kernels.hpp"
 #include <memory>
 #include <algorithm>
@@ -29,6 +32,9 @@ public:
             bool uniform=false;
         };
         std::vector<Panel> panels,graph;
+        int workers=1;
+        FixedExchange* progress=nullptr;
+        mutable int poll_error=MPI_SUCCESS;
         bool compressed=false,streamed=false;
         std::vector<std::uint16_t> narrow;
         std::vector<PetscInt> wide;
@@ -259,15 +265,25 @@ public:
 
         template<bool Add,bool Stream,class Index,class Consume>
         void multiply(const Index* col,const double* x,double* y,Consume& consume) const noexcept {
-            for(const auto& p:panels) {
-                consume(p.row,y);
+            const bool threaded=workers>1&&panels.size()>=48;
+            // The Arnoldi consumer has a single monotone cursor. When tiled in
+            // parallel, flush it once after all rows have become visible.
+            auto panel=[&](std::ptrdiff_t index) {
+                const auto& p=panels[index];
+                if(!threaded) consume(p.row,y);
+#ifdef _OPENMP
+                if(progress&&(index&255)==0&&omp_get_thread_num()==0&&!progress->requests.empty()) {
+                    int done=0;
+                    if(!poll_error) poll_error=MPI_Testall(int(progress->requests.size()),progress->requests.data(),&done,MPI_STATUSES_IGNORE);
+                }
+#endif
                 const auto* c=col+p.index;
                 const auto* a=values.data()+p.offset;
                 auto* dst=y+p.row;
                 if constexpr(Stream) {
-                    if(p.run==7) { product<4,false,Add,7>(c,a,p.n,x,dst); continue; }
-                    if(p.run==3) { product<3,false,Add,3>(c,a,p.n,x,dst); continue; }
-                    if(p.uniform) { product<3,true,Add,1,true>(c,a,p.n,x,dst); continue; }
+                    if(p.run==7) { product<4,false,Add,7>(c,a,p.n,x,dst); return; }
+                    if(p.run==3) { product<3,false,Add,3>(c,a,p.n,x,dst); return; }
+                    if(p.uniform) { product<3,true,Add,1,true>(c,a,p.n,x,dst); return; }
                 }
                 switch(p.width) {
                     case  4: product<4,false,Add>(c,a,p.n,x,dst); break;
@@ -276,7 +292,15 @@ public:
                     case -4: product<4,true,Add>(c,a,p.n,x,dst); break;
                     default: product<1,false,Add>(c,a,p.n,x,dst);
                 }
+            };
+#ifdef _OPENMP
+            if(threaded) {
+#pragma omp parallel for num_threads(workers) schedule(static)
+                for(std::ptrdiff_t i=0;i<static_cast<std::ptrdiff_t>(panels.size());++i) panel(i);
+                return;
             }
+#endif
+            for(std::size_t i=0;i<panels.size();++i) panel(i);
         }
         template<bool Add>
         void multiply(const double* x,double* y) const noexcept {
@@ -319,6 +343,11 @@ private:
     bool valid=false,trimmed=false,hit=false;
 
 public:
+    void threads(PetscInt local,PetscInt halo,bool poll) {
+        owned.workers=local;
+        external.workers=halo;
+        owned.progress=poll?fixed.get():nullptr;
+    }
     bool cache_hit() const noexcept { return hit; }
     bool persistent() const noexcept { return bool(fixed); }
     bool prepare(Mat a,Vec prototype,bool skip_zeros=false,bool reuse=false,bool stream=false,bool pin=false) {
@@ -423,6 +452,7 @@ public:
         else owned.multiply<false>(src,dst,consume);
         if(fixed) {
             fixed->finish();
+            collective::check(fixed->channel,owned.poll_error);
             for(std::size_t i=0;i<receive_order.size();++i) remote[i]=fixed->recv[receive_order[i]];
             external.multiply<true>(receive_order.empty()?fixed->recv.data():remote.data(),dst,consume);
         } else if(halo.get()) {

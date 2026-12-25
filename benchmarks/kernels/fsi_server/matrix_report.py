@@ -30,9 +30,14 @@ def timing(detail,folder,record):
     times=defaultdict(lambda:defaultdict(float))
     for rank in range(ranks):
         path=folder/('rank.%d.log'%rank)
-        if not path.exists():
+        if path.exists():
+            lines=path.read_text(errors='replace').splitlines()
+        elif Path(str(path)+'.gz').exists():
+            import gzip
+            with gzip.open(str(path)+'.gz','rt',errors='replace') as stream:
+                lines=stream.read().splitlines()
+        else:
             continue
-        lines=path.read_text(errors='replace').splitlines()
         for d in rows(lines,'outer_trace'):
             for name in ('spmv','dot','update','norm','scale','reduce'):
                 times['outer_'+name][rank]+=float(d[name])

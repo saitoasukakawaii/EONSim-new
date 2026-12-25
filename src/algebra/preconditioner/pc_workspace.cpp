@@ -109,6 +109,9 @@ struct NodalSchur {
     PetscOwner<IS,ISDestroy> first_block,second_block;
     PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p,ch;
     bool trace_only=false,split_trace=false;
+    PetscOwner<Mat,MatDestroy> link_Q, predicted_B;
+    Mat trace_Q=nullptr; // parent-owned H_u B
+    Mat forcing() const {return predicted_B.get()?predicted_B.get():b.get();}
     PetscInt revision=0;
     TraceResponse::Handle response;
     std::unique_ptr<NodalSchur> trace;
@@ -243,6 +246,18 @@ struct NodalSchur {
         // Validate and prepare the inverse scatter once, but extract/invert the
         // current nodal values on every requested numerical refresh.
         if(first) events.measure(events.pattern,[&]{prepare_inverse_pattern(root);});
+        // Keep the extracted B_Gamma untouched for MatCreateSubMatrix reuse.
+        // This same effective B trains the global model and forms Woodbury V.
+        if(trace_only&&trace_Q) {
+            EONSIM_PETSC(MatMatMult(response->restricted_L.get(),trace_Q,reuse,PETSC_DEFAULT,link_Q.put()));
+            if(first) EONSIM_PETSC(MatDuplicate(b.get(),MAT_COPY_VALUES,predicted_B.put()));
+            else {
+                EONSIM_PETSC(MatZeroEntries(predicted_B.get()));
+                EONSIM_PETSC(MatAXPY(predicted_B.get(),1.,b.get(),SUBSET_NONZERO_PATTERN));
+            }
+            EONSIM_PETSC(MatAXPY(predicted_B.get(),-1.,link_Q.get(),
+                                 first?DIFFERENT_NONZERO_PATTERN:SUBSET_NONZERO_PATTERN));
+        }
         if(!keep_inverse) events.measure(events.invert,[&]{update_inverse(root,source);});
     }
     void update_matrix(Mat root,bool first,bool keep_trace=false,bool keep_inverse=false) {
@@ -252,18 +267,27 @@ struct NodalSchur {
             // L = D_gamma H_gamma is also needed to project the pressure load.
             // Do not infer D_gamma from the transpose of the traction block.
             EONSIM_PETSC(MatMatMult(c.get(),h.get(),reuse,PETSC_DEFAULT,ch.put()));
-            EONSIM_PETSC(MatMatMult(ch.get(),b.get(),reuse,PETSC_DEFAULT,chb.put()));
+            EONSIM_PETSC(MatMatMult(ch.get(),forcing(),reuse,PETSC_DEFAULT,chb.put()));
             return;
         }
-        if(trace&&!keep_trace) trace->update_matrix(root,first);
+        const bool predict=trace&&response&&response->predict_level;
+        if(trace&&!keep_trace&&!predict) trace->update_matrix(root,first);
         events.measure(events.hb,[&]{
             EONSIM_PETSC(MatMatMult(h.get(),b.get(),reuse,PETSC_DEFAULT,hb.put()));
         });
+        if(predict) {
+            common_check(comm,!keep_trace&&!keep_inverse&&!native&&!trace->split_trace,
+                         "predictor requires one common M0 numeric generation");
+            EONSIM_PETSC(MatCreateSubMatrix(root,trace->first_block.get(),first_block.get(),reuse,
+                                              response->restricted_L.put()));
+            if(response->predict_level==2) trace->trace_Q=hb.get();
+            trace->update_matrix(root,first);
+        }
         events.measure(events.chb,[&]{
             EONSIM_PETSC(MatMatMult(c.get(),hb.get(),reuse,PETSC_DEFAULT,chb.put()));
         });
         events.measure(events.compose,[&]{compose(first);});
-        if(trace&&response&&!keep_trace) response->refresh(root,trace->b.get(),trace->c.get(),trace->h.get(),p.get());
+        if(trace&&response&&!keep_trace) response->refresh(root,trace->forcing(),trace->c.get(),trace->h.get(),p.get());
     }
     void update_inverse(Mat root,Mat source=nullptr) {
         bool valid=true;
@@ -285,7 +309,7 @@ struct NodalSchur {
         // Publish only after every rank has passed the current inverse checks.
         EONSIM_PETSC(MatSetValuesCOO(h.get(),inverse_values.data(),INSERT_VALUES));
         // Scale both the Schur contribution and the matching interface load.
-        if(trace_only&&response) response->scale(source?source:root,b.get(),c.get(),h.get());
+        if(trace_only&&response) response->scale(source?source:root,forcing(),c.get(),h.get());
     }
     void compose(bool first) {
         if(first) {

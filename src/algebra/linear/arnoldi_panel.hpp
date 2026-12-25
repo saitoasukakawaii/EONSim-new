@@ -137,6 +137,7 @@ class ArnoldiPanel {
         return static_cast<int>(std::min<std::size_t>(rows-offset,rows_per_slab));
     }
 public:
+    int workers=1;
     static constexpr auto slab_size=rows_per_slab;
     static constexpr int lanes =
 #if defined(__AVX512F__)
@@ -173,6 +174,25 @@ public:
         assert(count>=0&&static_cast<std::size_t>(count)<=capacity);
         if(!count) return;
         std::fill_n(out,count,0.);
+#ifdef _OPENMP
+        if(workers>1&&count>=8&&rows>=4096) {
+            // Split on a four-column boundary. Each dot visits slabs in
+            // serial order, with no cross-thread floating-point reduction.
+#pragma omp parallel for schedule(static) num_threads(workers)
+            for(int j=0;j<count;j+=4) {
+                for(std::size_t r=0;r<rows;r+=rows_per_slab) {
+                    auto* v=data.data()+(r/rows_per_slab)*capacity+j;
+                    const auto n=extent(r);
+                    if(count-j>=4) dot_columns<4>(v,n,x+r,out+j);
+                    else {
+                        if(count-j>=2) dot_columns<2>(v,n,x+r,out+j);
+                        if((count-j)&1) dot_columns<1>(v+count-j-1,n,x+r,out+count-1);
+                    }
+                }
+            }
+            return;
+        }
+#endif
         std::size_t next=0;
         complete_dots(count,x,out,next,rows);
     }
@@ -228,7 +248,7 @@ public:
     void add(int count,const double* coeff,double* x) const noexcept {
         assert(count>=0&&static_cast<std::size_t>(count)<=capacity);
         if(!count) return;
-        for(std::size_t r=0;r<rows;r+=rows_per_slab) {
+        auto slab=[&](std::size_t r) {
             const auto* v=data.data()+(r/rows_per_slab)*capacity;
             const int n=extent(r);
             int j=0;
@@ -238,7 +258,15 @@ public:
             for(;j<=count-4;j+=4) add_columns<4>(v+j,n,coeff+j,x+r);
             if(j<=count-2) { add_columns<2>(v+j,n,coeff+j,x+r); j+=2; }
             if(j<count) add_columns<1>(v+j,n,coeff+j,x+r);
+        };
+#ifdef _OPENMP
+        if(workers>1&&count>=4&&rows>=4096) {
+#pragma omp parallel for schedule(static) num_threads(workers)
+            for(std::size_t r=0;r<rows;r+=rows_per_slab) slab(r);
+            return;
         }
+#endif
+        for(std::size_t r=0;r<rows;r+=rows_per_slab) slab(r);
     }
 };
 } // namespace eonsim::nonlinear_detail

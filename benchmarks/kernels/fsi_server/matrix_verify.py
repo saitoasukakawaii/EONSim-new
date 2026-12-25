@@ -138,7 +138,8 @@ def verify(lines,grid,code,n,opts,ranks,threads,local=False):
             if j==1:
                 first=b
             if k>=2:
-                strict=strict or j>=3 or (previous>0 and b>=.9*previous) or (
+                strict=strict or (j==2 and opts.get('-eon_p0_ew')=='true' and
+                                  (b<=.075*first or b>=.35*previous)) or j>=3 or (previous>0 and b>=.9*previous) or (
                     j>1 and ((k<6 and b<=.02*first) or (k>=7 and (b<=.002*first or b>=.25*previous or k==8))))
                 if not strict and b>0:
                     eta=max(1e-9,min(N[k][2],.9*(b/previous)**1.5 if previous else N[k][1]))

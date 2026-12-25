@@ -187,6 +187,7 @@ struct Context {
     PetscBool compact=PETSC_FALSE;
     PetscBool balance=PETSC_FALSE;
     PetscBool pair_schedule=PETSC_FALSE;
+    PetscBool cache_tiles=PETSC_FALSE;
     bool nodal=false,lookahead=false,interleave=false;
     std::size_t tile_count=0;
     std::size_t padded_columns=0;
@@ -529,7 +530,21 @@ struct Context {
                         return nodes?_mm256_set_pd(0.,s,s,s):_mm256_set1_pd(s);
                     };
                     const auto u0=broadcast(z),u1=broadcast(y),u2=broadcast(w);
-                    for(int j=0;j<p.tiles;++j,a+=3*width) {
+                    int j=0;
+                    // Two consecutive nonoverlapping tiles reuse all broadcasts.
+                    // Nodal tiles are 4-wide in the work vector including padding.
+                    if(cache_tiles) for(;j+1<p.tiles;j+=2,a+=6*width) {
+                        if(j+7<p.tiles) {
+                            _mm_prefetch(reinterpret_cast<const char*>(t+c[j+6]),_MM_HINT_T0);
+                            _mm_prefetch(reinterpret_cast<const char*>(t+c[j+7]),_MM_HINT_T0);
+                        }
+                        auto* d=t+c[j]; auto* e=t+c[j+1];
+                        auto v=tile_add(u0,a,_mm256_loadu_pd(d));
+                        auto q=tile_add(u0,a+3*width,_mm256_loadu_pd(e));
+                        _mm256_storeu_pd(d,tile_add(u2,a+2*width,tile_add(u1,a+width,v)));
+                        _mm256_storeu_pd(e,tile_add(u2,a+5*width,tile_add(u1,a+4*width,q)));
+                    }
+                    for(;j<p.tiles;++j,a+=3*width) {
                         if constexpr(Prefetch) if(j+4<p.tiles) _mm_prefetch(
                             reinterpret_cast<const char*>(t+c[j+4]),_MM_HINT_T0);
                         auto* dst=t+c[j];
@@ -737,8 +752,9 @@ inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
     if(!ctx) return PETSC_SUCCESS;
     PetscInt kernels=0;
     PetscCall(PetscOptionsGetInt(nullptr,nullptr,"-eon_fsi_accel",&kernels,nullptr));
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_p0_icc_cache",&ctx->cache_tiles,nullptr));
     ctx->lookahead=kernels&256;
-    ctx->interleave=kernels&16384;
+    ctx->interleave=(kernels&16384)||ctx->cache_tiles;
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_balance",&ctx->balance,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_pair",&ctx->pair_schedule,nullptr));
     PetscCheck(!ctx->pair_schedule||threads==2,PETSC_COMM_SELF,PETSC_ERR_ARG_OUTOFRANGE,

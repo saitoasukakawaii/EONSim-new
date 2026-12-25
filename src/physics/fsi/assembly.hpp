@@ -104,7 +104,7 @@ template<bool Elastic> struct FsiStepAssembly {
     std::vector<double> expand(const std::vector<double>& x) const;
     void local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
         FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,
-        bool exact_tangent=false,const FsiStageParameters* parameters=nullptr,double* batch_target=nullptr) const;
+        bool exact_tangent=false,const FsiStageParameters* parameters=nullptr,double* batch_target=nullptr,bool direct_kernel=false) const;
     void assemble_phase(const std::vector<double>& x,Vec r,Mat j,
         const std::vector<std::size_t>* cells,bool owned_phase);
     void prepare_action(const std::vector<double>& x);

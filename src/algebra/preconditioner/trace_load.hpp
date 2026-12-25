@@ -1,5 +1,6 @@
 #pragma once
 #include "pc_internal.hpp"
+#include "roundtrip.hpp"
 #include "frozen_space.hpp"
 #include "../linear/outer_spmv.hpp"
 #include "trace_response.hpp"
@@ -205,13 +206,76 @@ struct CompactSweep {
     }
 };
 
+// Low frequency pressure defect on the same assembled user Schur
+// approximation as the pressure PC. Precompute P^T c to avoid an extra
+// SpMV for each application, where c=P q and ||c||=1.
+struct PressureMode {
+    PetscOwner<Vec,VecDestroy> q,c,dual;
+    PetscObjectState stamp=0;
+    PetscObjectId id=0;
+    bool usable=false;
+    PetscBool enabled=PETSC_FALSE;
+    static PetscErrorCode correct(KSP k,Vec b,Vec x,void* context) {
+        PetscFunctionBeginUser;
+        auto& s=*static_cast<PressureMode*>(context);
+        Mat a;
+        PetscCall(KSPGetOperators(k,nullptr,&a));
+        PetscObjectState state;
+        PetscObjectId key;
+        PetscCall(MatGetState(a,&state));
+        PetscCall(PetscObjectGetId((PetscObject)a,&key));
+        if(!s.q.get()||key!=s.id||state!=s.stamp) {
+            if(!s.q.get()) {
+                PetscCall(VecDuplicate(x,s.q.put()));
+                PetscCall(VecDuplicate(x,s.c.put()));
+                PetscCall(VecDuplicate(x,s.dual.put()));
+            }
+            s.id=key; s.stamp=state;
+            auto q=s.q.get(),c=s.c.get(),d=s.dual.get();
+            PetscCall(VecSet(q,1.));
+            PetscCall(MatGetDiagonal(a,d));
+            PetscCall(VecReciprocal(d));
+            for(int i=0;i<3;++i) {
+                PetscCall(MatMult(a,q,c));
+                PetscCall(VecPointwiseMult(c,d,c));
+                PetscCall(VecAXPY(q,-.25,c));
+            }
+            PetscCall(VecNormalize(q,nullptr));
+            PetscCall(MatMult(a,q,c));
+            PetscReal n;
+            PetscCall(VecNorm(c,NORM_2,&n));
+            s.usable=std::isfinite(n)&&n>1.e-14;
+            if(s.usable) {
+                PetscCall(VecScale(q,1./n));
+                PetscCall(VecScale(c,1./n));
+                PetscCall(MatMultTranspose(a,c,d));
+            }
+            PetscCall(PetscPrintf(PetscObjectComm((PetscObject)k),"pressure_coarse active=%d image=%.12g\n",int(s.usable),double(n)));
+        }
+        if(s.usable) {
+            PetscScalar bx,px;
+            PetscCall(VecDotBegin(s.c.get(),b,&bx));
+            PetscCall(VecDotBegin(s.dual.get(),x,&px));
+            PetscCall(VecDotEnd(s.c.get(),b,&bx));
+            PetscCall(VecDotEnd(s.dual.get(),x,&px));
+            PetscCall(VecAXPY(x,bx-px,s.q.get()));
+        }
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+};
+
 struct State {
+    PressureMode low;
     TraceResponse::Handle response;
     PetscOwner<PC,PCDestroy> fields;
     PetscOwner<Mat,MatDestroy> coupling;
     PetscOwner<Vec,VecDestroy> wall,pressure;
     std::vector<PetscInt> wall_offsets;
     std::unique_ptr<CompactSweep> compact;
+    RoundTrip trip;
+    PetscOwner<Vec,VecDestroy> predicted_velocity_load;
+    int prediction_phase=0;
+    bool traced_prediction=false;
 };
 
 inline PetscErrorCode destroy(PC pc) {
@@ -265,6 +329,7 @@ inline void project_solid(TraceResponse& r,KSP solver) {
     wood.finish();
     if(r.report) EONSIM_PETSC(PetscPrintf(r.comm,"trace_shared rank=%d fallback=none\n",n));
 }
+inline PetscErrorCode apply_base(PC pc,Vec rhs,Vec x);
 inline PetscErrorCode setup(PC pc) {
     PetscFunctionBeginUser;
     State* s=nullptr;
@@ -291,6 +356,19 @@ inline PetscErrorCode setup(PC pc) {
     const double fields_ready=report?MPI_Wtime():0.;
     const bool refresh=s->compact&&(!reuse||!s->compact->sf.get());
     if(refresh) PetscCall(s->compact->refresh(p,nest));
+    if(refresh&&(s->trip.wanted||s->low.enabled)) {
+        PC lower=nullptr;
+        KSP* sub=nullptr;
+        PetscInt n;
+        PetscCall(KSPSetUp(s->compact->child[0]));
+        PetscCall(KSPGetPC(s->compact->child[0],&lower));
+        PetscCall(PCFieldSplitGetSubKSP(lower,&n,&sub));
+        KSP velocity=n==2?sub[0]:nullptr;
+        if(n==2&&s->low.enabled) PetscCall(KSPSetPostSolve(sub[1],PressureMode::correct,&s->low));
+        PetscCall(PetscFree(sub));
+        PetscCheck(velocity&&!nest,PetscObjectComm((PetscObject)p),PETSC_ERR_SUP,"trip requires M0 LOWER");
+        PetscCall(s->trip.refresh(p,velocity,s->compact->child[1],s->compact->child[2],pc,apply_base));
+    }
     if(report) PetscCall(PetscPrintf(PetscObjectComm((PetscObject)p),
         "trace_setup nest=%d refresh=%d split_seconds=%.12g coupling_seconds=%.12g\n",
         int(nest!=nullptr),int(refresh),fields_ready-start,MPI_Wtime()-fields_ready));
@@ -317,7 +395,34 @@ inline PetscErrorCode reduce_fluid_load(KSP fluid,Vec rhs,Vec,void* raw) {
     PetscCall(VecISAXPY(rhs,pressure,-1.,static_cast<Vec>(raw)));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
-inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
+// The LOWER velocity solve has just produced uhat. Use its actual vector.
+inline PetscErrorCode after_velocity(KSP k,Vec,Vec uhat,void* ctx) {
+    PetscFunctionBeginUser;
+    auto& s=*static_cast<State*>(ctx);
+    if(!s.prediction_phase) PetscFunctionReturn(PETSC_SUCCESS);
+    PetscCheck(s.prediction_phase==1,PetscObjectComm((PetscObject)k),PETSC_ERR_ORDER,"duplicate velocity prediction");
+    PetscCall(MatMult(s.response->restricted_L.get(),uhat,s.predicted_velocity_load.get()));
+    PetscCall(VecAXPY(s.wall.get(),-1.,s.predicted_velocity_load.get()));
+    PetscCall(MatMult(s.coupling.get(),s.wall.get(),s.pressure.get()));
+    if(s.response->model&&s.response->model->wood.dim)
+        PetscCall(s.response->model->wood.force(s.wall.get()));
+    s.prediction_phase=2;
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+inline PetscErrorCode before_pressure(KSP k,Vec rhs,Vec,void* ctx) {
+    PetscFunctionBeginUser;
+    auto& s=*static_cast<State*>(ctx);
+    PetscCheck(s.prediction_phase==2,PetscObjectComm((PetscObject)k),PETSC_ERR_ORDER,"missing velocity prediction");
+    PetscCall(VecAXPY(rhs,-1.,s.pressure.get()));
+    s.prediction_phase=0;
+    if(!s.traced_prediction) {
+        PetscCall(PetscPrintf(s.response->comm,"joint_feedback level=%d rank=%d applied=1\n",
+                    int(s.response->predict_level),s.response->model?s.response->model->wood.dim:0));
+        s.traced_prediction=true;
+    }
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+inline PetscErrorCode apply_base(PC pc,Vec rhs,Vec x) {
     PetscFunctionBeginUser;
     State* s=nullptr;
     PetscCall(PCShellGetContext(pc,&s));
@@ -329,6 +434,12 @@ inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
     for(std::size_t i=0;i<s->wall_offsets.size();++i) dst[i]=src[s->wall_offsets[i]];
     PetscCall(VecRestoreArrayWrite(s->wall.get(),&dst));
     PetscCall(VecRestoreArrayRead(rhs,&src));
+    if(s->predicted_velocity_load.get()) {
+        s->prediction_phase=1;
+        PetscCall(s->compact->apply(pc,rhs,x));
+        PetscCheck(!s->prediction_phase,PetscObjectComm((PetscObject)pc),PETSC_ERR_ORDER,"incomplete predicted sweep");
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
     PetscCall(MatMult(s->coupling.get(),s->wall.get(),s->pressure.get()));
     if(s->response&&s->response->shared) PetscCall(s->response->shared->force(s->wall.get()));
     if(s->response&&s->response->model&&s->response->model->wood.dim)
@@ -351,6 +462,20 @@ inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
     PetscCall(PCSetFailedReason(pc,failure));
     PetscFunctionReturn(PETSC_SUCCESS);
 }
+inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
+    PetscFunctionBeginUser;
+    State* s=nullptr;
+    PetscCall(PCShellGetContext(pc,&s));
+    if(s->trip.pending&&s->trip.generation) {
+        Mat p=nullptr;
+        PetscCall(PCGetOperators(pc,nullptr,&p));
+        auto& trip=s->trip;
+        PetscCall(trip.refresh(p,trip.velocity,trip.structure,trip.ale,pc,apply_base));
+    }
+    PetscCall(apply_base(pc,rhs,x));
+    if(s->trip.wanted) PetscCall(s->trip.correct(x));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
 inline PetscErrorCode view(PC pc,PetscViewer viewer) {
     PetscFunctionBeginUser;
     State* state=nullptr;
@@ -366,6 +491,8 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     EONSIM_PETSC(KSPGetPC(solver,&split));
     auto state=std::make_unique<State>();
     state->response=response;
+    state->trip.configure(comm,matrix,root);
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_p0_pressure",&state->low.enabled,nullptr));
     PetscInt rows=0,columns=0,begin=0,end=0;
     EONSIM_PETSC(MatGetLocalSize(load,&rows,&columns));
     EONSIM_PETSC(MatGetOwnershipRange(matrix,&begin,&end));
@@ -463,7 +590,16 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     // Also retain the work Vec on the child in case it outlives this shell.
     EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(children.values[0]),
         "EONSimTracePressureLoad",reinterpret_cast<PetscObject>(state->pressure.get())));
-    EONSIM_PETSC(KSPSetPreSolve(children.values[0],reduce_fluid_load,state->pressure.get()));
+    if(response&&response->predict_level) {
+        PC lower=nullptr;
+        Children sub;
+        EONSIM_PETSC(KSPGetPC(children.values[0],&lower));
+        EONSIM_PETSC(PCFieldSplitGetSubKSP(lower,&count,&sub.values));
+        common_check(comm,count==2&&compact&&response->restricted_L.get(),"missing LOWER blocks for predictor");
+        EONSIM_PETSC(VecDuplicate(state->wall.get(),state->predicted_velocity_load.put()));
+        EONSIM_PETSC(KSPSetPostSolve(sub.values[0],after_velocity,state.get()));
+        EONSIM_PETSC(KSPSetPreSolve(sub.values[1],before_pressure,state.get()));
+    } else EONSIM_PETSC(KSPSetPreSolve(children.values[0],reduce_fluid_load,state->pressure.get()));
     PetscOwner<PC,PCDestroy> shell;
     EONSIM_PETSC(PCCreate(comm,shell.put()));
     EONSIM_PETSC(PCSetType(shell.get(),PCSHELL));
@@ -471,6 +607,13 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     // Keep the live physical split visible to read-only solver diagnostics.
     EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(shell.get()),trace_fields_key,
         reinterpret_cast<PetscObject>(split)));
+    if(state->trip.policy) {
+        PetscContainer hook=nullptr;
+        EONSIM_PETSC(PetscContainerCreate(comm,&hook));
+        EONSIM_PETSC(PetscContainerSetPointer(hook,&state->trip));
+        EONSIM_PETSC(PetscObjectCompose((PetscObject)shell.get(),"EONFeedback",(PetscObject)hook));
+        EONSIM_PETSC(PetscContainerDestroy(&hook));
+    }
     EONSIM_PETSC(PCShellSetContext(shell.get(),state.get()));
     EONSIM_PETSC(PCShellSetDestroy(shell.get(),destroy));
     state.release();

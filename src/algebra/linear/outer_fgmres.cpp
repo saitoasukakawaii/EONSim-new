@@ -16,6 +16,8 @@
 #include "arnoldi_panel.hpp"
 #include "outer_spmv.hpp"
 #include "nest_product.hpp"
+#include "strict_ritz.hpp"
+#include "../preconditioner/roundtrip.hpp"
 #endif
 
 namespace eonsim::nonlinear_detail {
@@ -30,6 +32,10 @@ constexpr int width=4;
 enum Operation { multiply,dot,update,norm,scale,reduce };
 struct State {
     Options opt;
+    StrictRitz ritz;
+    PetscInt local_threads=1,halo_threads=1;
+    PetscBool poll=PETSC_FALSE,enable_ritz=PETSC_FALSE;
+    pc_detail::RoundTrip* trip=nullptr;
     ArnoldiPanel basis;
     std::uint64_t dot_vectors=0;
     OuterSpMV op;
@@ -80,6 +86,23 @@ struct State {
         const auto begin=opt.report?MPI_Wtime():0.;
         split=opt.packed?NestProduct::find(A):nullptr;
         packed=split||(opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse,opt.stream,opt.pin));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_p0_spmv_threads",&local_threads,nullptr));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_p0_halo_threads",&halo_threads,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_p0_progress",&poll,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_p0_ritz",&enable_ritz,nullptr));
+        if(local_threads<1||local_threads>2||halo_threads<1||halo_threads>2)
+            throw std::runtime_error("Expected one or two SpMV workers");
+        PetscInt arnoldi=1;
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_p0_arnoldi_threads",&arnoldi,nullptr));
+        if(arnoldi<1||arnoldi>2) throw std::runtime_error("Expected one or two Arnoldi workers");
+        basis.workers=arnoldi;
+        op.threads(local_threads,halo_threads,poll);
+        ritz.enabled=enable_ritz&&ksp->rtol<=1.000001e-9;
+        PetscObject hook=nullptr;
+        EONSIM_PETSC(PetscObjectQuery((PetscObject)ksp->pc,"EONFeedback",&hook));
+        void* raw=nullptr;
+        if(hook) EONSIM_PETSC(PetscContainerGetPointer((PetscContainer)hook,&raw));
+        trip=static_cast<pc_detail::RoundTrip*>(raw);
         if(opt.report) pack_seconds=MPI_Wtime()-begin;
         extra=batches=cycles=cols=0;
         dot_vectors=0;
@@ -377,6 +400,8 @@ struct State {
             }
             double beta=0.;
             EONSIM_PETSC(VecNorm(v,NORM_2,&beta));
+            if(!ksp->its&&trip) EONSIM_PETSC(trip->observe_residual(v));
+            if(!ksp->its&&ritz.enabled) ritz.project(A,ksp->vec_sol,ksp->vec_rhs,v,beta);
             if(!ksp->its) check(ksp,beta);
             else {
                 ksp->rnorm=beta;
@@ -436,6 +461,7 @@ struct State {
             const int completed=cols;
             if(!completed) break;
             solution(ksp,ksp->vec_sol);
+            if(ritz.enabled&&ksp->reason>0) ritz.learn(A,completed,z.data());
             cols=0;
             v=residual.get();
             if(opt.adaptive) {
@@ -451,6 +477,9 @@ struct State {
                 cycles,applied,completed,budget,limit,opt.batch,int(packed),batches,extra));
         }
         if(!ksp->reason) ksp->reason=KSP_DIVERGED_ITS;
+        if(trip&&ksp->reason>0) EONSIM_PETSC(trip->observe_pressure(ksp->vec_sol));
+        if(opt.report&&(local_threads>1||halo_threads>1||basis.workers>1)) EONSIM_PETSC(PetscPrintf(comm,
+              "tangent_team owned=%d halo=%d progress=%d fixed=%d arnoldi=%d\n",int(local_threads),int(halo_threads),int(poll),int(op.persistent()),basis.workers));
         if(opt.report) EONSIM_PETSC(PetscPrintf(comm,
             "outer_pack packed=%d cache_hit=%d residual_products=%d prepare_seconds=%.12g persistent=%d single=%d "
             "arnoldi_lanes=%d arnoldi_dot_vectors_rank0=%llu fused_products=%lld fused_updates=%lld\n",
@@ -481,6 +510,7 @@ PetscErrorCode reset(KSP ksp) {
     auto& w=state(ksp);
     w.storage.clear(); w.z.clear(); w.answer={}; w.seed={}; w.residual={}; w.images={};
     w.cols=w.limit=0;
+    w.ritz=StrictRitz{};
     return PETSC_SUCCESS;
 }
 PetscErrorCode create(KSP ksp) {

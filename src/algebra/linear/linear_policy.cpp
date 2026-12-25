@@ -260,6 +260,14 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
                     tightening="scaled_stage2";
                 }
             }
+            else if(ordinal==1&&!staged&&[&] {
+                PetscBool early=PETSC_FALSE;
+                EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_p0_ew",&early,nullptr));
+                return early && (rhs<=.075*first_rhs||rhs>=.35*previous_rhs);
+            }()) {
+                strict=true;
+                tightening="adaptive_strict";
+            }
             else if(ordinal>=2||(!staged&&ordinal>0&&rhs<=.02*first_rhs)) {
                 strict=true;
                 tightening="terminal";

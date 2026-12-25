@@ -81,6 +81,8 @@ struct FsiElementResult {
 /// 当前度量或回流面保留 24 个速度/ALE 导数方向，残差 VMS 保留全部 28 个方向。
 /// 网格方程与压力面积块单独计算。
 /// 无共享可写状态，可对不同单元并行求值；调用方独占各返回结果，材料/历史输入在求值期间只读。
+// Worker-private, contiguous Tet4Ale::dofs squared entries.
+Tet4Ale::State<double> fsi_element_into(const FsiElementData&,const Tet4Ale::State<double>&,double*,bool);
 FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& state);
 /// Same physical residual; P freezes current geometry/ALE transport while
 /// differentiating all u/p coefficients. Cell fluid/ALE entries are absent.
