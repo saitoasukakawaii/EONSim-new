@@ -1,5 +1,22 @@
 # EONSim Codex Session Log
 
+## 2026-12-23 | 约束后按块执行矩阵乘法
+
+[PR #224](https://github.com/saitoasukakawaii/EONSim-new/pull/224) 基于 `25b72f88`。首版 `aad306af` 在 `src/algebra/linear/block_operator.cpp` 接入 PETSc BAIJ、显式 VBR 存储和 PetscSF。`src/algebra/nonlinear/snes_callbacks.cpp` 先完成原装配与约束，再刷新求解算子。物理场、装配回调和预条件矩阵的编号不变。测试与实现见 [0003114f](https://github.com/saitoasukakawaii/EONSim-new/tree/0003114f576ff3c7d2dfeafb7860df97e52ba9af)。
+
+[首轮 Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51230479806) 编译成功，202 项中 200 项通过。`block_operators_mpi1` 与 `block_operators_mpi2` 在故意扩展 AIJ 参考矩阵时失败，报错位置分别为 (1,8) 和 (1,20)。堆栈指向 `MatSetValue(src.get(),...)`。首次组装已压紧预分配，参考矩阵禁止为新位置重新分配。仅在该测试的参考矩阵上显式允许结构增长，并让两个格式分别触发新增列，保留生产装配检查和原容差。补入单向 halo、OuterSpMV 同源对照、三维拉伸、旋转通道和双域 Neo-Hookean FSI 验证。
+
+本地使用 GCC 14.2.0，环境中没有 PETSc。运行以下命令，优化与 ASan/UBSan 两种构建各通过 600 组局部矩阵，三个选测规则检查通过。当前沙箱下 LeakSanitizer 无法在跟踪进程内运行，关闭泄漏检测后重跑，未验证内存泄漏。
+
+```bash
+g++ -std=c++17 -O3 -DNDEBUG -Wall -Wextra -Werror -pedantic -Iinclude tests/verify_block_rows.cpp -o ../verify_block_rows && ../verify_block_rows
+g++ -std=c++17 -O2 -Wall -Wextra -fsanitize=undefined,address -fno-omit-frame-pointer -Iinclude tests/verify_block_rows.cpp -o ../verify_block_rows_san
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ../verify_block_rows_san
+python3 -B tests/test_ci_selection.py SelectionTests.test_extracted_modules_keep_their_original_coverage SelectionTests.test_existing_production_paths_have_mappings SelectionTests.test_unknown_never_falls_back_to_all
+```
+
+[PETSc 3.23.7 Release 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51233301974) 202 项通过，0 失败，0 跳过。云端在锁定环境运行 `scripts/cloud/run.sh '3.23.7' 'release' explicit .cloud build/ci/plan.json`。GitHub 合并测试提交 `8fe580dc` 的 CTest 日志路径为 `build/cloud-3.23.7-release/evidence/ctest.log`，增量证据检查也已通过。新增算子的 MPI 对照为 1 和 2 个进程，三项物理场扩展均为 2 个进程。选择变块边界和刷新零系数是可复用的实现细节，已整理[草稿](../../website/drafts/bsr-vbr-operators.md)。未运行旧版 PETSc、Debug、GPU 或多节点计时。涉及 `scripts/cloud/selection.json`，须人工审查。
+
 ## 2026-12-23 | 独立压力更新与完整消元核验
 
 计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

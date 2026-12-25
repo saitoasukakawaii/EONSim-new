@@ -43,6 +43,17 @@ for mode in ('static','unload'):
         assert metric(serial,'displacement_max_error')<1e-11
         assert abs(metric(serial,'reaction_x')+1)<1e-10
         assert abs(metric(serial,'strain_energy')-.005)<1e-11
+        blocked=a.work/'static-bsr.vtu'
+        text=run([a.mpiexec,'-n',2,a.executable,'-case',case,'-partition',partition,'-output',blocked,
+                  '-eon_matrix_format','bsr','-eon_matrix_report','-solver_report',
+                  '-ksp_type','fgmres','-ksp_rtol','1e-11','-ksp_atol','1e-14','-nonlinear_true_residual'])
+        assert 'eon_matrix format=bsr block_size=3 ' in text and metric(text,'linear_iterations')>0
+        assert metric(text,'displacement_max_error')<1e-11
+        assert abs(metric(text,'reaction_x')+1)<1e-10
+        assert abs(metric(text,'strain_energy')-.005)<1e-11
+        z=values(blocked,2)
+        assert y.keys()==z.keys()
+        assert max(abs(v-w) for node in y for v,w in zip(y[node],z[node]))<2e-10
     else:
         energies=list(map(float,re.findall(r'\btotal_energy=([^\s]+)',serial)))
         assert len(energies)==21

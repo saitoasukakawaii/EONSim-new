@@ -387,6 +387,22 @@ def main():
         run = AssemblyRunner(args.executable, args.mpiexec, directory, threads=args.threads, overlap=args.overlap)
         runners.append(run)
         observations, report[body] = parity(run, cfg, body)
+        if body == 'dual-neo':
+            # Mixed widths and interface elimination with fresh and reused solver sessions.
+            for coo in (False, True):
+                expected, history, stem = observations[2, coo]
+                fields, rows, text = run.solve(stem+'-vbr', cfg, 2, coo, [
+                    '-eon_matrix_format', 'vbr', '-eon_matrix_report',
+                    '-ksp_type', 'fgmres', '-ksp_rtol', '1e-11', '-ksp_atol', '1e-14',
+                    '-nonlinear_true_residual'])
+                require(any(r['format'] == 'vbr' for r in records(text, 'eon_matrix')),
+                        'Missing VBR selection')
+                require(any(int(r['linear_iterations']) > 0 for r in records(text, 'solver_report')),
+                        'VBR test did not iterate')
+                report[body].append(dict(label=stem+'-vbr',
+                    field_difference=compare_fields(expected, fields),
+                    history_difference=compare_histories(history, rows),
+                    iteration_trajectory=solver_trajectory(text)))
         if body == 'shared-elastic':
             for ranks in (1, 2):
                 expected, history, stem = observations[ranks, True]

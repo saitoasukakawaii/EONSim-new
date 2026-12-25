@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-23 | 固定块与可变块稀疏算子
+
+[代码 0003114f](https://github.com/saitoasukakawaii/EONSim-new/tree/0003114f576ff3c7d2dfeafb7860df97e52ba9af) 为线性系统和 Newton 校正加入 `-eon_matrix_format csr|bsr|vbr`。默认 CSR，保留原逐项装配、COO、流体 Block COO 和 AIJ 预条件矩阵。三维位移和速度压力节点可分别使用 3 与 4 的固定块，FSI 按约化后的连续自由度划分变块。两种可选算子都额外占用内存，未改变默认求解策略。[PETSc 3.23.7 Release 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51233301974) 202 项通过，0 失败，0 跳过。[算法与验证](../../website/drafts/bsr-vbr-operators.md)。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

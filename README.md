@@ -328,6 +328,26 @@ solver:
 
 每个因子默认最多复用 16 次，可用 `-nonlinear_pc_max_reuse N` 限制。矩阵变化、时间系数改变或迭代次数增长会提前触发重建。查看 `solver_report` 的 `pc_refreshes`、`pc_reuses` 和 `true_residual_checks`，并结合 `-log_view` 检查后端实际分解次数。限已装配的整体 LU，不与 `-ksp_type preonly`、分块预条件、手动滞后、对角缩放或关闭真实残差检查混用。小问题或快速变化的系统应按实际总耗时选择。
 
+## 稀疏矩阵的装配与乘法
+
+现有逐项装配、COO 和流体 Block COO 均先生成 PETSc AIJ。边界约束处理完成后，`-eon_matrix_format` 决定线性求解和 Newton 校正中用哪个矩阵做乘法。预条件器继续使用 AIJ，装配开关保持原义。
+
+| 参数 | 块的划分 | 推荐用法 |
+| --- | --- | --- |
+| `csr`（默认） | 保留原 AIJ | 现有算例、标量问题和内存受限的运行 |
+| `bsr` | PETSc BAIJ 固定方块 | 规则节点布局自动使用每节点分量数，如三维位移 3、速度和压力 4。也可显式给出 `-eon_block_size N` |
+| `vbr` | 连续同域、同顶点、同空间和模态的分量成组 | 混合 FSI、约化界面、刚体标量。缺少语义时按已知节点宽度分组，宽度未知时逐行存储 |
+
+```bash
+./build/release/eonsim -case cases/solid/static.yaml -eon_matrix_format bsr -eon_block_size 3 -ksp_type fgmres -eon_matrix_report
+./build/release/eonsim -case cases/fluid/rotated_channel.yaml -fluid_coo -eon_matrix_format bsr -ksp_type fgmres -eon_matrix_report
+./build/release/eonsim -case cases/fsi/domains/case.yaml -fsi_coo -eon_matrix_format vbr -ksp_type fgmres -eon_matrix_report
+```
+
+`-eon_matrix_report` 报告格式和固定块宽，VBR 的 `block_size=0` 表示宽度可变。用 `-fluid_coo false` 或 `-fsi_coo false` 可单独切换装配。`coo` 是装配选项，不能用作 `-eon_matrix_format` 的值。纯 `preonly` 求解可能只应用预条件器，比较乘法时应使用迭代法并查看 `-solver_report`。
+
+两种块格式都额外存储一份算子，CPU 实双精度 AIJ 保留。BSR 要求块宽整除全局行数和各进程的本地行数，且起始行对齐。块布局不合法、跨进程选项不一致、与 matrix-free、有限差分 Jacobian、`-ksp_diagonal_scale` 或 `-eon_outer_spmv` 同时启用时会报错。要求求解算子和预条件矩阵是同一对象的 LU 精化，以及需要逐行读取 VBR 的算子导出，均应切回默认格式。
+
 ## P2 独立流体
 
 ### 速度与压力如何求解
