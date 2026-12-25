@@ -387,6 +387,9 @@
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/svfsi_grad_div_lumen.tet"
         "${CMAKE_CURRENT_SOURCE_DIR}/cases/fsi/official_pipe3d_comparison.yaml")
     set_tests_properties(fsi_svfsi_grad_div PROPERTIES TIMEOUT 60 LABELS "core;rank-1")
+    add_test(NAME fsi_joined_materials
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_fsi_inclusion.py" $<TARGET_FILE:eonsim>)
+    set_tests_properties(fsi_joined_materials PROPERTIES TIMEOUT 300 LABELS "core;rank-1")
     add_executable(verify_fsi_element tests/verify_fsi_element.cpp)
     target_link_libraries(verify_fsi_element PRIVATE EONSim::physics)
     add_test(NAME fsi_element_jacobian COMMAND verify_fsi_element)
