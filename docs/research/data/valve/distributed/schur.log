@@ -1,0 +1,247 @@
+# First linear solve only, 2 ranks, --petsc -valve_ksp_view -valve_ksp_rtol 1.e-10
+KSP Object: (valve_) 2 MPI processes
+  type: fgmres
+    restart=160, using Classical (unmodified) Gram-Schmidt Orthogonalization with one step of iterative refinement
+    happy breakdown tolerance 1e-30
+  maximum iterations=600, initial guess is zero
+  tolerances: relative=1e-10, absolute=1e-18, divergence=10000.
+  right preconditioning
+  using UNPRECONDITIONED norm type for convergence test
+PC Object: (valve_) 2 MPI processes
+  type: fieldsplit
+    FieldSplit with MULTIPLICATIVE composition: total splits = 3
+    Solver info for each split is in the following KSP objects:
+  Split number 0 Defined by IS
+  KSP Object: (valve_fieldsplit_flow_) 2 MPI processes
+    type: preonly
+    maximum iterations=10000, initial guess is zero
+    tolerances: relative=1e-05, absolute=1e-50, divergence=10000.
+    left preconditioning
+    using NONE norm type for convergence test
+  PC Object: (valve_fieldsplit_flow_) 2 MPI processes
+    type: fieldsplit
+      FieldSplit with Schur preconditioner, factorization FULL
+      Preconditioner for the Schur complement formed from Sp, an assembled approximation to S, which uses A00's diagonal's inverse
+      Split info:
+      Split number 0 Defined by IS
+      Split number 1 Defined by IS
+      KSP solver for A00 block
+        KSP Object: (valve_fieldsplit_flow_fieldsplit_velocity_) 2 MPI processes
+          type: preonly
+          maximum iterations=10000, initial guess is zero
+          tolerances: relative=1e-05, absolute=1e-50, divergence=10000.
+          left preconditioning
+          using NONE norm type for convergence test
+        PC Object: (valve_fieldsplit_flow_fieldsplit_velocity_) 2 MPI processes
+          type: bjacobi
+            number of blocks = 2
+            Local solver information for first block is in the following KSP and PC objects on rank 0:
+            Use -valve_fieldsplit_flow_fieldsplit_velocity_ksp_view ::ascii_info_detail to display information for all blocks
+            KSP Object: (valve_fieldsplit_flow_fieldsplit_velocity_sub_) 1 MPI process
+              type: preonly
+              maximum iterations=10000, initial guess is zero
+              tolerances: relative=1e-05, absolute=1e-50, divergence=10000.
+              left preconditioning
+              using NONE norm type for convergence test
+            PC Object: (valve_fieldsplit_flow_fieldsplit_velocity_sub_) 1 MPI process
+              type: lu
+                out-of-place factorization
+                tolerance for zero pivot 2.22045e-14
+                matrix ordering: nd
+                factor fill ratio given 5., needed 2.0558
+                  Factored matrix follows:
+                    Mat Object: (valve_fieldsplit_flow_fieldsplit_velocity_sub_) 1 MPI process
+                      type: seqaij
+                      rows=118, cols=118
+                      package used to perform factorization: petsc
+                      total: nonzeros=5600, allocated nonzeros=5600
+                        using I-node routines: found 45 nodes, limit used is 5
+              linear system matrix = precond matrix:
+              Mat Object: (valve_fieldsplit_flow_fieldsplit_velocity_sub_) 1 MPI process
+                type: seqaij
+                rows=118, cols=118
+                total: nonzeros=2724, allocated nonzeros=2724
+                total number of mallocs used during MatSetValues calls=0
+                  using I-node routines: found 48 nodes, limit used is 5
+          linear system matrix = precond matrix:
+          Mat Object: (valve_fieldsplit_flow_fieldsplit_velocity_) 2 MPI processes
+            type: mpiaij
+            rows=236, cols=236
+            total: nonzeros=8432, allocated nonzeros=8432
+            total number of mallocs used during MatSetValues calls=0
+              using I-node (on process 0) routines: found 48 nodes, limit used is 5
+      KSP solver for S = A11 - A10 inv(A00) A01
+        KSP Object: (valve_fieldsplit_flow_fieldsplit_pressure_) 2 MPI processes
+          type: preonly
+          maximum iterations=10000, initial guess is zero
+          tolerances: relative=1e-05, absolute=1e-50, divergence=10000.
+          left preconditioning
+          using NONE norm type for convergence test
+        PC Object: (valve_fieldsplit_flow_fieldsplit_pressure_) 2 MPI processes
+          type: bjacobi
+            number of blocks = 2
+            Local solver information for first block is in the following KSP and PC objects on rank 0:
+            Use -valve_fieldsplit_flow_fieldsplit_pressure_ksp_view ::ascii_info_detail to display information for all blocks
+            KSP Object: (valve_fieldsplit_flow_fieldsplit_pressure_sub_) 1 MPI process
+              type: preonly
+              maximum iterations=10000, initial guess is zero
+              tolerances: relative=1e-05, absolute=1e-50, divergence=10000.
+              left preconditioning
+              using NONE norm type for convergence test
+            PC Object: (valve_fieldsplit_flow_fieldsplit_pressure_sub_) 1 MPI process
+              type: lu
+                out-of-place factorization
+                tolerance for zero pivot 2.22045e-14
+                matrix ordering: nd
+                factor fill ratio given 5., needed 1.58359
+                  Factored matrix follows:
+                    Mat Object: (valve_fieldsplit_flow_fieldsplit_pressure_sub_) 1 MPI process
+                      type: seqaij
+                      rows=93, cols=93
+                      package used to perform factorization: petsc
+                      total: nonzeros=4670, allocated nonzeros=4670
+                        not using I-node routines
+              linear system matrix = precond matrix:
+              Mat Object: (valve_fieldsplit_flow_fieldsplit_pressure_sub_) 1 MPI process
+                type: seqaij
+                rows=93, cols=93
+                total: nonzeros=2949, allocated nonzeros=2949
+                total number of mallocs used during MatSetValues calls=0
+                  not using I-node routines
+          linear system matrix followed by preconditioner matrix:
+          Mat Object: (valve_fieldsplit_flow_fieldsplit_pressure_) 2 MPI processes
+            type: schurcomplement
+            rows=186, cols=186
+              Schur complement A11 - A10 inv(A00) A01
+              A11
+                Mat Object: (valve_fieldsplit_flow_fieldsplit_pressure_) 2 MPI processes
+                  type: mpiaij
+                  rows=186, cols=186
+                  total: nonzeros=1756, allocated nonzeros=1756
+                  total number of mallocs used during MatSetValues calls=0
+                    not using I-node (on process 0) routines
+              A10
+                Mat Object: 2 MPI processes
+                  type: mpiaij
+                  rows=186, cols=236
+                  total: nonzeros=3277, allocated nonzeros=3277
+                  total number of mallocs used during MatSetValues calls=0
+                    not using I-node (on process 0) routines
+              KSP solver for A00 block viewable with the additional option -valve_fieldsplit_flow_fieldsplit_velocity_ksp_view
+              A01
+                Mat Object: 2 MPI processes
+                  type: mpiaij
+                  rows=236, cols=186
+                  total: nonzeros=3205, allocated nonzeros=3205
+                  total number of mallocs used during MatSetValues calls=0
+                    using I-node (on process 0) routines: found 48 nodes, limit used is 5
+          Mat Object: 2 MPI processes
+            type: mpiaij
+            rows=186, cols=186
+            total: nonzeros=10000, allocated nonzeros=10000
+            total number of mallocs used during MatSetValues calls=0
+              not using I-node (on process 0) routines
+    linear system matrix = precond matrix:
+    Mat Object: (valve_fieldsplit_flow_) 2 MPI processes
+      type: mpiaij
+      rows=422, cols=422
+      total: nonzeros=16670, allocated nonzeros=16670
+      total number of mallocs used during MatSetValues calls=0
+        using I-node (on process 0) routines: found 127 nodes, limit used is 5
+  Split number 1 Defined by IS
+  KSP Object: (valve_fieldsplit_mesh_) 2 MPI processes
+    type: preonly
+    maximum iterations=10000, initial guess is zero
+    tolerances: relative=1e-05, absolute=1e-50, divergence=10000.
+    left preconditioning
+    using NONE norm type for convergence test
+  PC Object: (valve_fieldsplit_mesh_) 2 MPI processes
+    type: bjacobi
+      number of blocks = 2
+      Local solver information for first block is in the following KSP and PC objects on rank 0:
+      Use -valve_fieldsplit_mesh_ksp_view ::ascii_info_detail to display information for all blocks
+      KSP Object: (valve_fieldsplit_mesh_sub_) 1 MPI process
+        type: preonly
+        maximum iterations=10000, initial guess is zero
+        tolerances: relative=1e-05, absolute=1e-50, divergence=10000.
+        left preconditioning
+        using NONE norm type for convergence test
+      PC Object: (valve_fieldsplit_mesh_sub_) 1 MPI process
+        type: lu
+          out-of-place factorization
+          tolerance for zero pivot 2.22045e-14
+          matrix ordering: nd
+          factor fill ratio given 5., needed 1.90476
+            Factored matrix follows:
+              Mat Object: (valve_fieldsplit_mesh_sub_) 1 MPI process
+                type: seqaij
+                rows=78, cols=78
+                package used to perform factorization: petsc
+                total: nonzeros=960, allocated nonzeros=960
+                  not using I-node routines
+        linear system matrix = precond matrix:
+        Mat Object: (valve_fieldsplit_mesh_sub_) 1 MPI process
+          type: seqaij
+          rows=78, cols=78
+          total: nonzeros=504, allocated nonzeros=504
+          total number of mallocs used during MatSetValues calls=0
+            not using I-node routines
+    linear system matrix = precond matrix:
+    Mat Object: (valve_fieldsplit_mesh_) 2 MPI processes
+      type: mpiaij
+      rows=156, cols=156
+      total: nonzeros=1398, allocated nonzeros=1398
+      total number of mallocs used during MatSetValues calls=0
+        not using I-node (on process 0) routines
+  Split number 2 Defined by IS
+  KSP Object: (valve_fieldsplit_structure_) 2 MPI processes
+    type: preonly
+    maximum iterations=10000, initial guess is zero
+    tolerances: relative=1e-05, absolute=1e-50, divergence=10000.
+    left preconditioning
+    using NONE norm type for convergence test
+  PC Object: (valve_fieldsplit_structure_) 2 MPI processes
+    type: bjacobi
+      number of blocks = 2
+      Local solver information for first block is in the following KSP and PC objects on rank 0:
+      Use -valve_fieldsplit_structure_ksp_view ::ascii_info_detail to display information for all blocks
+      KSP Object: (valve_fieldsplit_structure_sub_) 1 MPI process
+        type: preonly
+        maximum iterations=10000, initial guess is zero
+        tolerances: relative=1e-05, absolute=1e-50, divergence=10000.
+        left preconditioning
+        using NONE norm type for convergence test
+      PC Object: (valve_fieldsplit_structure_sub_) 1 MPI process
+        type: lu
+          out-of-place factorization
+          tolerance for zero pivot 2.22045e-14
+          matrix ordering: nd
+          factor fill ratio given 5., needed 2.13146
+            Factored matrix follows:
+              Mat Object: (valve_fieldsplit_structure_sub_) 1 MPI process
+                type: seqaij
+                rows=144, cols=144
+                package used to perform factorization: petsc
+                total: nonzeros=8172, allocated nonzeros=8172
+                  using I-node routines: found 47 nodes, limit used is 5
+        linear system matrix = precond matrix:
+        Mat Object: (valve_fieldsplit_structure_sub_) 1 MPI process
+          type: seqaij
+          rows=144, cols=144
+          total: nonzeros=3834, allocated nonzeros=3834
+          total number of mallocs used during MatSetValues calls=0
+            using I-node routines: found 48 nodes, limit used is 5
+    linear system matrix = precond matrix:
+    Mat Object: (valve_fieldsplit_structure_) 2 MPI processes
+      type: mpiaij
+      rows=288, cols=288
+      total: nonzeros=8484, allocated nonzeros=8484
+      total number of mallocs used during MatSetValues calls=0
+        using I-node (on process 0) routines: found 48 nodes, limit used is 5
+  linear system matrix = precond matrix:
+  Mat Object: 2 MPI processes
+    type: mpiaij
+    rows=866, cols=866
+    total: nonzeros=36730, allocated nonzeros=36730
+    total number of mallocs used during MatSetValues calls=0
+      using I-node (on process 0) routines: found 322 nodes, limit used is 5

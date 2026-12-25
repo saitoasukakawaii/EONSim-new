@@ -1,0 +1,12 @@
+dry n=2 p=0 max_disp=0 tip_inward=0 pairs=0 penetration=0 residual=9.81344e-16
+dry n=2 p=0.0025 max_disp=0.00982996 tip_inward=0.0024007 pairs=36 penetration=1.40112e-06 residual=2.38471e-11
+dry n=2 p=0.01 max_disp=0.0280579 tip_inward=0.0023894 pairs=11 penetration=9.18686e-05 residual=3.06059e-13
+dry n=2 p=0.00166667 max_disp=0.00746089 tip_inward=0.00215273 pairs=0 penetration=0 residual=5.40484e-12
+dry n=2 p=0 max_disp=3.37081e-12 tip_inward=-9.10058e-13 pairs=0 penetration=0 residual=1.51511e-12
+peak_penetration=9.18686e-05 worst_residual=2.38471e-11
+dry n=3 p=0 max_disp=0 tip_inward=0 pairs=0 penetration=0 residual=7.85673e-16
+dry n=3 p=0.00166667 max_disp=0.00739489 tip_inward=0.00277198 pairs=48 penetration=1.20747e-06 residual=2.00341e-11
+dry n=3 p=0.01 max_disp=0.038103 tip_inward=0.00243593 pairs=12 penetration=6.52344e-05 residual=9.39028e-16
+dry n=3 p=0.000833333 max_disp=0.00457547 tip_inward=0.00235766 pairs=0 penetration=0 residual=1.82414e-11
+dry n=3 p=0 max_disp=2.58996e-11 tip_inward=-8.56173e-12 pairs=0 penetration=0 residual=1.39374e-11
+peak_penetration=6.52344e-05 worst_residual=6.81651e-11

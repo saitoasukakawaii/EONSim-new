@@ -1,0 +1,15 @@
+dP=1e-06 Pa beta=0 factor=10000 Qtop=7.68251646e-05 Qbottom=7.682516e-05 mL/s dp_ratio=0.726904356 reaction_ratio=0 wall_ratio=0.999999997 normal_rms=2.34803814e-07 m/s div_rms=1.70052311e-09 /s
+dP=15998.6865 Pa beta=100000000 factor=1 Qtop=40.9229728 Qbottom=40.9229728 mL/s dp_ratio=0.959015026 reaction_ratio=0.758715341 wall_ratio=0.241284659 normal_rms=0.000176457919 m/s div_rms=17.6934353 /s
+  integrated plate flux=0.0485537955 absolute flux=0.0535565547 mL/s
+dP=15998.6865 Pa beta=100000000 factor=10000 Qtop=0.0594471333 Qbottom=0.0594471294 mL/s dp_ratio=0.999986372 reaction_ratio=0.726432615 wall_ratio=0.273567385 normal_rms=0.000136215045 m/s div_rms=0.0055214446 /s
+  integrated plate flux=0.0464878706 absolute flux=0.0464878706 mL/s
+dP=15998.6865 Pa beta=100000000 factor=10000 Qtop=0.077073795 Qbottom=0.0770737955 mL/s dp_ratio=0.999996935 reaction_ratio=1 wall_ratio=0 normal_rms=0.000159988625 m/s div_rms=0.00504155832 /s
+  integrated plate flux=0.063994746 absolute flux=0.063994746 mL/s
+plug z_mm=10.6 Qtop=160 Qbottom=160 mL/s reaction_N=-9.67592441e-11 inertia_N=-9.62938788e-11 max_du=5.52497714e-10 max_p=4.44505152e-06 slip=4.324e-14
+plug z_mm=10.2 Qtop=160 Qbottom=160 mL/s reaction_N=1.34364915e-10 inertia_N=1.3544772e-10 max_du=3.76874587e-10 max_p=5.3068854e-06 slip=4.9602538e-14
+plug z_mm=9.8 Qtop=160 Qbottom=160 mL/s reaction_N=-6.78098434e-11 inertia_N=-6.80018044e-11 max_du=6.60107358e-10 max_p=8.46542585e-06 slip=2.95055541e-14
+plug z_mm=9.4 Qtop=160 Qbottom=160 mL/s reaction_N=-4.40189783e-11 inertia_N=-4.51123514e-11 max_du=9.28568833e-10 max_p=8.30379065e-06 slip=2.90428912e-14
+driven z_mm=10.85 Qtop=57.4979202 Qbottom=57.4979202 mL/s reaction_N=-1.16508187 inertia_N=-1.16508187 max_du=0.00669216697 max_p=1427.9664 slip=0.000292466916
+driven z_mm=10.55 Qtop=117.248333 Qbottom=117.248333 mL/s reaction_N=-1.19524641 inertia_N=-1.19524641 max_du=0.00778169774 max_p=1472.42012 slip=0.000299031375
+driven z_mm=10.1 Qtop=176.744981 Qbottom=176.744981 mL/s reaction_N=-1.19013825 inertia_N=-1.19013825 max_du=0.0092236248 max_p=1462.4473 slip=0.000297597756
+driven z_mm=9.5 Qtop=237.175591 Qbottom=237.175592 mL/s reaction_N=-1.2085874 inertia_N=-1.2085874 max_du=0.00864221762 max_p=1481.56819 slip=0.000302317879

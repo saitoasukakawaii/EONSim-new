@@ -1,5 +1,17 @@
 # EONSim Knowledge Log
 
+## 2026-12-26 | 瓣叶中面穿流和游离缘间隙通量
+
+[草稿](../../website/drafts/valve-ale-ib-contact.md) 补充连续力变分 IB 的离散、零均值模式的柔度和两种流量的物理含义。数值实现见 [c4617bc](https://github.com/saitoasukakawaii/EONSim-new/commit/c4617bc4cf52a68409513193d69173a9e8226a17)。按三对接触筛选时，罚系数 3000 的 P1 相对 P0 中面绝对穿流峰值下降 16.18%，间隙绝对通量峰值增加 5.70%。[十组结果](data/valve/moments/summary.csv)和[复算方法](../development/VALVE.md)仅支持理想化模型对照。草稿未发布。
+
+## 2026-12-26 | 瓣膜分布式求解与穿流复核
+
+[技术草稿](../../website/drafts/valve-ale-ib-contact.md) 与[复算命令](../development/VALVE.md) 对应源码 [01c7f11](https://github.com/saitoasukakawaii/EONSim-new/commit/01c7f117743d4fb699b7ea9cc1f0998d16b80a1e)。新增三个可复现实验，分别检查弯曲交叉项的方向误差、VMS 时间参数对细化试验的影响和面平均法向约束的局限。对照[固定积分](data/valve/distributed/fixed_audit.csv)与[交片积分](data/valve/distributed/audit.csv)，记录整板压力修正的拓扑条件、分区接触统计和 [Schur 求解器树](data/valve/distributed/schur.log)。单机 Release 九项通过。未证明闭合区局部密封、空间收敛或多节点性能。草稿未发布。
+
+## 2026-12-26 | 弹性主动脉根部与浸入式瓣叶
+
+[算法草稿](../../website/drafts/valve-ale-ib-contact.md) 汇总 5335fb3 的几何切线、接触面和守恒试验。端口平衡、板面通量与接合是三类独立证据。见[运行说明与轨迹](../development/VALVE.md)。尚未形成大规模性能或临床验证结论。
+
 ## 2026-12-23 | 压力近似的数值漂移和全耦合误差
 
 257 万 128 秩 200 步每 48 次局部刷新使真实载荷方向矩阵 RMS 从 1.605% 降至 0.356%，4 个完整消元探针却从 9.958% 升至 11.634%。小样本随取样时刻变化。速度节点逆、冻结误差与最终场误差应分别报告。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

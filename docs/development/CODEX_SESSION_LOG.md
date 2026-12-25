@@ -1,5 +1,29 @@
 # EONSim Codex Session Log
 
+## 2026-12-26 | 瓣叶中面穿流和游离缘间隙通量
+
+基线 54491be。[571d829](https://github.com/saitoasukakawaii/EONSim-new/commit/571d829589cb54b630b3ce66db675f64cf2b0be6) 和 [c4617bc](https://github.com/saitoasukakawaii/EONSim-new/commit/c4617bc4cf52a68409513193d69173a9e8226a17) 更新牵引、切线、诊断及并行积分。[7203971](https://github.com/saitoasukakawaii/EONSim-new/commit/72039713c8f48f5c303351a09e5482a83d3a17e9) 增加独立离线核验。Linux 单机 GCC 14.2、Open MPI 5.0.7、PETSc 3.23.7、LP64 Release 增量构建，`ctest --test-dir build/valve -j4 -R '^verify_valve_' --output-on-failure` [9/9 通过](../research/data/valve/moments/release.log)，含 1/2/4 进程。另核验 480 帧及补面细分。命令与结果见 [VALVE.md](VALVE.md)。复用 01c7f11 的旧时间步及周向分区扫描，本次未重跑整套历史扫描。未运行全量、Debug、3.19.6 或多节点测试。
+
+初次并发启动多个 MPI 作业时出现异常退出和停滞，未定位到单一原因。每个作业隔离 TMPDIR 和 Open MPI 共享内存目录后完成复算。个别启动器将 `--check-jacobian` 的标准错误写在 CSV 标题前，已核对帧号、数值和独立重积分，归档使用标题完整的数据。高罚系数下曾因近共面交片覆盖检查中止，改为公共平面裁剪后原工况通过，未放宽容差。P1 硬约束首周期失去接触，保留对照数据，不用它评价密封。
+
+## 2026-12-26 | 瓣膜分布式求解与穿流复核
+
+基线 547c0cb，当前数值源码 [01c7f11](https://github.com/saitoasukakawaii/EONSim-new/commit/01c7f117743d4fb699b7ea9cc1f0998d16b80a1e)。在 PR #229 的原分支继续。实际运行的 [Release 构建、选测与算例命令](VALVE.md) 使用 GCC 14.2、Open MPI 5.0.7、PETSc 3.23.7 实双精度与系统 LP64 BLAS/LAPACK。CMake 增量构建后运行 `ctest --test-dir build/valve -j4 -R '^verify_valve_' --output-on-failure`，单机 9/9 通过，见[原始数值输出](../research/data/valve/distributed/release.log)。未执行全量、Debug、3.19.6 或跨节点验证。远端检查状态以 PR 最新提交为准。
+
+- 独立铰链忽略同面不同边的弯曲交叉项。改用面曲率张量后，24×12 悬臂板同向误差从 25.51% 降到 0.04527%，交替和镜像网格一并纳入验收。
+- 单纯压低板面净流仍留下端口流。完整封板对动量及 PSPG 同时加入压力修正，120 mmHg 无滑移静板端口绝对峰值 9.53e-10 mL/s。运动瓣叶没有全域分隔面。固定采样点上的乘子残量误导了第一次判断，按实际 Tri3–Tet4 交片重新积分后发现净穿流达 1.32e-4。让求解器也按交片积分，四进程 [96 帧独立复算](../research/data/valve/distributed/audit.csv) 净穿流峰值降到 4.21e-11。三对接触时绝对穿流仍有 0.001708。法向增广从 300 提高到 3000 后降至 0.000622，瓣尖峰值同时变化约 5.21%，故保留 300。
+- 步长减半会同时改变 VMS 参数。新版保留 BDF2，跟随子步与固定尺度时的峰值变化分别为 12.29% 和 0.80%。固定尺度、改用 BE 为 2.93%。另测真实回滚，公共时刻逐节点差为零。
+- 初期并行线性求解的估计残量不能保证真残量。FGMRES 加正交化修正，并显式检查、按需校正缺陷。动态接触与交片会改稀疏图，复用 COO 位置并清零失活贡献。CSV 输出不收集全场。壳与接触从单进程装配改为分配各项，并归并全局能量、穿透、安全步长和接触对集合。1、2、4 进程 458 自由度 48 步与稠密参考最大归一化差 5.08e-13 以内，866 自由度 96 步的 24 个 VTK 文件之间节点最大绝对差 1.28e-12。并发启动时一次临时会话目录冲突，隔离 MPI 临时目录后完整重跑成功。
+
+## 2026-12-26 | 弹性主动脉根部与浸入式瓣叶
+
+算例代码 [5335fb3](https://github.com/saitoasukakawaii/EONSim-new/commit/5335fb374d90cdae5385b5dfb407a1a231b9a04f)。本地 GCC 14.2、C++17、单进程，独立编译相关源文件。未在此环境配置完整 PETSc 工具链。测试命令及可复用数据见 [VALVE](VALVE.md)。
+
+- `g++ -O2 -std=c++17 -Wall -Wextra -Iinclude src/physics/valve/shell.cpp tests/valve/shell.cpp -o shell && ./shell` 对应薄壳测试使用额外的 `-DNDEBUG -Wpedantic`。圆柱约束悬臂的 8、24 段相对误差分别为 0.00444 和 0.000453。早期单排且自由侧边的壳随单元长宽比变化，误差未收敛。梁解析式对照仅验证约束后的圆柱弯曲。另以二维板网格验证独立自由侧边，24×12 交替和同向剖分的最大端挠度误差分别为 0.202% 和 25.51%，保留取向偏差对照。
+- 以 `immersed` 替换薄壳文件名构建界面测试。两种导数误差分别为 5.68e-11 和 3.02e-11。独立接口测试沿用已验证源码。装配相关单元后，使用系统 LP64 LAPACK 运行 [压合与卸载](../research/data/valve/dry.log)、[接触](../research/data/valve/contact.log)、[静止及运动封板](../research/data/valve/seal.log)和[全系统测试](../research/data/valve/coupled.log)。较大干态压力 0.025 的双瓣探索曾在线搜索失败，回归明确限于 0.01。移动板给定速度跨层，末步流量 237.18 mL/s，对照为 240。
+- 对原 6 分区根部执行共享面邻接检查能复现重叠。主因是环向首尾壁层对角线选择导致棱柱翻折。重排之前检查符号，修复后 11 个周向分区均通过。先前正弦压力在一周期末未完全释放，采用双谐波压差并保留压力偏置参数。零偏置下刚壁三瓣第二周期可能不再接触。两周期对照显式使用偏置 0.05。
+- 五种动态算例用同一源码的 OpenBLAS LP64 运行，动态批量检查本地以 `-Ddgesv_=scipy_dgesv_` 指向运行环境的 OpenBLAS 符号。静态验证和六分区耦合另使用系统 LAPACK。三瓣在 96 步内有一次缩步，记录末子步时间并同时输出瞬时通量及体积差商。该测试未覆盖极薄膜或分布式预条件。5335fb3 新增运动中面有符号与绝对穿流。复算七组共 720 个名义步，原 23 列与 d0c807e 一致。VTK 9.3.1 回读三档步长 14 组体网格和瓣叶帧，时刻、分区、尖点坐标与 CSV 一致。
+
 ## 2026-12-23 | 独立压力更新与完整消元核验
 
 计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
