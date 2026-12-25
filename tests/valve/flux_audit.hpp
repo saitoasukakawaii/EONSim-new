@@ -14,6 +14,7 @@ namespace eonsim::valve {
 struct FluxAudit {
     double area=0, flux=0, abs_flux=0, face_abs_flux=0;
     double max_coverage_error=0;
+    double max_linear_moment=0; // max |integral_T B_i (u-v).n dA| over Tri3 faces and local vertices
     int pieces=0;
     std::vector<double> face_flux;
 };
@@ -59,13 +60,19 @@ inline Polygon clip(const Polygon& polygon,const V& f) {
 }
 
 // Return the area and first moment divided by the original triangle area.
-inline std::pair<Real,Real> integrate(const Polygon& p,const V& f) {
+inline std::pair<Real,Real> integrate(const Polygon& p,const V& f,V* linear=nullptr) {
     Real area=0,moment=0;
     for (std::size_t j=2;j<p.size();++j) {
         const V a=sub(p[j-1],p[0]),b=sub(p[j],p[0]);
         const Real fraction=std::abs(a[1]*b[2]-a[2]*b[1]);
         area+=fraction;
-        moment+=fraction*(dot(p[0],f)+dot(p[j-1],f)+dot(p[j],f))/3;
+        const Real f0=dot(p[0],f), f1=dot(p[j-1],f), f2=dot(p[j],f);
+        const Real sum=f0+f1+f2;
+        moment+=fraction*sum/3;
+        // Exact product integral using the subtriangle P1 mass matrix
+        // A/12 (I + 11^T). The p coordinates retain the parent Tri3 basis.
+        if (linear) for (int i=0;i<3;++i)
+            (*linear)[i]+=fraction*(p[0][i]*(sum+f0)+p[j-1][i]*(sum+f1)+p[j][i]*(sum+f2))/12;
     }
     return {area,moment};
 }
@@ -126,6 +133,7 @@ inline FluxAudit audit_flux(const Points& grid,const Tets& tets,const Points& u,
         const Real area=.5L*norm(normal);
         const V n=unit(normal,2*area);
         Real area_fraction=0,flux=0,absolute=0;
+        V linear{};
         for (const auto& cell:cells) {
             Bary h[3];
             for (int j=0;j<3;++j) h[j]=cell.bary(x[tri[j]]);
@@ -154,7 +162,7 @@ inline FluxAudit audit_flux(const Points& grid,const Tets& tets,const Points& u,
                 const V rel=sub(extend(u[cell.t[k]]),extend(v[tri[j]]));
                 slip[j]+=h[j][k]*dot(rel,n);
             }
-            const auto part=integrate(p,slip);
+            const auto part=integrate(p,slip,&linear);
             if (!(part.first>0)) continue;
             const V reverse{-slip[0],-slip[1],-slip[2]};
             const Real pos=integrate(clip(p,slip),slip).second;
@@ -169,6 +177,12 @@ inline FluxAudit audit_flux(const Points& grid,const Tets& tets,const Points& u,
         const double error=static_cast<double>(std::abs(area_fraction-1));
         if (!(error<1.e-9 && std::isfinite(flux) && std::isfinite(absolute)))
             throw std::domain_error("flux audit: incomplete or overlapping coverage, or bad velocities");
+        // Sum all cut contributions on this face before taking magnitudes.
+        const Real check=area*(linear[0]+linear[1]+linear[2])-flux;
+        if (!(std::abs(check)<=1.e-13L*(1+absolute)))
+            throw std::logic_error("flux audit: linear moments do not sum to face flux");
+        for (Real m:linear)
+            result.max_linear_moment=std::max(result.max_linear_moment,static_cast<double>(area*std::abs(m)));
         result.max_coverage_error=std::max(result.max_coverage_error,error);
         result.area+=static_cast<double>(area);
         result.flux+=static_cast<double>(flux);

@@ -81,6 +81,18 @@ int main() {
         const auto contact_error=check_linearization(p,true);
         std::cout<<"engaged Jv="<<contact_error<<'\n';
         require(contact_error<1.e-6,"active contact Jacobian");
+        p.linear_multiplier=true;
+        p.setback=.5;
+        const auto seam=anatomy(p);
+        // Two successive patches meet on opposite sides of one anchor.
+        const int span=p.sectors/3;
+        const auto& left=seam.leaf[span];
+        const auto& right=seam.leaf[2*(span+1)+1];
+        const double gap=std::hypot(left[0]-right[0],left[1]-right[1]);
+        require(std::abs(gap-1.12*p.thickness)<1.e-12,"incorrect commissure clearance");
+        const double linear=check_linearization(p,true);
+        std::cout<<"linear engaged Jv="<<linear<<'\n';
+        require(linear<1.e-6,"linear traction ALE tangent");
         p.pressure=0;
         const auto rest=solve(p,2);
         require(rest.x==anatomy(p).leaf && rest.displacement==Points(rest.displacement.size()),

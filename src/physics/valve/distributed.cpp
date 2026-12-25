@@ -150,12 +150,12 @@ public:
         }
         double sums[]={d.flow_in,d.flow_out,d.volume_rate,d.mesh_flux,g.area,
                        g.area*g.slip*g.slip,g.power,g.flux,g.abs_flux,g.constraint_power,
-                       d.energy,d.contact.energy};
-        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,sums,12,MPI_DOUBLE,MPI_SUM,comm));
+                       d.energy,d.contact.energy,g.moment_power};
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,sums,13,MPI_DOUBLE,MPI_SUM,comm));
         d.flow_in=sums[0]; d.flow_out=sums[1]; d.volume_rate=sums[2]; d.mesh_flux=sums[3];
         g.area=sums[4]; g.slip=std::sqrt(sums[5]/g.area); g.power=sums[6];
         g.flux=sums[7]; g.abs_flux=sums[8]; g.constraint_power=sums[9];
-        d.energy=sums[10]; d.contact.energy=sums[11];
+        d.energy=sums[10]; d.contact.energy=sums[11]; g.moment_power=sums[12];
         // One flag per unordered leaflet pair, even if many ranks contribute
         // triangle pairs. Generated patches have consecutive IDs from zero.
         std::fill(hits.begin(),hits.end(),0);
@@ -296,10 +296,18 @@ ParallelStats solve_distributed(MPI_Comm comm,const Parameters& p,int steps,cons
     }
     if(mode[0] || mode[2]) {
         observe=[&](int k,const Anatomy& m,const State& state,const Diagnostics& d){
+            const bool frame=mode[0] && (!(k%mode[1]) || k==steps);
+            if(!frame && !mode[2]) return;
+            // Reduce signed moments before measuring their absolute peaks.
+            // This output-only diagnostic never enters a Newton iteration.
+            Diagnostics global_d=d;
+            auto& moments=global_d.ib.normal_moments;
+            collective::check(comm,MPI_Reduce(d.ib.normal_moments.data(),moments.data(),
+                int(moments.size()),MPI_DOUBLE,MPI_SUM,0,comm));
             if(mode[2]) collective::local_stage(comm,"valve diagnostics",[&]{
-                if(rank==0) monitor(k,state.time,d);
+                if(rank==0) monitor(k,state.time,global_d);
             });
-            if(!mode[0] || (k%mode[1] && k!=steps)) return;
+            if(!frame) return;
             ++backend.stats.frames;
             int q=0;
             for(int i:owned) {
@@ -321,7 +329,7 @@ ParallelStats solve_distributed(MPI_Comm comm,const Parameters& p,int steps,cons
                     if(i<full.nf) global.pressure[i]=receive[j];
                     ++j;
                 }
-                output(k,full,global,d);
+                output(k,full,global,global_d);
             });
         };
     }

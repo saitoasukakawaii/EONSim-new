@@ -134,8 +134,12 @@ struct Problem {
                     Slot{vel[3*a.left+c].a,vel[3*a.right+c].a,a.fraction};
             }
         }
+        if((p.linear_multiplier && !p.multiplier) ||
+           (p.moment_compliance && (!p.linear_multiplier || !(*p.moment_compliance>=0.) ||
+                                    !std::isfinite(*p.moment_compliance))))
+            throw std::invalid_argument("valve: incompatible normal constraint");
         lambda=n;
-        if(p.multiplier) n+=static_cast<int>(m.faces.size());
+        if(p.multiplier) n+=static_cast<int>(m.faces.size())*(p.linear_multiplier?3:1);
         if(parallel) {
             // Assign exactly one independent representative to each shared
             // fluid/wall velocity. Interpolated attachments are not DOFs.
@@ -325,7 +329,8 @@ struct Problem {
         const int extra=cut+static_cast<int>(leaf.size());
         Values l(y.begin()+lambda,y.end()),rh(l.size());
         const std::vector<int> groups{};
-        IBMultiplier lag{l,rh,groups};
+        const double compliance=p.linear_multiplier?p.moment_compliance.value_or(1./p.normal):0.;
+        IBMultiplier lag{l,rh,groups,p.linear_multiplier,compliance};
         auto physical=[&](int i){return i<cut?vel[i]:i<extra?leaf[i-cut]:Slot{lambda+i-extra};};
         Add speed,geometry;
         if(jac) {
@@ -345,6 +350,7 @@ struct Problem {
         d.residual=maxnorm(a.r);
         if(!std::isfinite(d.load) || !std::isfinite(d.mesh_flux) ||
            !std::isfinite(d.volume_rate) || !std::isfinite(d.ib.power) ||
+           !std::isfinite(d.ib.constraint_power) || !std::isfinite(d.ib.moment_power) ||
            !std::isfinite(d.ib.flux) || !std::isfinite(d.ib.abs_flux))
             throw StepRejected("valve: invalid diagnostics");
     }

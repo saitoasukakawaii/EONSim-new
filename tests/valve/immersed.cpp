@@ -139,16 +139,40 @@ void coplanar_cut() {
     }
 }
 
-void variation(bool mixed,int subdivisions) {
+void affine_slip() {
+    // A single Tri3 wholly inside a Tet4. With s=B0-B1, integral s=0
+    // but integral |s|=A/3 and integral B0*s=-integral B1*s=A/12.
+    Points u(grid0.size()),v(3),rf(u.size()),rs(v.size());
+    v[0][2]=-1.; v[1][2]=1.;
+    std::vector<double> l(3),r(3);
+    const IBMultiplier m{l,r,{},true};
+    const auto q=immersed(grid0,tets0,u,plate,face,v,0,0,rf,rs,{},{},0,&m);
+    const double A=.03;
+    require(std::abs(r[0])<1.e-14 && std::abs(r[2])<1.e-14 &&
+            std::abs(r[1]-A/std::sqrt(6.))<1.e-14,"undetected linear normal mode");
+    require(q.max_face_flux()<1.e-14 && std::abs(q.max_linear_moment()-A/12)<1.e-14 &&
+            std::abs(q.abs_flux-A/3)<1.e-14,"unresolved counterflow on one triangle");
+    auto reject=[&](const IBMultiplier& invalid) {
+        try {immersed(grid0,tets0,u,plate,face,v,0,0,rf,rs,{},{},0,&invalid);}
+        catch(const std::invalid_argument&) {return true;}
+        return false;
+    };
+    require(reject({l,r,{0},true}) && reject({l,r,{},true,-1.}) &&
+            reject({l,r,{},false}),"invalid linear space accepted");
+}
+
+void variation(bool mixed,int subdivisions,bool linear=false,double compliance=0.) {
     // Nonuniform velocities and a sloped triangle spanning two hosts.
     const Points x{{.11,.12,.18},{.46,.15,-.27},{.16,.52,.053}};
     const Points u{{.6,.1,.5},{.2,.3,-.1},{.2,-.3,.1},{.7,.4,-.3},{.6,.2,.1}};
     const Points v{{.2,.1,.8},{.1,-.5,.3},{.5,-.7,.2}};
-    const int n=mixed ? 25 : 24;
-    double Jv[25][25]{}, Jx[25][25]{};
-    const std::vector<double> lambda{1.35};
-    std::vector<double> residual(1);
-    const IBMultiplier normal{lambda,residual,{0}};
+    const int n=24+(mixed?(linear?3:1):0);
+    double Jv[27][27]{}, Jx[27][27]{};
+    std::vector<double> lambda{1.35,-.5,.32};
+    if(!linear) lambda.resize(1);
+    std::vector<double> residual(lambda.size());
+    const std::vector<int> groups=linear?std::vector<int>{}:std::vector<int>{0};
+    const IBMultiplier normal{lambda,residual,groups,linear,compliance};
     Points rf(grid0.size()), rs(x.size());
     const auto q = immersed(grid0,tets0,u,x,face,v,7,1.3,rf,rs,
         [&](int i,int j,double s){Jv[i][j]+=s;},
@@ -170,7 +194,11 @@ void variation(bool mixed,int subdivisions) {
     for (int k=0; k<3; ++k)
         require(std::abs(force[k])+std::abs(moment[k])<1.e-14,"net force or moment");
     require(std::abs(work-q.power-q.constraint_power)<1.e-14 && q.power>0,"discrete interface power");
-    require(std::abs(q.constraint_power-lambda[0]*residual[0])<1.e-14,"constraint work");
+    double defect_work=0;
+    for(std::size_t i=0;i<lambda.size();++i) defect_work+=lambda[i]*residual[i];
+    require(std::abs(q.constraint_power-defect_work-q.moment_power)<1.e-14,"constraint work");
+    if(linear) require(std::abs(q.moment_power-compliance*q.area*
+        (lambda[1]*lambda[1]+lambda[2]*lambda[2]))<1.e-14,"linear mode dissipation");
     if (mixed) require(std::abs(residual[0]-q.flux)<1.e-14,"flux residual");
 
     // Central differences against every Cartesian basis direction. The
@@ -183,16 +211,16 @@ void variation(bool mixed,int subdivisions) {
             auto sample=[&](double delta) {
                 auto g=grid0, w=u, p=x, z=v;
                 auto l=lambda;
-                std::vector<double> r(1);
-                const IBMultiplier multiplier{l,r,{0}};
+                std::vector<double> r(l.size());
+                const IBMultiplier multiplier{l,r,groups,linear,compliance};
                 const int node=j/3;
-                if (j==24) l[0]+=delta;
+                if (j>=24) l[j-24]+=delta;
                 else if (node<5) (geometry ? g : w)[node][j%3] += delta;
                 else (geometry ? p : z)[node-5][j%3] += delta;
                 Points f(g.size()), s(p.size());
                 immersed(g,tets0,w,p,face,z,7,1.3,f,s,{},{},subdivisions,mixed?&multiplier:nullptr);
                 f.insert(f.end(),s.begin(),s.end());
-                if (mixed) f.push_back({r[0],0,0});
+                if (mixed) f.push_back({r[0],linear?r[1]:0.,linear?r[2]:0.});
                 return f;
             };
             constexpr double h=1.e-6;
@@ -204,7 +232,7 @@ void variation(bool mixed,int subdivisions) {
                 if (!geometry) require(std::abs(J[i][j]-J[j][i])<1.e-14,"velocity symmetry");
             }
         }
-        std::cout<<(subdivisions==0?"cut ":"")<<(mixed?"mixed ":"")
+        std::cout<<(subdivisions==0?"cut ":"")<<(linear?"linear ":(mixed?"mixed ":""))
                  <<(geometry ? "IB geometry" : "IB velocity")
                  <<" tangent relative "<<diff/scale<<'\n';
         require(diff<1.e-8*scale,"immersed tangent inconsistent");
@@ -243,11 +271,14 @@ int main() {
     try {
         fixed_and_moving();
         cancelling_flux();
+        affine_slip();
         cut_integrals();
         coplanar_cut();
         for (int subdivisions:{2,0}) {
             variation(false,subdivisions);
             variation(true,subdivisions);
+            variation(true,subdivisions,true,.013);
+            variation(true,subdivisions,true,0.);
         }
         invalid_geometry();
         return 0;

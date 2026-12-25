@@ -293,6 +293,19 @@ std::vector<int> candidate_hosts(const Points& grid,const Tets& cells,
     return ids;
 }
 
+double IBResult::max_face_flux() const {
+    double peak=0.;
+    for(std::size_t i=0;i+2<normal_moments.size();i+=3)
+        peak=std::max(peak,std::abs(normal_moments[i]+normal_moments[i+1]+normal_moments[i+2]));
+    return peak;
+}
+
+double IBResult::max_linear_moment() const {
+    double peak=0.;
+    for(double m:normal_moments) peak=std::max(peak,std::abs(m));
+    return peak;
+}
+
 IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                   const Points& x, const Faces& faces, const Points& v,
                   double beta_n, double beta_t, Points& fluid_R, Points& shell_R,
@@ -310,11 +323,15 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
 
     const int offset = static_cast<int>(grid.size());
     const int first_lambda = 3*static_cast<int>(grid.size()+x.size());
+    const int modes=multiplier && multiplier->linear ? 3 : 1;
     if (multiplier) {
         const auto& m=*multiplier;
+        if(!(m.compliance>=0 && std::isfinite(m.compliance)) ||
+           (!m.linear && m.compliance!=0) || (m.linear && !m.groups.empty()))
+            throw std::invalid_argument("immersed: invalid moment space or compliance");
         const auto count=m.lambda.size();
         if (&m.lambda==&m.residual || m.residual.size()!=count ||
-            (m.groups.empty()?count:m.groups.size())!=faces.size() ||
+            (m.groups.empty()?count!=faces.size()*modes:m.groups.size()!=faces.size()) ||
             count>std::size_t(std::numeric_limits<int>::max()-first_lambda))
             throw std::invalid_argument("immersed: invalid multiplier fields");
         for (int group:m.groups)
@@ -326,14 +343,14 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
     }
     const Locator locator(grid,tets);
     IBResult result;
+    result.normal_moments.resize(3*faces.size());
     std::size_t sample=0;
     if(owned_points && owned_points->size()!=faces.size()*3*subdivisions*subdivisions)
         throw std::invalid_argument("immersed: invalid integration point mask");
     for (std::size_t face=0; face<faces.size(); ++face) {
         const auto& f = faces[face];
         const int group = !multiplier ? -1 : multiplier->groups.empty()
-            ? static_cast<int>(face) : multiplier->groups[face];
-        const double lambda = multiplier ? multiplier->lambda[group] : 0.;
+            ? static_cast<int>(face)*modes : multiplier->groups[face];
         check_nodes(f,x.size());
         const Vec a = x[f[1]]-x[f[0]], b = x[f[2]]-x[f[0]];
         const Vec normal = cross(a,b);
@@ -363,13 +380,31 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
             const double dn = dot(d,n);
             if(weight==0) return dn;
             result.area+=weight;
-            const Vec traction = penalty(d)+lambda*n;
+            // The modal functions are fixed in material coordinates. Their
+            // surface mass matrix is area*I. Restrict compliance to the
+            // zero-mean subspace so net fluid cannot cross an entire face.
+            const Vec phi{1.,std::sqrt(6.)*(B[0]-B[1]),std::sqrt(2.)*(B[0]+B[1]-2*B[2])};
+            double lambda=0.,relax=0.;
             if (multiplier) {
-                multiplier->residual[group] += weight*dn;
-                result.constraint_power += weight*dn*lambda;
+                double higher=0.;
+                for(int l=1;l<modes;++l) higher+=phi[l]*multiplier->lambda[group+l];
+                lambda=multiplier->lambda[group]+higher;
+                relax=multiplier->compliance*higher;
+                multiplier->residual[group]+=weight*dn;
+                for(int l=1;l<modes;++l) {
+                    multiplier->residual[group+l]+=weight*phi[l]*(dn-relax);
+                    if(velocity && multiplier->compliance>0.)
+                        for(int m=1;m<modes;++m)
+                            velocity(first_lambda+group+l,first_lambda+group+m,
+                                     -weight*multiplier->compliance*phi[l]*phi[m]);
+                }
+                result.constraint_power+=weight*dn*lambda;
+                result.moment_power+=weight*relax*higher;
             }
+            const Vec traction = penalty(d)+lambda*n;
             result.slip += weight*dn*dn;
             result.flux += weight*dn;
+            for(int k=0;k<3;++k) result.normal_moments[3*face+k]+=weight*B[k]*dn;
             if(subdivisions) result.abs_flux += weight*std::abs(dn);
             const Vec tangent = d-dn*n;
             result.power += weight*(beta_n*dn*dn+beta_t*dot(tangent,tangent));
@@ -390,16 +425,16 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                     const int col = 3*node[j]+k;
                     if (multiplier && velocity) {
                         const double entry=weight*C[j]*n[k];
-                        if (entry!=0) {
-                            velocity(first_lambda+group,col,entry);
-                            velocity(col,first_lambda+group,entry);
+                        if (entry!=0) for(int l=0;l<modes;++l) {
+                            velocity(first_lambda+group+l,col,entry*phi[l]);
+                            velocity(col,first_lambda+group+l,entry*phi[l]);
                         }
                     }
                     Vec dt{};
                     if (geometry) {
                         // dH_i = grad H_i . (B dx - H dgrid) = -C_j grad H_i[k].
                         dt = -C[j]*penalty(du);
-                        double dflux = -C[j]*dot(du,n);
+                        double dflux = -C[j]*dot(du,n),drelax=0.;
                         if (j>=4) {
                             const int l = j-4;
                             const Vec edge = x[f[(l+1)%3]]-x[f[(l+2)%3]];
@@ -410,9 +445,13 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                             dt = dt+lambda*dn_vec;
                             // dj includes the normal variation and area stretch.
                             dflux += dot(d,dj);
+                            drelax = relax*dlogA;
                         }
-                        if (multiplier && dflux!=0)
+                        if (multiplier && (dflux!=0 || drelax!=0)) {
                             geometry(first_lambda+group,col,weight*dflux);
+                            for(int l=1;l<modes;++l)
+                                geometry(first_lambda+group+l,col,weight*phi[l]*(dflux-drelax));
+                        }
                     }
                     for (int i=0; i<7; ++i) {
                         const double dC = (geometry && i<4) ? -C[j]*grad[i][k] : 0.0;

@@ -8,14 +8,20 @@ struct IBResult {
     double area = 0;  // Current area of the immersed surface.
     double slip = 0;  // Area-weighted RMS of the normal relative velocity.
     double power = 0; // Nonnegative penalty dissipation only.
-    double constraint_power = 0; // Multiplier work, zero at constraint satisfaction.
+    double constraint_power = 0; // Physical work of all normal multiplier modes.
+    double moment_power = 0; // Dissipation from compliant linear modes only.
     // Relative flow through the material surface, not the gap between patches.
     double flux = 0;      // Signed integral of (u-v).n with Tri3 winding.
     std::vector<double> coverage; // Intersection area fraction on each Tri3 for the clipped rule.
+    // Signed integrals against each original Tri3 basis function. Sum
+    // contributions across host cells and ranks before taking magnitudes.
+    std::vector<double> normal_moments;
+    double max_face_flux() const;
+    double max_linear_moment() const;
     double abs_flux = 0;  // Integral of |(u-v).n| without cancellation.
 };
 
-// Optional mixed normal constraint. Each multiplier is a constant traction
+// Optional mixed normal constraint. By default each multiplier is a constant traction
 // over its group of consistently oriented triangles. An empty group map gives
 // one multiplier per face. A coarser space can use one per connected patch.
 // Groups must have linearly independent traces after essential constraints.
@@ -24,6 +30,12 @@ struct IBMultiplier {
     const std::vector<double>& lambda;
     std::vector<double>& residual;
     const std::vector<int>& groups;
+    // Linear option requires ungrouped faces. Three consecutive coefficients
+    // per Tri3 multiply 1, sqrt(6)*(B0-B1), sqrt(2)*(B0+B1-2*B2). The
+    // first equation keeps exact mean flux. Only the two higher moments
+    // may have nonnegative compliance (velocity per unit traction).
+    bool linear=false;
+    double compliance=0.;
 };
 
 // One local candidate per quadrature point, in face and quadrature order.

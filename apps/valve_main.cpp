@@ -25,8 +25,8 @@ int run(int argc,char** argv,int rank,int ranks) {
     try {
         if(argc<2 || std::string(argv[1])=="--help") {
             if(!rank) std::cerr<<"eonsim_valve single|double|triple|elastic|root [--steps N] [--dt T] "
-                "[--scheme be|bdf2] [--metric-dt T] [--ib penalty|multiplier] [--period T] [--closing-bias B] [--pressure P] [--sectors N] [--quadrature exact|N] [--normal B] "
-                "[--tangential B] [--young E] [--wall-young E] [--thickness H] [--contact K] "
+                "[--scheme be|bdf2] [--metric-dt T] [--ib penalty|multiplier|linear] [--moment-compliance C] [--period T] [--closing-bias B] [--pressure P] [--sectors N] [--quadrature exact|N] [--normal B] "
+                "[--tangential B] [--young E] [--wall-young E] [--thickness H] [--contact K] [--setback S] "
                 "[--viscosity V] [--vtk PREFIX] [--stride N] [--check-jacobian] [--solver petsc|dense] [--petsc OPTIONS...]\n";
             return argc<2?2:0;
         }
@@ -52,9 +52,12 @@ int run(int argc,char** argv,int rank,int ranks) {
                 if(val!="be" && val!="bdf2") throw std::invalid_argument("choose be or bdf2");
                 p.bdf2=val=="bdf2";
             } else if(key=="--ib") {
-                if(val!="penalty" && val!="multiplier") throw std::invalid_argument("choose penalty or multiplier");
-                p.multiplier=val=="multiplier";
-            } else if(key=="--metric-dt") p.metric_dt=number(val);
+                if(val!="penalty" && val!="multiplier" && val!="linear")
+                    throw std::invalid_argument("choose penalty, multiplier or linear");
+                p.multiplier=val!="penalty";
+                p.linear_multiplier=val=="linear";
+            } else if(key=="--moment-compliance") p.moment_compliance=number(val);
+            else if(key=="--metric-dt") p.metric_dt=number(val);
             else if(key=="--steps") steps=integer(val);
             else if(key=="--sectors") p.sectors=integer(val);
             else if(key=="--quadrature") p.quadrature=val=="exact"?0:integer(val);
@@ -66,6 +69,7 @@ int run(int argc,char** argv,int rank,int ranks) {
             else if(key=="--tangential") p.tangential=number(val);
             else if(key=="--young") p.young=number(val);
             else if(key=="--wall-young") p.wall_young=number(val);
+            else if(key=="--setback") p.setback=number(val);
             else if(key=="--contact") p.contact_k=number(val);
             else if(key=="--viscosity") p.viscosity=number(val);
             else if(key=="--thickness") p.thickness=number(val);
@@ -83,7 +87,8 @@ int run(int argc,char** argv,int rank,int ranks) {
         std::cout<<std::setprecision(12);
         if(!rank) std::cout<<"step,t,load,inlet,outlet,dVdt,imbalance,tip_radius,tip_z,wall_max,"
             "contact_pairs,penetration,slip_rms,penalty_power,shell_energy,min_volume_ratio,residual,newton,retries,"
-            "leaflet_pairs,last_dt,mesh_flux,continuity_error,ib_flux,ib_abs_flux\n";
+            "leaflet_pairs,last_dt,mesh_flux,continuity_error,ib_flux,ib_abs_flux,"
+            "ib_max_face_flux,ib_max_linear_moment,ib_constraint_power,ib_moment_power\n";
         Observer frame;
         if(!prefix.empty()) frame=[&](int k,const Anatomy& m,const State& s,const Diagnostics&) {
             Points grid=m.grid;
@@ -97,7 +102,9 @@ int run(int argc,char** argv,int rank,int ranks) {
                 <<','<<d.contact.active<<','<<d.contact.penetration<<','<<d.ib.slip<<','<<d.ib.power
                 <<','<<d.energy<<','<<d.min_volume_ratio<<','<<d.residual<<','<<d.iterations<<','<<d.retries
                 <<','<<d.contact.interfaces()<<','<<d.last_dt<<','<<d.mesh_flux
-                <<','<<d.flow_in-d.flow_out-d.mesh_flux<<','<<d.ib.flux<<','<<d.ib.abs_flux<<'\n';
+                <<','<<d.flow_in-d.flow_out-d.mesh_flux<<','<<d.ib.flux<<','<<d.ib.abs_flux
+                <<','<<d.ib.max_face_flux()<<','<<d.ib.max_linear_moment()
+                <<','<<d.ib.constraint_power<<','<<d.ib.moment_power<<'\n';
         };
         if(distributed) {
             const auto stats=solve_distributed(PETSC_COMM_WORLD,p,steps,frame,stride,monitor);

@@ -7,7 +7,7 @@
 
 namespace {
 using namespace eonsim::valve;
-void compare(MPI_Comm comm,Case mode,int steps) {
+void compare(MPI_Comm comm,Case mode,int steps,bool linear=false) {
     int rank=0,ranks=0;
     MPI_Comm_rank(comm,&rank);
     MPI_Comm_size(comm,&ranks);
@@ -17,6 +17,7 @@ void compare(MPI_Comm comm,Case mode,int steps) {
     p.bdf2=true;
     p.metric_dt=.125;
     p.multiplier=true;
+    p.linear_multiplier=linear;
     p.closing_bias=.05;
     p.normal=300;
     if(mode==Case::single) p.quadrature=2;
@@ -39,6 +40,9 @@ void compare(MPI_Comm comm,Case mode,int steps) {
            std::abs(d.ib.flux)>1.e-8 || d.min_volume_ratio<.9 || s.velocity.size()!=m.grid.size())
             throw std::runtime_error("parallel valve history, contact or conservation");
         pairs=std::max(pairs,d.contact.interfaces());
+        if(std::abs(d.ib.constraint_power-d.ib.moment_power)>1.e-8 ||
+           d.ib.moment_power<0. || (linear && k==8 && !(d.ib.moment_power>0.)))
+            throw std::runtime_error("invalid multiplier work or moment stabilization");
         if(p.quadrature==0) {
             Points grid=m.grid;
             for(std::size_t i=0;i<grid.size();++i)
@@ -46,7 +50,11 @@ void compare(MPI_Comm comm,Case mode,int steps) {
             const auto a=audit_flux(grid,m.fluid,s.velocity,s.x,m.faces,s.v);
             audit_error=std::max({audit_error,std::abs(a.flux-d.ib.flux),
                                   std::abs(a.abs_flux-d.ib.abs_flux),std::abs(a.area-d.ib.area)});
-            for(double q:a.face_flux) face_error=std::max(face_error,std::abs(q));
+            double frame_peak=0.;
+            for(double q:a.face_flux) frame_peak=std::max(frame_peak,std::abs(q));
+            face_error=std::max(face_error,frame_peak);
+            audit_error=std::max({audit_error,std::abs(a.max_linear_moment-d.ib.max_linear_moment()),
+                                  std::abs(frame_peak-d.ib.max_face_flux())});
             if(audit_error>1.e-11 || face_error>1.e-9)
                 throw std::runtime_error("valve: independent surface integral or face constraint");
         }
@@ -64,6 +72,8 @@ void compare(MPI_Comm comm,Case mode,int steps) {
         if(s.pressure.size()!=r.pressure.size()) throw std::runtime_error("valve pressure count");
         for(std::size_t i=0;i<s.pressure.size();++i) scalar(s.pressure[i],r.pressure[i]);
         scalar(d.ib.abs_flux,e.ib.abs_flux); scalar(d.ib.slip,e.ib.slip);
+        scalar(d.ib.constraint_power,e.ib.constraint_power);
+        scalar(d.ib.moment_power,e.ib.moment_power);
         scalar(d.ib.power,e.ib.power); scalar(d.ib.area,e.ib.area);
         scalar(d.contact.penetration,e.contact.penetration);
         scalar(d.contact.energy,e.contact.energy); scalar(d.energy,e.energy);
@@ -79,7 +89,7 @@ void compare(MPI_Comm comm,Case mode,int steps) {
         if(rank) return;
         if(seen!=steps || (mode==Case::root && (pairs!=3 || expected.back().contact.active)))
             throw std::runtime_error("incomplete valve cycle");
-        std::cout<<"mode="<<int(mode)<<" ranks="<<ranks<<" dofs="<<total<<" max_scaled_error="
+        std::cout<<"mode="<<int(mode)<<" linear="<<linear<<" ranks="<<ranks<<" dofs="<<total<<" max_scaled_error="
                  <<difference<<" KSP_iterations="<<stats.linear_iterations<<" graph_builds="
                  <<stats.graph_builds<<" audit="<<audit_error<<" face_net="<<face_error
                  <<" true_relative="<<stats.worst_linear_relative_residual<<'\n';
@@ -120,6 +130,7 @@ int main(int argc,char** argv) {
         check_output(PETSC_COMM_WORLD);
         compare(PETSC_COMM_WORLD,Case::single,2);
         compare(PETSC_COMM_WORLD,Case::root,48);
+        compare(PETSC_COMM_WORLD,Case::root,36,true);
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';
         rc=1;

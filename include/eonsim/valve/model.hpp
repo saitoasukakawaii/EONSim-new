@@ -1,5 +1,6 @@
 #pragma once
 #include "eonsim/valve/types.hpp"
+#include <optional>
 
 namespace eonsim::valve {
 
@@ -15,6 +16,10 @@ struct Parameters {
     double pressure=.12, period=6., dt=.125, closing_bias=.05;
     bool bdf2=true, multiplier=true;
     double metric_dt=.125;
+    // Discontinuous linear traction adds two zero-mean modes per face.
+    bool linear_multiplier=false;
+    std::optional<double> moment_compliance; // default 1/normal, zero is a hard constraint
+    double setback=.9; // half the reference commissural distance in tip gap units
 };
 struct Attachment {
     int left=-1,right=-1;

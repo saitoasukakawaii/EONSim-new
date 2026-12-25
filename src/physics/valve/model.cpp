@@ -107,13 +107,18 @@ Anatomy anatomy(const Parameters& p) {
     for(int id=0;id<count;++id) {
         const double angle=2*pi*(id+.5)/sectors;
         const double gap=1.12*p.thickness;
+        // Two neighboring end points straddle the same annular vertex.
+        // Require valid interpolation weights and no initial overlap there.
+        const double cutback=p.setback*gap/std::sin(2*pi/n);
+        if(!(cutback>0. && cutback<1.) || (count>1 && 2*p.setback*gap<p.thickness))
+            throw std::invalid_argument("valve: invalid commissure setback");
         const double r=gap/(2*std::sin(pi/sectors));
         Vec tip={r*std::cos(angle),r*std::sin(angle),.52};
         const int first=static_cast<int>(m.leaf.size());
         for(int j=0;j<=width;++j) {
             int i=id*width+j;
             int a=node(2,2,i),b=node(2,2,j==width?i-1:i+1);
-            const double f=(j==0 || j==width)?.9*gap/std::sin(2*pi/n):0;
+            const double f=(j==0 || j==width)?cutback:0;
             m.leaf.push_back(mix(m.grid[a],m.grid[b],f));
             m.seam.push_back({a,b,f});
         }
