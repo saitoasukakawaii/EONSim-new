@@ -78,6 +78,7 @@ void Context::prepare_preconditioner(SNES snes,Mat j,bool user_current) {
         EONSIM_PETSC(SNESSetLagPreconditioner(snes,refresh?1:-1));
     }
     if(refresh&&!user_current) refresh_user_schur(j);
+    if(pc_updates&&pc_updates->advance) pc_updates->advance(j,refresh);
     if(pc_updates&&pc_updates->inspect) pc_updates->inspect(j);
 }
 
@@ -238,8 +239,8 @@ PetscErrorCode jacobian(SNES snes,Vec x,Mat j,Mat p,void* pointer)
         ++c.jacobian_callbacks;
         if(c.progress) c.progress->stage("Jacobian update");
         if(c.matrix_free) {
-            if(c.pc_updates&&c.pc_updates->inspect)
-                throw std::runtime_error("-pc_trace_audit_interval requires an assembled Newton tangent");
+            if(c.pc_updates&&(c.pc_updates->inspect||c.pc_updates->advance))
+                throw std::runtime_error("selective refresh or trace audit requires an assembled Newton tangent");
             const bool startup=c.consume_initial_jacobian(x,p);
             const bool refresh=startup||c.jacobian_callbacks==1||c.domain_rejections||
                 (c.jacobian_callbacks-1)%c.assembled_pc_interval==0;

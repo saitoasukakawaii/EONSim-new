@@ -4,6 +4,10 @@
 
 [0003114f](https://github.com/saitoasukakawaii/EONSim-new/tree/0003114f576ff3c7d2dfeafb7860df97e52ba9af) 已实现可选块乘法、转置、结构变化和 Newton 数值刷新，原 CSR 与 COO 装配入口保留。[PR #224](https://github.com/saitoasukakawaii/EONSim-new/pull/224) 的选测映射需人工审查。[PETSc 3.23.7 Release 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51233301974) 202 项通过，0 失败，0 跳过。后续可在相同分区和收敛阈值下，对 AIJ、OuterSpMV、BSR、VBR 分别记录填充率、打包时间、峰值内存与整步耗时，保留当前默认值直至有可复核的性能证据。见[验证范围](../../website/drafts/bsr-vbr-operators.md)。
 
+## 2026-12-23 | 完成局部压力更新与效率对照
+
+同方向复核、长复用误差诊断和两网格单节点扩展已完成。下一步考察一次低成本局部速度逆残差校正，同时验证不同分区下的应用成本。257 万 64 秩目前只有 200 步正式数据，完整周期与多节点长期验证未完成。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
+
 ## 2026-12-22 | 按压力矩阵漂移触发局部刷新
 
 已完成保留期间独立测量和载荷驱动重训。下一步研究只刷新速度节点逆和压力近似所需的代价与一致性，用采样误差与额外建立成本共同决定触发条件。跨分区、完整流动周期与多节点验证仍待开展。与主分支对齐后的复测同样显示，复用上限缩短时压力近似更好，而计时排序不同。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。

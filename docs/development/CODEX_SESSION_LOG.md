@@ -17,6 +17,10 @@ python3 -B tests/test_ci_selection.py SelectionTests.test_extracted_modules_keep
 
 [PETSc 3.23.7 Release 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51233301974) 202 项通过，0 失败，0 跳过。云端在锁定环境运行 `scripts/cloud/run.sh '3.23.7' 'release' explicit .cloud build/ci/plan.json`。GitHub 合并测试提交 `8fe580dc` 的 CTest 日志路径为 `build/cloud-3.23.7-release/evidence/ctest.log`，增量证据检查也已通过。新增算子的 MPI 对照为 1 和 2 个进程，三项物理场扩展均为 2 个进程。选择变块边界和刷新零系数是可复用的实现细节，已整理[草稿](../../website/drafts/bsr-vbr-operators.md)。未运行旧版 PETSc、Debug、GPU 或多节点计时。涉及 `scripts/cloud/selection.json`，须人工审查。
 
+## 2026-12-23 | 独立压力更新与完整消元核验
+
+计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
+
 ## 2026-12-22 | 200 步压力漂移与 ALE 复测
 
 在 #213 基线上验证 e7e73a9、d752da3 改动。增量构建因归档时间早于旧对象而复用错误二进制，通过哈希和未消费选项发现，重新构建并重跑受影响的 22 轮短测。WSL Release 的 MPI 与 FSI 8 项选测、13 项 Python 测试通过。服务器有效 77 轮短测、61 轮诊断、63 轮生产。全部 24,800 步和 64,356 次线性修正验收通过。独立构建 c2c0961 和 db6dc7a，在同一节点完成 27 轮 200 步复测。9 项 WSL Release 选测通过，包含 FSI 单元 Jacobian。合入 #222 的独立流体压力校正后，d56c65a 再次通过这 9 项选测和 13 项 Python 测试。最终两套网格各复核 200 步，合计有效长测 153 轮、30,600 步、78,972 次线性修正。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
