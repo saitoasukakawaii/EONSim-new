@@ -152,6 +152,10 @@ Observation solve(const Domain& domain, double beta, double factor, double press
     for (int j=0;j<int(rf.size());++j) if (map[4*j+2]<0) obs.wall+=rf[j][2];
     obs.normal=ib.slip;
     for (auto r:rs) obs.reaction+=r[2];
+    // Positive plate orientation is upwards. Check the integrated relative
+    // flow against the independently assembled total reaction, even in motion.
+    if (!(std::abs(obs.reaction+beta*ib.flux)<1.e-10*(1+std::abs(obs.reaction))))
+        throw std::runtime_error("seal: plate force and surface flux disagree");
     // Positive flux is from top to bottom. Tri3 quadrature integrates exactly
     // the linear velocity and pressure traces on both ends.
     for (const auto& f:domain.faces) for (int i:f) {
@@ -180,7 +184,8 @@ Observation solve(const Domain& domain, double beta, double factor, double press
         throw std::runtime_error("seal: unbalanced wall, plate and traction forces");
     if (!(obs.top>0 && std::abs(obs.bottom/obs.top-1)<1.e-5))
         throw std::runtime_error("seal: reversed or unbalanced end flux");
-    if (beta>0) std::cout<<"  integrated plate flux="<<obs.reaction/beta*1.e6<<" mL/s\n";
+    if (beta>0) std::cout<<"  integrated plate flux="<<-ib.flux*1.e6
+                         <<" absolute flux="<<ib.abs_flux*1.e6<<" mL/s\n";
     return obs;
 }
 

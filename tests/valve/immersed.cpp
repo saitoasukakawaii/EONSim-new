@@ -42,6 +42,8 @@ void fixed_and_moving() {
             const auto r = immersed(g,tets,u,plate,face,v,4,2,rf,rs,{},{},sub);
             require(std::abs(r.area-.03)<1.e-14 && std::abs(r.slip-3)<1.e-14,
                     "constant normal slip or area");
+            require(std::abs(r.flux-.09)<1.e-14 && std::abs(r.abs_flux-.09)<1.e-14,
+                    "constant plate flux");
             require(std::abs(r.power-.03*46)<1.e-13,"anisotropic penalty power");
             for (const auto& s : rs)
                 require(std::abs(s[0]-.98)+std::abs(s[1]-1.04)+std::abs(s[2]-.88)<1.e-13,
@@ -58,7 +60,20 @@ void fixed_and_moving() {
         Points rf(g.size()), rs(3);
         const auto r = immersed(g,tets,field(g),plate,face,field(plate),5,7,rf,rs);
         require(r.slip<1.e-14 && r.power<1.e-28,"co-moving patch has spurious slip");
+        require(std::abs(r.flux)<1.e-14 && r.abs_flux<1.e-14,"spurious co-moving flux");
     }
+}
+
+void cancelling_flux() {
+    // Two disjoint, equally oriented patches moving in opposite directions.
+    auto pair=plate;
+    for(auto p:plate) { p[2]+=.05; pair.push_back(p); }
+    Points v(6);
+    for(int i=0;i<6;++i) v[i][2]=i<3 ? 2. : -2.;
+    Points rf(grid0.size()),rs(6);
+    const auto q=immersed(grid0,tets0,Points(grid0.size()),pair,{{0,1,2},{3,4,5}},v,5,7,rf,rs);
+    require(std::abs(q.flux)<1.e-14 && std::abs(q.abs_flux-.12)<1.e-14,
+            "opposing relative fluxes must not disappear from the absolute integral");
 }
 
 void variation() {
@@ -146,6 +161,7 @@ void invalid_geometry() {
 int main() {
     try {
         fixed_and_moving();
+        cancelling_flux();
         variation();
         invalid_geometry();
         return 0;

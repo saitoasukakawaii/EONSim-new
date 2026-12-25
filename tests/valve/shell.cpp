@@ -80,6 +80,23 @@ struct Strip {
     }
 };
 
+// Tiny, symmetric positive definite reference systems in these tests.
+void solve_spd(std::vector<std::vector<double>>& K,std::vector<double>& w) {
+    const int m=static_cast<int>(w.size());
+    for (int k=0;k<m;++k) {
+        require(K[k][k]>0,"cantilever stiffness lost positivity");
+        for (int i=k+1;i<m;++i) {
+            const double s=K[i][k]/K[k][k];
+            for (int j=k+1;j<m;++j) K[i][j]-=s*K[k][j];
+            w[i]-=s*w[k];
+        }
+    }
+    for (int i=m-1;i>=0;--i) {
+        for (int j=i+1;j<m;++j) w[i]-=K[i][j]*w[j];
+        w[i]/=K[i][i];
+    }
+}
+
 // Cylindrical bending: tie transverse displacements on each section so a
 // one-cell-wide triangular mesh cannot twist. The first two sections are
 // clamped. Compare the incremental end shear response with FL³/(3EI).
@@ -95,24 +112,77 @@ double cantilever(int n) {
     });
     std::vector<double> w(m);
     w[m-1]=1;
-    for (int k=0;k<m;++k) {
-        require(K[k][k]>0,"cantilever stiffness lost positivity");
-        for (int i=k+1;i<m;++i) {
-            const double s=K[i][k]/K[k][k];
-            for (int j=k+1;j<m;++j) K[i][j]-=s*K[k][j];
-            w[i]-=s*w[k];
-        }
-    }
-    for (int i=m-1;i>=0;--i) {
-        for (int j=i+1;j<m;++j) w[i]-=K[i][j]*w[j];
-        w[i]/=K[i][i];
-    }
+    solve_spd(K,w);
     const double EI=E*width*t*t*t/12;
     // Clamp represented by the first segment, i.e. half a cell offset.
     const double L=1-.5/n;
     const double relative=std::abs(w[m-1]/(L*L*L/(3*EI))-1);
     std::cout<<"cantilever "<<n<<" tip relative "<<relative<<'\n';
     return relative;
+}
+
+// Flat 1 x 0.5 plate with a transverse tip line load q. For nu=0 the
+// Kirchhoff-Love solution w=q*x²*(3L-x)/(6D) satisfies the free side
+// moment and shear conditions. This is an incremental bending test.
+// Alternating the diagonals across rows avoids a preferred twisting
+// direction. Also report an aligned-diagonal control for mesh bias.
+double free_plate(int n,bool alternate) {
+    const int ny=n/2, stride=ny+1;
+    const double L=1,width=.5,t=.01,E=1.2e7,q=.01;
+    const double dx=L/(n-.5),dy=width/ny,D=E*t*t*t/12;
+    Points X;
+    Faces faces;
+    for (int i=0;i<=n;++i) for (int j=0;j<=ny;++j) {
+        // The clamp is at x=0, midway between the two fixed rows.
+        X.push_back({(i-.5)*dx,j*dy,0});
+        if (!i || !j) continue;
+        const int a=(i-1)*stride+j-1,b=a+stride,c=b+1,d=a+1;
+        if (alternate && j%2) {
+            faces.push_back({a,b,d});
+            faces.push_back({d,b,c});
+        } else {
+            faces.push_back({a,b,c});
+            faces.push_back({a,c,d});
+        }
+    }
+    const Shell shell(X,faces,E,0,t);
+    const int fixed=2*stride, free=(n-1)*stride;
+    std::vector<std::vector<double>> K(free,std::vector<double>(free));
+    std::vector<std::vector<double>> support(fixed,std::vector<double>(free));
+    Points g(X.size());
+    shell.assemble(X,g,[&](int i,int j,double value){
+        // Every free node has its own w. In-plane motion is unforced
+        // and decouples exactly at the flat, stress-free configuration.
+        if ((i%3==2)!=(j%3==2)) require(value==0,"unexpected bending/stretch coupling");
+        if (i%3!=2 || j%3!=2 || j/3<fixed) return;
+        const int row=i/3,col=j/3-fixed;
+        if (row<fixed) support[row][col]+=value;
+        else K[row-fixed][col]+=value;
+    });
+    std::vector<double> w(free);
+    for (int j=0;j<=ny;++j) w[free-stride+j]=q*dy*((j==0 || j==ny)?.5:1.);
+    solve_spd(K,w);
+    double force=q*width,moment=force*L;
+    for (int i=0;i<fixed;++i) for (int j=0;j<free;++j) {
+        const double reaction=support[i][j]*w[j];
+        force+=reaction;
+        moment+=X[i][0]*reaction;
+    }
+    require(std::abs(force)<1.e-8*q*width && std::abs(moment)<1.e-8*q*width*L,
+            "free plate support imbalance");
+    const double exact=q*L*L*L/(3*D);
+    double worst=0,mirror=0,mean=0;
+    for (int j=0;j<=ny;++j) {
+        const double tip=w[free-stride+j];
+        require(std::isfinite(tip) && tip>0,"invalid free plate response");
+        worst=std::max(worst,std::abs(tip/exact-1));
+        mirror=std::max(mirror,std::abs(tip-w[free-1-j])/exact);
+        mean+=tip*dy*((j==0 || j==ny)?.5:1.)/width;
+    }
+    std::cout<<"free plate "<<n<<"x"<<ny<<(alternate?" alternating":" aligned")
+             <<" mean tip "<<mean<<" worst relative "<<worst<<" mirror "<<mirror<<'\n';
+    if (alternate) require(mirror<1.e-8,"free plate lost reflection symmetry");
+    return worst;
 }
 
 // Exact discrete isometry winding a strip by 150 degrees. Each interior
@@ -144,6 +214,10 @@ int main() {
         bending();
         const double coarse=cantilever(8),fine=cantilever(24);
         require(fine<.001 && fine<coarse/6,"cantilever refinement failed");
+        const double a=free_plate(8,true),b=free_plate(16,true),c=free_plate(24,true);
+        require(c<.005 && c<b && b<a && c<a/4,"free plate refinement failed");
+        free_plate(8,false);
+        free_plate(24,false);
         return 0;
     } catch(const std::exception& ex) {
         std::cerr<<ex.what()<<'\n';

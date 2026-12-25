@@ -68,7 +68,8 @@ int main(int argc,char** argv) {
             if(!(e<1.e-6)) throw std::runtime_error("coupled tangent check failed");
         }
         std::cout<<std::setprecision(12)<<"step,t,load,inlet,outlet,dVdt,imbalance,tip_radius,tip_z,wall_max,"
-            "contact_pairs,penetration,slip_rms,penalty_power,shell_energy,min_volume_ratio,residual,newton,retries,leaflet_pairs,last_dt,mesh_flux,continuity_error\n";
+            "contact_pairs,penetration,slip_rms,penalty_power,shell_energy,min_volume_ratio,residual,newton,retries,"
+            "leaflet_pairs,last_dt,mesh_flux,continuity_error,ib_flux,ib_abs_flux\n";
         solve(p,steps,[&](int k,const Anatomy& m,const State& s,const Diagnostics& d) {
             if(!prefix.empty() && (k%stride==0 || k==steps)) {
                 Points grid=m.grid;
@@ -81,7 +82,7 @@ int main(int argc,char** argv) {
                 <<','<<d.contact.active<<','<<d.contact.penetration<<','<<d.ib.slip<<','<<d.ib.power
                 <<','<<d.energy<<','<<d.min_volume_ratio<<','<<d.residual<<','<<d.iterations<<','<<d.retries
                 <<','<<d.contact.interfaces<<','<<d.last_dt<<','<<d.mesh_flux
-                <<','<<d.flow_in-d.flow_out-d.mesh_flux<<'\n';
+                <<','<<d.flow_in-d.flow_out-d.mesh_flux<<','<<d.ib.flux<<','<<d.ib.abs_flux<<'\n';
         });
     } catch(const std::exception& ex) {
         std::cerr<<"eonsim_valve: "<<ex.what()<<'\n';

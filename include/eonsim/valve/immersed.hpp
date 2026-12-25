@@ -8,6 +8,9 @@ struct IBResult {
     double area = 0;  // Current area of the immersed surface.
     double slip = 0;  // Area-weighted RMS of the normal relative velocity.
     double power = 0; // Nonnegative penalty work rate u.Rf + v.Rs.
+    // Relative flow through the material surface, not the gap between patches.
+    double flux = 0;      // Signed integral of (u-v).n with Tri3 winding.
+    double abs_flux = 0;  // Integral of |(u-v).n| without cancellation.
 };
 
 // Variational penalty on a moving Tri3 surface in the current ALE Tet4 mesh.

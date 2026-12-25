@@ -239,7 +239,8 @@ struct Problem {
         }
         d.residual=maxnorm(a.r);
         if(!std::isfinite(d.load) || !std::isfinite(d.mesh_flux) ||
-           !std::isfinite(d.volume_rate) || !std::isfinite(d.ib.power))
+           !std::isfinite(d.volume_rate) || !std::isfinite(d.ib.power) ||
+           !std::isfinite(d.ib.flux) || !std::isfinite(d.ib.abs_flux))
             throw StepRejected("valve: invalid diagnostics");
         return a;
     }

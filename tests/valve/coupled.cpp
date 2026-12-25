@@ -24,6 +24,8 @@ void exercise(Case mode) {
         require(d.residual<1.e-9 && d.min_volume_ratio>.9 && d.ib.area>0 &&
                 d.ib.power>=0 && d.ib.slip<.03,"invalid trajectory");
         require(d.contact.penetration<p.thickness*.08,"excessive penetration");
+        require(std::abs(d.ib.flux)<=d.ib.abs_flux+1.e-13 &&
+                d.ib.abs_flux<=d.ib.area*d.ib.slip+1.e-13,"inconsistent IB flux moments");
         require(std::abs(d.flow_in-d.flow_out-d.mesh_flux)<1.e-7 && d.last_dt>0 && d.last_dt<=p.dt,
                 "instantaneous flux balance or substep size");
         interfaces=std::max(interfaces,d.contact.interfaces);

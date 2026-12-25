@@ -237,6 +237,8 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
             const double dn = dot(d,n);
             const Vec traction = penalty(d);
             result.slip += weight*dn*dn;
+            result.flux += weight*dn;
+            result.abs_flux += weight*std::abs(dn);
             const Vec tangent = d-dn*n;
             result.power += weight*(beta_n*dn*dn+beta_t*dot(tangent,tangent));
             for (int i=0; i<7; ++i) {
