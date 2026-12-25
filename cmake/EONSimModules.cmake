@@ -122,6 +122,8 @@ eonsim_module(kernels SOURCES
     src/physics/hyperelastic.cpp
     src/physics/solid_element.cpp
     src/physics/hex_solid_element.cpp
+    src/physics/vem3d_element.cpp
+    src/physics/vem3d_contact.cpp
     src/meshopt/ale_kernels.cpp
     PUBLIC_DEPS eonsim_geometry)
 
@@ -178,6 +180,17 @@ eonsim_module(meshopt SOURCES
     src/meshopt/velocity_kkt.cpp
     src/meshopt/ale_optimizer.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_meshopt_kernels)
+
+# Separate solid driver. Share constitutive laws, distributed algebra and VTK
+# helpers without linking the FEM solid driver or assuming a fixed topology.
+eonsim_module(vem3d SOURCES
+    src/core/vem3d_case.cpp
+    src/mesh/vem3d_partition.cpp
+    src/physics/vem3d.cpp
+    src/physics/vem3d_interface.cpp
+    src/io/vem3d_output.cpp
+    PUBLIC_DEPS eonsim_algebra eonsim_kernels
+    PRIVATE_DEPS eonsim_io yaml-cpp::yaml-cpp)
 
 get_property(_eonsim_objects GLOBAL PROPERTY EONSIM_MODULE_OBJECTS)
 add_library(eonsim_core ${_eonsim_objects})

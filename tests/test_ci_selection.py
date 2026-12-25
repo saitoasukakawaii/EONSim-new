@@ -514,6 +514,7 @@ class SelectionTests(unittest.TestCase):
                                 'eonsim-meshopt': 'apps/meshopt_main.cpp',
                                 'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
                                 'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',
+                                'eonsim-vem3d': 'apps/vem3d_main.cpp',
                                 'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp'}
                 source = applications.get(target, f'tests/{target}.cpp')
                 self.assertTrue((ROOT/source).is_file(), target)
@@ -523,6 +524,16 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 s.checked_names(names,POLICY['tests'])
         self.assertEqual(s.test_filter(['a','b']),['-R','^(a|b)$'])
+
+    def test_vem3d_solid(self):
+        for path in ('src/mesh/vem3d_partition.cpp', 'src/physics/vem3d.cpp',
+                     'apps/vem3d_main.cpp', 'cases/vem3d/impact.yaml'):
+            self.assertIn('vem3d_solid', s.classify([path], POLICY)['tests'])
+        self.assertEqual(set(s.classify(['src/physics/vem3d_element.cpp'], POLICY)['tests']),
+                         {'vem3d_element', 'vem3d_solid', 'vem3d_contact', 'vem3d_interfaces', 'vem3d_scaling'})
+        for path in ('src/physics/vem3d_contact.cpp', 'include/eonsim/vem3d_contact.hpp'):
+            self.assertTrue({'vem3d_contact', 'vem3d_interfaces', 'vem3d_scaling'} <= set(s.classify([path], POLICY)['tests']))
+        self.assertIn('vem3d_scaling', s.classify(['benchmarks/vem3d/scaling.py'], POLICY)['tests'])
 
     def test_inventory_drift_and_missing_selected_name(self):
         catalog={'a':{},'b':{}}

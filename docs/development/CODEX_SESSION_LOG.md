@@ -90,6 +90,43 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-22 | 三维 VEM 摩擦接触与并行验证
+
+`61d85bc` 引入库仑摩擦、可变形体间接触、自接触、分布式接触图和规则块基准。`b483075` 加入自由超弹性双体碰撞及逐步独立验收。原有固体 FEM 驱动未改。接触点由从节点拥有者处理，主面可以在其它进程。开口时显式保留后续闭合用的矩阵条目。罚穿透使简单的重心反力分配留下切向力偶，用重心梯度给主面增加法向力矩补偿。切向历史只随已接受的时间步提交。整体投影 J 为正不能排除主面局部折叠，因此还检查扇区朝向。持续粘滑跨非邻接面及搜索位移越界会拒绝试算或该步。
+
+使用锁定 GCC 15.3.0、PETSc 3.23.7、Open MPI 5.0.8、OpenBLAS，Release 单线程，`VEM_BUILD_DIR=/workspace/scratch/release`。执行
+
+```bash
+cmake --build "$VEM_BUILD_DIR" -j4 --target eonsim-vem3d verify_vem3d_contact verify_vem3d_element verify_vem3d_scaling
+ctest --test-dir "$VEM_BUILD_DIR" -R '^vem3d_.*$' -V
+ctest --test-dir "$VEM_BUILD_DIR" -R '^vem3d_scaling$' -V
+ctest --test-dir "$VEM_BUILD_DIR" -R '^vem3d_interfaces$' -V
+python3 -B tests/test_ci_selection.py
+bash -n benchmarks/vem3d/scale.slurm
+```
+
+首轮 5 项 CTest 通过。更新分区和算例后分别复测受影响的 `vem3d_scaling` 和 `vem3d_interfaces`。选测单测 51 项通过。接触局部切线缩放差分最大误差 1.92103 × 10⁻⁸。接触集成共 12 次正例求解，9 项预期拒绝。平面摩擦耗散 0.375 J，串联双体受压合力 100 N。U 形体位移控制和释放 8 个接触法向自由度的力控解均为 50 N。两种材料的双体斜撞逐步检查节点平衡、接触力及力矩、动量与冲量、库仑上限、储能及分离。Neo-Hookean 法向峰值 54.88989 N，累计摩擦耗散 0.0351677 J。
+
+初始基准沿两体厚度切分时，4 进程中只有一个进程处理全部接触点。改成沿界面切分，并按实际候选数和共享内存域审计。百万自由度组从单进程的 70.97 s 变为 4 进程的 111.62 s，加速比 0.64，效率 15.9%。小网格和弱扩展均有减速，未证实良好扩展性。只测了单节点 1/2/4 进程，Slurm 脚本仅检查 Bash 语法，未运行多节点作业。[命令及逐轮结果](VEM3D_SCALING.md)和[算法草稿](../../website/drafts/vem3d-frictional-contact.md)已记录。
+
+## 2026-12-22 | 三维多面体固体 VEM
+
+主线 `85c47ee`，实现 `3022e3c`，选测用例位置调整 `80fd1f2`。[手册](VEM3D.md)和[算法草稿](../../website/drafts/polyhedral-solid-vem3d.md)。三维驱动直接使用已有材料和分布式非线性求解接口，不调用固体 FEM 求解器。输入检查补了外表面节点环连通性。单看边计数无法排除两个实体只共用一个顶点的铰接情况。初次 CI 规则把非线性驱动的拆分文件覆盖范围分开，31 个子检查报错。补齐线性与预条件器目录的同等选测映射后，51 项选测单测通过。GCC 指出的 C++20 结构化绑定捕获已改用 C++17 引用。与二维开发分支的试合并曾在同一位置插入测试，调整位置后已消除冲突。
+
+锁定 PETSc 3.23.7、GCC 15.3、Open MPI 5.0.8、OpenBLAS，Release，单线程，本地最多 4 进程。已激活锁定环境，以下 `VEM_BUILD_DIR` 指向工作区外置构建目录。
+
+```bash
+cmake --preset release -B "$VEM_BUILD_DIR" -DBUILD_TESTING=ON -DEONSIM_VERIFY_LOCKED_RUNTIME=ON -DCMAKE_PREFIX_PATH="$CONDA_PREFIX" -DMPIEXEC_EXECUTABLE="$CONDA_PREFIX/bin/mpiexec" -DEONSIM_BLAS_LAPACK_PROVIDER=OPENBLAS
+cmake --build "$VEM_BUILD_DIR" --target eonsim-vem3d verify_vem3d_element -j4
+ctest --test-dir "$VEM_BUILD_DIR" -V -R '^vem3d_(element|solid)$'
+python3 -B tests/test_ci_selection.py
+python3 -B tests/test_ci_selection.py SelectionTests.test_vem3d_solid SelectionTests.test_existing_production_paths_have_mappings
+```
+
+两项 CTest 通过。单元值、能量梯度和切线的最大归一化误差依次为 4.50×10⁻¹⁴、1.54×10⁻⁹、2.14×10⁻⁹。集成测试包括 6 个文件、13 次正例及 8 次预期失败。Neo-Hookean 拉伸 J=1.25，StVK 压入合力 171 N，M94 五棱柱 J=1.331，振动符合 Newmark 离散解。线性冲击和无约束超弹性斜面冲击峰值分别为 127.188656 N 和 127.199443 N。斜面 30 步在 1/2/4 进程下的能量、冲量和采样场与二分参考解相符。另以 VTK 9.3.1 从六个算例的 PVTU 读回 12 帧、26 片（含 2 空片），145 个面环方向正确。输出路径格式见手册。
+
+在上述集成基线后新增四层正五棱柱，单独执行 `python3 -B /workspace/scratch/check-shaft.py` 调用 `tests/verify_vem3d.py::compressed_shaft`，使用 `mpiexec -n 4` 并启用 `-snes_monitor`。底层非正 J 触发一次共同回溯，5 次 Newton 后最小 J=0.393204686，残量 8.38×10⁻⁹。已编入同一 CTest。仅调整测试位置后再次执行的两个选测检查均通过。未运行 Debug、其他 PETSc 版本或大规模基准。
+
 ## 2026-12-22 | 流体分域报告与终点检查
 
 `3cf0438` 的独立流体在 `dt=0.025`、`steps=7`、`step_sizes=[0.015]`、压降为零时，12 个接受步生成终点检查点。最后一步已按剩余时间截断，重复扣除前一步补偿却使保存时间从目标 0.17500000000000002 变成 0.17500000000000004，`-restart ... -inspect` 报时间越界。`b013eb8` 直接落到截断目标，保留普通步的补偿累加。旧文件携带正半间隔补偿，现可检查并返回准确目标时间。无补偿、负补偿、超出两个浮点间隔和普通模式的终点续算仍被拒绝。
