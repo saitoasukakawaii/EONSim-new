@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-26 | 瓣膜分布式求解与穿流复核
+
+[技术草稿](../../website/drafts/valve-ale-ib-contact.md) 与[复算命令](../development/VALVE.md) 对应源码 [01c7f11](https://github.com/saitoasukakawaii/EONSim-new/commit/01c7f117743d4fb699b7ea9cc1f0998d16b80a1e)。新增三个可复现实验，分别检查弯曲交叉项的方向误差、VMS 时间参数对细化试验的影响和面平均法向约束的局限。对照[固定积分](data/valve/distributed/fixed_audit.csv)与[交片积分](data/valve/distributed/audit.csv)，记录整板压力修正的拓扑条件、分区接触统计和 [Schur 求解器树](data/valve/distributed/schur.log)。单机 Release 九项通过。未证明闭合区局部密封、空间收敛或多节点性能。草稿未发布。
+
 ## 2026-12-26 | 弹性主动脉根部与浸入式瓣叶
 
 [算法草稿](../../website/drafts/valve-ale-ib-contact.md) 汇总 5335fb3 的几何切线、接触面和守恒试验。端口平衡、板面通量与接合是三类独立证据。见[运行说明与轨迹](../development/VALVE.md)。尚未形成大规模性能或临床验证结论。

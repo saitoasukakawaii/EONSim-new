@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-26 | 瓣膜分布式求解与穿流复核
+
+[01c7f11](https://github.com/saitoasukakawaii/EONSim-new/commit/01c7f117743d4fb699b7ea9cc1f0998d16b80a1e) 完成壳曲率耦合、逐面浸入约束和实际交片积分、变步 BDF2、PETSc 分布式装配及 EONSim 分块预条件。独立 `eonsim_valve` 默认走 PETSc。单机 Release 下 9/9 相关 CTest 通过，运行命令、1/2/4 进程对照与适用边界见[复算说明](VALVE.md)和[数值汇总](../research/data/valve/distributed/summary.csv)。24×12 同向剖分悬臂最大误差 0.04527%。固定 VMS 尺度，根部最大平均瓣尖半径在 0.125 减半时变化 0.800%，再减半为 0.191%。四进程 96 帧独立复核中，净穿流峰值 4.21e-11，三对接触时绝对穿流峰值 0.001708。局部密封、壳几何内存分区和大规模性能仍开放。
+
 ## 2026-12-26 | 弹性主动脉根部与浸入式瓣叶
 
 [5335fb3](https://github.com/saitoasukakawaii/EONSim-new/commit/5335fb374d90cdae5385b5dfb407a1a231b9a04f) 新增单进程 eonsim_valve，复用 Tet4 ALE 残量 VMS 及实体单元，接入壳、无摩擦接触、移动浸入界面、五种压力驱动算例、六项回归和 VTK。见[入口、度量与局限](VALVE.md)和[会话证据](CODEX_SESSION_LOG.md)。稠密 LU 仅面向小规模，三叶接触不能代替反流量验证。
