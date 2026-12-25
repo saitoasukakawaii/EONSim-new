@@ -1,5 +1,17 @@
 # EONSim Knowledge Log
 
+## 2026-12-23 | 压力近似的数值漂移和全耦合误差
+
+257 万 128 秩 200 步每 48 次局部刷新使真实载荷方向矩阵 RMS 从 1.605% 降至 0.356%，4 个完整消元探针却从 9.958% 升至 11.634%。小样本随取样时刻变化。速度节点逆、冻结误差与最终场误差应分别报告。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
+
+## 2026-12-22 | 复用期压力误差和整体耗时的关系
+
+257 万相同双内核和 ALE 下，复用上限 48、240、480 的历史方向压力矩阵误差 RMS 分别为 0.357%、1.145%、1.605%。复用 480 最快，复用 240 的均值仅慢 1.147 s。在固定复用期内，低秩界面校正未明显改善真实载荷的整体压力作用误差。对齐主分支后的 27 轮集成复测保持两套网格的迭代数、压力误差量级以及按需重训次数。见[实验记录](../../website/drafts/fsi-pressure-refresh.md)和[复现说明](../../benchmarks/kernels/fsi_server/README.md)。
+
+## 2026-12-22 | 有限元压力校正的验收与分裂误差
+
+[算法草稿](../../website/drafts/fem-pressure-correction.md)记录 `5154235` 的稳定化压力方程、Anderson 加速、一致质量投影和旋转更新。附[单机验证命令与结果](../development/CODEX_SESSION_LOG.md)。证据包括公式、源码与数值对照。未评估规模性能，变黏度旋转项尚待专题复核。草稿未发布。
+
 ## 2026-12-22 | 稳态流体的六个刚体模态
 
 [算法草稿](../../website/drafts/steady-fluid-velocity-constraints.md)从速度的对称梯度推导逐域秩检验，给出大坐标下的归一化、分布式选行和全自然、部分约束反例。实现见 `915929f`，`bf12493` 的 `tagged_fluid_verification` 在 1、2 进程通过。同步[通量草稿](../../website/drafts/fluid-flux-compatibility.md)的远原点舍入界。两篇均待人工审核。

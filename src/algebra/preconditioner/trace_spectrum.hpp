@@ -13,7 +13,15 @@ namespace eonsim::pc_detail {
 // restricted operator when the corresponding input columns are orthonormal.
 // Right singular vectors combine paired load and response columns identically.
 class TraceSpectrum {
+public:
     static constexpr int capacity=12;
+    using Coordinates=std::array<double,capacity>;
+    struct Selection {
+        std::vector<int> modes;
+        double captured=0.;
+        bool weighted=false;
+    };
+private:
     std::vector<std::vector<double>> samples;
     std::vector<double> vectors,values;
     PetscInt begin=0,global=0;
@@ -55,6 +63,58 @@ public:
         if(index<0||index>=n) throw std::out_of_range("trace spectrum mode unavailable");
         const auto first=vectors.begin()+(n-1-index)*n;
         return {first,first+n};
+    }
+
+    // X = C T is the pressure defect on orthonormal training loads U.
+    // For measured, unit length interface loads L, history stores U^T L.
+    // Left singular vectors of X are orthogonal, so the squared response
+    // energies sigma_i^2 ||w_i^T U^T L||^2 add exactly on those loads.
+    // Sorting these contributions picks the best subset of this POD frame,
+    // not necessarily a prefix of the unweighted singular values.
+    Selection select(int cap,double target,const std::vector<Coordinates>& history) const {
+        Selection result;
+        if(!retained||cap<=0) return result;
+        if(!std::isfinite(target)||target<0.||target>1.)
+            throw std::runtime_error("invalid trace energy fraction");
+        std::array<double,capacity> energy{};
+        std::array<int,capacity> order{};
+        const int n=static_cast<int>(values.size());
+        double total=0.;
+        for(int i=0;i<retained;++i) {
+            order[i]=i;
+            const double s=values[i]/values.front();
+            double weight=0.;
+            const auto w=vectors.data()+(n-1-i)*n;
+            if(target>0.) for(const auto& load:history) {
+                double dot=0.;
+                for(int j=0;j<n;++j) dot+=w[j]*load[j];
+                weight+=dot*dot;
+            }
+            energy[i]=s*s*weight;
+            total+=energy[i];
+        }
+        if(!std::isfinite(total)) throw std::runtime_error("nonfinite weighted trace energy");
+        if(total>0.) {
+            result.weighted=true;
+            std::stable_sort(order.begin(),order.begin()+retained,
+                             [&](int i,int j){return energy[i]>energy[j];});
+        } else {
+            // Bootstrap, no observable pressure error, or fixed-rank mode.
+            for(int i=0;i<retained;++i) {
+                const double s=values[i]/values.front();
+                energy[i]=s*s;
+                total+=energy[i];
+            }
+        }
+        double kept=0.;
+        for(int i=0;i<std::min(retained,cap);++i) {
+            if(target>0.&&energy[order[i]]==0.) break;
+            result.modes.push_back(order[i]);
+            kept+=energy[order[i]];
+            if(target>0.&&target<1.&&kept>=target*total) break;
+        }
+        result.captured=std::min(kept/total,1.);
+        return result;
     }
 
     // A null label computes the same POD basis without logging diagnostics.

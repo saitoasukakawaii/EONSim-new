@@ -398,12 +398,6 @@ void pc_detail::configure_leaf_defaults(MPI_Comm comm,KSP ksp,bool structure_res
     PC pc; EONSIM_PETSC(KSPGetPC(ksp,&pc));
     Mat preconditioner=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,nullptr,&preconditioner));
     EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
-    // No hierarchy is needed for a numerical diagonal, including constrained
-    // identity blocks whose AIJ graph still stores zero off-diagonal entries.
-    EONSIM_PETSC(PCSetType(pc,diagonal_preconditioner(comm,preconditioner)?PCJACOBI:PCGAMG));
-    // GAMG sets useAmat=true and PETSc retains it across a later pc_type change.
-    // Local factors must see assembled P, not the implicit Schur operator A.
-    EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
     if(structure_response) {
         // Apply the implicit Schur with the configured approximate full-fluid
         // response, preconditioned by the assembled structural diagonal block.
@@ -433,18 +427,25 @@ void pc_detail::configure_leaf_defaults(MPI_Comm comm,KSP ksp,bool structure_res
     const auto type_error=PetscOptionsGetString(options,prefix,"-pc_type",requested,sizeof(requested),&specified);
     const bool direct=specified&&std::string(requested)==PCLU;
     const bool schwarz=specified&&std::string(requested)==PCASM;
+    const bool hypre=specified&&std::string(requested)==PCHYPRE;
     const int local_flags=(measured?2:1)|(measured_error?4:0)|(budget_error?8:0)|
-                          (direct?16:(schwarz?128:32))|(type_error?64:0);
+                          (direct?16:(schwarz?128:(hypre?256:32)))|(type_error?64:0);
     int flags=0;
     if(MPI_Allreduce(&local_flags,&flags,1,MPI_INT,MPI_BOR,comm)!=MPI_SUCCESS)
         throw std::runtime_error("PC measured coarse policy communication failed");
     if(flags&4) throw std::runtime_error("PC plan: invalid -pc_plan_measured_coarse");
     if(flags&8) throw std::runtime_error("PC plan: invalid -pc_plan_coarse_budget_bytes");
     if((flags&3)==3) throw std::runtime_error("PC plan: measured coarse policy must be identical on all ranks");
-    const int kinds=flags&(16|32|128);
+    const int kinds=flags&(16|32|128|256);
     if((flags&64)||(kinds&(kinds-1)))
         throw std::runtime_error("PC plan: inconsistent LU/ASM selection at "+base);
-    if(direct||schwarz) {
+    // FieldSplit can already have parsed an explicit hypre smoother. Never
+    // switch such a PC to GAMG and back: hypre 2.32 can dereference an
+    // unallocated Schwarz array on destruction before the first setup.
+    if(!hypre) EONSIM_PETSC(PCSetType(pc,diagonal_preconditioner(comm,preconditioner)?PCJACOBI:PCGAMG));
+    // GAMG sets useAmat=true; all local factors must see assembled P.
+    EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+    if(direct||schwarz||hypre) {
         EONSIM_PETSC(KSPSetFromOptions(ksp));
         return;
     }

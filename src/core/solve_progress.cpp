@@ -50,6 +50,7 @@ double event_seconds(PetscLogEvent event) {
 // The watcher reads only atomics and writes stderr. The MPI thread owns all
 // timers, solver objects, output files, reductions and PETSc calls.
 struct Heartbeat {
+    const char* iteration_label="SNES";
     std::atomic<const char*> phase{"setup"};
     std::atomic<int> step{0};
     std::atomic<long long> iteration{-1};
@@ -68,8 +69,8 @@ struct Heartbeat {
         const auto it=iteration.load();
         if(it<0) std::fprintf(stderr,"[Progress] %.3f s | step %d | %s\n",
                               seconds(origin,now),step.load(),phase.load());
-        else std::fprintf(stderr,"[Progress] %.3f s | step %d | %s | SNES %lld | residual %.4e\n",
-                          seconds(origin,now),step.load(),phase.load(),it,norm.load());
+        else std::fprintf(stderr,"[Progress] %.3f s | step %d | %s | %s %lld | residual %.4e\n",
+                          seconds(origin,now),step.load(),phase.load(),iteration_label,it,norm.load());
         std::fflush(stderr);
     }
     void start(MPI_Comm comm,double period) {
@@ -162,6 +163,7 @@ SolveProgress::SolveProgress(MPI_Comm comm,ProgressOptions options,const char* m
             s.pending<<std::setprecision(17)<<"run model="<<model<<" ranks="<<s.ranks<<'\n';
             s.flush();
         }
+        if(s.options.block_iterations) s.beat.iteration_label="Block";
         s.beat.start(comm,s.options.heartbeat);
     });
 }
@@ -218,7 +220,8 @@ void SolveProgress::iteration(long long it,double norm) noexcept {
     // Keep the PETSc callback non-throwing. The owning solve checks I/O.
     try {
         const auto record=[&](std::ostream& out) {
-            out<<"snes_progress step="<<s.step<<" attempt="<<s.attempt<<" pass="<<s.pass<<" iteration="<<it
+            out<<(s.options.block_iterations?"block_progress":"snes_progress")
+               <<" step="<<s.step<<" attempt="<<s.attempt<<" pass="<<s.pass<<" iteration="<<it
                <<" norm="<<norm<<" relative="<<ratio<<" increased="<<int(grew)<<'\n';
         };
         if(s.stream) record(s.pending);
@@ -226,7 +229,7 @@ void SolveProgress::iteration(long long it,double norm) noexcept {
             std::ostringstream line;
             line<<std::setprecision(17);
             if(s.options.table)
-                line<<"  SNES  |  Step "<<s.step<<"  |  Pass "<<s.pass<<"  |  Iter "<<it<<"  |  Norm "<<std::scientific
+                line<<"  "<<s.beat.iteration_label<<"  |  Step "<<s.step<<"  |  Pass "<<s.pass<<"  |  Iter "<<it<<"  |  Norm "<<std::scientific
                     <<std::setprecision(4)<<norm<<"  |  Relative "<<ratio<<(grew?"  |  Increased":"")<<'\n';
             else record(line);
             std::cout<<line.str()<<std::flush;
@@ -268,7 +271,7 @@ void SolveProgress::reject(std::string_view reason) {
     }
 }
 
-void SolveProgress::accepted(MPI_Comm comm,double time,long long snes,long long ksp,
+void SolveProgress::accepted(MPI_Comm comm,double time,long long iterations,long long ksp,
                              double norm,bool sampled) {
     auto& s=*state_;
     stage("accepted");
@@ -285,7 +288,8 @@ void SolveProgress::accepted(MPI_Comm comm,double time,long long snes,long long 
             if(s.rank==0) {
                 const auto write=[&](std::ostream& out) {
                     out<<std::setprecision(17)<<"phase_step step="<<s.step<<" time="<<time
-                       <<" dt="<<s.dt<<" attempts="<<s.attempt<<" snes="<<snes<<" ksp="<<ksp
+                       <<" dt="<<s.dt<<" attempts="<<s.attempt
+                       <<(s.options.block_iterations?" block_iterations=":" snes=")<<iterations<<" ksp="<<ksp
                        <<" residual="<<norm<<" aggregation=max_rank";
                     if(s.has_norm) out<<" initial_norm="<<s.initial<<" last_norm="<<s.previous;
                     fields(out,maxima,input);
@@ -298,7 +302,7 @@ void SolveProgress::accepted(MPI_Comm comm,double time,long long snes,long long 
                             <<"  |  PC setup "<<maxima[pc_setup]*1000<<"  |  Linear "<<maxima[linear]*1000
                             <<"  |  Step "<<maxima[wall]*1000;
                         if(s.has_norm&&s.initial>0)
-                            line<<"  |  SNES final/initial "<<std::scientific<<s.previous/s.initial;
+                            line<<"  |  "<<s.beat.iteration_label<<" final/initial "<<std::scientific<<s.previous/s.initial;
                         line<<'\n';
                     } else write(line);
                     std::cout<<line.str()<<std::flush;

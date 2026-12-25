@@ -1,0 +1,10 @@
+-fsi_coo true
+-pc_plan_solid_modes bddc
+-fieldsplit_solid_pc_type shell
+-fieldsplit_solid_inner_pc_bddc_use_faces true
+-fieldsplit_solid_inner_pc_bddc_use_deluxe_scaling true
+-fieldsplit_solid_inner_pc_bddc_adaptive_threshold 10
+-fieldsplit_solid_inner_pc_bddc_adaptive_nmin 1
+-fieldsplit_solid_inner_sub_schurs_mat_solver_type mumps
+-fieldsplit_solid_inner_pc_bddc_deluxe_zerorows true
+-fieldsplit_solid_inner_sub_schurs_mat_mumps_icntl_14 300

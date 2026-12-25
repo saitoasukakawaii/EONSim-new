@@ -1,0 +1,7 @@
+-pc_plan_solid_modes coarse
+-eon_solid_coarse_type balanced
+-eon_solid_coarse_modes pressure
+-eon_solid_coarse_rank 6
+-eon_solid_coarse_refresh periodic
+-eon_solid_coarse_period 1
+-eon_trace_share_solid_basis true

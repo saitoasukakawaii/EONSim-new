@@ -12,6 +12,20 @@ from run import inner_options, run
 
 
 class InterfaceSampleTest(unittest.TestCase):
+    def test_frozen_pressure_audit(self):
+        p = ('trace_drift generation=1 correction=1 age=0 rank=2 probe=holdout reason=2 '
+             'solve_rel=1e-10 reference=4 interface_schur_rel=.1 schur_rel=.2')
+        q = p.replace('correction=1 age=0', 'correction=11 age=10')
+        a = ('trace_adapt generation=1 checked=1 rebuilt=1 loads=0 drift=0 '
+             'weighted=0 target=.95 captured=.93 rank=2 cap=2')
+        data = parse_samples([p, a, q])
+        self.assertEqual([r['age'] for r in data['drift']], ['0', '10'])
+        for invalid in ([p, p], [p.replace('age=0', 'age=1')], [q.replace('reason=2', 'reason=-1')],
+                        [a.replace('cap=2', 'cap=1')], [q.replace('1e-10', '1e-7')],
+                        [p.replace('schur_rel=.1', 'schur_rel=-.1')]):
+            with self.assertRaises(ValueError):
+                parse_samples(invalid)
+
     def test_verified_measurements(self):
         lines = ['trace_spectrum generation=1 label=error columns=2 index=1 sigma=4 energy=.8 cumulative=.8 tail=.4472135955',
                  'trace_spectrum generation=1 label=error columns=2 index=2 sigma=2 energy=.2 cumulative=1 tail=0',

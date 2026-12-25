@@ -1,0 +1,4 @@
+-fsi_coo true
+-pc_plan_solid_modes bddc
+-fieldsplit_solid_pc_type shell
+-fieldsplit_solid_inner_pc_bddc_use_faces true

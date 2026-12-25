@@ -1,0 +1,8 @@
+-pc_plan_solid_modes coarse
+-eon_solid_coarse_type balanced
+-eon_solid_coarse_modes geometry
+-eon_solid_coarse_rank 12
+-eon_solid_coarse_refresh drift
+-eon_solid_coarse_threshold 0.1
+-eon_solid_coarse_period 1
+-eon_solid_coarse_packed true
