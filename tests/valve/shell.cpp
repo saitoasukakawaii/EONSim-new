@@ -52,6 +52,13 @@ void linearization() {
     std::cout<<"relative energy derivative "<<errG/gnorm<<", tangent "<<errK/knorm<<'\n';
     require(errG<1.e-8*gnorm && errK<1.e-8*knorm,"shell variation failed");
 
+    // Flipping a single face changes its local angle signs in pairs.
+    auto mixed=faces;
+    std::swap(mixed[1][0],mixed[1][1]);
+    std::reverse(mixed.begin(),mixed.end());
+    const Shell reordered(X,mixed,1200,.34,.23);
+    require(std::abs(sample(reordered,x)-U)<1.e-12*U,"face winding changed shell energy");
+
     const auto rotate=[](Points& p) {
         for (auto& v:p) v={-v[1]+1.2,-v[2]-2.1,v[0]+.37};
     };
@@ -124,9 +131,8 @@ double cantilever(int n) {
 // Flat 1 x 0.5 plate with a transverse tip line load q. For nu=0 the
 // Kirchhoff-Love solution w=q*x²*(3L-x)/(6D) satisfies the free side
 // moment and shear conditions. This is an incremental bending test.
-// Alternating the diagonals across rows avoids a preferred twisting
-// direction. Also report an aligned-diagonal control for mesh bias.
-double free_plate(int n,bool alternate) {
+enum class Split { alternating, aligned, mirrored };
+double free_plate(int n,Split split) {
     const int ny=n/2, stride=ny+1;
     const double L=1,width=.5,t=.01,E=1.2e7,q=.01;
     const double dx=L/(n-.5),dy=width/ny,D=E*t*t*t/12;
@@ -137,7 +143,7 @@ double free_plate(int n,bool alternate) {
         X.push_back({(i-.5)*dx,j*dy,0});
         if (!i || !j) continue;
         const int a=(i-1)*stride+j-1,b=a+stride,c=b+1,d=a+1;
-        if (alternate && j%2) {
+        if (split==Split::mirrored || (split==Split::alternating && j%2)) {
             faces.push_back({a,b,d});
             faces.push_back({d,b,c});
         } else {
@@ -179,10 +185,44 @@ double free_plate(int n,bool alternate) {
         mirror=std::max(mirror,std::abs(tip-w[free-1-j])/exact);
         mean+=tip*dy*((j==0 || j==ny)?.5:1.)/width;
     }
-    std::cout<<"free plate "<<n<<"x"<<ny<<(alternate?" alternating":" aligned")
+    const char* label=split==Split::alternating?" alternating":split==Split::aligned?" aligned":" mirrored";
+    std::cout<<"free plate "<<n<<"x"<<ny<<label
              <<" mean tip "<<mean<<" worst relative "<<worst<<" mirror "<<mirror<<'\n';
-    if (alternate) require(mirror<1.e-8,"free plate lost reflection symmetry");
+    require(mirror<1.e-8,"free plate lost reflection symmetry");
     return worst;
+}
+
+// A quadratic deflection w on a unit-area sheared parallelogram probes
+// twist, both principal curvatures and Poisson coupling. Compare w^T K w
+// to twice the continuum energy. Only boundary triangles lack neighbours.
+double skew_patch(int n) {
+    const double E=1.2e7,nu=.27,t=.01,D=E*t*t*t/(12*(1-nu*nu));
+    const double a=.7,b=-.41,c=-.35;
+    Points X;
+    Faces faces;
+    std::vector<double> w;
+    for (int i=0;i<=n;++i) for (int j=0;j<=n;++j) {
+        const double x=(i+.28*j)/n,y=double(j)/n;
+        X.push_back({x,y,0});
+        w.push_back(.5*(a*x*x+2*b*x*y+c*y*y));
+        if (i && j) {
+            const int p=i*(n+1)+j;
+            faces.push_back({p-n-2,p-1,p});
+            faces.push_back({p-n-2,p,p-n-1});
+        }
+    }
+    const Shell shell(X,faces,E,nu,t);
+    Points g(X.size());
+    std::vector<double> Kw(w.size());
+    shell.assemble(X,g,[&](int i,int j,double value){
+        if (i%3==2 && j%3==2) Kw[i/3]+=value*w[j/3];
+    });
+    double energy=0;
+    for (std::size_t i=0;i<w.size();++i) energy+=w[i]*Kw[i];
+    const double exact=D*(a*a+c*c+2*nu*a*c+2*(1-nu)*b*b);
+    const double error=std::abs(energy/exact-1);
+    std::cout<<"skew patch "<<n<<"x"<<n<<" energy relative "<<error<<'\n';
+    return error;
 }
 
 // Exact discrete isometry winding a strip by 150 degrees. Each interior
@@ -214,10 +254,12 @@ int main() {
         bending();
         const double coarse=cantilever(8),fine=cantilever(24);
         require(fine<.001 && fine<coarse/6,"cantilever refinement failed");
-        const double a=free_plate(8,true),b=free_plate(16,true),c=free_plate(24,true);
-        require(c<.005 && c<b && b<a && c<a/4,"free plate refinement failed");
-        free_plate(8,false);
-        free_plate(24,false);
+        for (auto split:{Split::alternating,Split::aligned,Split::mirrored}) {
+            const double a=free_plate(8,split),b=free_plate(16,split),c=free_plate(24,split);
+            require(c<.001 && c<b && b<a && c<a/6,"free plate refinement failed");
+        }
+        const double a=skew_patch(8),b=skew_patch(16),c=skew_patch(32);
+        require(c<.05 && c<.6*b && b<.6*a,"skew plate energy refinement failed");
         return 0;
     } catch(const std::exception& ex) {
         std::cerr<<ex.what()<<'\n';

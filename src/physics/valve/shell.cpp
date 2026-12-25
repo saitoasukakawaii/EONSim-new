@@ -95,7 +95,9 @@ Shell::Shell(const Points& X,const Faces& faces,double E,double nu,double t)
     if (!(A>0 && D>0) || !std::isfinite(A) || !std::isfinite(D))
         throw std::invalid_argument("Valve shell: invalid stiffness");
 
-    struct Half { int opposite; double area; };
+    struct Half { int opposite,start; std::size_t triangle; double area; };
+    struct Trace { std::size_t edge; V tangent; double scale; };
+    std::vector<std::vector<Trace>> traces(faces.size());
     std::map<std::pair<int,int>,Half> half;
     std::set<Tri> seen;
     membrane_.reserve(faces.size());
@@ -114,15 +116,33 @@ Shell::Shell(const Points& X,const Faces& faces,double E,double nu,double t)
         membrane_.push_back(tri);
         for (int i=0;i<3;++i) {
             const int a=face[i], b=face[(i+1)%3], q=face[(i+2)%3];
-            auto match=half.emplace(std::minmax(a,b),Half{q,0.5*area2});
+            const auto triangle=membrane_.size()-1;
+            auto match=half.emplace(std::minmax(a,b),Half{q,a,triangle,0.5*area2});
             if (match.second) continue;
             auto& prior=match.first->second;
             if (prior.opposite<0) throw std::invalid_argument("Valve shell: non-manifold edge");
             const std::array<int,4> id{a,b,prior.opposite,q};
             const Fold f(X,id);
-            // Reference dual width = mean altitude of the incident triangles.
-            edges_.push_back({id,f.angle(),D*f.l2/(prior.area+0.5*area2)});
+            // Distribute the integrated change in curvature L*theta over
+            // both incident reference triangles in proportion to their area.
+            // Use each triangle's own orientation even for mixed face winding.
+            const double scale=f.l/(prior.area+0.5*area2);
+            const V tangent=times3(f.e,1/f.l);
+            traces[triangle].push_back({edges_.size(),tangent,scale});
+            traces[prior.triangle].push_back({edges_.size(),tangent,prior.start==a?-scale:scale});
+            edges_.push_back({id,f.angle(),D*f.l*scale});
             prior.opposite=-1;
+        }
+    }
+    // On each face B=sum_e scale_e theta_e (m_e tensor m_e) where m_e
+    // is its unit in-plane conormal. Boundary edges carry no angle jump.
+    // Expand D A/2 [(1-nu) B:B + nu tr(B)^2]. The diagonal is stored
+    // on the edges. The cross terms cancel spurious bend-twist coupling.
+    for (std::size_t k=0;k<traces.size();++k) {
+        const double DA=membrane_[k].weight*t*t/12;
+        for (const auto& i:traces[k]) for (const auto& j:traces[k]) if (i.edge<j.edge) {
+            const double c=dot3(i.tangent,j.tangent);
+            couplings_.push_back({i.edge,j.edge,DA*i.scale*j.scale*((1-nu)*c*c+nu)});
         }
     }
 }
@@ -162,17 +182,43 @@ double Shell::assemble(const Points& x,Points& gradient,const Add& add) const {
             }
         }
     }
+    std::vector<Four> gradients;
+    std::vector<double> angles,moments;
+    gradients.reserve(edges_.size());
+    angles.reserve(edges_.size());
+    moments.reserve(edges_.size());
     for (const auto& edge:edges_) {
         const auto& id=edge.node;
         const Fold fold(x,id);
         const double pi=std::acos(-1.0);
         const double theta=std::remainder(fold.angle()-edge.rest,2*pi);
         if (pi-std::abs(theta)<1.e-12) throw std::domain_error("Valve shell: ambiguous fold");
-        const double moment=edge.stiffness*theta;
-        energy+=0.5*moment*theta;
-        const Four g=fold.gradient();
+        angles.push_back(theta);
+        moments.push_back(edge.stiffness*theta);
+        gradients.push_back(fold.gradient());
+    }
+    for (const auto& pair:couplings_) {
+        const auto i=pair.i,j=pair.j;
+        moments[i]+=pair.stiffness*angles[j];
+        moments[j]+=pair.stiffness*angles[i];
+        if (!add) continue;
+        for (int a=0;a<4;++a) for (int b=0;b<4;++b)
+            for (int k=0;k<3;++k) for (int l=0;l<3;++l) {
+                const double v=pair.stiffness*gradients[i][a][k]*gradients[j][b][l];
+                const int row=3*edges_[i].node[a]+k, col=3*edges_[j].node[b]+l;
+                add(row,col,v);
+                add(col,row,v);
+            }
+    }
+    for (std::size_t e=0;e<edges_.size();++e) {
+        const auto& edge=edges_[e];
+        const auto& id=edge.node;
+        const double moment=moments[e];
+        energy+=0.5*moment*angles[e];
+        const auto& g=gradients[e];
         for (int i=0;i<4;++i) axpy3(gradient[id[i]],moment,g[i]);
         if (!add) continue;
+        const Fold fold(x,id);
         for (int j=0;j<4;++j) for (int l=0;l<3;++l) {
             const Four h=fold.variation(g,j,l);
             for (int i=0;i<4;++i) for (int k=0;k<3;++k)

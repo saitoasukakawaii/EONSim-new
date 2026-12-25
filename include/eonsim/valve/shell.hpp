@@ -4,9 +4,8 @@
 namespace eonsim::valve {
 
 /// Three translational DOFs per node. Plane-stress St Venant–Kirchhoff
-/// membrane triangles and signed rest-dihedral springs on interior edges.
-/// Bending is a discrete hinge approximation, calibrated on cylindrical
-/// strips. No independent directors, shear, mass, loads or constraints.
+/// membrane triangles and Kirchhoff bending of reconstructed changes
+/// in curvature. No independent directors, shear, mass, loads or constraints.
 class Shell {
 public:
     /// Reference coordinates, zero-based triangles, Young modulus, Poisson
@@ -29,10 +28,15 @@ private:
         std::array<int,4> node;
         double rest, stiffness;
     };
+    struct Coupling {
+        std::size_t i,j;
+        double stiffness;
+    };
     std::size_t count_;
     double nu_;
     std::vector<Membrane> membrane_;
     std::vector<Edge> edges_;
+    std::vector<Coupling> couplings_;
 };
 
 } // namespace eonsim::valve
