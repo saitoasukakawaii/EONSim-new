@@ -17,6 +17,7 @@ inline void check_valve_retry() {
     p.model=Case::root;
     p.sectors=6;
     p.pressure=.44;
+    p.normal=30.;
     p.closing_bias=.05;
     p.metric_dt=.125;
     p.bdf2=true;

@@ -18,7 +18,6 @@ struct Unknown {
 struct Parallel {
     int rank=0,size=1;
     Partition part;
-    int iterations=0;
     virtual ~Parallel()=default;
     virtual void layout(const std::vector<Unknown>& dofs)=0;
     virtual void trial(const std::function<void()>& local)=0;

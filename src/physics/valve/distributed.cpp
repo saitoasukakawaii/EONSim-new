@@ -26,7 +26,10 @@ class Backend final : public detail::Parallel {
     AlgebraLayout algebra;
     PetscOwner<::Vec,VecDestroy> rhs,delta,work,refine;
     PetscOwner<Mat,MatDestroy> matrix;
+    PetscOwner<KSP,KSPDestroy> solver;
     Index global,slot,row,col;
+    std::vector<std::map<int,std::size_t>> pattern;
+    Values values;
     bool elastic;
     // Sorted owned physical rows precede ghost rows in PETSc local forms.
     // The compact kernel and the PETSc vectors need not use the same order.
@@ -147,22 +150,31 @@ public:
     }
 
     Values correct(const detail::Rows& K) override {
-        Index irow,icol;
-        Values values;
+        // Keep the union of previously touched slots. Explicitly clear
+        // inactive contact and former hosts even when the graph is reused.
+        const auto previous=row.size();
+        if(pattern.empty()) pattern.resize(K.size());
+        values.assign(previous,0.);
         for(std::size_t i=0;i<K.size();++i) {
-            if(slot[i]<algebra.owned && !K[i].count(int(i))) {
-                irow.push_back(global[i]); icol.push_back(global[i]); values.push_back(0.);
-            }
-            for(const auto& [j,v]:K[i]) {
-                irow.push_back(global[i]); icol.push_back(global[j]); values.push_back(v);
-            }
+            auto write=[&](int j,double v) {
+                auto [where,inserted]=pattern[i].emplace(j,row.size());
+                if(inserted) {
+                    row.push_back(global[i]);
+                    col.push_back(global[j]);
+                    values.push_back(0.);
+                }
+                values[where->second]=v;
+            };
+            if(slot[i]<algebra.owned && !K[i].count(int(i))) write(int(i),0.);
+            for(const auto& [j,v]:K[i]) write(j,v);
         }
-        int rebuild=!matrix.get() || irow!=row || icol!=col;
+        int rebuild=!matrix.get() || previous!=row.size();
         collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&rebuild,1,MPI_INT,MPI_MAX,comm));
         if(rebuild) {
             // Moving quadrature and contact can create new cross-rank entries.
             // PETSc may overwrite the input COO coordinates. Retain originals.
-            row=irow; col=icol;
+            Index irow=row,icol=col;
+            solver={};
             matrix={};
             EONSIM_PETSC(MatCreate(comm,matrix.put()));
             EONSIM_PETSC(MatSetSizes(matrix.get(),algebra.owned,algebra.owned,algebra.global,algebra.global));
@@ -171,25 +183,30 @@ public:
             ++stats.graph_builds;
         }
         EONSIM_PETSC(MatSetValuesCOO(matrix.get(),values.data(),INSERT_VALUES));
-        PetscOwner<KSP,KSPDestroy> solver;
-        EONSIM_PETSC(KSPCreate(comm,solver.put()));
-        auto ksp=solver.get();
-        EONSIM_PETSC(KSPSetOptionsPrefix(ksp,"valve_"));
-        EONSIM_PETSC(KSPSetType(ksp,KSPFGMRES));
-        EONSIM_PETSC(KSPGMRESSetRestart(ksp,160));
-        EONSIM_PETSC(KSPGMRESSetCGSRefinementType(ksp,KSP_GMRES_CGS_REFINE_ALWAYS));
-        EONSIM_PETSC(KSPSetTolerances(ksp,1.e-9,1.e-18,PETSC_DEFAULT,600));
-        // Use EONSim's native Schur hierarchy and its named PETSc overrides.
-        // The small mixed pressure/traction block is indefinite; use patch
-        // factorizations rather than assuming that it is an SPD Laplacian.
-        const std::string flow=elastic?"-valve_fieldsplit_flow_":"-valve_";
-        for(auto name:{flow+"fieldsplit_velocity_",flow+"fieldsplit_pressure_",
-                       std::string("-valve_fieldsplit_structure_"),std::string("-valve_fieldsplit_mesh_")}) {
-            if(!elastic && name!=flow+"fieldsplit_velocity_" && name!=flow+"fieldsplit_pressure_") continue;
-            option(name+"pc_type",size==1?"lu":"bjacobi");
-            if(size>1) option(name+"sub_pc_type","lu");
+        if(!solver.get()) {
+            EONSIM_PETSC(KSPCreate(comm,solver.put()));
+            auto ksp=solver.get();
+            EONSIM_PETSC(KSPSetOptionsPrefix(ksp,"valve_"));
+            EONSIM_PETSC(KSPSetType(ksp,KSPFGMRES));
+            EONSIM_PETSC(KSPGMRESSetRestart(ksp,160));
+            EONSIM_PETSC(KSPGMRESSetCGSRefinementType(ksp,KSP_GMRES_CGS_REFINE_ALWAYS));
+            EONSIM_PETSC(KSPSetTolerances(ksp,1.e-9,1.e-18,PETSC_DEFAULT,600));
+            // Use EONSim's native Schur hierarchy and its named PETSc overrides.
+            // The small mixed pressure/traction block is indefinite; use patch
+            // factorizations rather than assuming that it is an SPD Laplacian.
+            const std::string flow=elastic?"-valve_fieldsplit_flow_":"-valve_";
+            for(auto name:{flow+"fieldsplit_velocity_",flow+"fieldsplit_pressure_",
+                           std::string("-valve_fieldsplit_structure_"),std::string("-valve_fieldsplit_mesh_")}) {
+                if(!elastic && name!=flow+"fieldsplit_velocity_" && name!=flow+"fieldsplit_pressure_") continue;
+                option(name+"pc_type",size==1?"lu":"bjacobi");
+                if(size>1) option(name+"sub_pc_type","lu");
+            }
+            configure_schur_solver(comm,ksp,algebra,matrix.get());
+        } else {
+            // Reuse the symbolic split, never the old numerical factors.
+            EONSIM_PETSC(KSPSetOperators(solver.get(),matrix.get(),matrix.get()));
         }
-        configure_schur_solver(comm,ksp,algebra,matrix.get());
+        auto ksp=solver.get();
         // The Hessenberg estimate alone can be optimistic as the contact
         // active set changes. Correct the actual defect in the same KSP.
         double bnorm=0,error=0;
