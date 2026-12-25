@@ -2154,6 +2154,18 @@
       },
       "additionalProperties": false
     },
+    "solidReferenceBoundary": {
+      "allOf": [
+        {"$ref": "#/$defs/legacyBoundary"},
+        {
+          "properties": {
+            "type": {"enum": ["displacement", "traction", "pressure"]},
+            "ramp_time": {"const": 0}
+          },
+          "not": {"required": ["pressure_time"]}
+        }
+      ]
+    },
     "solidFollowerPressure": {
       "type": "object",
       "description": "Pressure acting inward on the deformed surface for positive values.",
@@ -2169,6 +2181,7 @@
       "type": "object",
       "allOf": [
         {"$ref": "#/$defs/solidConstitutive"},
+        {"not": {"required": ["traction", "boundaries"]}},
         {
           "if": {"required": ["arc_length"]},
           "then": {
@@ -2218,10 +2231,11 @@
           "type": "array",
           "items": {
             "oneOf": [
-              {"$ref": "#/$defs/legacyBoundary"},
+              {"$ref": "#/$defs/solidReferenceBoundary"},
               {"$ref": "#/$defs/solidFollowerPressure"}
             ]
           },
+          "contains": {"properties": {"type": {"const": "displacement"}}},
           "minItems": 1
         },
         "regions": {

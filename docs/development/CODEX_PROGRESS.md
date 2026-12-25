@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-22 | 固体求解数值审查修复
+
+基于 `85c47ee`，`6bc2a0f` 至 `891bf7c` 完成弧长尺度、刚体约束、材料精度、载荷及时间恢复共十项审查修复。24 项相关 Release CTest 通过，最终支座速度检查另复测 4 项通过。见[会话记录](CODEX_SESSION_LOG.md#2026-12-22--固体求解数值审查修复)。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

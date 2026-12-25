@@ -1,9 +1,12 @@
 """Same-mesh unloaded vibration: temporal order, energy, MPI and restart."""
 import argparse
+import importlib.util
 import json
 import math
 from pathlib import Path
 import re
+import shutil
+import struct
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -11,6 +14,23 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'cases/poisson'))
 from generate_mesh import write_mesh
+
+
+def overwrite_checkpoint_field(path, name, value):
+    """Corrupt a disposable generation using the available HDF5 tools."""
+    if not shutil.which('h5dump'):
+        import h5py
+        with h5py.File(path, 'r+') as f:
+            f[name][:] = value
+        return
+    header = subprocess.check_output(['h5dump', '-pH', '-d', name, path], text=True)
+    assert 'H5T_IEEE_F64LE' in header and 'CONTIGUOUS' in header
+    size = int(re.search(r'\bSIZE\s+(\d+)', header)[1])
+    offset = int(re.search(r'\bOFFSET\s+(\d+)', header)[1])
+    assert size > 0 and size % 8 == 0 and 0 < offset <= path.stat().st_size-size
+    with path.open('r+b') as out:
+        out.seek(offset)
+        out.write(struct.pack('<d', value)*(size//8))
 
 
 def main():
@@ -28,12 +48,15 @@ def main():
         if result.returncode: raise RuntimeError(result.stdout[-6000:])
         return result.stdout
     def solve(scheme, h, label, ranks=1, extra=(), schedule=None,rho=.5,events=None,nonlinear=False,retries=0,
-              matrix_free=False):
+              matrix_free=False,steps=None,boundaries=None):
         case=a.work/f'{label}.json'; out=a.work/f'{label}.vtu'
         config=dict(mesh=str(mesh.resolve()), output=str(out.resolve()),
                     solid=dict(mode='unload', young=100, poisson=.3, density=1, traction=1,
-                               dt=h, steps=round(.1/h)), time=dict(scheme=scheme),
+                               dt=h, steps=steps if steps is not None else round(.1/h)), time=dict(scheme=scheme),
                     solver=dict(relative_tolerance=1e-11,absolute_tolerance=1e-13))
+        if boundaries:
+            del config['solid']['traction']
+            config['solid']['boundaries']=boundaries
         if scheme=='generalized_alpha':config['time']['rho_infinity']=rho
         if nonlinear:config['solid']['material']='neo_hookean'
         if matrix_free:
@@ -88,6 +111,42 @@ def main():
         assert damped[0]<damped[1]<damped[2],damped
         evidence.append(dict(high_frequency_energy=damped,rho=[0,.5,1],h=.01))
     scheme='generalized_alpha' if a.alpha else 'bdf2'
+    # A near-coincident event on a nonzero support used to be classified
+    # differently after extending the horizon (or cause a 1e-14 extra step).
+    supports=[dict(tag=1+2*i,type='displacement',components=[i],value=[.01,0,0]) for i in range(3)]
+    supports.extend(dict(tag=t,type='traction',value=[int(t==2),0,0]) for t in (2,4,6))
+    event=dict(ranks=2,events=[.01000000000001],boundaries=supports)
+    checkpoint=a.work/'near-checkpoint'
+    solve(scheme,.01,'near-partial',steps=4,extra=['-checkpoint',checkpoint,'-stop_after',1],**event)
+    fresh,_=solve(scheme,.01,'near-direct',steps=1000,extra=['-stop_after',2],**event)
+    resumed,_=solve(scheme,.01,'near-resumed',steps=1000,extra=['-restart',checkpoint,'-stop_after',2],**event)
+    for name in next(iter(fresh.values())): assert error(fresh,resumed,name)<2e-9
+    for label in ('near-direct','near-resumed'):
+        log=(a.work/f'{label}.log').read_text()
+        assert re.search(r'solid_step=2 time=0\.02 .*time_order=1',log)
+
+    # Metadata corruption must be detected even when all ranks agree. A
+    # single bad rank's support displacement must fail collectively.
+    if shutil.which('h5dump') or importlib.util.find_spec('h5py'):
+        generation=checkpoint/(checkpoint/'current').read_text().split()[1]
+        faults=['time_metadata','displacement','velocity']+([] if a.alpha else ['previous_displacement','previous_velocity'])
+        for name in faults:
+            copy=a.work/f'bad-{name}'
+            shutil.copytree(generation,copy,dirs_exist_ok=True)
+            if name=='time_metadata':
+                for rank in range(2):
+                    overwrite_checkpoint_field(copy/f'state_rank{rank}.h5',name,1. if a.alpha else .01)
+                reason='Invalid alpha solid checkpoint history' if a.alpha else 'Invalid BDF2 solid checkpoint history'
+            else:
+                overwrite_checkpoint_field(copy/'state_rank1.h5',name,.125)
+                reason=f'Standalone restart failed on rank 1: Invalid solid checkpoint support {name}'
+            command=[a.mpiexec,'-n',2,a.executable,'-case',a.work/'near-direct.json','-partition',a.work/'parts2',
+                     '-restart',copy,'-stop_after',2,'-output',a.work/f'bad-{name}.vtu']
+            failed=subprocess.run(list(map(str,command)),text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=30)
+            assert failed.returncode and reason in failed.stdout, failed.stdout
+        evidence.append(dict(rejected_checkpoint_fields=faults))
+    else:
+        print('Skipping checkpoint corruption probes: neither h5dump nor h5py is available')
     baseline,_=solve(scheme,.005,'variable',schedule=[.004,.006]*10)
     for ranks in (1,2,4):
         full,_=solve(scheme,.005,f'variable-r{ranks}',ranks,schedule=[.004,.006]*10)

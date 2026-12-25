@@ -1,5 +1,22 @@
 # EONSim Codex Session Log
 
+## 2026-12-22 | 固体求解数值审查修复
+
+基于 `85c47ee`，先修复四个高优先级问题。原弧长法在 E=10⁸ Pa、牵引 −10⁶ Pa 的线弹性立方体上只接受 4 步，单改结构场 residual_scale 仍失败。初始切线平衡后再用预测点误差设基准会受舍入限制。`e3d9a3f` 为校正器、线搜索、载荷列和 Jv 统一力尺度，反力恢复为 N，并通过共享节点和分布式约束行空间检查每个连通体。仅约束左侧 x 分量时原首步 λ 在 1、2 进程分别为 0.66026 和 0.06175，现均报告秩 3/6。充分支撑后均为 0.699403314。`6bc2a0f` 保留原始位移梯度并用主子式计算近旋转能量。`aac93c9` 更正了测试中重复舍入 H 的参考路径，以及传给 subprocess 的整型进程数。首次两项回归失败后均已通过。
+
+其余六项中，`894b486` 从 Tet4 梯度及方向导数中去掉公共平移，保持质量项，并合并 HO 门函数指数。`0067a46` 在节点计算相对载荷原点的仿射面力，拒绝标签与内置牵引混用、velocity 别名和固体时变流体字段。`1f4b092` 将事件容差改为局部时间尺度并校验恢复历史。只采用几十个机器精度会在近邻事件留下约 10⁻¹⁴ s 的残步，旧求解器实测线搜索失败。因此另按名义步长与已走时间的较小值留出 8192ε 的近邻容差。`891bf7c` 增加支座速度及 BDF2 前一时刻速度核验。
+
+PETSc 3.23.7、GCC 15.3、Open MPI 5.0.8，Release，最多本地 4 进程。在 `0067a46` 对应源码上分组执行以下命令，8+16 项通过。支座速度补充后在 `891bf7c` 复测最后一组 4 项，通过。测试过程文件位于 build/release 下相应测试目录，故障注入只改写新建的 HDF5 副本。
+
+```bash
+ctest --test-dir build/release --output-on-failure -R '^(time_integration|solid_element_jacobian|hyperelastic_element_jacobian|hex_solid_element_jacobian|solid_time_verification|solid_alpha_verification|generic_solid_verification|solid_verification)$'
+ctest --test-dir build/release --output-on-failure -R '^(case_schema|checkpoint_publication(_mpi)?|hyperelastic_verification|elastic_fsi_verification|monolithic_fsi_solid_status_mpi[24]|generic_fluid_verification|tagged_fluid_verification|hex_mechanics_verification|hex_boundary_verification|regions_verification|time_retry_verification|fluid_time_verification|ale_time_verification|fsi_time_verification)$'
+ctest --test-dir build/release --output-on-failure -R '^(solid_time_verification|solid_alpha_verification|hex_mechanics_verification|regions_verification)$'
+python3 tests/verify_case_schema.py --exe "$PWD/build/release/eonsim" --mpiexec "$(command -v mpiexec)" --work-parent build/release/schema-audit --qualify-jsonschema
+```
+
+独立 Schema 检查使用带 jsonschema 的解释器和独立输出目录，66 条记录、79 次命令通过。审查复现包在仓库外。对 `0067a46` 执行 `python3 repro/sweep.py "$exe" scan`，45 组全部通过，其中 30 组弧长均接受 6 步且无缩步。对 `891bf7c` 执行 `python3 repro/run.py --exe "$exe" --out final --corrupt-copy`，43 次正常成功，10 次按预期拒绝，含 4 个损坏副本。延时重启和连续运行在 t=0.02 总能量均为 0.004385985024143137。未做全仓或多节点性能验证。见[推导与可复跑的仓库测试](../../website/drafts/solid-numerical-invariants.md)。
+
 ## 2026-12-23 | 独立压力更新与完整消元核验
 
 计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

@@ -40,6 +40,19 @@ void verify_hyperelastic(eonsim::SolidLaw law,Material material,const eonsim::So
     const auto rotation=material(Q,120,.28,true);
     if(std::abs(rotation.energy)>1e-12) throw std::runtime_error("Rigid rotation stores energy");
     for(double value:rotation.first_piola) if(std::abs(value)>1e-12) throw std::runtime_error("Rigid rotation has stress");
+    if(law==SolidLaw::neo_hookean || is_split_nhk(law)) {
+        // Q times a simple shear has J=1 and W=mu*gamma^2/2. Exercise both
+        // gradient branches at a stiffness where cancellation can reject a step.
+        constexpr double E=2.e11,nu=.3;
+        for(double angle:{.01,.7}) for(double gamma:{0.,1.e-8}) {
+            const double ca=std::cos(angle),sa=std::sin(angle);
+            const std::array<double,9> qf{ca,ca*gamma-sa,0,sa,sa*gamma+ca,0,0,0,1};
+            const double expected=E/(4*(1+nu))*gamma*gamma;
+            const double w=material(qf,E,nu,false).energy;
+            if(!(std::abs(w-expected)<1.e-18+1.e-7*expected))
+                throw std::runtime_error("Neo-Hookean energy lost near a rigid rotation");
+        }
+    }
     // Superpose a spatial rotation while keeping the reference fibers fixed.
     const auto rotate=[&](const auto& tensor) {
         std::array<double,9> rotated{};
@@ -170,6 +183,47 @@ void verify_passive_materials() {
                     throw std::runtime_error("Independent shear/dilation mismatch for solid law "+std::to_string(int(law)));
             }
         }
+    }
+}
+
+void verify_ho_compression() {
+    using namespace eonsim;
+    using Tensor=Space3::Tensor<double>;
+    SolidCoefficients m;
+    m.fiber={1,0,0}; m.sheet={0,1,0};
+    m.a=m.b=m.a4s=m.b4s=m.afs=m.bfs=1;
+    m.a4f=m.b4f=1600;
+    // F=diag(t,1,2), t=1/2. At e_f=-3/4, q=900 and k e_f=-897 or -903.
+    // The gated contribution is substantial even though exp(k e_f) rounds
+    // to zero. Values below are W(t), W'(t), W''(t) from 100-digit mpmath
+    // differentiation of the scalar energy, with J=2t, B=J^(-2/3),
+    // D=B (HO) or 1 (HO_MA), G(b,x)=expm1(b x^2)/(1+exp(-k x)):
+    // W=20(J^2-1-2log J)+[expm1(B(t^2+5)-3)+G(1600,Dt^2-1)+G(1,D-1)]/2.
+    const Tensor F{.5,0,0,0,1,0,0,0,2},H{-.5,0,0,0,0,0,0,0,1},dH{1};
+    const auto check=[&](SolidLaw law,double k,double w,double p,double a) {
+        m.k=k;
+        const auto r=passive_solid(F,120,.25,law,m);
+        const auto residual=passive_solid(F,120,.25,law,m,false);
+        const auto action=passive_solid_action(H,dH,120,.25,law,m);
+        if(!(std::abs(r.energy/w-1)<1e-13 && std::abs(r.first_piola[0]/p-1)<1e-13 &&
+             std::abs(r.tangent[0]/a-1)<1e-13 && std::abs(action[0]/a-1)<1e-13 &&
+             residual.energy==r.energy && residual.first_piola==r.first_piola))
+            throw std::runtime_error("HO compressed fiber energy, stress or tangent mismatch");
+    };
+    check(SolidLaw::ho,1196,14.286636379773097,-8089.458692681726,6479800.623393932);
+    check(SolidLaw::ho_ma,1196,14.286636379773097,-12119.956435268052,14566710.025761256);
+    check(SolidLaw::ho,1204,4.268761452363195,-48.31165209839734,16447.194133754443);
+    check(SolidLaw::ho_ma,1204,4.268761452363195,-58.23587439305822,36226.53048673037);
+
+    // Unrepresentable energies must still reject a trial. With b=3200 the
+    // combined compression exponent exceeds 890. Tension also overflows.
+    m.b4f=3200;
+    for(auto law:{SolidLaw::ho,SolidLaw::ho_ma}) for(bool tangent:{false,true})
+    for(const auto& f:{F,Tensor{2,0,0,0,1,0,0,0,.5}}) {
+        bool rejected=false;
+        try { (void)passive_solid(f,120,.25,law,m,tangent); }
+        catch(const StepRejected&) { rejected=true; }
+        if(!rejected) throw std::runtime_error("HO accepted an overflowing fiber energy");
     }
 }
 
@@ -422,6 +476,7 @@ int main() {
     using namespace eonsim;
     verify_reference_columns();
     verify_passive_materials();
+    verify_ho_compression();
     verify_svfsi_samples();
     verify_solid_fields_and_actions();
     verify_hyperelastic(SolidLaw::neo_hookean,neo_hookean);
@@ -462,12 +517,23 @@ int main() {
         throw std::runtime_error("nHK isochoric shear response mismatch");
     // In a reference Tet4, grad(d) can be well resolved even when 1+grad(d) rounds to 1.
     constexpr double epsilon=1e-18,lambda=bulk-2*mu/3,uniaxial=lambda+2*mu;
-    for(auto law:{SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad}) for(double strain:{epsilon,-epsilon}) {
-        const auto tiny=split_nhk_from_displacement_gradient({strain,0,0,0,0,0,0,0,0},young,poisson,law);
-        if(std::abs(tiny.first_piola[0]/(uniaxial*strain)-1)>1e-14 ||
-           std::abs(tiny.first_piola[4]/(lambda*strain)-1)>1e-14 ||
-           std::abs(tiny.energy/(.5*uniaxial*strain*strain)-1)>1e-14)
-            throw std::runtime_error("Split nHK lost a resolved small strain");
+    const auto tet=tet4_geometry({Point{0,0,0},Point{1,0,0},Point{0,1,0},Point{0,0,1}});
+    for(auto law:{SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad})
+    for(double strain:{epsilon,-epsilon}) {
+        const Space3::Tensor<double> h{strain,0,0,0,0,0,0,0,0};
+        const auto tiny=is_split_nhk(law)?split_nhk_from_displacement_gradient(h,young,poisson,law)
+                                         :neo_hookean_from_displacement_gradient(h,young,poisson);
+        const SolidParameters p{young,poisson,1,0,law};
+        Tet4Vector::State<double> d{};
+        d[3]=strain;
+        const auto element=solid_element(tet,p,d,{},{});
+        const auto field=solid_detail::cell_response<Tet4Topology>(tet,p,d);
+        if(!(std::abs(tiny.first_piola[0]/(uniaxial*strain)-1)<1e-14 &&
+             std::abs(tiny.first_piola[4]/(lambda*strain)-1)<1e-14 &&
+             std::abs(tiny.energy/(.5*uniaxial*strain*strain)-1)<1e-14 &&
+             std::abs(element.residual[3]/(tet.volume*uniaxial*strain)-1)<1e-14 &&
+             std::abs(field.stress[0]/(uniaxial*strain)-1)<1e-14))
+            throw std::runtime_error("Neo-Hookean response lost a resolved small strain");
     }
     std::cout << "Hyperelastic energies, stress, tangents, actions and traction mapping passed\n";
 }

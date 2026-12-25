@@ -1,5 +1,5 @@
 /** @file @brief Solid tangents/direct actions, time-map derivatives and wall supports. */
-#include "eonsim/solid_element.hpp"
+#include "eonsim/solid_integrand.hpp"
 #include "eonsim/time_integration.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
@@ -30,6 +30,28 @@ double difference(const State& actual,const State& reference) {
     }
     return std::sqrt(error/std::max(1.,norm));
 }
+void verify_translation() {
+    const auto g=tet4_geometry({Point{0,0,0}, Point{1e-7,0,0}, Point{1.4e-8,3.1e-8,0},
+                                Point{3.63e-8,1.83e-8,2.59e-8}});
+    State shift{};
+    for(int a=0;a<4;++a) for(int i=0;i<3;++i) shift[3*a+i]=.1*(3-i);
+    for(auto law:{SolidLaw::linear,SolidLaw::stvk,SolidLaw::neo_hookean,SolidLaw::nhk_m94}) {
+        SolidParameters p{2.e11,.3,1000.,0.,law};
+        const auto e=solid_element(g,p,shift,{},{});
+        const auto field=solid_detail::cell_response<Tet4Topology>(g,p,shift);
+        const auto cache=solid_prepare_action(g,p,shift,{});
+        if(e.strain_energy!=0. || e.residual!=State{} || field.stress!=Space3::Tensor<double>{} ||
+           solid_element_action(g,p,shift,shift,{})!=State{} || solid_element_action(cache,shift)!=State{})
+            throw std::runtime_error("Tet4 rigid translation produced stress or stiffness action");
+        // A uniform velocity increment still carries its full consistent mass.
+        p.dt=.01;
+        const auto action=solid_element_action(g,p,shift,shift,{});
+        for(int i=0;i<12;++i)
+            if(!(std::abs(action[i]/(p.density*g.volume*shift[i]/(4*p.dt))-1.)<1.e-13))
+                throw std::runtime_error("Tet4 translation changed the mass action");
+    }
+}
+
 // Retain the dense material contraction as an independent assembly oracle.
 // Exercise both compensated and large-gradient paths with a nontrivial dt map.
 void verify_factored_tangent() {
@@ -62,10 +84,7 @@ void verify_factored_tangent() {
                     +mu*((i==k && j==l)+(i==l && j==k));
         } else {
             if(is_split_nhk(law)) m=split_nhk_from_displacement_gradient(h,p.young,nu,law);
-            else {
-                for(int i=0;i<3;++i) h[4*i]+=1.;
-                m=neo_hookean(h,p.young,nu);
-            }
+            else m=neo_hookean_from_displacement_gradient(h,p.young,nu);
             if(e.strain_energy!=g.volume*m.energy) throw std::runtime_error("Solid energy changed");
         }
         for(int a=0;a<4;++a) for(int b=0;b<4;++b) for(int i=0;i<3;++i) for(int k=0;k<3;++k) {
@@ -404,6 +423,7 @@ int main(int argc,char** argv) {
     verify_normal_support();
     verify_vector_support();
     verify_support_actions();
+    verify_translation();
     verify_factored_tangent();
     verify_direct_actions();
     {

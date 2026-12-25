@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-22 | 固体求解数值审查修复
+
+[数值修复草稿](../../website/drafts/solid-numerical-invariants.md)归纳弧长校正的参考力、刚体模态与材料能量的独立判据，涉及 `6bc2a0f`、`e3d9a3f`、`894b486` 至 `891bf7c`。证据为解析恒等式、源码和本地小算例，不包含性能结论。
+
 ## 2026-12-23 | 压力近似的数值漂移和全耦合误差
 
 257 万 128 秩 200 步每 48 次局部刷新使真实载荷方向矩阵 RMS 从 1.605% 降至 0.356%，4 个完整消元探针却从 9.958% 升至 11.634%。小样本随取样时刻变化。速度节点逆、冻结误差与最终场误差应分别报告。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

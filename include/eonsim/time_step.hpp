@@ -12,7 +12,7 @@ namespace eonsim {
 struct StepRejected : std::runtime_error { using std::runtime_error::runtime_error; };
 class TimeStepper {
 public:
-    TimeStepper(double dt,int steps,const TimeControl& options):next_dt(dt),end_(dt*steps),options_(options) {
+    TimeStepper(double dt,int steps,const TimeControl& options):next_dt(dt),end_(dt*steps),nominal_dt_(dt),options_(options) {
         if(!(dt>0&&end_>0)||!std::isfinite(end_)) throw std::runtime_error("Invalid final time");
         if(!options_.step_sizes.empty()) next_dt=options_.step_sizes.front();
         // A decimal endpoint can round one representable value away from
@@ -30,7 +30,10 @@ public:
     double time=0,next_dt;
     double dt() const { return std::min(next_dt,step_limit()-time); }
     bool at_event() const {
-        return std::binary_search(options_.events.begin(),options_.events.end(),time);
+        const auto& events=options_.events;
+        const auto next=std::lower_bound(events.begin(),events.end(),time);
+        return (next!=events.end()&&matches_event(*next)) ||
+               (next!=events.begin()&&matches_event(*(next-1)));
     }
     bool active(int stop_after=0) const { return time<end_ && (!stop_after||step<stop_after); }
     double end_time() const { return end_; }
@@ -85,11 +88,25 @@ public:
         next_dt=reduced; ++retries;
     }
 private:
+    // An event must be classified identically when a restart extends the run.
+    // Allow clock roundoff and avoid differencing rates across a residual step
+    // of only a few thousand epsilons of the local scale. Capping this scale at
+    // the elapsed time keeps every positive first event distinct from t = 0.
+    bool matches_event(double event) const {
+        constexpr double eps=std::numeric_limits<double>::epsilon();
+        const double tolerance=std::max(32*eps*std::max(time,event),8192*eps*std::min(time,nominal_dt_));
+        return std::abs(time-event)<=tolerance;
+    }
+    double end_,nominal_dt_;
     double step_limit() const {
-        const auto next=std::upper_bound(options_.events.begin(),options_.events.end(),time);
+        const auto& events=options_.events;
+        auto next=std::upper_bound(events.begin(),events.end(),time);
+        // A nominal step may land just before an event. Avoid a tiny
+        // remainder, but never skip a distinct event after an exact hit.
+        if(next!=events.end()&&matches_event(*next)&&
+           (next==events.begin()||*(next-1)!=time)) ++next;
         return next==options_.events.end()?end_:*next;
     }
-    double end_;
     double time_correction_=0;
     TimeControl options_;
 };
