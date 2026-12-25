@@ -15,6 +15,7 @@ struct ProblemPlan {
     std::string gauge="none",time_scheme="steady",restart_signature;
     std::vector<PlannedField> fields;
     GlobalId owned_constraints=0,owned_graph_entries=0;
+    GlobalId fluid_domains=0,closed_fluid_domains=0; ///< Global counts for standalone 3D flow.
     bool restart_supported=false;
     int stages_evaluated=0;
     double evaluation_time=0;

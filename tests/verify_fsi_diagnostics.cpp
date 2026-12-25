@@ -1,12 +1,14 @@
 #include "eonsim/fsi_diagnostics.hpp"
 #include "eonsim/fsi.hpp"
 #include "eonsim/fluid_boundary.hpp"
+#include "eonsim/fluid.hpp"
 #include "eonsim/time_step.hpp"
 #include <petscsys.h>
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 using namespace eonsim;
 namespace {
 void check_follower_pressure(bool quad) {
@@ -35,6 +37,16 @@ void check_follower_pressure(bool quad) {
     b.tag=7; b.type=FluidBoundary::Type::follower_pressure; b.pressure=4;
     const auto plan=prepare_vector_boundaries(PETSC_COMM_WORLD,mesh,layout,{b},3,false);
     require(plan.loads.empty()&&plan.followers.size()==std::size_t(active));
+    // The shared boundary API must never add pressure rows to displacement data.
+    for(bool mean:{false,true}) {
+        bool rejected=false;
+        const auto gauge=mean?std::optional<PressureGauge>{}:PressureGauge{1,0};
+        try { prepare_vector_boundaries(PETSC_COMM_WORLD,mesh,layout,{b},3,false,gauge,mean); }
+        catch(const std::runtime_error& e) {
+            rejected=std::string(e.what()).find("velocity-pressure layout")!=std::string::npos;
+        }
+        require(rejected);
+    }
     FluidConfig config;
     config.boundaries={b};
     const auto signature=fluid_boundary_signature(config);
@@ -154,6 +166,19 @@ int main(int argc,char** argv) {
         // Stop on communicator disagreement before layout or projection
         // validation. The intentionally empty mesh must never be consumed.
         if(mesh.ranks==2) {
+            for(const char* key:{"-fluid_domain_report","-fluid_boundary_history","inspect"}) {
+                Config config;
+                const bool inspect=std::string(key)=="inspect";
+                if(inspect)config.inspect=mesh.rank!=0;
+                else EONSIM_PETSC(PetscOptionsSetValue(nullptr,key,mesh.rank?"true":"false"));
+                bool caught=false;
+                try {(void)solve_fluid(PETSC_COMM_WORLD,mesh,config);}
+                catch(const std::runtime_error& error) {
+                    caught=std::string(error.what()).find("Fluid execution options differ between ranks")!=std::string::npos;
+                }
+                if(!inspect)EONSIM_PETSC(PetscOptionsClearValue(nullptr,key));
+                check(caught);
+            }
             auto expect_failure=[&](const Config& config,const char* message) {
                 bool caught=false;
                 try {(void)solve_fsi(PETSC_COMM_WORLD,mesh,config);}

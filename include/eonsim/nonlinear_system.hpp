@@ -42,6 +42,7 @@ struct NonlinearResult {
     PetscInt deflation_spectral_updates=0,deflation_operator_actions=0;
     double recycle_seconds=0;
     double residual_norm=0;
+    double unsplit_residual_norm=0; ///< For block solves, full residual after all updates.
     std::vector<FieldResidual> field_residuals; ///< 所有 rank 相同；原始反力不参与字段收敛范数。
 };
 /** Optional local assembly split for communication/computation overlap.
@@ -109,6 +110,9 @@ public:
     NonlinearSystem(MPI_Comm communicator,const AlgebraLayout& layout,
                     PetscOwner<Mat,MatDestroy> pattern={});
     ~NonlinearSystem();
+    /// Collective preflight of the same field tolerances and owned constraint
+    /// rows used for nonlinear acceptance. Does not create SNES or evaluate a residual.
+    void validate_constraints(const SolverConfig& config,const std::vector<PetscInt>& constraints) const;
     /** Opt in to a fixed COO Jacobian before the first solve (collective, once).
      * rows/columns are global indices in contribution order, including duplicates and remote rows.
      * Each rank may supply no entries. Invalid indices/sizes fail collectively before changing the matrix.
@@ -138,6 +142,22 @@ public:
     void set_residual_coo(const std::vector<PetscInt>& rows);
     /// Borrowed fixed-size buffer in the original residual contribution order.
     PetscScalar* residual_coo_values() noexcept { return residual_coo_enabled_?residual_coo_values_.data():nullptr; }
+    /** Collective block iteration. Both callbacks add homogeneous increments
+     * to x and return linear iteration counts. The inputs are constrained J,
+     * residual, x and synchronized local state. With project, advance solves
+     * only predictor fields. Once converged, project updates x once and
+     * replaces the projected field of r by its actual equation residual.
+     * The final raw residual is always assembled at the returned state.
+     */
+    struct BlockIteration {
+        using Update=std::function<PetscInt(Mat,Vec,Vec,const std::vector<double>&)>;
+        Update advance,project;
+        std::string projected_field;
+    };
+    NonlinearResult solve_blocks(const SolverConfig& config,const std::vector<double>& initial,
+        const std::vector<PetscInt>& constraints,const std::vector<double>& prescribed,
+        const std::function<void(const std::vector<double>&,Vec,Mat)>& assemble,
+        const BlockIteration& iteration);
     /** 回调只插入本 rank 单元的原始贡献，不做最终装配或提交历史。
  * 输入是 owned+ghost；Mat 为 nullptr 时仅计算残量。所有方法 collective。
  * constraints 只包含 owned 行；约束替换残量行，保留其它行对约束列的导数。

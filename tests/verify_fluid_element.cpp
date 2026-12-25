@@ -8,6 +8,37 @@
 namespace {
 using namespace eonsim;
 
+// A skew Tet4 must preserve a uniform flow even when its basis gradients
+// do not sum to exactly zero in floating point.
+void verify_uniform_flow(const Tet4Geometry& g) {
+    const FluidParameters p{1000.,.001,.07,.00002,true,.7};
+    Tet4Flow::State<double> uniform{};
+    Tet4Topology::Nodal<Point> moving{};
+    moving.fill(Point{10.,20.,30.});
+    for(int a=0;a<Tet4Topology::nodes;++a)for(int i=0;i<3;++i)
+        uniform[Tet4Flow::dof(a,i)]=moving[a][i];
+    const auto fixed=fluid_element(g,p,uniform,uniform,{});
+    for(double value:fixed.residual)
+        if(value!=0.)throw std::runtime_error("Uniform flow generated a spurious residual");
+
+    // In the co-moving frame the tangent is the rest tangent. A pressure
+    // offset contributes only the physical weak pressure force.
+    const auto rest=fluid_element(g,p,{},{},{});
+    constexpr double pressure=1.e7;
+    for(int a=0;a<Tet4Topology::nodes;++a)uniform[Tet4Flow::dof(a,Tet4Flow::pressure)]=pressure;
+    const auto shifted=fluid_element(g,p,uniform,uniform,moving);
+    if(shifted.tangent!=rest.tangent)throw std::runtime_error("Uniform offsets changed the ALE tangent");
+    for(int a=0;a<Tet4Topology::nodes;++a) {
+        if(shifted.residual[Tet4Flow::dof(a,Tet4Flow::pressure)]!=0.)
+            throw std::runtime_error("Constant pressure generated a PSPG residual");
+        for(int i=0;i<3;++i) {
+            const double force=-g.volume*pressure*g.gradients[a][i];
+            if(std::abs(shifted.residual[Tet4Flow::dof(a,i)]-force)>1.e-14*std::abs(force))
+                throw std::runtime_error("Incorrect constant pressure force");
+        }
+    }
+}
+
 // Independent 64-point integration of the weak form on a skew tetrahedron.
 Tet4Flow::State<double> integrate_weak_form(const Tet4Geometry& g,const FluidParameters& p,
     const Tet4Flow::State<double>& x,const Tet4Flow::State<double>& old,
@@ -58,6 +89,7 @@ int main() {
     using namespace eonsim;
     const Tet4Topology::Nodal<Point> coordinates{Point{0,0,0},Point{1.1,.1,0},Point{.2,.9,.1},Point{.1,.2,1.2}};
     const auto g=tet4_geometry(coordinates);
+    verify_uniform_flow(g);
     // Simple shear gives a known nodal force. Setting u_y = -shear*x
     // together with u_x = shear*y gives rigid rotation and zero viscous stress.
     const FluidParameters stokes{1.0,.6,0.0,0.0,false};

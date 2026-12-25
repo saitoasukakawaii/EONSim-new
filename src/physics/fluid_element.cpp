@@ -19,14 +19,12 @@ void fluid_detail::affine_tangent(FluidElement& result,const Tet4Geometry& g,con
     Cell::Nodal<Cell::Nodal<double>> stream{},tested_stream{};
     Cell::Nodal<double> mean_stream{};
     if(p.convection) {
-        Matrix<double> grad{};
-        Point gradp{},sum{};
+        const auto [grad,gradp]=affine_gradients(g,x);
+        Point sum{};
         Cell::Nodal<Point> transport{};
         for(int a=0;a<Cell::nodes;++a)for(int i=0;i<3;++i) {
             const int row=Flow::dof(a,i);
             transport[a][i]=p.density*(x[row]-w[a][i]);
-            gradp[i]+=x[Flow::dof(a,Flow::pressure)]*G[a][i];
-            for(int j=0;j<3;++j)grad[i][j]+=x[row]*G[a][j];
         }
         for(int a=0;a<Cell::nodes;++a) {
             double total=0;

@@ -68,5 +68,6 @@ struct SchurCache {
     Mat nodal_inverse(const PcBlock& node) const;
     Mat nodal_backsolve(const PcBlock& node) const;
     Mat trace_load(const PcBlock& node) const;
+    Mat trace_pressure(const PcBlock& node) const;
 };
 } // namespace eonsim::pc_detail

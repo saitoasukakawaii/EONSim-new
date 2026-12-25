@@ -11,8 +11,8 @@ struct TraceModel {
     struct Column {Vector u,exact,t;};
     struct Options {
         PetscInt samples=1,keep=0,regions=1,period=0,spectrum=0,rough=0;
-        PetscBool directional=PETSC_FALSE,history=PETSC_FALSE,fit=PETSC_FALSE;
-        PetscReal blend=1.,ridge=.01,bound=4.;
+        PetscBool directional=PETSC_FALSE,history=PETSC_FALSE,fit=PETSC_FALSE,adapt_report=PETSC_FALSE;
+        PetscReal blend=1.,ridge=.01,bound=4.,energy=0.,drift=0.;
         bool enabled=false;
         void read(MPI_Comm comm,int mode,bool report) {
             bool ok=true,used=false;
@@ -34,6 +34,9 @@ struct TraceModel {
             option("-pc_trace_blend",blend,PetscOptionsGetReal);
             option("-pc_trace_ridge",ridge,PetscOptionsGetReal);
             option("-pc_trace_bound",bound,PetscOptionsGetReal);
+            option("-pc_trace_energy",energy,PetscOptionsGetReal);
+            option("-pc_trace_drift",drift,PetscOptionsGetReal);
+            option("-pc_trace_adapt_report",adapt_report,PetscOptionsGetBool);
             ok=ok&&(!used||mode>=3);
             option("-pc_trace_spectrum",spectrum,PetscOptionsGetInt);
             enabled=mode>=3||spectrum>0;
@@ -42,16 +45,21 @@ struct TraceModel {
                 spectrum>=0&&spectrum<=12&&(!spectrum||(mode!=2&&report))&&
                 regions>=1&&regions<=4&&period>=0&&(!history||(period>0&&samples>1))&&
                 rough>=0&&rough<samples&&(!history||!rough)&&
+                energy>=0.&&energy<=1.&&(!energy||keep>0)&&
+                drift>=0.&&drift<=1.&&(!drift||history)&&
                 (fit||(!directional&&regions==1))&&
                 blend>=0.&&blend<=1.&&ridge>=0.&&ridge<=1.&&bound>=1.&&bound<=100.;
             double values[]={ok?1.:0.,double(samples),double(keep),double(regions),double(period),
-                             double(spectrum),double(directional),double(history),double(fit),blend,ridge,bound,double(rough)};
-            double low[13],high[13];
-            EONSIM_PETSC(MPI_Allreduce(values,low,13,MPI_DOUBLE,MPI_MIN,comm));
-            EONSIM_PETSC(MPI_Allreduce(values,high,13,MPI_DOUBLE,MPI_MAX,comm));
-            if(!low[0]||!std::equal(low,low+13,high)) throw std::runtime_error(
+                             double(spectrum),double(directional),double(history),double(fit),blend,ridge,bound,
+                             double(rough),energy,drift,double(adapt_report)};
+            constexpr int count=sizeof(values)/sizeof(values[0]);
+            double low[count],high[count];
+            EONSIM_PETSC(MPI_Allreduce(values,low,count,MPI_DOUBLE,MPI_MIN,comm));
+            EONSIM_PETSC(MPI_Allreduce(values,high,count,MPI_DOUBLE,MPI_MAX,comm));
+            if(!low[0]||!std::equal(low,low+count,high)) throw std::runtime_error(
                 "PC plan: invalid or inconsistent trace model settings (rank <= samples <= 12, "
-                "regions 1..4, history requires period, spectrum requires reporting)");
+                "regions 1..4, history requires period, spectrum requires reporting, "
+                "energy and drift in [0,1] require rank and history respectively when positive)");
         }
     } opt;
     MPI_Comm comm=MPI_COMM_NULL;
@@ -63,6 +71,14 @@ struct TraceModel {
     // Pressure loads from the preceding generation, independent of the
     // nonlinear solver's H4 ring. Keep one disjoint load for validation.
     std::vector<Vector> previous;
+    // Full training span, independent of the rank cap. A truncation error
+    // on an unchanged load must not be interpreted as load-space drift.
+    std::vector<Vector> trained;
+    TraceSpectrum::Selection selection;
+    PetscInt decision_generation=-1;
+    double drift=0.;
+    int usable=0;
+    bool checked=false,trained_on_history=false;
     int collected=0;
     bool report=false,updated=false;
     PetscInt generation=0;
@@ -89,7 +105,45 @@ struct TraceModel {
         common_check(comm,std::isfinite(prior*opt.bound)&&prior/opt.bound>0.,
                      "trace impedance bounds exceed the floating point range");
     }
-    bool retrain() const {return !generation||(opt.period>0&&generation%opt.period==0);}
+    Vec previous_probe() const {return collected?previous[0].get():nullptr;}
+    // Called before allocating/updating the auxiliary structural solver.
+    // generation counts completed PC builds. A positive period gives the
+    // check interval, while zero drift preserves unconditional periodic fits.
+    bool needs_training(Mat b,Vec load) {
+        if(decision_generation==generation) return updated;
+        decision_generation=generation;
+        drift=0.;
+        usable=0;
+        checked=!generation||(opt.period>0&&generation%opt.period==0);
+        updated=checked;
+        if(!generation||!checked||!opt.history) return updated;
+        int counts[2]={collected,-collected};
+        EONSIM_PETSC(MPI_Allreduce(MPI_IN_PLACE,counts,2,MPI_INT,MPI_MAX,comm));
+        if(counts[0]!=-counts[1]) throw std::runtime_error("inconsistent trace load history");
+        if(!opt.drift) return updated;
+        std::array<Vec,TraceSpectrum::capacity> span{};
+        for(std::size_t j=0;j<trained.size();++j) span[j]=trained[j].get();
+        // Slot zero is reserved for independent validation. Neither selection
+        // nor the decision to rebuild is allowed to observe this load.
+        for(int i=1;i<collected;++i) {
+            EONSIM_PETSC(MatMult(b,previous[i].get(),load));
+            const auto length=norm(load);
+            if(length<=1.e-30) continue;
+            std::array<PetscScalar,TraceSpectrum::capacity> dots{};
+            if(!trained.empty()) EONSIM_PETSC(VecMDot(load,static_cast<PetscInt>(trained.size()),span.data(),dots.data()));
+            double projected=0.;
+            for(std::size_t j=0;j<trained.size();++j) {
+                const auto x=dots[j]/length;
+                projected+=x*x;
+            }
+            if(!std::isfinite(projected)) throw std::runtime_error("nonfinite trace history projection");
+            drift+=std::max(0.,1.-projected);
+            ++usable;
+        }
+        if(usable) drift=std::sqrt(drift/usable);
+        updated=usable>0&&(!trained_on_history||drift>opt.drift);
+        return updated;
+    }
     PetscErrorCode observe(Vec rhs) {
         PetscFunctionBeginUser;
         if(collected<static_cast<int>(previous.size())) {
@@ -151,8 +205,10 @@ struct TraceModel {
 
     // Compress response errors using the right singular vectors of C T in
     // an orthonormal load basis. T and U must use the same transformation.
-    void compress(Mat h,Mat c,std::vector<Column>& samples) {
+    void compress(Mat h,Mat c,std::vector<Column>& samples,
+                  const std::vector<TraceSpectrum::Coordinates>& history) {
         basis.clear();
+        selection={};
         if(!opt.keep||samples.empty()) return;
         TraceSpectrum pod;
         Vector z;
@@ -166,7 +222,8 @@ struct TraceModel {
             pod.add(z.get());
         }
         pod.report(comm,generation,report?"training":nullptr);
-        for(int i=0;i<std::min<int>(opt.keep,pod.rank());++i) {
+        selection=pod.select(opt.keep,opt.energy,history);
+        for(int i:selection.modes) {
             auto& dest=basis.emplace_back();
             auto weights=pod.mode(i);
             dest.u=copy(samples[0].u.get());
@@ -183,7 +240,7 @@ struct TraceModel {
     // Called before composing C H B and the matching action C H r.
     template<class Solve>
     void prepare(Mat b,Mat c,Mat h,Vec q,Vec load,Vec exact,Solve&& solve) {
-        updated=retrain();
+        needs_training(b,load);
         ++generation;
         if(updated||opt.directional) groups.setup(comm,layout,b,opt.regions,opt.directional);
         if(previous.empty()&&(opt.history||report)) {
@@ -191,11 +248,13 @@ struct TraceModel {
             for(auto& x:previous) EONSIM_PETSC(VecDuplicate(q,x.put()));
         }
         std::vector<Column> training;
+        std::vector<TraceSpectrum::Coordinates> history;
         if(updated&&(opt.fit||opt.keep)) {
             for(int i=0;i<opt.samples;++i) {
                 // Reserve previous[0] for validation. A constant pressure
                 // keeps the dominant response even with sparse history.
-                if(i&&opt.history&&i<collected) EONSIM_PETSC(VecCopy(previous[i].get(),q));
+                const bool observed=i&&opt.history&&i<collected;
+                if(observed) EONSIM_PETSC(VecCopy(previous[i].get(),q));
                 else if(i>=opt.samples-opt.rough) {
                     // Deterministic high-frequency probes distinct from the
                     // independent 0.731 validation pattern. Fixed partition.
@@ -210,13 +269,19 @@ struct TraceModel {
                 EONSIM_PETSC(MatMult(b,q,load));
                 const double initial=norm(load);
                 if(initial<=1.e-30) continue;
-                for(int pass=0;pass<2;++pass) for(auto& col:training) {
+                // Two-pass MGS also supplies the coordinates of the original
+                // normalized load, including linearly dependent observations.
+                auto* coords=observed?&history.emplace_back(TraceSpectrum::Coordinates{}):nullptr;
+                for(int pass=0;pass<2;++pass) for(std::size_t j=0;j<training.size();++j) {
+                    auto& col=training[j];
                     PetscScalar dot;
                     EONSIM_PETSC(VecDot(col.u.get(),load,&dot));
+                    if(coords) (*coords)[j]+=dot/initial;
                     EONSIM_PETSC(VecAXPY(load,-dot,col.u.get()));
                 }
                 const auto scale=norm(load);
                 if(scale<=1.e-10*initial) continue;
+                if(coords) (*coords)[training.size()]=scale/initial;
                 EONSIM_PETSC(VecScale(load,1./scale));
                 solve();
                 auto& column=training.emplace_back();
@@ -229,11 +294,25 @@ struct TraceModel {
             if(opt.fit&&!training.empty()) fit(h,c,training);
         }
         groups.apply(h,gains);
-        if(updated) compress(h,c,training);
+        if(updated) {
+            compress(h,c,training,history);
+            usable=static_cast<int>(history.size());
+            trained_on_history=usable>0;
+            if(opt.drift) {
+                trained.clear();
+                for(auto& col:training) trained.push_back(std::move(col.u));
+            }
+        }
         // Rebuild D=C T, V=B^T U and QD even for a frozen basis.
         wood.reset(comm);
         for(const auto& col:basis) wood.add(b,c,col.u.get(),col.t.get());
         wood.finish();
+        if(opt.adapt_report||(report&&(opt.energy||opt.drift))) {
+            EONSIM_PETSC(PetscPrintf(comm,"trace_adapt generation=%" PetscInt_FMT
+                " checked=%d rebuilt=%d loads=%d drift=%.12g weighted=%d target=%.12g"
+                " captured=%.12g rank=%d cap=%d\n",generation,int(checked),int(updated),usable,
+                drift,int(selection.weighted),double(opt.energy),selection.captured,wood.dim,int(opt.keep)));
+        }
         if(report) {
             EONSIM_PETSC(PetscPrintf(comm,"trace_basis generation=%" PetscInt_FMT
                 " rebuilt=%d samples=%d rank=%d geometric=%d observed=%d\n",

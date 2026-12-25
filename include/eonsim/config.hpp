@@ -80,7 +80,11 @@ struct SolidMaterial {
 
 struct FluidConfig {
     enum class Mode { stokes, steady, transient };
+    enum class Coupling { monolithic, piso, simple, chorin, ipcs, ripcs };
     Mode mode = Mode::stokes;
+    Coupling coupling=Coupling::monolithic;
+    int piso_correctors=2;
+    double pressure_relaxation=.3;
     std::vector<FluidBoundary> boundaries; // 空时保留内置单位通道基准
     std::optional<PressureGauge> pressure_gauge;
     bool mean_pressure=false;
@@ -103,6 +107,12 @@ struct SolidLoadControl {
     int max_retries=8,max_increments=1000;
 };
 
+/// Static spherical arc length. Radius and load_scale use displacement units.
+struct SolidArcLength {
+    double radius=.05,minimum_radius=1.e-5,maximum_radius=.1,load_scale=1,growth=1.2,reduction=.5;
+    int steps=20,max_retries=8;
+};
+
 struct SolidConfig {
     std::vector<FluidBoundary> boundaries; // velocity 类型在此表示位移 Dirichlet
     std::map<int,SolidMaterial> regions;
@@ -113,6 +123,7 @@ struct SolidConfig {
     int steps=20;
     bool cell_fields=false,matrix_free=false;
     std::optional<SolidLoadControl> load_control;
+    std::optional<SolidArcLength> arc_length;
 };
 
 struct MotionConfig {
@@ -365,5 +376,7 @@ Config read_config(const std::filesystem::path& path);
 std::string read_case_yaml(const std::filesystem::path& path);
 /// Parse one immutable case snapshot. The origin still anchors relative paths.
 Config parse_config(const std::filesystem::path& origin,const std::string& yaml);
+/// Shared by the YAML reader and direct calls to the standalone flow driver.
+void validate_fluid_coupling(const Config& config);
 
 } // namespace eonsim

@@ -23,6 +23,7 @@ struct FsiStepMeshHyperelastic {
     Tet4Vector::State<double> accepted_displacement;
     Tet4Geometry accepted_geometry;
     meshopt::AleMaterial material;
+    double weight_power; ///< Exponent in E=(V_ref/V_accepted)^power for history derivatives.
 };
 struct FsiElementData {
     /// 固定参考坐标、几何与 Laplace 矩阵一次构造；trial ALE 坐标不修改这些缓存。
@@ -63,7 +64,7 @@ struct FsiElementData {
 /// 节点优先 [ux,uy,uz,p,dmx,dmy,dmz]，无约束投影，无通信或历史写入。
 Tet4Ale::State<double> fsi_element_residual(const FsiElementData& data,const Tet4Ale::State<double>& state);
 /** Frozen-state partials: reference velocity/mesh displacement, actual
- * accepted geometry of the optional incremental mesh elasticity, and fixed tau.
+ * accepted geometry and stiffening of the incremental mesh law, and fixed tau.
  * Pressure-reference columns are identically zero. The caller applies the
  * time map and, for the legacy history-dependent tau, its coefficient chain.
  */

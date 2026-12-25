@@ -1,0 +1,22 @@
+# Homogeneous StVK compression on a unit cube with the default symmetry planes.
+# For axial stretch a, -40 * load_factor = 50 * (a^3 - a). The maximum
+# compression load occurs at a = 1/sqrt(3). Continue past it at positive J.
+mesh: ../poisson/cube.msh
+output: ../../results/solid/arc_length.vtu
+solid:
+  mode: static
+  material: stvk
+  young: 100
+  poisson: 0
+  traction: -40
+  matrix_free: false
+  cell_fields: true
+  arc_length:
+    radius: 0.05
+    maximum_radius: 0.075
+    growth: 1.2
+    load_scale: 1
+    steps: 10
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-12

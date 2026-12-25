@@ -8,6 +8,7 @@ Numerical differences are reported, not thresholded. Structural failures exit 1.
 """
 import argparse
 import csv
+import gzip
 import json
 import re
 import struct
@@ -34,7 +35,14 @@ def metrics(a, b):
     relative = delta / ref if ref else (None if delta else 0.)
     require(np.isfinite(ref) and np.isfinite(delta) and (relative is None or np.isfinite(relative)),
             'Nonfinite comparison norm')
+    # Pointwise percentages are meaningless at a zero crossing. Publish
+    # the field-dependent floor and the absolute error there separately.
+    floor = max(1.e-30, 1.e-12 * float(np.max(np.abs(a))))
+    valid = np.abs(a) > floor
     return dict(count=int(a.size), relative_l2=relative, max_abs=float(np.max(np.abs(diff))),
+                relative_floor=floor, near_zero_count=int(np.sum(~valid)),
+                near_zero_max_abs=float(np.max(np.abs(diff[~valid]))) if np.any(~valid) else 0.,
+                max_relative=float(np.max(np.abs(diff[valid]/a[valid]))) if np.any(valid) else None,
                 reference_l2=ref, difference_l2=delta)
 
 
@@ -89,6 +97,8 @@ TYPES = {'Int32': '<i4', 'Int64': '<i8', 'UInt8': 'u1', 'Float64': '<f8'}
 def read_piece(path, ranks, solid, boundary):
     # ArrayWriter emits either ASCII or consecutive raw UInt64-length blocks.
     raw = path.read_bytes()
+    if raw[:2] == b'\x1f\x8b':
+        raw = gzip.decompress(raw)
     pos = raw.find(b'<AppendedData')
     if pos >= 0:
         start = re.match(br'<AppendedData encoding="raw">\s*_', raw[pos:pos+80])
@@ -280,6 +290,21 @@ def inventory(root, stem, ranks, times, interval):
     return result
 
 
+def interface_gaps(inventory):
+    """Use only points of active cells, not the extra joined-mesh VTU points."""
+    _, _, fluid_ids, fluid = canonical(inventory[None, False, False], False, False)
+    _, _, solid_ids, solid = canonical(inventory[None, True, False], True, False)
+    ids, i, j = np.intersect1d(fluid_ids, solid_ids, assume_unique=True, return_indices=True)
+    require(len(ids) > 0, 'No common active interface nodes')
+    result = dict(nodes=int(len(ids)))
+    for label, field, quantity in [('displacement', 'mesh_displacement', 'displacement'),
+                                   ('velocity', 'velocity', 'velocity'),
+                                   ('mesh_velocity', 'mesh_velocity', 'velocity')]:
+        if 'PointData/'+field in fluid:
+            result[label] = metrics(solid['PointData/'+quantity][j], fluid['PointData/'+field][i])
+    return result
+
+
 def compare(args):
     roots = (args.reference, args.candidate)
     history, times = histories(roots, args.stem, args.steps)
@@ -292,7 +317,8 @@ def compare(args):
         region = ('solid' if solid else 'fluid') + ('_boundary' if boundary else '')
         snapshots.setdefault(name, {})[region] = compare_pieces(
             paths, right[step, solid, boundary], solid, boundary)
-    return dict(reference=str(args.reference), candidate=str(args.candidate), ranks=args.ranks,
+    gaps = {'interface': interface_gaps(right)} if getattr(args, 'interface', False) else {}
+    return dict(reference=str(args.reference), candidate=str(args.candidate), ranks=args.ranks, **gaps,
                 candidate_ranks=ranks[1], steps=len(times), snapshots=snapshots, csv=history)
 
 
@@ -302,6 +328,7 @@ def main():
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--ranks', type=int, required=True)
     parser.add_argument('--candidate-ranks', type=int, help='compare after matching original mesh IDs')
+    parser.add_argument('--interface', action='store_true', help='compare fields on common active joined mesh nodes')
     parser.add_argument('--steps', type=int, help='expected number of accepted steps, starting at 1')
     parser.add_argument('--interval', type=int, help='expected fsi.output_interval')
     parser.add_argument('--stem', default='sol', help='output basename without .vtu')

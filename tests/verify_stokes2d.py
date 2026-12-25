@@ -311,11 +311,43 @@ def run_problem(runner,label,n,ranks,basis,kind,explicit=False):
     return data,errors
 
 
+def check_small_flux(runner,basis,ranks):
+    label=f'small-flux-{basis}-mpi{ranks}';folder=runner.work/label
+    path=generate(folder,3,'tri','2.2',False,ranks==2);a=1e-12
+    law=explicit_patch(basis);law['source']=[0.,0.]
+    # Only the right edge has normal velocity. Its quadratic trace integrates
+    # to zero, but neither the endpoints nor the hierarchical edge modes do.
+    for bc in law['boundaries']:
+        polynomial=([a/6,0.,-a,0.,0.,a] if bc['region']=='right' else [0.,a/6,0.,0.,0.,0.])
+        bc['value']=[dict(polynomial=polynomial),0.]
+    cfg=dict(mesh=str(folder/'mesh.msh'),output=str(folder/'balanced.vtu'),stokes2d=law,
+             solver=dict(relative_tolerance=1e-10,absolute_tolerance=1e-24,maximum_iterations=1000))
+    path.write_text(json.dumps(cfg,indent=2)+'\n')
+    runner.command([runner.args.executable,'-case',path,'-prepare',folder/'part','-parts',ranks],folder/'prepare.log')
+    command=[runner.args.mpiexec,'-n',ranks,runner.args.executable,'-partition',folder/'part','-case']
+    text=runner.command(command+[path],folder/'balanced.log')
+    require('status=success' in text,'Balanced small Stokes flux did not solve')
+    data=read_output(folder/('balanced.pvtu' if ranks>1 else 'balanced.vtu'),3)
+    error=max(abs(data['fields'][key][0]/a-(y*y-y+1/6)) for key,(x,y,_) in data['points'].items() if x==1.)
+    require(error<1e-8,'Small physical Stokes trace was lost or changed')
+    # u=(a*x,0) has uncompensated outward flux a even far below unit scale.
+    for bc in law['boundaries']:
+        bc['value']=[dict(polynomial=[0.,a,0.,0.,0.,0.]),0.]
+    cfg['output']=str(folder/'failed.vtu');bad=folder/'incompatible.json'
+    bad.write_text(json.dumps(cfg,indent=2)+'\n')
+    for mode,extra in (('inspect',['-inspect']),('solve',[])):
+        runner.command(command+[bad]+extra,folder/f'reject-{mode}.log','Incompatible Stokes velocity boundary flux')
+    require(not (folder/'failed.vtu').exists() and not (folder/'failed.pvtu').exists(),
+            'Pressure projection hid a small incompatible boundary flux')
+    runner.record(label,ranks=ranks,basis=basis,trace_error_over_scale=error,rejected_net_flux=a)
+
+
 def run(runner):
     peers={}; convergence={}
     for basis in ('nodal','hierarchical'):
         for ranks in (1,2):
             label=f'patch-{basis}-mpi{ranks}';peers[basis,ranks]=run_problem(runner,label,2,ranks,basis,'patch')[0]
+            check_small_flux(runner,basis,ranks)
         run_problem(runner,f'explicit-patch-{basis}',3,2,basis,'patch',True)
         convergence[basis]=[run_problem(runner,f'mms-{basis}-n{n}',n,2,basis,'trigonometric')[1] for n in (4,8,16)]
     comparisons={}
@@ -353,7 +385,7 @@ def run(runner):
     runner.command([runner.args.mpiexec,'-n',2,runner.args.executable,'-case',path,'-partition',folder/'part'],
                    folder/'reject.log','Incompatible Stokes velocity boundary flux')
     require(not (folder/'failed.pvtu').exists(),'Incompatible continuity published a pressure-projected solution')
-    runner.evidence['expected_rejections']=['quad','modal','incompatible-flux-with-large-body-force']
+    runner.evidence['expected_rejections']=['quad','modal','incompatible-flux-with-large-body-force','small-incompatible-flux']
 
 
 def main():
