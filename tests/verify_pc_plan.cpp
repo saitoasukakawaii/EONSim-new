@@ -4171,6 +4171,129 @@ static void nest_parity(MPI_Comm comm) {
     assemble();
     nest.refresh(true);
     if(nest.updates!=3) throw std::runtime_error("MatNest numeric refresh lost");
+
+    // Build the same 8x8 layout from additive, duplicated COO producers.
+    // The last rank produces an entry in rank zero's constrained row. On
+    // four ranks two owners have no unknowns but still supply contributions.
+    plan.global=8;
+    PetscInt begin,end;
+    EONSIM_PETSC(MatGetOwnershipRange(j.get(),&begin,&end));
+    plan.begin=begin;
+    auto describe=[&](PcBlock& block) {
+        PetscInt n=block.root_rows.size();
+        EONSIM_PETSC(MPI_Exscan(&n,&block.begin,1,MPIU_INT,MPI_SUM,comm));
+        if(!rank) block.begin=0;
+        EONSIM_PETSC(MPI_Allreduce(&n,&block.global,1,MPIU_INT,MPI_SUM,comm));
+    };
+    for(auto& child:plan.children) {
+        child.root_rows=child.parent_rows;
+        describe(child);
+    }
+    for(auto& child:fluid.children) {
+        for(auto i:child.parent_rows) child.root_rows.push_back(fluid.root_rows.at(i-fluid.begin));
+        describe(child);
+    }
+    std::vector<PetscInt> rows,cols,fixed;
+    std::vector<PetscScalar> values;
+    if(!rank) fixed.push_back(1);
+    for(int i=0;i<8;++i) for(int k=0;k<8;++k) for(int p=0;p<2;++p)
+        if((i+k+p)%size==rank) {
+            rows.push_back(i); cols.push_back(k);
+            values.push_back(i*11.-3*k+p+2);
+        }
+    const auto physical=values.size();
+    for(auto i=begin;i<end;++i) {
+        rows.push_back(i); cols.push_back(i); values.push_back(0.);
+    }
+    auto reference=[&] {
+        EONSIM_PETSC(MatZeroEntries(j.get()));
+        for(std::size_t k=0;k<physical;++k)
+            EONSIM_PETSC(MatSetValue(j.get(),rows[k],cols[k],values[k],ADD_VALUES));
+        assemble();
+        EONSIM_PETSC(MatSetOption(j.get(),MAT_KEEP_NONZERO_PATTERN,PETSC_TRUE));
+        EONSIM_PETSC(MatZeroRows(j.get(),fixed.size(),fixed.data(),1.,nullptr,nullptr));
+    };
+    reference();
+    FsiNest native;
+    native.mode=3; native.check=PETSC_TRUE;
+    native.init_native(j.get(),plan,rows,cols,values,fixed);
+    auto* cache=native.native.get();
+    if(cache->mask!=4095) throw std::runtime_error("Incomplete native COO graph");
+    for(std::size_t k=0;k<physical;++k) values[k]*=2.;
+    reference();
+    native.refresh(false);
+    const auto solid=cache->get(PcSchurUpdates::Leaf::Solid);
+    if(cache->mask!=128||solid!=cache->get(PcSchurUpdates::Leaf::Solid)||
+       cache->plans[11].version!=1||cache->plans[7].version!=2)
+        throw std::runtime_error("Selective solid update touched a retained leaf");
+    FsiNest::Matrix expected;
+    auto is=native.top.index[1].get();
+    EONSIM_PETSC(MatCreateSubMatrix(j.get(),is,is,MAT_INITIAL_MATRIX,expected.put()));
+    FsiNest::verify(expected.get(),solid);
+    native.refresh(true);
+
+    // M5 has independent A/P storage for every one of the 16 leaves. Route
+    // producer slots exactly as the element scatter does, including on empty owners.
+    ScopedOptions packed_flags;
+    packed_flags.set("-eon_fsi_accel","511");
+    FsiNest split;
+    split.mode=5;
+    split.check=PETSC_TRUE;
+    plan.nodal_trace=true;
+    std::vector<std::uint32_t> permutation;
+    std::vector<PetscScalar> direct(values.size());
+    split.init_split(j.get(),plan,rows,cols,direct,fixed,permutation);
+    auto route=[&] {
+        for(std::size_t i=0;i<values.size();++i) direct.at(permutation.at(i))=values[i];
+        split.publish_split();
+        FsiNest::verify(j.get(),split.a());
+    };
+    route();
+    for(int k=0;k<16;++k) {
+        auto a=split.top.blocks[k].get(),p=split.frozen.blocks[k].get();
+        if(a==p) throw std::runtime_error("M5 aliases a retained leaf");
+        EONSIM_PETSC(MatCopy(a,p,SAME_NONZERO_PATTERN));
+    }
+    FsiNest::verify(j.get(),split.p());
+    // Change the ALE diagonal on the frozen graph, including ranks with
+    // zero ALE rows. Reuse one work vector and invalidate on a full setup.
+    {
+        FsiNest::Matrix test;
+        EONSIM_PETSC(MatDuplicate(split.frozen.blocks[15].get(),MAT_DO_NOT_COPY_VALUES,test.put()));
+        PetscOwner<Vec,VecDestroy> b,x,tmp;
+        EONSIM_PETSC(MatCreateVecs(test.get(),x.put(),b.put()));
+        EONSIM_PETSC(VecDuplicate(b.get(),tmp.put()));
+        nonlinear_detail::FineJacobi post;
+        for(double d:{2.,4.}) {
+            EONSIM_PETSC(MatZeroEntries(test.get()));
+            EONSIM_PETSC(MatShift(test.get(),d));
+            EONSIM_PETSC(VecSet(b.get(),1.));
+            EONSIM_PETSC(VecSet(x.get(),.125));
+            post.update(test.get(),x.get());
+            EONSIM_PETSC(post.correct(test.get(),b.get(),x.get(),tmp.get()));
+            post.active=false;
+            EONSIM_PETSC(post.correct(test.get(),b.get(),x.get(),tmp.get()));
+            EONSIM_PETSC(VecShift(x.get(),-(.0625+.5/d)));
+            PetscReal err;
+            EONSIM_PETSC(VecNorm(x.get(),NORM_INFINITY,&err));
+            if(err!=0.) throw std::runtime_error("Stale ALE smoother after diagonal change");
+        }
+    }
+    // Overwrite all former nonzeros, keeping exactly one on the fixed row.
+    std::fill(values.begin(),values.end(),0.);
+    reference();
+    native.refresh(true);
+    route();
+    for(int k=0;k<16;++k) {
+        Mat live=split.top.blocks[k].get(),kept=split.frozen.blocks[k].get();
+        PetscBool equal=PETSC_FALSE;
+        EONSIM_PETSC(MatEqual(live,kept,&equal));
+        if(equal) throw std::runtime_error("Retained M5 leaf changed with the tangent");
+        EONSIM_PETSC(MatCopy(live,kept,SAME_NONZERO_PATTERN));
+        EONSIM_PETSC(MatEqual(live,kept,&equal));
+        if(!equal) throw std::runtime_error("Independent M5 leaf copy failed");
+    }
+    FsiNest::verify(j.get(),split.p());
 }
 
 int main(int argc,char** argv) {

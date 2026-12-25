@@ -1,5 +1,7 @@
+#include "../linear/nest_product.hpp"
 #include "pc_internal.hpp"
 #include "trace_response.hpp"
+#include "../../core/collective_stage.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -100,12 +102,13 @@ struct NodalEvents {
 };
 
 struct NodalSchur {
+    PcSchurUpdates::BlockSource native;
     NodalEvents events;
     MPI_Comm comm;
     bool mixed_fluid;
     PetscOwner<IS,ISDestroy> first_block,second_block;
     PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p,ch;
-    bool trace_only=false;
+    bool trace_only=false,split_trace=false;
     PetscInt revision=0;
     TraceResponse::Handle response;
     std::unique_ptr<NodalSchur> trace;
@@ -173,16 +176,19 @@ struct NodalSchur {
                     }
         }
         valid=valid&&std::all_of(covered.begin(),covered.end(),[](char value){return value!=0;});
-        // COO uses compact field rows. Translate only our private read map,
-        // once, into the root of this solver (possibly an RCR bulk matrix).
-        const PetscInt* indices=nullptr;
-        EONSIM_PETSC(ISGetIndices(first_block.get(),&indices));
-        if(valid) for(auto& group:groups) for(PetscInt i=0;i<group.count;++i) {
-            auto& row=group.rows[i];
-            row=indices[row-begin];
-            valid=valid&&row>=root_begin&&row<root_end;
-        }
-        EONSIM_PETSC(ISRestoreIndices(first_block.get(),&indices));
+        // The native velocity matrix already uses the nodal group numbering.
+        if(!native) {
+            // COO uses compact field rows. Translate only our private read map,
+            // once, into the root of this solver (possibly an RCR bulk matrix).
+            const PetscInt* indices=nullptr;
+            EONSIM_PETSC(ISGetIndices(first_block.get(),&indices));
+            if(valid) for(auto& group:groups) for(PetscInt i=0;i<group.count;++i) {
+                auto& row=group.rows[i];
+                row=indices[row-begin];
+                valid=valid&&row>=root_begin&&row<root_end;
+            }
+            EONSIM_PETSC(ISRestoreIndices(first_block.get(),&indices));
+        } else valid=valid&&begin==root_begin&&end==root_end;
         common_check(comm,valid,mixed_fluid?"incomplete nodal fluid block ownership":
                                           "incomplete nodal velocity block ownership");
         inverse_values.resize(rows.size());
@@ -201,9 +207,34 @@ struct NodalSchur {
         events.measure(first?events.build:events.refresh,[&]{update_matrix(root,first);});
         ++revision;
     }
-    void extract_inverse(Mat root,bool first) {
+    void extract_inverse(Mat root,bool first,bool keep_inverse=false) {
+        Mat source=root;
         const MatReuse reuse=first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX;
         events.measure(events.extract,[&]{
+            if(split_trace) {
+                Mat sp,ps;
+                EONSIM_PETSC(MatNestGetSubMat(source,2,1,&sp));
+                EONSIM_PETSC(MatNestGetSubMat(source,1,2,&ps));
+                EONSIM_PETSC(MatNestGetSubMat(source,2,2,&root));
+                EONSIM_PETSC(MatCreateSubMatrix(sp,first_block.get(),second_block.get(),reuse,b.put()));
+                EONSIM_PETSC(MatCreateSubMatrix(ps,second_block.get(),first_block.get(),reuse,c.put()));
+                return;
+            }
+            if(native) {
+                // A trial drift probe must not change the last accepted B/C/D
+                // snapshot, even when probe and commit share a COO generation.
+                using Leaf=PcSchurUpdates::Leaf;
+                auto snapshot=[&](Leaf k,PetscOwner<Mat,MatDestroy>& matrix) {
+                    Mat current=native(k);
+                    if(first) EONSIM_PETSC(MatDuplicate(current,MAT_COPY_VALUES,matrix.put()));
+                    else EONSIM_PETSC(MatCopy(current,matrix.get(),SAME_NONZERO_PATTERN));
+                };
+                snapshot(Leaf::Gradient,b);
+                snapshot(Leaf::Divergence,c);
+                snapshot(Leaf::Pressure,d);
+                root=native(Leaf::Velocity);
+                return;
+            }
             EONSIM_PETSC(MatCreateSubMatrix(root,first_block.get(),second_block.get(),reuse,b.put()));
             EONSIM_PETSC(MatCreateSubMatrix(root,second_block.get(),first_block.get(),reuse,c.put()));
             if(!trace_only) EONSIM_PETSC(MatCreateSubMatrix(root,second_block.get(),second_block.get(),reuse,d.put()));
@@ -212,11 +243,11 @@ struct NodalSchur {
         // Validate and prepare the inverse scatter once, but extract/invert the
         // current nodal values on every requested numerical refresh.
         if(first) events.measure(events.pattern,[&]{prepare_inverse_pattern(root);});
-        events.measure(events.invert,[&]{update_inverse(root);});
+        if(!keep_inverse) events.measure(events.invert,[&]{update_inverse(root,source);});
     }
-    void update_matrix(Mat root,bool first,bool keep_trace=false) {
+    void update_matrix(Mat root,bool first,bool keep_trace=false,bool keep_inverse=false) {
         const MatReuse reuse=first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX;
-        extract_inverse(root,first);
+        extract_inverse(root,first,keep_inverse);
         if(trace_only) {
             // L = D_gamma H_gamma is also needed to project the pressure load.
             // Do not infer D_gamma from the transpose of the traction block.
@@ -234,7 +265,7 @@ struct NodalSchur {
         events.measure(events.compose,[&]{compose(first);});
         if(trace&&response&&!keep_trace) response->refresh(root,trace->b.get(),trace->c.get(),trace->h.get(),p.get());
     }
-    void update_inverse(Mat root) {
+    void update_inverse(Mat root,Mat source=nullptr) {
         bool valid=true;
         std::size_t offset=0;
         for(const auto& group:groups) {
@@ -254,7 +285,7 @@ struct NodalSchur {
         // Publish only after every rank has passed the current inverse checks.
         EONSIM_PETSC(MatSetValuesCOO(h.get(),inverse_values.data(),INSERT_VALUES));
         // Scale both the Schur contribution and the matching interface load.
-        if(trace_only&&response) response->scale(root,b.get(),c.get(),h.get());
+        if(trace_only&&response) response->scale(source?source:root,b.get(),c.get(),h.get());
     }
     void compose(bool first) {
         if(first) {
@@ -283,6 +314,7 @@ struct NodalSchur {
     }
 };
 
+#include "split_sweep.hpp"
 #include "selective_refresh.hpp"
 #include "schur_reference.hpp"
 
@@ -441,6 +473,12 @@ void SchurCache::set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat 
         auto& state=nodal[&node];
         if(!state) {
             state=std::make_shared<NodalSchur>(comm,node,response);
+            if(updates->native_block) {
+                common_check(comm,node.name=="fluid"&&state->trace&&!state->mixed_fluid,
+                             "native FSI blocks require nodal_trace on the physical fluid split");
+                state->native=updates->native_block;
+                if(response) response->native_block=state->native;
+            }
             state->update(root_matrix);
             if(state->trace&&response&&response->delta.policy.enabled()) {
                 auto local=std::make_shared<SelectiveRefresh>(node,state,root_matrix);

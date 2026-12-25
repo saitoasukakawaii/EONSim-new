@@ -1,6 +1,7 @@
 #pragma once
 // Only P factors may be reused; current residual/Jacobian and collective policy remain independent.
 #include "eonsim/linear_system.hpp"
+#include <functional>
 
 namespace eonsim::nonlinear_detail {
 struct AdaptivePcState {
@@ -23,7 +24,7 @@ struct AdaptivePcState {
     PetscOwner<Vec,VecDestroy> diagonal,row_sum;
     void initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solver,bool verified_lu=false);
     void begin_solve(const std::vector<double>& context);
-    bool decide(Mat matrix);
+    bool decide(Mat matrix,const std::function<void()>& before_probe={});
     PetscErrorCode complete(KSP solver);
 };
 }

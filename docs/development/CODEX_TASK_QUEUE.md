@@ -1,5 +1,29 @@
 # EONSim Codex Task Queue
 
+## 2026-12-25 | FSI 装配、Compact、双线程 ICC 与向量融合对照
+
+已完成。Opt 与装配及 Compact 联合配置已在两种网格、两种核绑定下对照。独立实测双线程 ICC 调度、单线程 ICC 配双线程装配、向量融合及其组合。筛选 26 组，正式 78 组，核对了 26 个配置的逐轮计时、峰值、收敛和精度。34 万上向量融合的额外收益只有 0.126 秒，未据此更改默认配置。
+
+## 2026-12-25 | Compact H4 长窗口验收
+
+已完成。按 [P0 读数说明](../../benchmarks/kernels/fsi_server/P0.md)核对 80 组完整性、分项证据和 17 个配置的三轮计时。未通过组为零，筛选和分项短测未纳入正式排名。后续如继续调优，优先在 257 万单元 64×2 上单独对照 ICC 回代与装配写入，保留原 ALE 粗层扫描次数。
+
+## 2026-12-24 | FSI SIMD 编译期选择与双进程对照
+
+已完成。两版各 4 项内核测试和合计 40 次双进程正式运行均通过。详见[弹性 FSI 指令集对照](../../website/drafts/fsi-simd-isa.md)。大网格和多节点收益留待独立验证。
+
+## 2026-12-24 | FSI-N4 本地开发与交接
+
+已完成持久 Halo、负载加权 ICC、M5 下三角修正和 128 核对照编排。后续只读审查时核对两种网格、各三轮 200 步及 M5 融合对照。计划与受理情况以批次 manifest.json 和 handoff.json 为准。
+
+## 2026-12-23 | FSI-M5 本地实现和选测完成
+
+已完成双 MatNest、直接装配、融合乘法、跨步独立更新和两张小网格短窗对照。后续在相同压力模型和父级策略下评估大网格、多节点耗时与长期精度。优先测量下三角扫描、叶块发布和预条件器建立成本。见[四场 MatNest 开发记录](../../website/drafts/fsi-matnest-m5.md)。
+
+## 2026-12-23 | FSI-NATIVE-NEST 本地实现与验证完成
+
+两条可选原生路径、独立子块更新和两份参数示例已在本地验证。下一步在相同分区、容差和预测策略下比较 M0、M3、M4 的总耗时、子块更新时间和峰值内存。已有转换试验不能作为原生分块的性能数据。见[原生分块开发记录](../../website/drafts/fsi-native-matnest.md)。
+
 ## 2026-12-23 | FSI-NM-01 分阶段核验
 
 本地开发与一次性执行脚本已完成。后续独立任务读取交接文件、核对完整三轮、筛选失败和误差与耗时，再决定保留方案。本阶段不合并。见[开发记录](../../website/drafts/fsi-newton-matnest.md)。
@@ -1426,3 +1450,11 @@ Keep 5d86e3f until remaining solver ports are reconciled. The 44 tests at 2babf4
 ## 2026-12-19 | M94 cofactor audit
 
 Recovered the optional cofactor audit and its synthetic regression. A comparison on the authenticated B80 capture still requires the original inputs. Retain the recorded row failures until that case has independent evidence.
+
+## 2026-12-23 | FSI-MX | 非精确 Newton 与四场装配
+
+本轮代码与本地验证已完成。批次 mx-7951cd7-2601 的结果仅在用户启动第二阶段后核查。不得轮询、重复提交或自动合并。重点核对两个网格六组交叉对照、N7～N9、R0～R5、物理误差与分解复用。
+
+## 2026-12-23 | FSI-MP | 原生 MatNest 与 N9 的配对试验
+
+本地开发后冻结 mp-7951cd7-2602，与上一批分目录。计划以作业 2546 为前置，依次进行构建、冒烟、两组筛选、两组正式计算、诊断和报告。以 handoff.json 和提交回执为准。提交后停止，后续生产结果待用户单独启动审查。

@@ -58,7 +58,11 @@ HYPRE_Int hypre_BoomerAMGCycle(void *data,hypre_ParVector **f,hypre_ParVector **
 {
     ORIGINAL(hypre_BoomerAMGCycle)
     hypre_ParAMGData *a=data;
-    if (hierarchy || hypre_ParAMGDataNumFunctions(a)!=3) return original(data,f,u);
+    /* One block per diagnostic. Scalar BoomerAMG is pressure in these
+     * profiles. The other solve is either ICC or three-function ALE. */
+    const char *field=getenv("EONSIM_MG_FIELD");
+    int functions=field && !strcmp(field,"pressure") ? 1 : 3;
+    if (hierarchy || hypre_ParAMGDataNumFunctions(a)!=functions) return original(data,f,u);
     int levels=hypre_ParAMGDataNumLevels(a);
     if (levels<=0 || levels>MAX_LEVELS) { fprintf(stderr,"unsupported hypre depth %d\n",levels); abort(); }
     if (!cycles) atexit(report);

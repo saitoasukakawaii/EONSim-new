@@ -23,6 +23,31 @@ struct CompactSweep {
     PetscBool sparse=PETSC_FALSE,direct=PETSC_FALSE,pack=PETSC_FALSE;
     bool solid_only=false,use_sf=false,use_ale=false;
     std::vector<PetscInt> local_rows[3],prior_rows[2];
+    struct Span { PetscInt offset,first,length; };
+    std::vector<Span> transfer[3];
+    static void plan_transfer(const std::vector<PetscInt>& map,std::vector<Span>& spans) {
+        for(PetscInt i=0;i<static_cast<PetscInt>(map.size());++i) {
+            if(!spans.empty()&&spans.back().first+spans.back().length==map[i])
+                ++spans.back().length;
+            else spans.push_back({i,map[i],1});
+        }
+        if(spans.size()*3>map.size()) spans.clear();
+    }
+    template<class Fn>
+    void move_field(int i,Fn fn) const {
+        if(transfer[i].empty()) {
+            for(std::size_t k=0;k<local_rows[i].size();++k) fn(k,local_rows[i][k]);
+            return;
+        }
+        for(const auto s:transfer[i]) {
+            const auto copy=[&](PetscInt n) {
+                for(PetscInt j=0;j<n;++j) fn(s.offset+j,s.first+j);
+            };
+            if(s.length==3) copy(3);
+            else if(s.length==4) copy(4);
+            else copy(s.length);
+        }
+    }
     nonlinear_detail::OuterSpMV sf_product,ale_product;
 
     void prepare(MPI_Comm comm,const PcBlock& root,KSP* solvers) {
@@ -42,12 +67,14 @@ struct CompactSweep {
         std::vector<PetscInt> columns(f.size()+s.size());
         std::merge(f.begin(),f.end(),s.begin(),s.end(),columns.begin());
         EONSIM_PETSC(ISCreateGeneral(comm,columns.size(),columns.data(),PETSC_COPY_VALUES,previous.put()));
+        const bool spans=nonlinear_detail::fsi_kernels()&8192;
         if(direct) collective::local_stage(comm,"Compact sweep transfer maps",[&] {
             // bind() verifies a disjoint owned partition. Precompute both
             // destinations, keeping the exact column order of the ALE matrix.
             for(int i=0;i<3;++i) {
                 local_rows[i]=root.children[i].root_rows;
                 for(auto& row:local_rows[i]) row-=begin;
+                if(spans) plan_transfer(local_rows[i],transfer[i]);
             }
             prior_rows[0].reserve(f.size());
             prior_rows[1].reserve(s.size());
@@ -116,7 +143,8 @@ struct CompactSweep {
         for(int i=0;i<fields;++i) {
             const PetscScalar* src=nullptr;
             PetscCall(VecGetArrayRead(solution[i].get(),&src));
-            for(std::size_t j=0;j<map[i].size();++j) dst[map[i][j]]=src[j];
+            if(map==local_rows) move_field(i,[&](std::size_t j,PetscInt k) {dst[k]=src[j];});
+            else for(std::size_t j=0;j<map[i].size();++j) dst[map[i][j]]=src[j];
             PetscCall(VecRestoreArrayRead(solution[i].get(),&src));
         }
         PetscCall(VecRestoreArrayWrite(target,&dst));
@@ -140,15 +168,14 @@ struct CompactSweep {
             if(direct) {
                 const PetscScalar* src=nullptr;
                 PetscScalar* dst=nullptr;
-                const auto& map=local_rows[i];
                 PetscCall(VecGetArrayRead(rhs,&src));
                 if(!i) {
                     PetscCall(VecGetArrayWrite(b,&dst));
-                    for(std::size_t j=0;j<map.size();++j) dst[j]=src[map[j]];
+                    move_field(i,[&](std::size_t j,PetscInt k) {dst[j]=src[k];});
                     PetscCall(VecRestoreArrayWrite(b,&dst));
                 } else {
                     PetscCall(VecGetArray(b,&dst));
-                    for(std::size_t j=0;j<map.size();++j) dst[j]=src[map[j]]-dst[j];
+                    move_field(i,[&](std::size_t j,PetscInt k) {dst[j]=src[k]-dst[j];});
                     PetscCall(VecRestoreArray(b,&dst));
                 }
                 PetscCall(VecRestoreArrayRead(rhs,&src));
@@ -378,39 +405,57 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     if(compact) {
         state->compact=std::make_unique<CompactSweep>();
         state->compact->prepare(comm,root,children.values);
-        if(response&&(response->delta.policy.solid||response->delta.policy.mesh)) {
+        if(response&&(response->delta.policy.solid||response->delta.policy.mesh||response->delta.policy.velocity)) {
             // FieldSplit owns the child KSP and its square submatrix. Preserve
             // its symbolic extraction data: copy numeric values from a private
             // extraction, never replace an object behind the parent's back.
             struct ChildUpdates {
                 PetscInt step=0,age=0;
                 PetscOwner<Mat,MatDestroy> block[2];
+                KSP velocity=nullptr; // borrowed from the fluid Schur split
             };
             auto work=std::make_shared<ChildUpdates>();
             auto* sweep=state->compact.get();
             const auto policy=response->delta.policy;
-            response->refresh_children=[comm,work,sweep,policy](Mat j,bool full) {
+            if(policy.velocity) {
+                common_check(comm,bool(response->native_block)&&!fluid.apply_nodal_velocity_inverse,
+                             "-eon_velocity_refresh_interval needs native FSI COO and a separate velocity PC");
+                PC fluid_pc=nullptr;
+                Children sub;
+                EONSIM_PETSC(KSPGetPC(sweep->child[0],&fluid_pc));
+                EONSIM_PETSC(PCFieldSplitGetSubKSP(fluid_pc,&count,&sub.values));
+                common_check(comm,count==2,"expected velocity and pressure subsolvers");
+                work->velocity=sub.values[0];
+            }
+            response->refresh_children=[comm,work,sweep,policy,source=response->native_block](Mat j,bool full) {
                 ++work->step;
                 if(full) { work->age=0; return; }
                 ++work->age;
-                for(int i=1;i<=2;++i) {
-                    const auto interval=i==1?policy.solid:policy.mesh;
+                for(int i=0;i<=2;++i) {
+                    const auto interval=i==0?policy.velocity:(i==1?policy.solid:policy.mesh);
                     if(!interval||work->age%interval) continue;
                     const auto start=MPI_Wtime();
-                    KSP sub=sweep->child[i];
+                    KSP sub=i==0?work->velocity:sweep->child[i];
                     Mat a=nullptr,p=nullptr;
                     EONSIM_PETSC(KSPGetOperators(sub,&a,&p));
                     common_check(comm,a==p,"local refresh needs matching child A and P");
-                    auto& block=work->block[i-1];
-                    auto is=sweep->rows[i].get();
-                    EONSIM_PETSC(MatCreateSubMatrix(j,is,is,block.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX,block.put()));
-                    EONSIM_PETSC(MatCopy(block.get(),p,SAME_NONZERO_PATTERN));
+                    Mat current=nullptr;
+                    if(source) {
+                        using Leaf=PcSchurUpdates::Leaf;
+                        current=source(i==0?Leaf::Velocity:(i==1?Leaf::Solid:Leaf::Mesh));
+                    } else {
+                        auto& block=work->block[i-1];
+                        auto is=sweep->rows[i].get();
+                        EONSIM_PETSC(MatCreateSubMatrix(j,is,is,block.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX,block.put()));
+                        current=block.get();
+                    }
+                    EONSIM_PETSC(MatCopy(current,p,SAME_NONZERO_PATTERN));
                     EONSIM_PETSC(KSPSetReusePreconditioner(sub,PETSC_FALSE));
                     EONSIM_PETSC(KSPSetOperators(sub,p,p));
                     EONSIM_PETSC(KSPSetUp(sub));
                     if(policy.report) EONSIM_PETSC(PetscPrintf(comm,
                         "selective_refresh correction=%" PetscInt_FMT " kind=%s seconds=%.10g\n",
-                        work->step,i==1?"solid":"ale",MPI_Wtime()-start));
+                        work->step,i==0?"velocity":(i==1?"solid":"ale"),MPI_Wtime()-start));
                 }
             };
         }

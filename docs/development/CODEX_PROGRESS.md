@@ -1,5 +1,29 @@
 # EONSim Codex Development Progress
 
+## 2026-12-25 | FSI 装配与 ICC 分线程实测
+
+新增 [P0 分线程对照](../../benchmarks/kernels/fsi_server/P0.md)，分开设置每进程装配和 ICC 的线程数，提供双线程 ICC 窄层合并及 Arnoldi 实测范数融合。Slurm 2574–2577 通过全部 104 组。三轮独立 200 步中位数以同批次的各网格最快 Opt 为基准。34 万单元 PackSoloVec 从 51.759 降到 46.580 秒，257 万单元 PackSolo 从 371.778 降到 339.856 秒。两者均以 64 个进程、每进程双线程装配和单线程 ICC 最快，通用配置建议 PackSolo。保留原压力、ALE 与结构分解设置及原默认选项。
+
+## 2026-12-25 | Compact H4 分项优化
+
+在当前 N4/SIMD 工作区接入并行物理场验算、分段 SpMV 与 Arnoldi 投影、COO 批次直写、Compact 索引段和 ICC 三角求解。新增操作默认关闭。Release 选测 6 项、Python 49 项和双进程 25 个小算例通过。新旧物理场验算报告一致。[两种网格的对照试验](../../benchmarks/kernels/fsi_server/P0.md)共 80 组，全部通过。按三轮独立 200 步的墙钟中位数选取，34 万单元为已有 Opt 64×1（51.824 秒），257 万单元为已有 Opt 64×2（377.573 秒）。本轮新增配置未刷新这两项最短时间。
+
+## 2026-12-24 | 编译期 SIMD 与弹性 FSI
+
+在 `7951cd7` 的 M5/N4 工作区实现 AUTO、AVX512、AVX2、PORTABLE。新增八路单元作用、M5 行分组与 H4 双行乘法、Arnoldi 分块向量化。双进程弹性 FSI 的跨单元与 M5 两组各做 10 对，输出最大绝对差为零，10 步时间中位数分别变化 +0.03% 和 −0.35%。[试验和限制](../../website/drafts/fsi-simd-isa.md)。
+
+## 2026-12-24 | M0N4 优化和 M5 下三角修复
+
+M0 支持可选固定邻居通信及双线程 ICC 按工作量切分。M5 修正跨秩列的接收置换，复用已写入的解向量，并只扫描发生变化的 Schur 输入。Release 选测 17 项、Python 46 项、局部 RCR 19 组通过。大网格的时间收益以新批次实测为准。见 [N4 对照说明](../../benchmarks/kernels/fsi_server/N4.md)。
+
+## 2026-12-23 | M5 四场 MatNest
+
+基于 7951cd7 及本地 M3、M4，M5 的 A、P 均为 4×4 MatNest，单元直接写入分块 COO。四场的 16 个矩阵块、速度节点逆与压力近似有独立控制。外层融合 SpMV 与 H4 四列乘法使用统一通信图。17 项 Release 选测及 36 项 Python 测试通过，保留原有 AIJ 默认值。见[四场 MatNest 开发记录](../../website/drafts/fsi-matnest-m5.md)。
+
+## 2026-12-23 | 单体 FSI 原生 MatNest
+
+在 7951cd7 基础上新增 M3 和 M4，从单元 COO 直接装配 12 个叶块。速度、压力 Schur、结构和 ALE 可各自更新。1、2、4 秩验证及双秩 RCR 短测通过。默认 AIJ 不变，完整 PC 建立仍需要整体 AIJ。见[原生分块开发记录](../../website/drafts/fsi-native-matnest.md)。
+
 ## 2026-12-23 | 非精确 Newton 与嵌套切线
 
 在 #223 上联合 EW-II、H4 和两种 MatNest 转换路径。1、2、4 秩验证通过，5 步小型 RCR 协议回放将 N6 标为探索。生产排名待单次批处理完成后审查。见[开发记录](../../website/drafts/fsi-newton-matnest.md)。
@@ -1526,3 +1550,11 @@ The pressure tube generator, field audit, native svFSI export, convergence/resta
 ## 2026-12-19 | M94 cofactor audit
 
 The independent weak-form verifier now offers an explicit `--cofactor-wall` audit recovered from `b5b9c8c`. It keeps the wall time lift, inertia, relative displacement gradient and M94 inverse transpose in extended precision. The default and the prior extended-wall comparison remain available. Production assembly and acceptance thresholds are unchanged.
+
+## 2026-12-23 | FSI-MX | 非精确 Newton 与四场装配
+
+单体 FSI 工作区已加入 N7 严格终步校正、N8 成本反馈、N9 动态历史和 M5 原生向量乘、按数值变化刷新及分解滞后。17 项 Release 选测和 40 项 Python 测试通过。批次 mx-7951cd7-2601 的生产结果待单独审查。
+
+## 2026-12-23 | FSI-MP | 原生 MatNest 与 N9 的配对试验
+
+已在本地实现可选的跨场 SIMD 面板、H1～H6、真实残差复用、下三角行融合、连续单元写入、跨叶 COO 交换、R5 联合漂移和增量载荷统计、持久通信、ICC 预取、保留层次的独立后平滑与内核选择。17 项 Release 选测、43 项 Python 测试和 36 个九步算例通过。生产速度及内存结论留待本批报告。

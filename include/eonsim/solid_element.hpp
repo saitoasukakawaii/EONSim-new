@@ -92,8 +92,9 @@ Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& 
 /// dR_internal/dYoung at fixed Poisson ratio and fixed dimensional material coefficients.
 Tet4Vector::State<double> solid_young_derivative(const Tet4Geometry& geometry,double poisson,
     SolidLaw law,const SolidCoefficients& coefficients,const Tet4Vector::State<double>& displacement);
-/// 1..4 independent cells. Linear/nHK batches use SoA, other batches use
+/// 1..ActionLanes::width independent cells. Linear/nHK batches use SoA, other batches use
 /// individual directional derivatives. Output must not alias directions.
-void solid_element_action_batch(const SolidElementLinearization* const* data,
+/// Return true for a packed evaluation, false for a scalar fallback.
+bool solid_element_action_batch(const SolidElementLinearization* const* data,
     const Tet4Vector::State<double>* directions,Tet4Vector::State<double>* result,std::size_t count);
 }

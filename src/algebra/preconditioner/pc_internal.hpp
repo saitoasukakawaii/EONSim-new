@@ -58,6 +58,8 @@ void configure_leaf_defaults(MPI_Comm comm,KSP ksp,bool structure_response);
 
 // The cache is local to one recursive construction. Node addresses are only
 // lookup keys here. Captures in PcSchurUpdates own the numerical state later.
+using SplitLeafSetup=std::function<void(KSP,const PcBlock&)>;
+void bind_split_sweep(MPI_Comm,KSP,Mat,Mat,const PcBlock&,PcSchurUpdates&,const SplitLeafSetup&);
 struct NodalSchur;
 struct TraceResponse;
 struct SchurCache {

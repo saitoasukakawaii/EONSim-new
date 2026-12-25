@@ -116,11 +116,12 @@ struct FsiElementLinearization {
 };
 FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4Ale::State<double>& state);
 Tet4Ale::State<double> fsi_element_action(const FsiElementLinearization& data,const Tet4Ale::State<double>& direction);
-/** Batch 1..4 independent cells using SoA arithmetic; supports unequal material,
+/** Batch 1..ActionLanes::width independent cells using SoA arithmetic; supports unequal material,
  * geometry and time coefficients. Output does not alias directions or caches.
  * Pressure face actions use their cached signed edges after the volume batch.
+ * Return true for a packed volume evaluation, false for a scalar fallback.
  */
-void fsi_element_action_batch(const FsiElementLinearization* const* data,
+bool fsi_element_action_batch(const FsiElementLinearization* const* data,
     const Tet4Ale::State<double>* directions,Tet4Ale::State<double>* result,std::size_t count);
 /// 中心差分参考，仅用于导数/性能对照；默认求解使用解析几何与前向链式导数。
 Tet4Ale::Matrix<double> fsi_element_tangent_fd(const FsiElementData&,const Tet4Ale::State<double>&);

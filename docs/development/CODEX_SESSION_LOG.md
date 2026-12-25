@@ -1,5 +1,33 @@
 # EONSim Codex Session Log
 
+## 2026-12-25 | P0 装配与三角求解分线程
+
+独立目录 `fsi-p0-split-7951cd7-1225`。本地 Release 选测 6 项、Python 50 项（其中历史报表交互用 Windows Node 补测）与双进程 26 组小算例通过。一组小算例出现 MPI 诊断日志交错，逐秩分流后重跑通过。Slurm 2574–2577 一次提交，验收 15,730 步、40,937 次线性校正，未放宽末次检查。峰值 RSS 取三轮最大值，34 万最快组合 6.243 GiB，257 万最快组合 33.973 GiB。并行物理验算每组 15 进程。逐项复核了运行配置哈希和汇总统计。
+
+## 2026-12-25 | Compact H4 与并行验算
+
+基于 7951cd7 及已有本地改动。保留 MatNest 使用的原乘法入口。WSL Release 下通过 1/2/4 进程 PC、FSI 单元 Jacobian、Arnoldi 和 Nest SIMD 选测。双进程 3,360 单元小网格测试覆盖 25 组、225 步，实际融合 3,438 次，完整报告和串行验算逐项相同。采用独立 Slurm 批次，未改生产求解默认值。
+
+Slurm 2570–2573 一次性提交并全部正常退出。17 组筛选、12 组分项和 51 组正式计算共 10,645 步，每组用 15 个进程进行物理验算。没有放宽末次校正。257 万单元 64×2 上 Core 相比已有 Opt 的装配中位耗时由 113.889 降为 111.595 秒，线性求解由 235.768 增为 240.754 秒，结构三角求解由 57.726 增为 61.827 秒。仅调整 ALE 参数的组比 Core 多 1,029 次 Krylov 迭代，保留原配置。数据目录为 `fsi-p0-7951cd7-1225/report/`。
+
+## 2026-12-24 | AVX-512F / AVX2 双进程验证
+
+`7951cd7` 加本地 M5/N4 和 SIMD 改动。首次新增选测规则使拆分模块和原模块的覆盖不一致，调整为同一组代数测试后 `python tests/test_ci_selection.py` 50 项通过。原生 Windows CMake 以 −1073740791 退出。默认 WSL 在 i9-12900K 上的独立 CMake 检查选择 AVX2，PORTABLE 和 AVX2 Arnoldi 通过，AVX512 只编译，非法值被拒绝。
+
+在独立目录用 GCC 14.3 和同一 PETSc 3.23.7 执行 `bash build.sh AUTO` 与 `bash build.sh AVX2`。新增 nest_simd 后旧 Makefile 找不到目标，显式执行 `cmake -S EONSim-new -B EONSim-new/build/$isa` 后重新构建专项测试。两版的流体、结构、Arnoldi、M5 单测均通过。执行 `python3 bench.py` 与 `python verify.py runs`。弹性 FSI，MPI 2，每进程单线程，40 次正式运行全部成功；相对直接解最大绝对差 5.64e-12。原始归档 results.tgz 的 SHA-256 为 1d39212256aad7dc8f2dd338040a8f3f82e122f8d9b2a726fd85ecd81004e820。未测多节点或全量回归。见[报告草稿](../../website/drafts/fsi-simd-isa.md)。
+
+## 2026-12-24 | 下三角远端索引与 N4
+
+按叶块发现远程列时，顺序不同于 MPI 按所有者分组的接收顺序。原先忽略了 FixedExchange 返回的置换。加入逆序双所有者测试和系数刷新复测。四秩 9 步小算例，M5N4 修复前后 Krylov 次数为 382 和 282，M5N9R5 为 390 和 289。两组均与关闭融合对照一致。首轮本地解析误把 PointData/velocity 当作两个键，已纠正并重放所有本地验收。服务器另行验证收敛与性能，未修改生产默认参数。
+
+## 2026-12-23 | M5 原生分块实现与对照
+
+基于 7951cd7 本地开发。以直接四场扫描替代 M5 对整体矩阵行的依赖。pp 对角块的单独阈值、隔离构建缺失的运动算例均已处理。3,360 单元 RCR 使用倍率 0.04 时 AIJ 和 M5 均耗尽线性预算，增大预算未解决。改为倍率 1，恢复 90 重启与 320 上限，保持残差门槛。最终 17 项 CTest、36 项 Python 测试、32 组 360 单元与 18 组 3,360 单元测试通过求解器验收。见[四场 MatNest 开发记录](../../website/drafts/fsi-matnest-m5.md)。
+
+## 2026-12-23 | 原生分块装配与独立子块刷新
+
+基于 7951cd7 开发。远端重复 COO 项需要使用所有者约束标记，压力探测另存快照以保护保留期的旧矩阵。独立更新从叶块读取，M4 延后整体 AIJ 写入。禁用自适应 PC 时先前的跨刷新保留选项触发配置保护，移除后 3 组均通过。另有 18 组 9 步 RCR 对照，末场各物理分量最大相对 L2 为 9.26e-10。PETSc 3.23.7 Release 的 11 项 CTest 和 36 项 Python 测试通过。见[原生分块开发记录](../../website/drafts/fsi-native-matnest.md)。
+
 ## 2026-12-23 | H4 提前返回与嵌套矩阵诊断
 
 将 EW 更新移到预测分支前，原始 AIJ 独立复核残差。PETSc 3.23.7 的 Nest 不支持 MatGetInfo，改从子块读取。小通道压力 AMG 耗尽迭代预算，局部 LU 验证了三种路径。11 项 Release CTest 和 36 项 Python 测试通过。见[开发记录](../../website/drafts/fsi-newton-matnest.md)。
@@ -2990,3 +3018,11 @@ Recovered 11 files from 5d86e3f at 2babf4b. Ran python -B -X utf8 tests/test_NAM
 ## 2026-12-19 | M94 cofactor audit
 
 Compared `b5b9c8c` with `80640a6`. The first six commits are already represented by #126. The forward endpoint check in `1a8b661` and its cancellation test also match #126. Kept the newer FSI solver and verification history. Reintroduced the independent cofactor calculation as an explicit mode while preserving the ALE interface lift. In WSL, `python3 docs/research/data/fsi-qual-01/weak-form/test_verify.py -v` passed four manufactured checks. The eight selected `tests/test_async_fsi_*.py` files covered 67 tests, including two in `python3 -m unittest discover -s tests -p test_async_fsi_spectral.py`. Windows NumPy has 52 explicit mantissa bits, so two extended tests skipped there and the unavailable-mode guard passed. No B80 production capture was rerun.
+
+## 2026-12-23 | FSI-MX | 非精确 Newton 与四场装配
+
+基于 7951cd7 和未提交的 M3～M5。作业 2534 的 58 次计算均为 64 秩，257 万网格 M0N4 的 KSP 总次数首轮从 12781 降至 9058。新批次采用 12 个 afterany 依赖作业。3,360 单元 9 步 RCR 共 50 次，49 次满足严格终步，旧 N6 有 6 个宽松终步。单秩 AIJ 对照明确关闭打包和 SpMM。小算例阻抗倍率为 1，生产保持 0.04 和 0.1。生产结果未审查。
+
+## 2026-12-23 | FSI-MP | 原生 MatNest 与 N9 的配对试验
+
+工作区基于 7951cd7 与上一批未提交文件，均纳入快照。3,360 单元 RCR 九步 1、2、4 秩及混合线程共 36 次，终步均严格通过。单秩 AIJ 关闭打包和 SpMM。双秩 M5N9R5 的六种历史宽度分别调用 3、3、1、1、1、2 次，24 次校正复用真实残差。三种配置与各自关闭开关的基线相比，末步六场最大相对 L2 差 1.475e-14 以内。压力后平滑强制用例触发 159 次，ALE 在此算例保持常量，另用合成 ALE 对角变化验证。局部结果不能推断生产速度。正式试验采用独立 200 步三轮，主方案 M0N9、M3N9 和 M5N9R5，详细开关见网站草稿。

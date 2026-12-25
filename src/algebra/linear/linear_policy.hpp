@@ -6,11 +6,22 @@
 
 namespace eonsim::nonlinear_detail {
 struct LinearPolicy {
+    PetscInt accel=0;
+    std::array<PetscInt,6> history_calls{};
     bool inexact=false;
     PetscBool guarded=PETSC_FALSE,staged=PETSC_FALSE;
     bool strict=false,used_guess=false;
     const char* tightening="fixed";
     double first_rhs=0;
+    // Opt-in policies. Cost samples survive only accepted consecutive solves.
+    PetscInt strategy=0,depth_used=0;
+    bool terminal_guard=false,pc_changed=false;
+    double loose_budget=.001,linear_cost=0,assembly_cost=0,setup_cost=0;
+    double prediction_ratio=1;
+    PetscInt iteration_cost=0;
+    std::array<int,4> depth_target{{4,4,4,4}};
+    void adapt_guess(KSP ksp,Vec x,bool accepted);
+    void finish_cost(MPI_Comm comm,double assembly,double setup);
     PetscInt capacity=0,deflation_capacity=0,forcing_solves=0,projections=0;
     double initial_eta=.1,maximum_eta=.5,gamma=.9,alpha=1.5;
     double base_rtol=0,base_atol=0,base_dtol=0,requested_rtol=0,previous_rhs=0,previous_eta=0;

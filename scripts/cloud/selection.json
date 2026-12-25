@@ -179,6 +179,8 @@
     "fsi_alpha_verification": {"targets": ["eonsim"], "ranks": [1, 2, 4]},
     "fsi_svfsi_grad_div": {"targets": ["verify_svfsi_grad_div"], "ranks": [1]},
     "fsi_element_jacobian": {"targets": ["verify_fsi_element"], "ranks": [1]},
+    "arnoldi_simd": {"targets": ["verify_arnoldi_simd"], "ranks": [1]},
+    "nest_simd": {"targets": ["verify_nest_simd"], "ranks": [1]},
     "fsi_svfsi_time_integration": {"targets": ["eonsim"], "ranks": [1]},
     "fsi_time_verification": {"targets": ["eonsim"], "ranks": [1, 2, 4]},
     "hyperelastic_element_jacobian": {"targets": ["verify_hyperelastic_element"], "ranks": [1]},
@@ -233,6 +235,10 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["tests/verify_arnoldi_simd.cpp"], "tests": ["arnoldi_simd"], "python": []},
+    {"paths": ["tests/verify_nest_simd.cpp"], "tests": ["nest_simd"], "python": []},
+    {"paths": ["cmake/EONSimSIMD.cmake", "src/algebra/nonlinear_system.cpp", "src/algebra/linear/*", "src/algebra/nonlinear/*", "src/algebra/preconditioner/*"], "tests": ["arnoldi_simd", "nest_simd"], "python": []},
+    {"paths": ["cmake/EONSimSIMD.cmake", "include/eonsim/action_lanes.hpp"], "tests": ["fsi_element_jacobian", "solid_element_jacobian"], "python": []},
     {"paths": ["docs/research/reproductions/balanced_projection.py", "src/algebra/pc_plan.cpp", "tests/verify_pc_plan.cpp"], "tests": [], "python": ["docs/research/reproductions/balanced_projection.py", "docs/research/reproductions/trace_schur.py"]},
     {"paths": ["docs/research/reproductions/trace_schur.py"], "tests": [], "python": ["docs/research/reproductions/trace_schur.py"]},
     {"paths": ["src/main.cpp", "src/physics/poisson.cpp", "src/fem/problem_plan.cpp", "include/eonsim/volume_fe.hpp", "include/eonsim/mechanics_cells.hpp", "tests/verify_generic_poisson.py", "cases/mechanics/*", "cmake/EONSimTests.cmake", "cmake/EONSimModules.cmake", "CMakeLists.txt"], "tests": ["generic_poisson_verification"], "python": []},

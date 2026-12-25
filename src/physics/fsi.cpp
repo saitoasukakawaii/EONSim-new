@@ -1,4 +1,5 @@
 #include "eonsim/fsi.hpp"
+#include "eonsim/action_lanes.hpp"
 #include "eonsim/solve_progress.hpp"
 #include "../core/solve_log.hpp"
 #include "fsi/assembly.hpp"
@@ -670,8 +671,16 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     output_stage(comm,"assembly plan",[&] {
         plan_storage.emplace(mesh,reduced,dual?&domains:nullptr,execution.coo,cell_blocks,coo_rows,coo_columns,
                              execution.residual_coo?&residual_rows:nullptr,execution.coo_runs);
+        PetscInt features=0;
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_fsi_accel",&features,nullptr));
+        plan_storage->packed_cells=features&1024;
+        plan_storage->direct_batch=(features&4096)&&plan_storage->run_scatter;
+        if(plan_storage->direct_batch) plan_storage->coalesce_runs();
     });
     const auto& assembly_plan=*plan_storage;
+    if(assembly_plan.direct_batch&&execution.assembly_report)
+        EONSIM_PETSC(PetscPrintf(comm,"p0_coo direct=1 segments_rank0=%llu\n",
+            static_cast<unsigned long long>(assembly_plan.runs.size())));
     std::vector<std::size_t> owned_cells,halo_cells,halo_slots;
     if(execution.overlap||(execution.matrix_free&&execution.action_overlap)) for(std::size_t i=0;i<reduced.local.size();++i)
         if(reduced.needs_ghost(i)) halo_slots.push_back(i);
@@ -732,14 +741,18 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     if(execution.pcd) pressure_operators=std::make_unique<FsiPressureOperators>(comm,mesh,reduced,fluid_cell,pressure_tags,
         f.inlet?std::vector<int>{f.inlet->tag}:std::vector<int>{});
     NonlinearSystem system(comm,layout,std::move(reduced.jacobian_pattern));
-    if(execution.coo) system.set_jacobian_coo(coo_rows,coo_columns);
+    if(execution.coo) system.set_jacobian_coo(coo_rows,coo_columns,
+        [&](const auto& destination) { plan_storage->route_leaves(destination); });
     if(execution.residual_coo) system.set_residual_coo(residual_rows);
     // PETSc owns the communication/summation plan; coordinate copies are setup-only.
     std::vector<PetscInt>().swap(coo_rows); std::vector<PetscInt>().swap(coo_columns);
     std::vector<PetscInt>().swap(residual_rows);
     const double system_seconds=MPI_Wtime()-system_start;
     if(execution.assembly_report) {
-        EONSIM_PETSC(PetscPrintf(comm,"fsi_preconditioner reduced=%d stores_full_jacobian=%d\n",int(execution.reduced_pc),int(!execution.reduced_pc)));
+        PetscInt nest_mode=0;
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest_mode,nullptr));
+        EONSIM_PETSC(PetscPrintf(comm,"fsi_preconditioner reduced=%d stores_full_jacobian=%d root_aij=%d\n",
+            int(execution.reduced_pc),int(!execution.reduced_pc),int(nest_mode!=5)));
         unsigned long long local_overlap[]{static_cast<unsigned long long>(owned_cells.size()),
             static_cast<unsigned long long>(halo_cells.size())},total_overlap[2]{};
         MPI_Reduce(local_overlap,total_overlap,2,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
@@ -880,7 +893,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         phases.prediction_context=std::array<double,5>{double(derivative.order),derivative.older_weight,
             double(alpha_step),interior_mesh_dt,stage_inlet_scale};
         phases.preconditioner_context={dt,integration_dt,solid_dt,mesh_dt,stabilization_dt,af};
-        workspace.prepared_action_cells=workspace.cached_action_cells=workspace.simd_action_batches=0;
+        workspace.prepared_action_cells=workspace.cached_action_cells=0;
+        workspace.simd_action_batches=workspace.full_action_batches=0;
         workspace.action_ready=false;
         if(execution.matrix_free) phases.prepare_jacobian_action=[&](const std::vector<double>& x) {
             assembly.prepare_action(x);
@@ -944,6 +958,15 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                         field.c_str(),errors[0],errors[1],errors[2]));
                 }
             }
+            if(execution.assembly_report&&execution.threads>1&&workspace.actual_team>0) {
+                const int sizes[]={workspace.actual_team,-workspace.actual_team};
+                int extremes[2];
+                collective::check(comm,MPI_Allreduce(sizes,extremes,2,MPI_INT,MPI_MAX,comm));
+                EONSIM_PETSC(PetscPrintf(comm,"fsi_team requested=%d min=%d max=%d\n",
+                    int(execution.threads),-extremes[1],extremes[0]));
+                workspace.actual_team=0;
+                workspace.team_reported=true;
+            }
             if(execution.matrix_free&&execution.assembly_report) {
                 unsigned long long cache_bytes=workspace.fluid_action_cache.capacity()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.capacity()*sizeof(SolidElementLinearization);
                 // A rank freezes at most one coefficient set for the entire wall.
@@ -955,11 +978,13 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                         cache_bytes+=face.backflow.capacity()*sizeof(FsiElementLinearization::BackflowPoint);
                 }
                 const unsigned long long local_counts[]{workspace.prepared_action_cells,workspace.cached_action_cells,workspace.simd_action_batches,
-                    static_cast<unsigned long long>(owned_cells.size()),static_cast<unsigned long long>(halo_cells.size()),cache_bytes};
-                unsigned long long global_counts[6]{};
-                MPI_Reduce(local_counts,global_counts,6,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
-                EONSIM_PETSC(PetscPrintf(comm,"fsi_action_report partial_assembly=%d simd=%d overlap=%d prepared_cells=%llu cached_actions=%llu simd_batches=%llu owned_cells=%llu halo_cells=%llu cache_bytes=%llu\n",
-                    int(execution.partial_assembly),int(execution.action_simd),int(execution.action_overlap),global_counts[0],global_counts[1],global_counts[2],global_counts[3],global_counts[4],global_counts[5]));
+                    static_cast<unsigned long long>(owned_cells.size()),static_cast<unsigned long long>(halo_cells.size()),cache_bytes,
+                    workspace.full_action_batches};
+                unsigned long long global_counts[7]{};
+                MPI_Reduce(local_counts,global_counts,7,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
+                EONSIM_PETSC(PetscPrintf(comm,"fsi_action_report partial_assembly=%d simd=%d overlap=%d prepared_cells=%llu cached_actions=%llu simd_batches=%llu owned_cells=%llu halo_cells=%llu cache_bytes=%llu pack_width=%d full_batches=%llu\n",
+                    int(execution.partial_assembly),int(execution.action_simd),int(execution.action_overlap),global_counts[0],global_counts[1],global_counts[2],global_counts[3],global_counts[4],global_counts[5],
+                    execution.action_simd?int(ActionLanes::width):1,global_counts[6]));
             }
             trial_observation(comm,"interface force replay",[&] {
                 assembly.expand_into(solved.values,workspace.assembly_state);

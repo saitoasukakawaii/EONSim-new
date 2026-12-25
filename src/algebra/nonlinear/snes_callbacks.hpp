@@ -7,6 +7,7 @@ namespace eonsim { struct PcSchurUpdates; }
 namespace eonsim::nonlinear_detail {
 struct AdaptivePcState;
 struct FsiNest;
+struct LinearPolicy;
 
 struct Context {
     MPI_Comm comm;
@@ -36,6 +37,9 @@ struct Context {
     PcSchurUpdates* pc_updates=nullptr;
     AdaptivePcState* adaptive_pc=nullptr;
     FsiNest* nest=nullptr;
+    LinearPolicy* forcing=nullptr;
+    double refresh_seconds=0;
+    bool defer_root=false;
     PetscInt jacobian_assemblies=0,jacobian_callbacks=0,initial_jacobian_reuses=0,user_schur_updates=0;
     Vec initial_trial=nullptr;
     Mat initial_jacobian=nullptr;

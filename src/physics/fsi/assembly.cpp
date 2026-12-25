@@ -1,4 +1,5 @@
 #include "assembly.hpp"
+#include "eonsim/action_lanes.hpp"
 #include "../../core/collective_stage.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
@@ -66,7 +67,7 @@ Tet4Vector::State<double> FsiStepAssembly<Elastic>::gradient_reference(std::size
 
 template<bool Elastic>
 void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
-    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,bool exact_tangent,const FsiStageParameters* parameters) const {
+    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,bool exact_tangent,const FsiStageParameters* parameters,double* batch_target) const {
     Tet4Ale::State<double> state;
     Tet4Vector::State<double> vs,dn,vn;
     const int nd=active.dofs();
@@ -74,10 +75,15 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
     // fluid/structure storage has untouched cross-blocks that must be zero.
     if((active.count==Tet4Ale::components&&fluid_cell[e])||
        (active.count==Tet4Vector::components&&solid_cell[e])) {
-        r.resize(nd); if(tangent) j.resize(nd*nd);
+        r.resize(nd); if(tangent&&!batch_target) j.resize(nd*nd);
     } else {
-        r.assign(nd,0); if(tangent) j.assign(nd*nd,0);
+        r.assign(nd,0);
+        if(tangent) {
+            if(batch_target) std::fill_n(batch_target,nd*nd,0.);
+            else j.assign(nd*nd,0);
+        }
     }
+    auto* jac=batch_target?batch_target:j.data();
     for(int a=0;a<Tet4Topology::nodes;++a) {
         const auto n=mesh.cells[e].nodes[a];
         if(fluid_cell[e]) for(int c=0;c<Tet4Ale::components;++c)
@@ -98,9 +104,9 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
                 r[active.index(Tet4Ale::node(i),Tet4Ale::component(i))]=fr[i];
         };
         const auto copy_tangent=[&](const Tet4Ale::Matrix<double>& fj) {
-            if(active.count==Tet4Ale::components) std::copy(fj.begin(),fj.end(),j.begin());
+            if(active.count==Tet4Ale::components) std::copy(fj.begin(),fj.end(),jac);
             else for(int i=0;i<Tet4Ale::dofs;++i) for(int k=0;k<Tet4Ale::dofs;++k)
-                j[active.index(Tet4Ale::node(i),Tet4Ale::component(i))*nd+active.index(Tet4Ale::node(k),Tet4Ale::component(k))]=fj[Tet4Ale::matrix(i,k)];
+                jac[active.index(Tet4Ale::node(i),Tet4Ale::component(i))*nd+active.index(Tet4Ale::node(k),Tet4Ale::component(k))]=fj[Tet4Ale::matrix(i,k)];
         };
         if(tangent&&!options.finite_difference) measured(log.fluid_ale_tangent,[&] {
             const auto element=options.reduced_pc&&!exact_tangent?fsi_element_reduced_preconditioner(fluid_data,state):fsi_element(fluid_data,state);
@@ -119,12 +125,12 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
                 support_faces[i].face.evaluate(dn,vs,mesh_dt,&sr,tangent);
         if(active.count==Tet4Vector::components) {
             std::copy(sr.residual.begin(),sr.residual.end(),r.begin());
-            if(tangent) std::copy(sr.tangent.begin(),sr.tangent.end(),j.begin());
+            if(tangent) std::copy(sr.tangent.begin(),sr.tangent.end(),jac);
         } else {
             const auto slot=[&](int i) { return active.index(Tet4Vector::node(i),Layout::structure_offset+Tet4Vector::component(i)); };
             for(int i=0;i<Tet4Vector::dofs;++i) r[slot(i)]=sr.residual[i];
             if(tangent) for(int i=0;i<Tet4Vector::dofs;++i) for(int k=0;k<Tet4Vector::dofs;++k)
-                j[slot(i)*nd+slot(k)]=sr.tangent[Tet4Vector::matrix(i,k)];
+                jac[slot(i)*nd+slot(k)]=sr.tangent[Tet4Vector::matrix(i,k)];
         }
     });
 }
@@ -132,17 +138,27 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
 namespace {
 // Runs already preserve contribution order. Specialize once per cell so interior
 // elements need no trace check in the loop over contiguous row segments.
-template<bool HasTrace>
+template<bool HasTrace,bool Packed=false>
 void add_tangent_runs(const FsiAssemblyPlan& plan,const FsiCellAssembly& cell,
                       const double* tangent,double* values,double mesh_dt) {
     for(std::size_t k=cell.coo_begin;k<cell.coo_end;++k) {
         const auto& run=plan.runs[k];
         const auto* source=tangent+run.source;
         auto* target=values+run.target;
-        if(HasTrace&&run.trace) {
-            for(int i=0;i<run.length;++i) target[i]+=source[i]*mesh_dt;
-        } else {
-            for(int i=0;i<run.length;++i) target[i]+=source[i];
+        const auto add=[&](int n) {
+            if(HasTrace&&run.trace) {
+                for(int i=0;i<n;++i) target[i]+=source[i]*mesh_dt;
+            } else {
+                for(int i=0;i<n;++i) target[i]+=source[i];
+            }
+        };
+        if constexpr(!Packed) add(run.length);
+        else switch(run.length) {
+            case 1: add(1); break;
+            case 3: add(3); break;
+            case 4: add(4); break;
+            case 7: add(7); break;
+            default: add(run.length);
         }
     }
 }
@@ -166,7 +182,10 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
     auto* residual_values=system.residual_coo_values();
     const auto pack_tangent=[&](const FsiCellAssembly& cell,const double* tangent) {
         if(assembly_plan.run_scatter) {
-            if(cell.has_mesh_trace) add_tangent_runs<true>(assembly_plan,cell,tangent,coo_values,mesh_dt);
+            if(assembly_plan.packed_cells) {
+                if(cell.has_mesh_trace) add_tangent_runs<true,true>(assembly_plan,cell,tangent,coo_values,mesh_dt);
+                else add_tangent_runs<false,true>(assembly_plan,cell,tangent,coo_values,mesh_dt);
+            } else if(cell.has_mesh_trace) add_tangent_runs<true>(assembly_plan,cell,tangent,coo_values,mesh_dt);
             else add_tangent_runs<false>(assembly_plan,cell,tangent,coo_values,mesh_dt);
             return;
         }
@@ -314,6 +333,15 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
 #pragma omp parallel num_threads(options.threads)
 #endif
         {
+#ifdef _OPENMP
+#pragma omp master
+            {
+                if(!workspace.team_reported) {
+                    workspace.actual_team=omp_get_num_threads();
+                    workspace.team_reported=true;
+                }
+            }
+#endif
             for(std::size_t begin=0;begin<count_cells;begin+=batch_size) {
                 const auto count=std::min(batch_size,count_cells-begin);
 #ifdef _OPENMP
@@ -328,10 +356,13 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
 #endif
                         auto& [residual,tangent]=workspace.workers[worker];
                         const auto e=cell_index(begin+item); const auto& cell=assembly_plan.cells[e];
-                        local_residual(e,full,j!=nullptr,cell.active,residual,tangent,workspace.unmeasured);
+                        // Workers own distinct slots. Only the master adds to shared COO values.
+                        auto* slot=coo_jacobian&&assembly_plan.direct_batch?
+                            workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride:nullptr;
+                        local_residual(e,full,j!=nullptr,cell.active,residual,tangent,workspace.unmeasured,false,nullptr,slot);
                         if(options.residual_coo) pack_residual(cell,residual.data());
                         else std::copy(residual.begin(),residual.end(),workspace.batch_residual.get()+item*workspace.batch_stride);
-                        if(j) std::copy(tangent.begin(),tangent.end(),workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride);
+                        if(j&&!slot) std::copy(tangent.begin(),tangent.end(),workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride);
                         // The last item exercises a non-master worker
                         // when the test partition has at least two cells.
                         if(workspace.verify_worker_failure&&mesh.rank==0&&begin==failure_begin&&
@@ -515,15 +546,16 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         rows[used]=row;
         values[used++]=value;
     };
-    const std::size_t width=options.action_simd?4:1;
+    constexpr auto lanes=ActionLanes::width;
+    const std::size_t width=options.action_simd?lanes:1;
     // Active lanes overwrite directions, results and indices. Only the merged
     // response accumulates contributions and needs resetting per cell.
-    std::array<std::array<double,Layout::dofs>,4> responses{};
-    std::array<Tet4Ale::State<double>,4> fluid_directions{},fluid_responses{};
-    std::array<Tet4Vector::State<double>,4> solid_directions{},solid_responses{};
-    std::array<const FsiElementLinearization*,4> fluid_caches{};
-    std::array<const SolidElementLinearization*,4> solid_caches{};
-    std::array<std::size_t,4> fluid_items{},solid_items{};
+    std::array<std::array<double,Layout::dofs>,lanes> responses{};
+    std::array<Tet4Ale::State<double>,lanes> fluid_directions{},fluid_responses{};
+    std::array<Tet4Vector::State<double>,lanes> solid_directions{},solid_responses{};
+    std::array<const FsiElementLinearization*,lanes> fluid_caches{};
+    std::array<const SolidElementLinearization*,lanes> solid_caches{};
+    std::array<std::size_t,lanes> fluid_items{},solid_items{};
     for(std::size_t begin=0;begin<count;begin+=width) {
         const auto batch_count=std::min(width,count-begin);
         std::size_t nf=0,ns=0;
@@ -564,10 +596,13 @@ void FsiStepAssembly<Elastic>::action_phase(const std::vector<double>& direction
         }
         if(options.partial_assembly) {
             if(options.action_simd) {
-                if(nf) {fsi_element_action_batch(fluid_caches.data(),fluid_directions.data(),fluid_responses.data(),nf);++workspace.simd_action_batches;}
-                if(ns) {
-                    solid_element_action_batch(solid_caches.data(),solid_directions.data(),solid_responses.data(),ns);
-                    if(!is_passive_solid(f.solid_law)) ++workspace.simd_action_batches;
+                if(nf && fsi_element_action_batch(fluid_caches.data(),fluid_directions.data(),fluid_responses.data(),nf)) {
+                    ++workspace.simd_action_batches;
+                    workspace.full_action_batches+=nf==lanes;
+                }
+                if(ns && solid_element_action_batch(solid_caches.data(),solid_directions.data(),solid_responses.data(),ns)) {
+                    ++workspace.simd_action_batches;
+                    workspace.full_action_batches+=ns==lanes;
                 }
             } else {
                 for(std::size_t lane=0;lane<nf;++lane) fluid_responses[lane]=fsi_element_action(*fluid_caches[lane],fluid_directions[lane]);

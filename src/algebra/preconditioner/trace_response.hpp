@@ -20,6 +20,7 @@ struct TraceResponse {
     std::function<void(Mat)> after_projection;
     Mat shared_b=nullptr,shared_c=nullptr,shared_h=nullptr;
     std::function<void(Mat,bool)> refresh_children;
+    PcSchurUpdates::BlockSource native_block;
     MPI_Comm comm=MPI_COMM_NULL;
     bool coarse=false,report=false,active=false,prepared=false;
     PetscReal impedance=1.;
@@ -115,8 +116,15 @@ struct TraceResponse {
         local_force=0.;
         force_status=PETSC_SUCCESS;
         ++generation;
-        EONSIM_PETSC(MatCreateSubMatrix(root,solid.get(),solid.get(),first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,
-                                        structure.put()));
+        PetscBool split=PETSC_FALSE;
+        EONSIM_PETSC(PetscObjectTypeCompare((PetscObject)root,MATNEST,&split));
+        if(split) {
+            Mat block;
+            EONSIM_PETSC(MatNestGetSubMat(root,2,2,&block));
+            if(first) EONSIM_PETSC(MatDuplicate(block,MAT_COPY_VALUES,structure.put()));
+            else EONSIM_PETSC(MatCopy(block,structure.get(),SAME_NONZERO_PATTERN));
+        } else EONSIM_PETSC(MatCreateSubMatrix(root,solid.get(),solid.get(),first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,
+                                               structure.put()));
         if(first) {
             EONSIM_PETSC(MatCreateVecs(structure.get(),solution.put(),rhs.put()));
             EONSIM_PETSC(VecDuplicate(rhs.get(),residual.put()));

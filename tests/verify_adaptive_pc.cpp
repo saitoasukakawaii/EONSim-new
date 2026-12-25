@@ -5,6 +5,10 @@
 #include "../src/algebra/linear/outer_fgmres.hpp"
 #include "../src/algebra/linear/arnoldi_panel.hpp"
 #include "../src/algebra/linear/outer_spmv.hpp"
+#include "../src/algebra/linear/nest_product.hpp"
+namespace eonsim::pc_detail {
+#include "../src/algebra/preconditioner/split_products.hpp"
+}
 #include "../src/algebra/preconditioner/trace_load.hpp"
 #include <algorithm>
 #include <charconv>
@@ -67,6 +71,50 @@ void verify_arnoldi_panel(MPI_Comm comm) {
         throw std::runtime_error("Arnoldi panel product or update disagrees with scalar reference");
 }
 
+void verify_lower_order(MPI_Comm comm) {
+    int rank=0,size=0;
+    collective::check(comm,MPI_Comm_rank(comm,&rank));
+    collective::check(comm,MPI_Comm_size(comm,&size));
+    if(size<3) return;
+    // Discover the higher owner first. Ordering by owner swaps both slots.
+    const int a=(rank+1)%size,b=(rank+2)%size;
+    PetscSFNode nodes[2]={{std::max(a,b),0},{std::min(a,b),1}};
+    nonlinear_detail::NestProduct graph;
+    EONSIM_PETSC(PetscSFCreate(comm,graph.halo.put()));
+    EONSIM_PETSC(PetscSFSetGraph(graph.halo.get(),3,2,nullptr,PETSC_COPY_VALUES,nodes,PETSC_COPY_VALUES));
+    PetscOwner<Mat,MatDestroy> matrices[2];
+    Mat retained[16]{};
+    for(int j=0;j<2;++j) {
+        EONSIM_PETSC(MatCreateAIJ(comm,1,1,size,size,0,nullptr,1,nullptr,matrices[j].put()));
+        Mat m=retained[8+j]=matrices[j].get(),diag,off;
+        EONSIM_PETSC(MatSetValue(m,rank,nodes[j].rank,j?3.:2.,INSERT_VALUES));
+        EONSIM_PETSC(MatAssemblyBegin(m,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(m,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatMPIAIJGetSeqAIJ(m,&diag,&off,nullptr));
+        const std::vector<PetscInt> ids{j};
+        graph.panels[24+j].build(off,2,0,&ids);
+    }
+    pc_detail::LowerRow lower;
+    lower.build(comm,2,graph,retained);
+    PetscOwner<Vec,VecDestroy> rhs;
+    EONSIM_PETSC(VecCreateMPI(comm,1,size,rhs.put()));
+    for(int pass=0;pass<2;++pass) {
+        if(pass) {
+            EONSIM_PETSC(MatScale(retained[8],2.));
+            lower.refresh(1u<<8);
+        }
+        const PetscScalar x[]={10.*rank,10.*rank+1.,0.};
+        PetscScalar work[3]{};
+        EONSIM_PETSC(VecSet(rhs.get(),11.));
+        EONSIM_PETSC(lower.subtract(x,work,{2},rhs.get()));
+        const PetscInt id=rank;
+        PetscScalar result;
+        EONSIM_PETSC(VecGetValues(rhs.get(),1,&id,&result));
+        if(result!=11.-(pass?4.:2.)*(10.*nodes[0].rank)-3.*(10.*nodes[1].rank+1.))
+            throw std::runtime_error("Fused lower row exchanged the wrong ghost columns");
+    }
+}
+
 void verify_outer_spmv(MPI_Comm comm) {
     using namespace eonsim;
     int rank=0,size=1;
@@ -84,10 +132,10 @@ void verify_outer_spmv(MPI_Comm comm) {
     EONSIM_PETSC(VecSetType(x.get(),size>1?VECMPI:VECSEQ));
     EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),ref.put()));
-    const auto compare=[&](Mat a,bool skip,bool stream=false) {
-        if(!product.prepare(a,x.get(),skip,true,stream)||product.cache_hit())
+    const auto compare=[&](Mat a,bool skip,bool stream=false,bool pin=false) {
+        if(!product.prepare(a,x.get(),skip,true,stream,pin)||product.cache_hit()||product.persistent()!=pin)
             throw std::runtime_error("Packed SpMV reused a changed matrix or packing mode");
-        if(!product.prepare(a,x.get(),skip,true,stream)||!product.cache_hit())
+        if(!product.prepare(a,x.get(),skip,true,stream,pin)||!product.cache_hit())
             throw std::runtime_error("Packed SpMV missed an unchanged matrix");
         for(int k=0;k<3;++k) {
             double* data=nullptr;
@@ -132,6 +180,7 @@ void verify_outer_spmv(MPI_Comm comm) {
             EONSIM_PETSC(MatAssemblyBegin(a,MAT_FINAL_ASSEMBLY));
             EONSIM_PETSC(MatAssemblyEnd(a,MAT_FINAL_ASSEMBLY));
             compare(a,pass!=0);
+            if(size>1) compare(a,pass!=0,false,true);
         }
         compare(a,pass==0); // Toggle packing without changing matrix identity.
         if(size>1) {
@@ -167,6 +216,7 @@ void verify_outer_spmv(MPI_Comm comm) {
         EONSIM_PETSC(MatAssemblyBegin(a,MAT_FINAL_ASSEMBLY));
         EONSIM_PETSC(MatAssemblyEnd(a,MAT_FINAL_ASSEMBLY));
         compare(a,false,true);
+        if(size>1) compare(a,false,true,true);
     }
     compare(tiles.get(),false);
     compare(tiles.get(),false,true);
@@ -1131,6 +1181,7 @@ int main(int argc,char** argv) {
     int result=0;
     try {
         verify_arnoldi_panel(PETSC_COMM_WORLD);
+        verify_lower_order(PETSC_COMM_WORLD);
         verify_outer_spmv(PETSC_COMM_WORLD);
         verify_compact_transfer(PETSC_COMM_WORLD);
         verify_outer_fgmres(PETSC_COMM_WORLD);

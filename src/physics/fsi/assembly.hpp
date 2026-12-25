@@ -46,10 +46,12 @@ struct FsiAssemblyWorkspace {
     FsiAssemblyEvents events;
     const FsiAssemblyEvents unmeasured;
     bool batch_failure_injected=false,batch_failure_reported=false;
+    int actual_team=1;
+    bool team_reported=false;
     int batch_failure_thread=-1,batch_failure_team=0;
     std::size_t batch_failure_batch=0;
     bool verify_worker_failure,verify_insert_failure;
-    unsigned long long prepared_action_cells=0,cached_action_cells=0,simd_action_batches=0;
+    unsigned long long prepared_action_cells=0,cached_action_cells=0,simd_action_batches=0,full_action_batches=0;
     bool action_ready=false;
     FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& mesh,const ReducedLayout& reduced,
         const std::vector<bool>& fluid_cell,const std::vector<bool>& solid_cell,
@@ -102,7 +104,7 @@ template<bool Elastic> struct FsiStepAssembly {
     std::vector<double> expand(const std::vector<double>& x) const;
     void local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
         FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,
-        bool exact_tangent=false,const FsiStageParameters* parameters=nullptr) const;
+        bool exact_tangent=false,const FsiStageParameters* parameters=nullptr,double* batch_target=nullptr) const;
     void assemble_phase(const std::vector<double>& x,Vec r,Mat j,
         const std::vector<std::size_t>* cells,bool owned_phase);
     void prepare_action(const std::vector<double>& x);
