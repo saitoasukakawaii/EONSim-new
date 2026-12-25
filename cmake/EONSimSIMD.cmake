@@ -19,6 +19,9 @@ function(eonsim_probe_simd isa)
         else()
             set(flags -mavx2 -mno-avx512f -mprefer-vector-width=256)
         endif()
+        # AVX-512 can enable FMA even without -mfma. Keep vectorized and
+        # scalar paths bitwise comparable, as in the locked FSI builds.
+        list(APPEND flags -ffp-contract=off)
     else()
         return()
     endif()
