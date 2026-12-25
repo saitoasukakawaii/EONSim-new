@@ -1,5 +1,14 @@
 # EONSim Codex Session Log
 
+## 2026-12-26 | 弹性主动脉根部与浸入式瓣叶
+
+算例代码 [d0c807e](https://github.com/saitoasukakawaii/EONSim-new/commit/d0c807e7c71a167f095994ecc0b9b61031ec9cb2)。本地 GCC 14.2、C++17、单进程，独立编译相关源文件。未在此环境配置完整 PETSc 工具链。测试命令及可复用数据见 [VALVE](VALVE.md)。
+
+- `g++ -O2 -std=c++17 -Wall -Wextra -Iinclude src/physics/valve/shell.cpp tests/valve/shell.cpp -o shell && ./shell` 对应薄壳测试使用额外的 `-DNDEBUG -Wpedantic`。圆柱约束悬臂的 8、24 段相对误差分别为 0.00444 和 0.000453。早期单排且自由侧边的壳随单元长宽比变化，误差未收敛。梁解析式对照仅验证约束后的圆柱弯曲。
+- 以 `immersed` 替换薄壳文件名构建界面测试。两种导数误差分别为 5.68e-11 和 3.02e-11。独立接口测试沿用已验证源码。装配相关单元后，使用系统 LP64 LAPACK 运行 [压合与卸载](../research/data/valve/dry.log)、[接触](../research/data/valve/contact.log)、[静止及运动封板](../research/data/valve/seal.log)和[全系统测试](../research/data/valve/coupled.log)。较大干态压力 0.025 的双瓣探索曾在线搜索失败，回归明确限于 0.01。移动板给定速度跨层，末步流量 237.18 mL/s，对照为 240。
+- 对原 6 分区根部执行共享面邻接检查能复现重叠。主因是环向首尾壁层对角线选择导致棱柱翻折。重排之前检查符号，修复后 11 个周向分区均通过。先前正弦压力在一周期末未完全释放，采用双谐波压差并保留压力偏置参数。零偏置下刚壁三瓣第二周期可能不再接触。两周期对照显式使用偏置 0.05。
+- 五种动态算例用同一源码的 OpenBLAS LP64 运行，动态批量检查本地以 `-Ddgesv_=scipy_dgesv_` 指向运行环境的 OpenBLAS 符号。静态验证和六分区耦合另使用系统 LAPACK。三瓣在 96 步内有一次缩步，记录末子步时间并同时输出瞬时通量及体积差商。该测试未覆盖极薄膜或分布式预条件。
+
 ## 2026-12-23 | 独立压力更新与完整消元核验
 
 计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
