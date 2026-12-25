@@ -208,6 +208,9 @@ static std::vector<double> fsi_signature_values(const Config& config,bool Elasti
         signature_values.insert(signature_values.end(),{20531.,double(f.young_groups.size())});
         for(const auto& g:f.young_groups){
             signature_values.insert(signature_values.end(),{g.value,double(g.cells.size())});
+            if(g.density||g.poisson||g.law)
+                signature_values.insert(signature_values.end(),{-2.,g.density.value_or(-1.),
+                    g.poisson.value_or(-2.),g.law?double(*g.law):-1.});
             for(auto id:g.cells){
                 const auto key=static_cast<std::uint64_t>(id);
                 // Preserve every bit of the stable ID in the double signature.
