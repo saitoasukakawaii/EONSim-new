@@ -1,5 +1,6 @@
 #include "topology.hpp"
 #include "bdf2_probe.hpp"
+#include "retry_probe.hpp"
 #include "eonsim/valve/solve.hpp"
 #include <algorithm>
 #include <cmath>
@@ -68,6 +69,7 @@ int main() {
     try {
         check_topology();
         check_valve_bdf2();
+        check_valve_retry();
         Parameters p;
         p.sectors=6;
         const auto error=check_linearization(p);

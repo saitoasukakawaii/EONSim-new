@@ -25,6 +25,12 @@ struct IBMultiplier {
     const std::vector<int>& groups;
 };
 
+// One local candidate per quadrature point, in face and quadrature order.
+// Local Tet4 cells follow increasing global ID. INT_MAX denotes no local host.
+std::vector<int> candidate_hosts(const Points& grid,const Tets& cells,
+                                 const std::vector<int>& global_cells,const Points& x,
+                                 const Faces& faces,int subdivisions);
+
 // Variational penalty or augmented multiplier on a moving Tri3 surface.
 // u and v are physical velocities. grid is the current mesh, not its velocity.
 // Adds into pre-sized, separate residual vectors. Rows and columns use fluid
@@ -39,6 +45,7 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                   const Points& x, const Faces& faces, const Points& v,
                   double beta_n, double beta_t, Points& fluid_R, Points& shell_R,
                   const Add& velocity = {}, const Add& geometry = {},
-                  int subdivisions = 1, const IBMultiplier* multiplier = nullptr);
+                  int subdivisions = 1, const IBMultiplier* multiplier = nullptr,
+                  const std::vector<unsigned char>* owned_points = nullptr);
 
 } // namespace eonsim::valve

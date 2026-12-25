@@ -161,10 +161,10 @@ public:
         if (!cells.empty()) build(0,cells.size());
     }
 
-    Host find(const Vec& p, std::size_t face) const {
+    Host find(const Vec& p, std::size_t face, bool required=true) const {
         Host host;
         if (!tree.empty()) query(0,p,host);
-        if (!host.cell)
+        if (required && !host.cell)
             throw std::domain_error("immersed: missing Tet4 host on face "+std::to_string(face));
         return host;
     }
@@ -190,11 +190,31 @@ void quadrature(int n, const Apply& apply) {
 
 } // namespace
 
+std::vector<int> candidate_hosts(const Points& grid,const Tets& cells,
+                                 const std::vector<int>& global_cells,const Points& x,
+                                 const Faces& faces,int subdivisions) {
+    if(cells.size()!=global_cells.size() || subdivisions<1 ||
+       !std::is_sorted(global_cells.begin(),global_cells.end()))
+        throw std::invalid_argument("immersed: invalid global cell order");
+    const Locator locator(grid,cells);
+    std::vector<int> ids;
+    for (const auto& f:faces) {
+        check_nodes(f,x.size());
+        const Vec a=x[f[1]]-x[f[0]], b=x[f[2]]-x[f[0]];
+        quadrature(subdivisions,[&](const Vec& B){
+            const auto host=locator.find(x[f[0]]+B[1]*a+B[2]*b,0,false);
+            ids.push_back(host.cell?global_cells[host.cell->index]:std::numeric_limits<int>::max());
+        });
+    }
+    return ids;
+}
+
 IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                   const Points& x, const Faces& faces, const Points& v,
                   double beta_n, double beta_t, Points& fluid_R, Points& shell_R,
                   const Add& velocity, const Add& geometry, int subdivisions,
-                  const IBMultiplier* multiplier) {
+                  const IBMultiplier* multiplier,
+                  const std::vector<unsigned char>* owned_points) {
     validate(grid,u,fluid_R);
     validate(x,v,shell_R);
     if (&fluid_R==&shell_R || &fluid_R==&x || &fluid_R==&v || &shell_R==&grid || &shell_R==&u)
@@ -222,6 +242,9 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
     }
     const Locator locator(grid,tets);
     IBResult result;
+    std::size_t sample=0;
+    if(owned_points && owned_points->size()!=faces.size()*3*subdivisions*subdivisions)
+        throw std::invalid_argument("immersed: invalid integration point mask");
     for (std::size_t face=0; face<faces.size(); ++face) {
         const auto& f = faces[face];
         const int group = !multiplier ? -1 : multiplier->groups.empty()
@@ -235,13 +258,17 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
         if (!std::isfinite(jac) || jac<=tol*h*h)
             throw std::domain_error("immersed: degenerate Tri3 "+std::to_string(face));
         const Vec n = (1/jac)*normal;
-        result.area += jac/2;
+        if(!owned_points) result.area += jac/2;
         const double weight = jac/(6.0*subdivisions*subdivisions);
         const auto penalty = [&](const Vec& d) {
             return beta_t*d + ((beta_n-beta_t)*dot(d,n))*n;
         };
 
         quadrature(subdivisions,[&](const Vec& B) {
+            if(owned_points) {
+                if(!(*owned_points)[sample++]) return;
+                result.area+=weight;
+            }
             const Vec p = x[f[0]]+B[1]*a+B[2]*b;
             const auto host = locator.find(p,face);
             const auto& e = tets[host.cell->index];

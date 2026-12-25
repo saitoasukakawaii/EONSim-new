@@ -513,6 +513,20 @@ class SelectionTests(unittest.TestCase):
         for name in names:
             self.assertEqual(POLICY['tests'][name]['ranks'], [1])
 
+    def test_valve_distributed_source_selection(self):
+        names = {f'verify_valve_distributed_mpi{rank}': rank for rank in (1, 2, 4)}
+        for path in ('include/eonsim/valve/solve.hpp', 'src/physics/valve/partition.hpp',
+                     'src/physics/valve/solve.cpp', 'tests/valve/distributed.cpp',
+                     'apps/valve_main.cpp', 'cmake/EONSimValve.cmake'):
+            with self.subTest(path=path):
+                checks = s.classify([path], POLICY)['tests']
+                self.assertTrue(set(names) <= set(checks))
+                targets = s.targets_for(checks, POLICY['tests'])
+                self.assertTrue({'eonsim_valve', 'verify_valve_distributed'} <= set(targets))
+        for name, rank in names.items():
+            self.assertEqual(POLICY['tests'][name]['ranks'], [rank])
+            self.assertEqual(s.targets_for([name], POLICY['tests']), ['verify_valve_distributed'])
+
     def test_declared_targets_and_ranks(self):
         self.assertEqual(s.targets_for(['poisson_verification'],POLICY['tests']),['eonsim'])
         self.assertEqual(s.targets_for(['pc_plan_mpi1','pc_plan_mpi2'],POLICY['tests']),['verify_pc_plan'])
@@ -533,7 +547,8 @@ class SelectionTests(unittest.TestCase):
                                 'verify_valve_immersed': 'tests/valve/immersed.cpp',
                                 'verify_valve_seal': 'tests/valve/seal.cpp',
                                 'verify_valve_dry': 'tests/valve/dry.cpp',
-                                'verify_valve_coupled': 'tests/valve/coupled.cpp'}
+                                'verify_valve_coupled': 'tests/valve/coupled.cpp',
+                                'verify_valve_distributed': 'tests/valve/distributed.cpp'}
                 source = applications.get(target, f'tests/{target}.cpp')
                 self.assertTrue((ROOT/source).is_file(), target)
 

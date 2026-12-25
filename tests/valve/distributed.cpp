@@ -1,0 +1,89 @@
+#include "partition_probe.hpp"
+#include "eonsim/valve/distributed.hpp"
+#include <petscsys.h>
+#include <cmath>
+#include <iostream>
+
+namespace {
+using namespace eonsim::valve;
+void compare(MPI_Comm comm,Case mode,int steps) {
+    int rank=0,ranks=0;
+    MPI_Comm_rank(comm,&rank);
+    MPI_Comm_size(comm,&ranks);
+    Parameters p;
+    p.model=mode;
+    p.sectors=6;
+    p.bdf2=true;
+    p.metric_dt=.125;
+    p.multiplier=true;
+    p.closing_bias=.05;
+    p.normal=300;
+    std::vector<State> reference;
+    std::vector<Diagnostics> expected;
+    eonsim::collective::local_stage(comm,"serial valve oracle",[&]{
+        if(rank) return;
+        solve(p,steps,[&](int,const Anatomy&,const State& s,const Diagnostics& d){
+            reference.push_back(s);
+            expected.push_back(d);
+        });
+    });
+    double difference=0;
+    int seen=0,pairs=0;
+    const auto stats=solve_distributed(comm,p,steps,[&](int k,const Anatomy& m,const State& s,const Diagnostics& d) {
+        const auto& r=reference.at(k-1);
+        const auto& e=expected.at(k-1);
+        if(++seen!=k || r.time!=s.time || d.contact.interfaces!=e.contact.interfaces ||
+           d.residual>=1.e-9 || std::abs(d.flow_in-d.flow_out-d.mesh_flux)>1.e-7 ||
+           std::abs(d.ib.flux)>1.e-8 || d.min_volume_ratio<.9 || s.velocity.size()!=m.grid.size())
+            throw std::runtime_error("parallel valve history, contact or conservation");
+        pairs=std::max(pairs,d.contact.interfaces);
+        auto scalar=[&](double v,double w) {
+            const double error=std::abs(v-w)/(1+std::abs(w));
+            if(!std::isfinite(error) || error>2.e-7) throw std::runtime_error("distributed/dense discrepancy");
+            difference=std::max(difference,error);
+        };
+        auto points=[&](const Points& a,const Points& b){
+            if(a.size()!=b.size()) throw std::runtime_error("valve point count");
+            for(std::size_t i=0;i<a.size();++i) for(int c=0;c<3;++c) scalar(a[i][c],b[i][c]);
+        };
+        points(s.x,r.x); points(s.v,r.v);
+        points(s.velocity,r.velocity); points(s.displacement,r.displacement);
+        if(s.pressure.size()!=r.pressure.size()) throw std::runtime_error("valve pressure count");
+        for(std::size_t i=0;i<s.pressure.size();++i) scalar(s.pressure[i],r.pressure[i]);
+        scalar(d.ib.abs_flux,e.ib.abs_flux); scalar(d.ib.slip,e.ib.slip);
+        scalar(d.ib.power,e.ib.power); scalar(d.ib.area,e.ib.area);
+        scalar(d.contact.penetration,e.contact.penetration);
+        scalar(d.flow_in,e.flow_in); scalar(d.flow_out,e.flow_out);
+        scalar(d.mesh_flux,e.mesh_flux); scalar(d.volume_rate,e.volume_rate);
+    });
+    int total=0;
+    MPI_Allreduce(&stats.owned,&total,1,MPI_INT,MPI_SUM,comm);
+    eonsim::collective::local_stage(comm,"verify valve ownership",[&]{
+        if(total!=stats.global || stats.linear_iterations<=0 || stats.graph_builds<1 ||
+           (ranks>1 && (stats.owned>=total || stats.local_nodes>=int(anatomy(p).grid.size()))))
+            throw std::runtime_error("invalid distributed valve layout");
+        if(rank) return;
+        if(seen!=steps || (mode==Case::root && (pairs!=3 || expected.back().contact.active)))
+            throw std::runtime_error("incomplete valve cycle");
+        std::cout<<"mode="<<int(mode)<<" ranks="<<ranks<<" dofs="<<total<<" max_scaled_error="
+                 <<difference<<" KSP_iterations="<<stats.linear_iterations<<" graph_builds="
+                 <<stats.graph_builds<<" true_relative="<<stats.worst_linear_relative_residual<<'\n';
+    });
+}
+} // namespace
+
+int main(int argc,char** argv) {
+    if(PetscInitialize(&argc,&argv,nullptr,nullptr)) return 1;
+    PetscPushErrorHandler(PetscReturnErrorHandler,nullptr);
+    int rc=0;
+    try {
+        eonsim::valve::check_partition(PETSC_COMM_WORLD);
+        compare(PETSC_COMM_WORLD,Case::single,2);
+        compare(PETSC_COMM_WORLD,Case::root,48);
+    } catch(const std::exception& e) {
+        std::cerr<<e.what()<<'\n';
+        rc=1;
+    }
+    PetscPopErrorHandler();
+    return PetscFinalize()?1:rc;
+}

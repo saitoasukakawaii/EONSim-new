@@ -1,5 +1,6 @@
 #include "eonsim/valve/solve.hpp"
 #include "eonsim/valve/shell.hpp"
+#include "parallel.hpp"
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/solid_element.hpp"
 #include "eonsim/time_step.hpp"
@@ -44,17 +45,25 @@ struct Slot {
 struct System {
     int n;
     Values r,K;
-    System(int size,bool jac):n(size),r(size),K(jac?size_t(size)*size:0){}
+    detail::Parallel* parallel;
+    detail::Rows rows;
+    System(int size,bool jac,detail::Parallel* backend)
+        :n(size),r(size),K(jac && !backend?size_t(size)*size:0),
+         parallel(backend),rows(jac && backend?size:0){}
     void residual(Slot i,double v) {
         i.scatter(v,[&](int a,double f){r[a]+=f;});
     }
     void tangent(Slot i,Slot j,double v) {
         if(i.a<0 || j.a<0 || v==0.) return;
         i.scatter(v,[&](int a,double f){
-            j.scatter(f,[&](int b,double z){ K[a+n*b]+=z; });
+            j.scatter(f,[&](int b,double z){
+                if(parallel) rows[a][b]+=z;
+                else K[a+n*b]+=z;
+            });
         });
     }
     Values correction() {
+        if(parallel) return parallel->correct(rows);
         std::vector<int> piv(n);
         int nrhs=1,info=0;
         for(auto& v:r) v=-v;
@@ -98,9 +107,10 @@ struct Problem {
     int n=0,lambda=0;
     std::vector<Slot> vel,mesh,pressure,leaf;
     Values mass;
-    explicit Problem(const Parameters& params)
-        : p(params),m(anatomy(p)),shell(m.leaf,m.faces,p.young,.32,p.thickness),
-          vel(3*m.grid.size()),mesh(3*m.nf),pressure(m.nf),leaf(3*m.leaf.size()),mass(m.leaf.size()) {
+    detail::Parallel* parallel;
+    explicit Problem(const Parameters& params,detail::Parallel* backend=nullptr)
+        : p(params),m(backend?std::move(backend->part.local):anatomy(p)),shell(m.leaf,m.faces,p.young,.32,p.thickness),
+          vel(3*m.grid.size()),mesh(3*m.nf),pressure(m.nf),leaf(3*m.leaf.size()),mass(m.leaf.size()),parallel(backend) {
         for(double a:{p.young,p.wall_young,p.viscosity,p.normal,p.tangential,p.contact_k,p.period,p.dt})
             if(!std::isfinite(a)||a<=0) throw std::invalid_argument("valve: invalid positive coefficient");
         if(!std::isfinite(p.metric_dt) || p.metric_dt<0.) throw std::invalid_argument("valve: invalid VMS metric time");
@@ -125,6 +135,30 @@ struct Problem {
         }
         lambda=n;
         if(p.multiplier) n+=static_cast<int>(m.faces.size());
+        if(parallel) {
+            // Assign exactly one independent representative to each shared
+            // fluid/wall velocity. Interpolated attachments are not DOFs.
+            const auto& part=parallel->part;
+            const int base=7*static_cast<int>(part.owner.size());
+            std::vector<detail::Unknown> dofs(n);
+            for(int i=0;i<int(m.grid.size());++i) {
+                const int g=part.global_node[i],owner=part.owner[g];
+                for(int c=0;c<3;++c) {
+                    const auto u=vel[3*i+c];
+                    if(u.a>=0) dofs[u.a]={7*g+c,owner,m.boundary(i)?detail::wall:detail::fluid};
+                    if(i<m.nf && !m.boundary(i)) {
+                        const auto w=mesh[3*i+c];
+                        if(w.a>=0) dofs[w.a]={7*g+4+c,owner,detail::mesh};
+                    }
+                }
+                if(i<m.nf) dofs[pressure[i].a]={7*g+3,owner,detail::pressure};
+            }
+            for(int j=0;j<int(leaf.size());++j) if(m.seam[j/3].left<0)
+                dofs[leaf[j].a]={base+j,(j/3)%parallel->size,detail::leaflet};
+            for(int i=lambda;i<n;++i)
+                dofs[i]={base+int(leaf.size())+i-lambda,(i-lambda)%parallel->size,detail::traction};
+            parallel->layout(dofs);
+        }
         for(auto t:m.faces) {
             const auto tri=triangle_geometry({m.leaf[t[0]],m.leaf[t[1]],m.leaf[t[2]]},
                                              Vec{0,0,-10});
@@ -153,17 +187,36 @@ struct Problem {
     }
 
     System evaluate(const TrialStep& step,const Values& y,bool jac,Diagnostics& d) const {
+        System a(n,jac,parallel);
+        const auto s=recover(step,y);
+        Points grid(m.grid.begin(),m.grid.begin()+m.nf);
+        for(int i=0;i<m.nf;++i) for(int c=0;c<3;++c) grid[i][c]+=s.displacement[i][c];
+        if(!parallel) {
+            assemble(step,y,jac,d,a,s,grid,nullptr);
+            return a;
+        }
+        // Do not enter the host election or residual exchange while a peer
+        // is leaving an invalid local geometry trial.
+        std::vector<int> candidates;
+        parallel->trial([&] {
+            candidates=candidate_hosts(grid,m.fluid,parallel->part.fluid_id,s.x,m.faces,p.quadrature);
+        });
+        const auto mask=parallel->select(candidates);
+        parallel->trial([&] { assemble(step,y,jac,d,a,s,grid,&mask); });
+        parallel->finish(a.r,d);
+        return a;
+    }
+
+    void assemble(const TrialStep& step,const Values& y,bool jac,Diagnostics& d,System& a,
+                  const State& s,const Points& grid,const std::vector<unsigned char>* mask) const {
         const auto& old=step.reference;
         const double dt=step.derivative.effective_dt;
         d={};
         d.last_dt=step.h;
-        System a(n,jac);
-        const auto s=recover(step,y);
+
         const double phase=2*pi*s.time/p.period;
         d.load=p.pressure*(std::cos(2*phase)-std::cos(phase)-p.closing_bias*(1.-std::cos(phase)));
-        Points grid(m.grid.begin(),m.grid.begin()+m.nf);
         for(int i=0;i<m.nf;++i) {
-            for(int c=0;c<3;++c) grid[i][c]+=s.displacement[i][c];
             if(m.boundary(i)) d.wall_motion=std::max(d.wall_motion,mag(s.displacement[i]));
         }
         // The reference extension residual has no physical virtual work
@@ -217,7 +270,7 @@ struct Problem {
                 if(!m.end(i)||!m.end(j)||!m.end(l)) continue;
                 const auto face=triangle_geometry({grid[i],grid[j],grid[l]},grid[t[k]]);
                 const double flux=face.area*(s.velocity[i][2]+s.velocity[j][2]+s.velocity[l][2])/3.;
-                if(i<m.stride) { data.inlet_faces.push_back(f); d.flow_in+=flux; }
+                if(m.inlet(i)) { data.inlet_faces.push_back(f); d.flow_in+=flux; }
                 else { data.rcr_backflow_faces.push_back(f); d.flow_out+=flux; }
             }
             FsiElementResult e;
@@ -253,13 +306,17 @@ struct Problem {
             }
         }
         Points r(m.leaf.size()),rf(m.nf);
-        Add material;
-        if(jac) material=[&](int i,int j,double z){a.tangent(leaf[i],leaf[j],dt*z);};
-        d.energy=shell.assemble(s.x,r,material);
-        if(m.tips.size()>1) d.contact=contact(s.x,m.faces,m.label,p.thickness,p.contact_k,r,material);
-        for(int i=0;i<int(mass.size());++i) for(int c=0;c<3;++c) {
-            r[i][c]+=mass[i]*(s.v[i][c]-old.v[i][c])/dt;
-            if(jac) a.tangent(leaf[3*i+c],leaf[3*i+c],mass[i]/dt);
+        // One shell/contact patch owner. Its rows scatter to the algebraic
+        // owners, including remote wall anchors. All ranks integrate their IB points.
+        if(!parallel || parallel->rank==0) {
+            Add material;
+            if(jac) material=[&](int i,int j,double z){a.tangent(leaf[i],leaf[j],dt*z);};
+            d.energy=shell.assemble(s.x,r,material);
+            if(m.tips.size()>1) d.contact=contact(s.x,m.faces,m.label,p.thickness,p.contact_k,r,material);
+            for(int i=0;i<int(mass.size());++i) for(int c=0;c<3;++c) {
+                r[i][c]+=mass[i]*(s.v[i][c]-old.v[i][c])/dt;
+                if(jac) a.tangent(leaf[3*i+c],leaf[3*i+c],mass[i]/dt);
+            }
         }
         // Convert the moving quadrature derivative to velocity coordinates.
         const int cut=3*m.nf;
@@ -275,7 +332,7 @@ struct Problem {
         }
         const Points uf(s.velocity.begin(),s.velocity.begin()+m.nf);
         d.ib=immersed(grid,m.fluid,uf,s.x,m.faces,s.v,p.normal,p.tangential,rf,r,
-                      speed,geometry,p.quadrature,p.multiplier?&lag:nullptr);
+                      speed,geometry,p.quadrature,p.multiplier?&lag:nullptr,mask);
         for(int i=0;i<int(l.size());++i) a.residual({lambda+i},rh[i]);
         for(int i=0;i<cut;++i) a.residual(vel[i],rf[i/3][i%3]);
         for(int i=0;i<int(leaf.size());++i) a.residual(leaf[i],r[i/3][i%3]);
@@ -288,7 +345,6 @@ struct Problem {
            !std::isfinite(d.volume_rate) || !std::isfinite(d.ib.power) ||
            !std::isfinite(d.ib.flux) || !std::isfinite(d.ib.abs_flux))
             throw StepRejected("valve: invalid diagnostics");
-        return a;
     }
 
     State advance(const TrialStep& step,Diagnostics& d) const {
@@ -354,8 +410,12 @@ struct Problem {
 } // namespace
 
 State solve(const Parameters& p,int steps,const Observer& observe) {
+    return detail::integrate(p,steps,observe,nullptr);
+}
+
+State detail::integrate(const Parameters& p,int steps,const Observer& observe,detail::Parallel* backend) {
     if(steps<1 || steps==std::numeric_limits<int>::max()) throw std::invalid_argument("valve: positive step count required");
-    Problem problem(p);
+    Problem problem(p,backend);
     State s=problem.initial(),older=s;
     double dt=p.dt,prior_dt=0.;
     for(int i=1;i<=steps;++i) {
