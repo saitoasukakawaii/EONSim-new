@@ -3,6 +3,7 @@
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/solid_element.hpp"
 #include "eonsim/time_step.hpp"
+#include "eonsim/time_integration.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -64,11 +65,37 @@ struct System {
     }
 };
 
+// One immutable time map per trial substep. BE starts BDF2. Pressure
+// is algebraic and stays at the endpoint. Neither a failed trial nor an
+// inner Newton iteration changes the pair of accepted histories.
+struct TrialStep {
+    const State& accepted;
+    const State& older;
+    const double h;
+    const TimeDerivative derivative;
+    State reference;
+
+    TrialStep(const Parameters& p,const State& now,const State& prior,double dt,double prior_dt)
+        : accepted(now),older(prior),h(dt),
+          derivative(time_derivative(p.bdf2?TimeScheme::bdf2:TimeScheme::backward_euler,dt,prior_dt)),
+          reference(now) {
+        if(derivative.order==1) return;
+        auto project=[&](Points& values,const Points& history) {
+            for(size_t i=0;i<values.size();++i) for(int c=0;c<3;++c)
+                values[i][c]=derivative.reference(values[i][c],history[i][c]);
+        };
+        project(reference.velocity,older.velocity);
+        project(reference.displacement,older.displacement);
+        project(reference.x,older.x);
+        project(reference.v,older.v);
+    }
+};
+
 struct Problem {
     Parameters p;
     Anatomy m;
     Shell shell;
-    int n=0;
+    int n=0,lambda=0;
     std::vector<Slot> vel,mesh,pressure,leaf;
     Values mass;
     explicit Problem(const Parameters& params)
@@ -76,6 +103,7 @@ struct Problem {
           vel(3*m.grid.size()),mesh(3*m.nf),pressure(m.nf),leaf(3*m.leaf.size()),mass(m.leaf.size()) {
         for(double a:{p.young,p.wall_young,p.viscosity,p.normal,p.tangential,p.contact_k,p.period,p.dt})
             if(!std::isfinite(a)||a<=0) throw std::invalid_argument("valve: invalid positive coefficient");
+        if(!std::isfinite(p.metric_dt) || p.metric_dt<0.) throw std::invalid_argument("valve: invalid VMS metric time");
         if(!std::isfinite(p.pressure) || !std::isfinite(p.closing_bias) || p.quadrature<1 || p.quadrature>12)
             throw std::invalid_argument("valve: invalid load or quadrature");
         for(int i=0;i<int(m.grid.size());++i) {
@@ -95,6 +123,8 @@ struct Problem {
                     Slot{vel[3*a.left+c].a,vel[3*a.right+c].a,a.fraction};
             }
         }
+        lambda=n;
+        if(p.multiplier) n+=static_cast<int>(m.faces.size());
         for(auto t:m.faces) {
             const auto tri=triangle_geometry({m.leaf[t[0]],m.leaf[t[1]],m.leaf[t[2]]},
                                              Vec{0,0,-10});
@@ -104,9 +134,10 @@ struct Problem {
     State initial() const {
         return {0,Points(m.grid.size()),Points(m.grid.size()),m.leaf,Points(m.leaf.size()),Values(m.nf)};
     }
-    State recover(const State& old,double dt,const Values& y) const {
-        State s=old;
-        s.time+=dt;
+    State recover(const TrialStep& step,const Values& y) const {
+        const double dt=step.derivative.effective_dt;
+        State s=step.reference;
+        s.time=step.accepted.time+step.h;
         for(int i=0;i<int(m.grid.size());++i) {
             for(int c=0;c<3;++c) {
                 s.velocity[i][c]=vel[3*i+c].value(y);
@@ -121,11 +152,13 @@ struct Problem {
         return s;
     }
 
-    System evaluate(const State& old,double dt,const Values& y,bool jac,Diagnostics& d) const {
+    System evaluate(const TrialStep& step,const Values& y,bool jac,Diagnostics& d) const {
+        const auto& old=step.reference;
+        const double dt=step.derivative.effective_dt;
         d={};
-        d.last_dt=dt;
+        d.last_dt=step.h;
         System a(n,jac);
-        const auto s=recover(old,dt,y);
+        const auto s=recover(step,y);
         const double phase=2*pi*s.time/p.period;
         d.load=p.pressure*(std::cos(2*phase)-std::cos(phase)-p.closing_bias*(1.-std::cos(phase)));
         Points grid(m.grid.begin(),m.grid.begin()+m.nf);
@@ -138,7 +171,9 @@ struct Problem {
         for(auto t:m.fluid) {
             FsiElementData data({m.grid[t[0]],m.grid[t[1]],m.grid[t[2]],m.grid[t[3]]});
             data.fluid={1.,p.viscosity,dt,0.,true,0.};
-            data.regular_metric_dt=dt;
+            // Refining the time grid should leave the VMS model unchanged in
+            // a temporal convergence test. Otherwise retain step-scaled VMS.
+            data.regular_metric_dt=p.metric_dt>0?p.metric_dt:step.h;
             // Bulk VMS uses the original volume strong residual. The IB
             // traction is integrated separately as a surface weak form.
             data.residual_vms=true;
@@ -146,7 +181,7 @@ struct Problem {
             data.backflow_stabilization=.5;
             Tet4Ale::State<double> q{};
             std::array<Slot,28> row{},col{};
-            std::array<Vec,4> current{},previous{};
+            std::array<Vec,4> current{},previous{},older{};
             for(int l=0;l<4;++l) {
                 const int i=t[l];
                 current[l]=grid[i];
@@ -156,7 +191,8 @@ struct Problem {
                     q[j+4]=s.displacement[i][c];
                     data.previous_fluid[4*l+c]=old.velocity[i][c];
                     data.previous_mesh[l][c]=old.displacement[i][c];
-                    previous[l][c]=m.grid[i][c]+old.displacement[i][c];
+                    previous[l][c]=m.grid[i][c]+step.accepted.displacement[i][c];
+                    older[l][c]=m.grid[i][c]+step.older.displacement[i][c];
                     row[j]=col[j]=vel[3*i+c];
                     col[j+4]=mesh[3*i+c];
                     if(!m.boundary(i)) row[j+4]=col[j+4];
@@ -167,9 +203,14 @@ struct Problem {
             const auto geometry=tet4_geometry(current);
             const double volume=geometry.volume;
             for(int l=0;l<4;++l) for(int c=0;c<3;++c)
-                d.mesh_flux+=volume*geometry.gradients[l][c]*(current[l][c]-previous[l][c])/dt;
+                d.mesh_flux+=volume*geometry.gradients[l][c]*mesh[3*t[l]+c].value(y);
             d.min_volume_ratio=std::min(d.min_volume_ratio,volume/data.reference_geometry.volume);
-            d.volume_rate+=(volume-tet4_geometry(previous).volume)/dt;
+            // Differentiate the volumes themselves. The determinant of an
+            // extrapolated position is not the extrapolated volume.
+            const double prior_volume=tet4_geometry(previous).volume;
+            const double reference_volume=step.derivative.order==2?
+                step.derivative.reference(prior_volume,tet4_geometry(older).volume):prior_volume;
+            d.volume_rate+=(volume-reference_volume)/dt;
             for(int k=0;k<4;++k) {
                 const Tri f{(k+1)%4,(k+2)%4,(k+3)%4};
                 const int i=t[f[0]],j=t[f[1]],l=t[f[2]];
@@ -222,7 +263,11 @@ struct Problem {
         }
         // Convert the moving quadrature derivative to velocity coordinates.
         const int cut=3*m.nf;
-        auto physical=[&](int i){return i<cut?vel[i]:leaf[i-cut];};
+        const int extra=cut+static_cast<int>(leaf.size());
+        Values l(y.begin()+lambda,y.end()),rh(l.size());
+        const std::vector<int> groups{};
+        IBMultiplier lag{l,rh,groups};
+        auto physical=[&](int i){return i<cut?vel[i]:i<extra?leaf[i-cut]:Slot{lambda+i-extra};};
         Add speed,geometry;
         if(jac) {
             speed=[&](int i,int j,double z){a.tangent(physical(i),physical(j),z);};
@@ -230,7 +275,8 @@ struct Problem {
         }
         const Points uf(s.velocity.begin(),s.velocity.begin()+m.nf);
         d.ib=immersed(grid,m.fluid,uf,s.x,m.faces,s.v,p.normal,p.tangential,rf,r,
-                      speed,geometry,p.quadrature);
+                      speed,geometry,p.quadrature,p.multiplier?&lag:nullptr);
+        for(int i=0;i<int(l.size());++i) a.residual({lambda+i},rh[i]);
         for(int i=0;i<cut;++i) a.residual(vel[i],rf[i/3][i%3]);
         for(int i=0;i<int(leaf.size());++i) a.residual(leaf[i],r[i/3][i%3]);
         for(int i:m.tips) {
@@ -245,15 +291,26 @@ struct Problem {
         return a;
     }
 
-    State advance(const State& old,double dt,Diagnostics& d) const {
+    State advance(const TrialStep& step,Diagnostics& d) const {
+        const State& old=step.accepted;
+        const double dt=step.derivative.effective_dt;
         Values y(n,0.);
-        // Start with an admissible predictor for the entire shell and wall.
-        // This also guarantees a zero-length chord at the first iterate.
+        // Start with the accepted geometry even for BDF2. A zero velocity
+        // predictor would extrapolate surfaces through a contact partner.
+        if(step.derivative.order==2) {
+            for(int i=0;i<int(m.grid.size());++i) for(int c=0;c<3;++c) {
+                const auto j=i<m.nf?mesh[3*i+c]:vel[3*i+c];
+                if(j.a>=0) y[j.a]=(old.displacement[i][c]-step.reference.displacement[i][c])/dt;
+            }
+            for(int i=0;i<int(m.leaf.size());++i) if(m.seam[i].left<0)
+                for(int c=0;c<3;++c)
+                    y[leaf[3*i+c].a]=(old.x[i][c]-step.reference.x[i][c])/dt;
+        }
         for(int it=0;it<22;++it) {
-            auto a=evaluate(old,dt,y,true,d);
+            auto a=evaluate(step,y,true,d);
             if(d.residual<1.e-9) {
                 d.iterations=it;
-                auto s=recover(old,dt,y);
+                auto s=recover(step,y);
                 if(m.tips.size()>1) {
                     Points delta=s.x;
                     for(size_t j=0;j<delta.size();++j)
@@ -266,7 +323,7 @@ struct Problem {
             const auto dy=a.correction();
             double alpha=1.;
             if(m.tips.size()>1) {
-                const auto s=recover(old,dt,y);
+                const auto s=recover(step,y);
                 Points delta(m.leaf.size());
                 for(int j=0;j<int(leaf.size());++j) delta[j/3][j%3]=dt*leaf[j].value(dy);
                 alpha=contact_step_limit(s.x,delta,m.faces,m.label);
@@ -277,7 +334,7 @@ struct Problem {
                 for(int i=0;i<n;++i) z[i]+=alpha*dy[i];
                 Diagnostics trial;
                 try {
-                    evaluate(old,dt,z,false,trial);
+                    evaluate(step,z,false,trial);
                     if(trial.residual<=(1.-1.e-4*alpha)*d.residual) {
                         y.swap(z);
                         reduced=true;
@@ -299,8 +356,8 @@ struct Problem {
 State solve(const Parameters& p,int steps,const Observer& observe) {
     if(steps<1 || steps==std::numeric_limits<int>::max()) throw std::invalid_argument("valve: positive step count required");
     Problem problem(p);
-    State s=problem.initial();
-    double dt=p.dt;
+    State s=problem.initial(),older=s;
+    double dt=p.dt,prior_dt=0.;
     for(int i=1;i<=steps;++i) {
         const double target=i*p.dt;
         if(!std::isfinite(target) || target<=s.time) throw std::invalid_argument("invalid end time");
@@ -310,7 +367,9 @@ State solve(const Parameters& p,int steps,const Observer& observe) {
             dt=std::min(dt,target-s.time);
             if(s.time+dt<=s.time) throw std::runtime_error("valve: time step underflow");
             try {
-                State next=problem.advance(s,dt,d);
+                State next=problem.advance(TrialStep(p,s,older,dt,prior_dt),d);
+                older=std::move(s);
+                prior_dt=dt;
                 s=std::move(next);
                 iterations+=d.iterations;
                 dt=std::min(2*dt,p.dt);
@@ -344,10 +403,11 @@ double check_linearization(const Parameters& p,bool engage) {
         b[j]=y[j]-eps*v[j];
     }
     Diagnostics d;
-    auto sys=problem.evaluate(s,p.dt,y,true,d);
+    const TrialStep step(p,s,s,p.dt,p.dt);
+    auto sys=problem.evaluate(step,y,true,d);
     if(engage && !d.contact.active) throw std::runtime_error("valve: contact probe inactive");
-    const auto ra=problem.evaluate(s,p.dt,a,false,d).r;
-    const auto rb=problem.evaluate(s,p.dt,b,false,d).r;
+    const auto ra=problem.evaluate(step,a,false,d).r;
+    const auto rb=problem.evaluate(step,b,false,d).r;
     double error=0;
     for(int i=0;i<n;++i) {
         double jv=0;

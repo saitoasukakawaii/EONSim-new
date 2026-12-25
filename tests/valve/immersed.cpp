@@ -74,19 +74,33 @@ void cancelling_flux() {
     const auto q=immersed(grid0,tets0,Points(grid0.size()),pair,{{0,1,2},{3,4,5}},v,5,7,rf,rs);
     require(std::abs(q.flux)<1.e-14 && std::abs(q.abs_flux-.12)<1.e-14,
             "opposing relative fluxes must not disappear from the absolute integral");
+    std::vector<double> lambda{2.,3.}, residual(2);
+    const IBMultiplier split{lambda,residual,{}};
+    immersed(grid0,tets0,Points(grid0.size()),pair,{{0,1,2},{3,4,5}},v,5,7,rf,rs,{},{},2,&split);
+    require(std::abs(residual[0]+.06)+std::abs(residual[1]-.06)<1.e-14,
+            "independent constraints cannot cancel across two faces");
+    const IBMultiplier invalid{lambda,residual,{0,2}};
+    bool rejected=false;
+    try {
+        immersed(grid0,tets0,Points(grid0.size()),pair,{{0,1,2},{3,4,5}},v,5,7,rf,rs,{},{},2,&invalid);
+    } catch (const std::invalid_argument&) { rejected=true; }
+    require(rejected,"out of bounds multiplier group accepted");
 }
 
-void variation() {
+void variation(bool mixed) {
     // Nonuniform velocities and a sloped triangle spanning two hosts.
     const Points x{{.11,.12,.18},{.46,.15,-.27},{.16,.52,.053}};
     const Points u{{.6,.1,.5},{.2,.3,-.1},{.2,-.3,.1},{.7,.4,-.3},{.6,.2,.1}};
     const Points v{{.2,.1,.8},{.1,-.5,.3},{.5,-.7,.2}};
-    constexpr int n=24;
-    double Jv[n][n]{}, Jx[n][n]{};
+    const int n=mixed ? 25 : 24;
+    double Jv[25][25]{}, Jx[25][25]{};
+    const std::vector<double> lambda{1.35};
+    std::vector<double> residual(1);
+    const IBMultiplier normal{lambda,residual,{0}};
     Points rf(grid0.size()), rs(x.size());
     const auto q = immersed(grid0,tets0,u,x,face,v,7,1.3,rf,rs,
         [&](int i,int j,double s){Jv[i][j]+=s;},
-        [&](int i,int j,double s){Jx[i][j]+=s;},2);
+        [&](int i,int j,double s){Jx[i][j]+=s;},2,mixed?&normal:nullptr);
     require(rf[3]!=Vec{} && rf[4]!=Vec{},"missing one of two active hosts");
     Vec force{},moment{};
     double work=0;
@@ -103,22 +117,29 @@ void variation() {
     check(x,v,rs);
     for (int k=0; k<3; ++k)
         require(std::abs(force[k])+std::abs(moment[k])<1.e-14,"net force or moment");
-    require(std::abs(work-q.power)<1.e-14 && work>0,"discrete interface power");
+    require(std::abs(work-q.power-q.constraint_power)<1.e-14 && q.power>0,"discrete interface power");
+    require(std::abs(q.constraint_power-lambda[0]*residual[0])<1.e-14,"constraint work");
+    if (mixed) require(std::abs(residual[0]-q.flux)<1.e-14,"flux residual");
 
     // Central differences against every Cartesian basis direction. The
     // perturbations stay within the original host on either side of z=0.
     for (bool geometry : {false,true}) {
         const auto& J = geometry ? Jx : Jv;
         double diff=0, scale=0;
-        for (int j=0; j<n; ++j) {
+        for (int j=0; j<(geometry?24:n); ++j) {
             auto sample=[&](double delta) {
                 auto g=grid0, w=u, p=x, z=v;
+                auto l=lambda;
+                std::vector<double> r(1);
+                const IBMultiplier multiplier{l,r,{0}};
                 const int node=j/3;
-                if (node<5) (geometry ? g : w)[node][j%3] += delta;
+                if (j==24) l[0]+=delta;
+                else if (node<5) (geometry ? g : w)[node][j%3] += delta;
                 else (geometry ? p : z)[node-5][j%3] += delta;
                 Points f(g.size()), s(p.size());
-                immersed(g,tets0,w,p,face,z,7,1.3,f,s,{},{},2);
+                immersed(g,tets0,w,p,face,z,7,1.3,f,s,{},{},2,mixed?&multiplier:nullptr);
                 f.insert(f.end(),s.begin(),s.end());
+                if (mixed) f.push_back({r[0],0,0});
                 return f;
             };
             constexpr double h=1.e-6;
@@ -130,7 +151,8 @@ void variation() {
                 if (!geometry) require(std::abs(J[i][j]-J[j][i])<1.e-14,"velocity symmetry");
             }
         }
-        std::cout<<(geometry ? "IB geometry" : "IB velocity")<<" tangent relative "<<diff/scale<<'\n';
+        std::cout<<(mixed?"mixed ":"")<<(geometry ? "IB geometry" : "IB velocity")
+                 <<" tangent relative "<<diff/scale<<'\n';
         require(diff<1.e-8*scale,"immersed tangent inconsistent");
     }
 }
@@ -162,7 +184,8 @@ int main() {
     try {
         fixed_and_moving();
         cancelling_flux();
-        variation();
+        variation(false);
+        variation(true);
         invalid_geometry();
         return 0;
     } catch (const std::exception& ex) {

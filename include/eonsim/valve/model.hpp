@@ -13,6 +13,8 @@ struct Parameters {
     double normal=30., tangential=1., contact_k=32.;
     // Smooth reversal starts with a closing pressure.
     double pressure=.12, period=6., dt=.125, closing_bias=0.;
+    bool bdf2=false, multiplier=false;
+    double metric_dt=0.;
 };
 struct Attachment {
     int left=-1,right=-1;

@@ -193,7 +193,8 @@ void quadrature(int n, const Apply& apply) {
 IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                   const Points& x, const Faces& faces, const Points& v,
                   double beta_n, double beta_t, Points& fluid_R, Points& shell_R,
-                  const Add& velocity, const Add& geometry, int subdivisions) {
+                  const Add& velocity, const Add& geometry, int subdivisions,
+                  const IBMultiplier* multiplier) {
     validate(grid,u,fluid_R);
     validate(x,v,shell_R);
     if (&fluid_R==&shell_R || &fluid_R==&x || &fluid_R==&v || &shell_R==&grid || &shell_R==&u)
@@ -204,10 +205,28 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
         throw std::invalid_argument("immersed: invalid penalty or subdivision count");
 
     const int offset = static_cast<int>(grid.size());
+    const int first_lambda = 3*static_cast<int>(grid.size()+x.size());
+    if (multiplier) {
+        const auto& m=*multiplier;
+        const auto count=m.lambda.size();
+        if (&m.lambda==&m.residual || m.residual.size()!=count ||
+            (m.groups.empty()?count:m.groups.size())!=faces.size() ||
+            count>std::size_t(std::numeric_limits<int>::max()-first_lambda))
+            throw std::invalid_argument("immersed: invalid multiplier fields");
+        for (int group:m.groups)
+            if (group<0 || std::size_t(group)>=count)
+                throw std::invalid_argument("immersed: invalid multiplier group");
+        for (double value:m.lambda)
+            if (!std::isfinite(value))
+                throw std::invalid_argument("immersed: nonfinite multiplier");
+    }
     const Locator locator(grid,tets);
     IBResult result;
     for (std::size_t face=0; face<faces.size(); ++face) {
         const auto& f = faces[face];
+        const int group = !multiplier ? -1 : multiplier->groups.empty()
+            ? static_cast<int>(face) : multiplier->groups[face];
+        const double lambda = multiplier ? multiplier->lambda[group] : 0.;
         check_nodes(f,x.size());
         const Vec a = x[f[1]]-x[f[0]], b = x[f[2]]-x[f[0]];
         const Vec normal = cross(a,b);
@@ -235,7 +254,11 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
             for (int i=1; i<4; ++i) d = d+H[i]*(u[e[i]]-u[e[0]]);
             for (int i=1; i<3; ++i) d = d-B[i]*(v[f[i]]-v[f[0]]);
             const double dn = dot(d,n);
-            const Vec traction = penalty(d);
+            const Vec traction = penalty(d)+lambda*n;
+            if (multiplier) {
+                multiplier->residual[group] += weight*dn;
+                result.constraint_power += weight*dn*lambda;
+            }
             result.slip += weight*dn*dn;
             result.flux += weight*dn;
             result.abs_flux += weight*std::abs(dn);
@@ -256,10 +279,18 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                     for (int l=1; l<4; ++l) du = du+grad[l][k]*(u[e[l]]-u[e[0]]);
                 for (int j=0; j<7; ++j) {
                     const int col = 3*node[j]+k;
+                    if (multiplier && velocity) {
+                        const double entry=weight*C[j]*n[k];
+                        if (entry!=0) {
+                            velocity(first_lambda+group,col,entry);
+                            velocity(col,first_lambda+group,entry);
+                        }
+                    }
                     Vec dt{};
                     if (geometry) {
                         // dH_i = grad H_i . (B dx - H dgrid) = -C_j grad H_i[k].
                         dt = -C[j]*penalty(du);
+                        double dflux = -C[j]*dot(du,n);
                         if (j>=4) {
                             const int l = j-4;
                             const Vec edge = x[f[(l+1)%3]]-x[f[(l+2)%3]];
@@ -267,7 +298,12 @@ IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
                             const double dlogA = dot(dj,n);
                             const Vec dn_vec = dj-dlogA*n;
                             dt = dt+dlogA*traction+(beta_n-beta_t)*(dn*dn_vec+dot(d,dn_vec)*n);
+                            dt = dt+lambda*dn_vec;
+                            // dj includes the normal variation and area stretch.
+                            dflux += dot(d,dj);
                         }
+                        if (multiplier && dflux!=0)
+                            geometry(first_lambda+group,col,weight*dflux);
                     }
                     for (int i=0; i<7; ++i) {
                         const double dC = (geometry && i<4) ? -C[j]*grad[i][k] : 0.0;

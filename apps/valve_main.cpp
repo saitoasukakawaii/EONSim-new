@@ -24,7 +24,7 @@ int main(int argc,char** argv) {
     try {
         if(argc<2 || std::string(argv[1])=="--help") {
             std::cerr<<"eonsim_valve single|double|triple|elastic|root [--steps N] [--dt T] "
-                "[--period T] [--closing-bias B] [--pressure P] [--sectors N] [--quadrature N] [--normal B] "
+                "[--scheme be|bdf2] [--metric-dt T] [--ib penalty|multiplier] [--period T] [--closing-bias B] [--pressure P] [--sectors N] [--quadrature N] [--normal B] "
                 "[--tangential B] [--young E] [--wall-young E] [--thickness H] [--contact K] "
                 "[--viscosity V] [--vtk PREFIX] [--stride N] [--check-jacobian]\n";
             return argc<2?2:0;
@@ -44,7 +44,14 @@ int main(int argc,char** argv) {
             if(key=="--check-jacobian") { check=true; continue; }
             if(++i>=argc) throw std::invalid_argument("missing value for "+key);
             const std::string val=argv[i];
-            if(key=="--steps") steps=integer(val);
+            if(key=="--scheme") {
+                if(val!="be" && val!="bdf2") throw std::invalid_argument("choose be or bdf2");
+                p.bdf2=val=="bdf2";
+            } else if(key=="--ib") {
+                if(val!="penalty" && val!="multiplier") throw std::invalid_argument("choose penalty or multiplier");
+                p.multiplier=val=="multiplier";
+            } else if(key=="--metric-dt") p.metric_dt=number(val);
+            else if(key=="--steps") steps=integer(val);
             else if(key=="--sectors") p.sectors=integer(val);
             else if(key=="--quadrature") p.quadrature=integer(val);
             else if(key=="--dt") p.dt=number(val);
