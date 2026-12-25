@@ -1,9 +1,11 @@
 // Hydrostatic sealing test adapted from Kamensky et al., CMAME 284 (2015),
-// Sec. 4.4. Physical dimensions and loading follow that problem. This is a
-// steady Tet4 Stokes test, not a reproduction of the paper's transient IGA run.
+// Sec. 4.4. The steady Tet4 Stokes test uses those dimensions and loading.
+// The two additional moving-plate controls use unsteady Stokes with zero
+// end tractions. They test prescribed motion, not a free valve simulation.
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/valve/immersed.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -17,6 +19,7 @@ using namespace eonsim;
 using namespace eonsim::valve;
 constexpr double L=.020, level=.011, dp=120*133.322387415;
 constexpr double mu=.003, rho=1000;
+constexpr double moving_dt=1.e-3;
 constexpr int nx=4, nz=8;
 constexpr double dx=L/nx, dz=L/nz;
 constexpr int stride=(nx+1)*(nx+1);
@@ -57,9 +60,12 @@ struct Domain {
 
 struct Observation {
     double top=0, bottom=0, jump=0, reaction=0, wall=0, normal=0, divergence=0;
+    double inertia=0, velocity_error=0, pressure_max=0;
+    Points u;
 };
 
-Observation solve(const Domain& domain, double beta, double factor, double pressure=dp) {
+Observation solve(const Domain& domain, double beta, double factor, double pressure=dp,
+                  const Points* previous=nullptr, double speed=0) {
     const int n=domain.size;
     const auto& grid=domain.grid;
     const auto& cells=domain.cells;
@@ -71,11 +77,12 @@ Observation solve(const Domain& domain, double beta, double factor, double press
     };
 
     // Fixed PSPG and grad-div weights. Only cells intersected by the
-    // (optional) plate use the paired scaling tau_M/f, f*tau_C. sample_dt
-    // sets their magnitude only. No time progression is performed.
-    constexpr double sample_dt=1.e-4;
-    constexpr double tau=sample_dt/(2*rho);
-    constexpr double grad_div=1/(tau*(2/(dx*dx)+1/(dz*dz)));
+    // (optional) plate use the paired scaling tau_M/f, f*tau_C. In steady
+    // runs sample_dt sets their magnitude only. Otherwise advance one BE step.
+    const double sample_dt=previous ? moving_dt : 1.e-4;
+    const double tau=sample_dt/(2*rho);
+    const double grad_div=1/(tau*(2/(dx*dx)+1/(dz*dz)));
+    const double height=domain.plate.front()[2];
     for (const auto& e:cells) {
         Tet4Topology::Nodal<Point> nodes{};
         Tri top{};
@@ -84,15 +91,17 @@ Observation solve(const Domain& domain, double beta, double factor, double press
             nodes[a]=grid[e[a]];
             if (e[a]/stride==nz) top[count++]=a;
         }
-        const double scale=(nodes[0][2]<level && nodes[3][2]>level) ? factor : 1;
+        const double scale=(nodes[0][2]<height && nodes[3][2]>height) ? factor : 1;
         FsiElementData d(nodes);
         d.fluid={rho,mu,sample_dt,tau/scale,false,grad_div*scale};
         if (count==3) d.inlet_faces.push_back(top);
         d.inlet_pressure=pressure;
-        // Set u_old=u, so inertia and its PSPG contribution cancel exactly in
-        // the steady residual. Use both derivatives, holding tau fixed.
+        // Hold u_old fixed for transient runs. For steady runs set u_old=u,
+        // cancelling inertia and its PSPG contribution through both derivatives.
+        if (previous) for (int a=0;a<4;++a) for (int c=0;c<3;++c)
+            d.previous_fluid[Tet4Flow::dof(a,c)]=(*previous)[e[a]][c];
         const auto op=fsi_element(d,{});
-        const auto history=fsi_element_history(d,{});
+        const auto history=previous ? FsiElementHistory{} : fsi_element_history(d,{});
         for (int i=0;i<16;++i) {
             const int row=map[4*e[i/4]+i%4];
             if (row<0 && i%4!=2) continue;
@@ -108,11 +117,21 @@ Observation solve(const Domain& domain, double beta, double factor, double press
             }
         }
     }
-    Points u(grid.size()), rf(grid.size()), rs(domain.plate.size()), v(domain.plate.size());
+    Observation obs;
+    auto& u=obs.u;
+    u.resize(grid.size());
+    Points rf(grid.size()), rs(domain.plate.size()), v(domain.plate.size(),Vec{0,0,speed});
     auto index=[&](int i) { return i/3 < int(grid.size()) ? map[4*(i/3)+i%3] : -1; };
     constexpr int sub=4;
     immersed(grid,cells,u,domain.plate,domain.faces,v,beta,beta,rf,rs,
              [&](int i,int j,double s){add(index(i),index(j),s);},{},sub);
+    // Known plate motion contributes a load, never prescribed fluid velocities.
+    for (int i=0;i<int(grid.size());++i) for (int c=0;c<3;++c) {
+        const int row=map[4*i+c];
+        if (row>=0) b[row]-=rf[i][c];
+    }
+    std::fill(rf.begin(),rf.end(),Vec{});
+    std::fill(rs.begin(),rs.end(),Vec{});
     int info=0;
     const int one=1;
     std::vector<int> piv(n);
@@ -122,11 +141,12 @@ Observation solve(const Domain& domain, double beta, double factor, double press
     for (int i=0;i<int(grid.size());++i) for (int c=0;c<3;++c) {
         const int row=map[4*i+c];
         if (row>=0) u[i][c]=b[row];
+        obs.velocity_error=std::max(obs.velocity_error,std::abs(u[i][c]-(c==2 ? speed : 0.)));
+        if (c==0) obs.pressure_max=std::max(obs.pressure_max,std::abs(b[map[4*i+3]]));
     }
     const auto ib=immersed(grid,cells,u,domain.plate,domain.faces,v,beta,beta,rf,rs,{},{},sub);
-    Observation obs;
     // Recover the constrained wall force independently of the plate load.
-    // Summing the axial momentum rows gives R_wall + R_plate = pressure*L^2.
+    // R_wall + R_plate = pressure*L^2 + rate of axial momentum change.
     obs.wall=wall_load;
     for (int j=0;j<n;++j) obs.wall+=wall_row[j]*b[j];
     for (int j=0;j<int(rf.size());++j) if (map[4*j+2]<0) obs.wall+=rf[j][2];
@@ -146,8 +166,11 @@ Observation solve(const Domain& domain, double beta, double factor, double press
         double div=0;
         for (int a=0;a<4;++a) for (int k=0;k<3;++k) div+=u[e[a]][k]*g.gradients[a][k];
         obs.divergence+=g.volume*div*div;
+        if (previous) for (int i:e)
+            obs.inertia+=rho*g.volume*(u[i][2]-(*previous)[i][2])/(4*moving_dt);
     }
     obs.divergence=std::sqrt(obs.divergence/(L*L*L));
+    if (previous) return obs;
     std::cout<<std::setprecision(9)<<"dP="<<pressure<<" Pa beta="<<beta<<" factor="<<factor
              <<" Qtop="<<obs.top*1.e6<<" Qbottom="<<obs.bottom*1.e6<<" mL/s"
              <<" dp_ratio="<<obs.jump/pressure<<" reaction_ratio="<<obs.reaction/(L*L*pressure)
@@ -159,6 +182,37 @@ Observation solve(const Domain& domain, double beta, double factor, double press
         throw std::runtime_error("seal: reversed or unbalanced end flux");
     if (beta>0) std::cout<<"  integrated plate flux="<<obs.reaction/beta*1.e6<<" mL/s\n";
     return obs;
+}
+
+// With free axial motion at the side walls and zero end tractions, an exact
+// uniform plug follows the plate without any pressure or interface force.
+// Starting from rest instead tests acceleration by the plate alone.
+void moving_plate(bool accelerate) {
+    Domain domain(true);
+    Points old(domain.grid.size(),Vec{0,0,accelerate ? 0. : -.4});
+    for (int k=1;k<=4;++k) {
+        const double speed=accelerate ? -.15*k : -.4;
+        for (auto& p:domain.plate) p[2]+=moving_dt*speed;
+        const auto r=solve(domain,1.e7,100.,0.,&old,speed);
+        const double target=-L*L*speed;
+        std::cout<<(accelerate ? "driven" : "plug")<<" z_mm="<<domain.plate.front()[2]*1.e3
+                 <<" Qtop="<<r.top*1.e6<<" Qbottom="<<r.bottom*1.e6<<" mL/s"
+                 <<" reaction_N="<<r.reaction<<" inertia_N="<<r.inertia
+                 <<" max_du="<<r.velocity_error<<" max_p="<<r.pressure_max<<" slip="<<r.normal<<'\n';
+        if (!(std::abs(r.reaction-r.inertia)<1.e-7 && std::abs(r.top-r.bottom)<1.e-7*target))
+            throw std::runtime_error("moving plate: momentum or volume imbalance");
+        if (!accelerate) {
+            if (!(r.velocity_error<1.e-8 && r.pressure_max<1.e-4 && std::abs(r.reaction)<1.e-7))
+                throw std::runtime_error("moving plate: uniform plug disturbed");
+        } else {
+            const double expected=-.15*rho*L*L*L/moving_dt;
+            if (!(std::abs(r.top/target-1)<.05 && std::abs(r.inertia/expected-1)<.05))
+                throw std::runtime_error("moving plate: incorrect driven response");
+        }
+        old=r.u;
+    }
+    if (!(level>L/2 && domain.plate.front()[2]<L/2))
+        throw std::runtime_error("moving plate did not cross a host layer");
 }
 
 } // namespace
@@ -187,6 +241,8 @@ int main() {
         // a known independent target for the integrated plate reaction.
         if (!(std::abs(slip.reaction/(L*L*dp)-1)<1.e-6 && std::abs(slip.jump/dp-1)<1.e-3))
             throw std::runtime_error("seal: axial-slip force balance");
+        moving_plate(false);
+        moving_plate(true);
         return 0;
     } catch (const std::exception& ex) {
         std::cerr<<ex.what()<<'\n';

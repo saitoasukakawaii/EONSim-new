@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
 #include <stdexcept>
 
 namespace eonsim::valve {
@@ -192,12 +193,14 @@ ContactResult contact(const Points& x, const Faces& f, const std::vector<int>& i
         throw std::invalid_argument("Valve contact: invalid gradient, thickness or stiffness");
     const auto b=boxes(x,f,id);
     ContactResult result;
+    std::set<std::pair<int,int>> interfaces;
     for (size_t i=0;i<f.size();++i) for (size_t j=0;j<i;++j) {
         if (id[i]==id[j] || separated(b[i],b[j],h) || incident(f[i],f[j])) continue;
         const Closest p(x,f[i],f[j],std::max(b[i].size,b[j].size));
         const double gap=h-p.distance;
         if (gap<=0) continue;
         ++result.active;
+        if(interfaces.insert(std::minmax(id[i],id[j])).second) ++result.interfaces;
         result.penetration=std::max(result.penetration,gap);
         result.energy+=0.5*k*gap*gap;
         for (int l=0;l<p.count;++l) assemble(x,p.hits[l],h,k/p.count,gradient,add);

@@ -123,6 +123,7 @@ struct Problem {
 
     System evaluate(const State& old,double dt,const Values& y,bool jac,Diagnostics& d) const {
         d={};
+        d.last_dt=dt;
         System a(n,jac);
         const auto s=recover(old,dt,y);
         const double phase=2*pi*s.time/p.period;
@@ -138,6 +139,8 @@ struct Problem {
             FsiElementData data({m.grid[t[0]],m.grid[t[1]],m.grid[t[2]],m.grid[t[3]]});
             data.fluid={1.,p.viscosity,dt,0.,true,0.};
             data.regular_metric_dt=dt;
+            // Bulk VMS uses the original volume strong residual. The IB
+            // traction is integrated separately as a surface weak form.
             data.residual_vms=true;
             data.inlet_pressure=d.load;
             data.backflow_stabilization=.5;
@@ -161,7 +164,10 @@ struct Problem {
                 row[7*l+3]=col[7*l+3]=pressure[i];
                 q[7*l+3]=s.pressure[i];
             }
-            const double volume=tet4_geometry(current).volume;
+            const auto geometry=tet4_geometry(current);
+            const double volume=geometry.volume;
+            for(int l=0;l<4;++l) for(int c=0;c<3;++c)
+                d.mesh_flux+=volume*geometry.gradients[l][c]*(current[l][c]-previous[l][c])/dt;
             d.min_volume_ratio=std::min(d.min_volume_ratio,volume/data.reference_geometry.volume);
             d.volume_rate+=(volume-tet4_geometry(previous).volume)/dt;
             for(int k=0;k<4;++k) {
@@ -232,6 +238,9 @@ struct Problem {
             d.tip_height+=s.x[i][2]/m.tips.size();
         }
         d.residual=maxnorm(a.r);
+        if(!std::isfinite(d.load) || !std::isfinite(d.mesh_flux) ||
+           !std::isfinite(d.volume_rate) || !std::isfinite(d.ib.power))
+            throw StepRejected("valve: invalid diagnostics");
         return a;
     }
 
@@ -287,7 +296,7 @@ struct Problem {
 } // namespace
 
 State solve(const Parameters& p,int steps,const Observer& observe) {
-    if(steps<1) throw std::invalid_argument("valve: positive step count required");
+    if(steps<1 || steps==std::numeric_limits<int>::max()) throw std::invalid_argument("valve: positive step count required");
     Problem problem(p);
     State s=problem.initial();
     double dt=p.dt;
@@ -298,6 +307,7 @@ State solve(const Parameters& p,int steps,const Observer& observe) {
         Diagnostics d;
         while(target-s.time>32*std::numeric_limits<double>::epsilon()*target) {
             dt=std::min(dt,target-s.time);
+            if(s.time+dt<=s.time) throw std::runtime_error("valve: time step underflow");
             try {
                 State next=problem.advance(s,dt,d);
                 s=std::move(next);
@@ -316,9 +326,13 @@ State solve(const Parameters& p,int steps,const Observer& observe) {
     return s;
 }
 
-double check_linearization(const Parameters& p) {
+double check_linearization(const Parameters& p,bool engage) {
     Problem problem(p);
     auto s=problem.initial();
+    if(engage) {
+        if(problem.m.tips.size()<2) throw std::invalid_argument("valve: need multiple patches");
+        for(int i:problem.m.tips) for(int c=0;c<2;++c) s.x[i][c]*=.82;
+    }
     const int n=problem.n;
     Values y(n),v(n),a(n),b(n);
     const double eps=2.e-7;
@@ -330,13 +344,16 @@ double check_linearization(const Parameters& p) {
     }
     Diagnostics d;
     auto sys=problem.evaluate(s,p.dt,y,true,d);
+    if(engage && !d.contact.active) throw std::runtime_error("valve: contact probe inactive");
     const auto ra=problem.evaluate(s,p.dt,a,false,d).r;
     const auto rb=problem.evaluate(s,p.dt,b,false,d).r;
     double error=0;
     for(int i=0;i<n;++i) {
         double jv=0;
         for(int j=0;j<n;++j) jv+=sys.K[i+n*j]*v[j];
-        error=std::max(error,std::abs(jv-(ra[i]-rb[i])/(2*eps))/(1.+std::abs(jv)));
+        const double fd=(ra[i]-rb[i])/(2*eps);
+        if(!std::isfinite(jv) || !std::isfinite(fd)) throw std::runtime_error("nonfinite Jv probe");
+        error=std::max(error,std::abs(jv-fd)/(1.+std::abs(jv)));
     }
     return error;
 }

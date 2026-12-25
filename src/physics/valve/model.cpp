@@ -13,7 +13,7 @@ Vec mix(const Vec& a,const Vec& b,double f) {
     for(int d=0;d<3;++d) c[d]=(1-f)*a[d]+f*b[d];
     return c;
 }
-void append_tet(const Points& grid,Tets& cells,Tet t) {
+int append_tet(const Points& grid,Tets& cells,Tet t) {
     Vec a{},b{},c{};
     for(int k=0;k<3;++k) {
         a[k]=grid[t[1]][k]-grid[t[0]][k];
@@ -25,6 +25,7 @@ void append_tet(const Points& grid,Tets& cells,Tet t) {
     if(std::abs(det)<1e-12) throw std::domain_error("collapsed root tet");
     if(det<0) std::swap(t[1],t[2]);
     cells.push_back(t);
+    return det<0?-1:1;
 }
 } // namespace
 
@@ -69,17 +70,28 @@ Anatomy anatomy(const Parameters& p) {
             std::sort(lo.begin(),lo.end());
             const int a=lo[0],b=lo[1],c=lo[2];
             const auto up=[&](int i){return i+(i<m.nf?m.stride:n);};
-            append_tet(m.grid,cells,{a,b,c,up(c)});
-            append_tet(m.grid,cells,{a,b,up(b),up(c)});
-            append_tet(m.grid,cells,{a,up(a),up(b),up(c)});
+            const int sign=append_tet(m.grid,cells,{a,b,c,up(c)});
+            // Check the unswapped signs. Normalizing each element alone
+            // would hide a folded prism containing overlapping tetrahedra.
+            if(append_tet(m.grid,cells,{a,b,up(b),up(c)})!=-sign ||
+               append_tet(m.grid,cells,{a,up(a),up(b),up(c)})!=sign)
+                throw std::domain_error("folded root prism");
         };
         for(int i=0;i<n;++i) {
             prism(m.fluid,{node(k,0,i),node(k,1,i),node(k,1,i+1)});
             for(int j=1;j<=(elastic?2:1);++j) {
                 Tets& region=j==1?m.fluid:m.wall;
                 int a=node(k,j,i),b=node(k,j,i+1),c=node(k,j+1,i),d=node(k,j+1,i+1);
-                prism(region,{a,c,d});
-                prism(region,{a,d,b});
+                // Split wall quads from the lower inner ID to the higher
+                // outer ID even across the angular wrap. The opposite
+                // diagonal can fold the thin wall at a sinus transition.
+                if(j==2 && b<a) {
+                    prism(region,{a,c,b});
+                    prism(region,{b,c,d});
+                } else {
+                    prism(region,{a,c,d});
+                    prism(region,{a,d,b});
+                }
             }
         }
     }

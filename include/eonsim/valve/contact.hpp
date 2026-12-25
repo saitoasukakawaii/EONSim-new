@@ -7,6 +7,7 @@ namespace eonsim::valve {
 struct ContactResult {
     double energy = 0;
     double penetration = 0;  // largest positive thickness - midsurface distance
+    int interfaces = 0;      // distinct contacting leaflet pairs
     int active = 0;          // unordered active triangle pairs
 };
 

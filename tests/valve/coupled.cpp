@@ -1,3 +1,4 @@
+#include "topology.hpp"
 #include "eonsim/valve/solve.hpp"
 #include <algorithm>
 #include <cmath>
@@ -16,13 +17,16 @@ void exercise(Case mode) {
     const bool flexible=mode==Case::root || mode==Case::elastic;
     const bool multiple=mode==Case::root || mode==Case::double_valve || mode==Case::triple;
     double peak_flow=0,wall=0,peak_gap=0,pen=0,low=1,high=0,min_z=1,max_z=0;
-    int steps=0,first=0,last=0;
+    int steps=0,first=0,last=0,interfaces=0;
     bool reverse=false,forward=false;
     const auto s=solve(p,48,[&](int k,const Anatomy& m,const State& y,const Diagnostics& d){
         require(k==++steps && std::abs(y.time-k*p.dt)<1e-12,"accepted times");
         require(d.residual<1.e-9 && d.min_volume_ratio>.9 && d.ib.area>0 &&
                 d.ib.power>=0 && d.ib.slip<.03,"invalid trajectory");
         require(d.contact.penetration<p.thickness*.08,"excessive penetration");
+        require(std::abs(d.flow_in-d.flow_out-d.mesh_flux)<1.e-7 && d.last_dt>0 && d.last_dt<=p.dt,
+                "instantaneous flux balance or substep size");
+        interfaces=std::max(interfaces,d.contact.interfaces);
         if(d.contact.active) {if(!first) first=k; last=k;}
         reverse|=d.flow_in<-.001;
         forward|=d.flow_in>.001;
@@ -50,6 +54,7 @@ void exercise(Case mode) {
     require(max_z-min_z>.02,"missing leaflet response");
     require(flexible?wall>1.e-5:wall==0,"wall response");
     require(peak_gap<(flexible?1.e-5:1.e-8),"flow balance");
+    require(interfaces==(multiple?(mode==Case::double_valve?1:3):0),"missing leaflet pair");
     if(multiple) require(first>1 && last>first && last<48 && high-low>.01 && pen>0,
                          "missing engagement or release");
     else require(first==0,"contact in a single patch");
@@ -58,11 +63,15 @@ void exercise(Case mode) {
 
 int main() {
     try {
+        check_topology();
         Parameters p;
         p.sectors=6;
         const auto error=check_linearization(p);
         std::cout<<"coupled Jv="<<error<<'\n';
         require(error<1.e-6,"coupled Jacobian");
+        const auto contact_error=check_linearization(p,true);
+        std::cout<<"engaged Jv="<<contact_error<<'\n';
+        require(contact_error<1.e-6,"active contact Jacobian");
         p.pressure=0;
         const auto rest=solve(p,2);
         require(rest.x==anatomy(p).leaf && rest.displacement==Points(rest.displacement.size()),

@@ -13,6 +13,9 @@ struct Diagnostics {
     IBResult ib;
     ContactResult contact;
     double load=0, flow_in=0, flow_out=0, volume_rate=0;
+    // Instantaneous volume rate is integral(div w) in current geometry.
+    // volume_rate is the backward difference over the last accepted substep.
+    double mesh_flux=0, last_dt=0;
     double energy=0, wall_motion=0, tip_radius=0, tip_height=0;
     double residual=0, min_volume_ratio=1;
     int iterations=0, retries=0;
@@ -24,5 +27,6 @@ using Observer=std::function<void(int,const Anatomy&,const State&,const Diagnost
 State solve(const Parameters& p,int steps,const Observer& accepted={});
 
 /// Centered global Jv check at a nonzero state away from contact switches.
-double check_linearization(const Parameters& p);
+/// For multiple patches, engage=true moves free tips into a smooth contact branch.
+double check_linearization(const Parameters& p,bool engage=false);
 } // namespace eonsim::valve
