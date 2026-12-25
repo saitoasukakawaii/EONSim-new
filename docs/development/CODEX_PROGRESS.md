@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-26 | 瓣叶中面穿流和游离缘间隙通量
+
+[571d829](https://github.com/saitoasukakawaii/EONSim-new/commit/571d829589cb54b630b3ce66db675f64cf2b0be6) 加入逐面常数约束和可选稳定化一次牵引，保留 P0 默认值。[c4617bc](https://github.com/saitoasukakawaii/EONSim-new/commit/c4617bc4cf52a68409513193d69173a9e8226a17) 用移动补面单独测量间隙通量，修复近共面裁剪。[7203971](https://github.com/saitoasukakawaii/EONSim-new/commit/72039713c8f48f5c303351a09e5482a83d3a17e9) 提供独立 VTK 核验。两进程、12 分区、两个周期、法向罚系数 300 的三对接触期中面绝对穿流峰值下降 13.92%，步长减半后下降 13.95%。见[复算说明](VALVE.md)和[数据](../research/data/valve/moments/summary.csv)。
+
 ## 2026-12-26 | 瓣膜分布式求解与穿流复核
 
 [01c7f11](https://github.com/saitoasukakawaii/EONSim-new/commit/01c7f117743d4fb699b7ea9cc1f0998d16b80a1e) 完成壳曲率耦合、逐面浸入约束和实际交片积分、变步 BDF2、PETSc 分布式装配及 EONSim 分块预条件。独立 `eonsim_valve` 默认走 PETSc。单机 Release 下 9/9 相关 CTest 通过，运行命令、1/2/4 进程对照与适用边界见[复算说明](VALVE.md)和[数值汇总](../research/data/valve/distributed/summary.csv)。24×12 同向剖分悬臂最大误差 0.04527%。固定 VMS 尺度，根部最大平均瓣尖半径在 0.125 减半时变化 0.800%，再减半为 0.191%。四进程 96 帧独立复核中，净穿流峰值 4.21e-11，三对接触时绝对穿流峰值 0.001708。局部密封、壳几何内存分区和大规模性能仍开放。

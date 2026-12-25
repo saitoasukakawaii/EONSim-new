@@ -1,5 +1,11 @@
 # EONSim Codex Session Log
 
+## 2026-12-26 | 瓣叶中面穿流和游离缘间隙通量
+
+基线 54491be。[571d829](https://github.com/saitoasukakawaii/EONSim-new/commit/571d829589cb54b630b3ce66db675f64cf2b0be6) 和 [c4617bc](https://github.com/saitoasukakawaii/EONSim-new/commit/c4617bc4cf52a68409513193d69173a9e8226a17) 更新牵引、切线、诊断及并行积分。[7203971](https://github.com/saitoasukakawaii/EONSim-new/commit/72039713c8f48f5c303351a09e5482a83d3a17e9) 增加独立离线核验。Linux 单机 GCC 14.2、Open MPI 5.0.7、PETSc 3.23.7、LP64 Release 增量构建，`ctest --test-dir build/valve -j4 -R '^verify_valve_' --output-on-failure` [9/9 通过](../research/data/valve/moments/release.log)，含 1/2/4 进程。另核验 480 帧及补面细分。命令与结果见 [VALVE.md](VALVE.md)。复用 01c7f11 的旧时间步及周向分区扫描，本次未重跑整套历史扫描。未运行全量、Debug、3.19.6 或多节点测试。
+
+初次并发启动多个 MPI 作业时出现异常退出和停滞，未定位到单一原因。每个作业隔离 TMPDIR 和 Open MPI 共享内存目录后完成复算。个别启动器将 `--check-jacobian` 的标准错误写在 CSV 标题前，已核对帧号、数值和独立重积分，归档使用标题完整的数据。高罚系数下曾因近共面交片覆盖检查中止，改为公共平面裁剪后原工况通过，未放宽容差。P1 硬约束首周期失去接触，保留对照数据，不用它评价密封。
+
 ## 2026-12-26 | 瓣膜分布式求解与穿流复核
 
 基线 547c0cb，当前数值源码 [01c7f11](https://github.com/saitoasukakawaii/EONSim-new/commit/01c7f117743d4fb699b7ea9cc1f0998d16b80a1e)。在 PR #229 的原分支继续。实际运行的 [Release 构建、选测与算例命令](VALVE.md) 使用 GCC 14.2、Open MPI 5.0.7、PETSc 3.23.7 实双精度与系统 LP64 BLAS/LAPACK。CMake 增量构建后运行 `ctest --test-dir build/valve -j4 -R '^verify_valve_' --output-on-failure`，单机 9/9 通过，见[原始数值输出](../research/data/valve/distributed/release.log)。未执行全量、Debug、3.19.6 或跨节点验证。远端检查状态以 PR 最新提交为准。

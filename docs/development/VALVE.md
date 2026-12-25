@@ -4,6 +4,92 @@
 
 [回归日志](../research/data/valve/distributed/release.log) · [各工况汇总](../research/data/valve/distributed/summary.csv) · [四进程两周期轨迹](../research/data/valve/distributed/t96.csv) · [PETSc 分块树](../research/data/valve/distributed/schur.log)
 
+## 运动瓣叶的两种通量
+
+[一次乘子](https://github.com/saitoasukakawaii/EONSim-new/commit/571d829589cb54b630b3ce66db675f64cf2b0be6) · [间隙积分](https://github.com/saitoasukakawaii/EONSim-new/commit/c4617bc4cf52a68409513193d69173a9e8226a17) · [独立重积分](https://github.com/saitoasukakawaii/EONSim-new/commit/72039713c8f48f5c303351a09e5482a83d3a17e9) · [十组结果](../research/data/valve/moments/summary.csv) · [Release 回归](../research/data/valve/moments/release.log)
+
+按 [Mittal 与 Iaccarino 的分类](https://doi.org/10.1146/annurev.fluid.37.061903.175743)，这里的变分 IB 属于连续力类。先在弱式中引入未知表面牵引，再离散到流体和薄壳。实现用 [Tri3–Tet4 交片](../../src/physics/valve/immersed.cpp) 积分，速度插值和反力投影互为转置。没有正则化 δ 核、离散后直接修正网格速度或鬼单元。交片只确定积分域，流体压力仍为连续 P1。
+
+令 $d=H u_f-B v_s$，$s=d\cdot n$。比较同一空间位置的两种物理速度，ALE 网格速度不从 $d$ 中扣除。界面残量用的牵引为
+
+$$
+t=(\lambda+\beta_n s)n+\beta_t(d-sn).
+$$
+
+默认的 P0 法向乘子使 $\int_T s\,da=0$ 达到求解容差。一个面跨过多个四面体时 $s$ 在各交片上分别为一次函数，正负区域可以抵消。用 $\int_T |s|\,da$ 才能看见面内的双向穿流。有限法向罚项对它有抑制作用。接触约束只处理结构间距，壳厚没有占据流体体积。
+
+`--ib linear` 在每片上增加两个零均值一次模式 $\phi_1=\sqrt6(B_0-B_1)$、$\phi_2=\sqrt2(B_0+B_1-2B_2)$。令 $\lambda'=\lambda_1\phi_1+\lambda_2\phi_2$，$\lambda=\lambda_0+\lambda'$，保留 P0 方程，另加
+
+$$
+\int_T \phi_i(s-c\lambda')\,da=0,\quad i=1,2.
+$$
+
+正的柔度 $c$ 给一次矩有限的约束强度，默认 $c=1/\beta_n$。消去这两个局部未知量相当于对 $s$ 的零均值一次投影附加系数 $1/c$ 的罚项。即使原有 $\beta_n$ 不变，总约束强度也会改变。所有牵引仍进入 PETSc 的压力块。12 分区的总自由度由 866 增至 938。
+
+| CSV 列 | 意义 |
+|---|---|
+| ib_flux、ib_abs_flux | 瓣叶中面上的相对净通量、先逐点取绝对值再积分的通量。默认精确积分会切分速度过零线 |
+| ib_max_face_flux、ib_max_linear_moment | 逐面净通量绝对值的最大值、所有面和局部节点 $\lvert\int_T B_i s\,da\rvert$ 的最大值 |
+| ib_constraint_power、ib_moment_power | 乘子功率与 $c\int (\lambda')^2\,da$。收敛后应相符，另计速度罚项 penalty_power |
+| gap_net、gap_abs | 经移动补面的相对净通量、绝对通量。正向从入口指向出口 |
+| `gap_outer_*`、`gap_center_*` | 相邻游离缘之间的带状补面和交界小三角形归入 outer，三瓣尖之间的小三角形归入 center。双瓣的 center 为零。area 是曲面面积 |
+
+[补面](../../src/physics/valve/gap_flux.cpp) 只在接受步后测量。位置、速度共用物质插值，根部锚点跟随壁面。每段双线性补面细分为 $N\times N$ 个四边形，两种对角剖分分别积分后取均值。各进程仅在本地流体四面体积分，逐面全局覆盖误差须小于 1e-9。近共面裁剪的两侧按同一节点序构造公共平面，避免独立计算产生窄缝。补面没有力和附加方程。带状面如何穿过狭缝会影响计量，流量使用 $R^2U$ 为单位。这些量不能直接换算为患者反流量。
+
+### 同参数对照
+
+下表全部使用 2 个 MPI 进程、12 分区、固定 VMS 时间尺度 0.125、两个周期。只在 `leaflet_pairs == 3` 的输出帧统计两种绝对通量峰值，二者峰值时刻可以不同。最后一列为全程最大平均瓣尖半径。
+
+| 工况 | 步长 | 法向罚系数 | 三对接触帧 | 中面绝对穿流 | 间隙绝对通量 | 瓣尖半径 |
+|---|---:|---:|---:|---:|---:|---:|
+| [P0](../research/data/valve/moments/p0.csv) | 0.125 | 300 | 27 | 0.00170815 | 0.00015864 | 0.060798 |
+| [稳定化 P1](../research/data/valve/moments/p1.csv) | 0.125 | 300 | 27 | 0.00147043 | 0.00014298 | 0.061044 |
+| [P0](../research/data/valve/moments/p0_half.csv) | 0.0625 | 300 | 52 | 0.00173346 | 0.00016412 | 0.061284 |
+| [稳定化 P1](../research/data/valve/moments/p1_half.csv) | 0.0625 | 300 | 53 | 0.00149158 | 0.00014886 | 0.061511 |
+| [P0](../research/data/valve/moments/p0_high.csv) | 0.125 | 3000 | 25 | 0.00062206 | 0.00009371 | 0.063964 |
+| [稳定化 P1](../research/data/valve/moments/p1_high.csv) | 0.125 | 3000 | 24 | 0.00052144 | 0.00009906 | 0.059711 |
+
+- 默认罚系数下两种方案在第 11–26、65–75 步三对同时接触。中面绝对穿流峰值降低 13.92%，步长减半后降低 13.95%。原步长下间隙绝对通量峰值降低 9.87%，最大平均瓣尖半径增加 0.405%，Newton 校正从 323 增到 326 次，两进程累计 KSP 迭代从 23427 增到 24057 次。
+- 罚系数 3000 时，从 P0 改为稳定化 P1，中面绝对穿流降低 16.18%，间隙绝对通量增加 5.70%，最大平均瓣尖半径降低 6.65%。[强制三个矩为零](../research/data/valve/moments/p1_hard.csv) 的单进程对照首周期未发生接触，最大平均瓣尖半径仅 0.02815，有过约束迹象。保留 P0 默认值。
+- [几何核对](../research/data/valve/moments/audit.csv) 用瓣环投影减去所有瓣叶投影的并集。P0 三对接触时仍有 5.03%–5.74% 的投影未被零厚度中面覆盖。将末端退让系数从 0.9 缩至 0.5 后，[P0](../research/data/valve/moments/p0_narrow.csv) 未覆盖比例降至 4.07%–4.47%，间隙绝对通量峰值却升至 0.00035052。[相同几何下的 P1](../research/data/valve/moments/p1_narrow.csv) 为 0.00029245。投影面积无法单独确定流量。
+- 480 个输出帧的独立裁剪复核覆盖 p0、[p1_mpi4](../research/data/valve/moments/p1_mpi4.csv)、p1_high、p0_narrow 和 p1_narrow。中面净通量和绝对通量的最大差分别小于 6.20e-18 和 4.98e-15。各取第 16、72 帧作[补面细分对照](../research/data/valve/moments/sensitivity.csv)，每帧按对角方向取均值。$N=4$ 与 $N=8$ 间净通量、绝对通量最大差分别为 4.51e-11、1.06e-7。$N=4$ 的两项与求解器相差均小于 3.84e-16。此处只检验补面细分。
+- 2 进程 P1 开关补面诊断时 96 行共有字段逐字相同。6 分区 P1 的 1、2、4 进程 36 步与稠密参考解最大归一化差不超过 3.34e-13。9 项相关 Release 测试通过。复核使用 [audit_vtk.cpp](../../tests/valve/audit_vtk.cpp) 和 [projected_gap.py](../../tests/valve/projected_gap.py)。
+
+### 复算新增对照
+
+按下文构建后从仓库根目录执行。每次使用新的输出目录。离线几何脚本需要 NumPy、Shapely 2 和 VTK 9。单个 VTK 前缀只对应一次运行。
+
+```sh
+set -e
+v=build/valve/eonsim_valve
+out=$(mktemp -d)
+run_root() (
+  ranks=$1
+  name=$2
+  steps=$3
+  shift 3
+  mpiexec -n "$ranks" "$v" root --steps "$steps" --vtk "$out/$name" "$@" > "$out/$name.csv"
+)
+for name in p0 p1
+do
+  ib=multiplier
+  if [ "$name" = p1 ]; then ib=linear; fi
+  run_root 2 "$name" 96 --ib "$ib" --gap-flux 4
+  run_root 2 "${name}_half" 192 --dt 0.0625 --ib "$ib" --gap-flux 4
+  run_root 2 "${name}_high" 96 --normal 3000 --ib "$ib" --gap-flux 4
+  run_root 2 "${name}_narrow" 96 --setback 0.5 --ib "$ib" --gap-flux 4
+done
+run_root 4 p1_mpi4 96 --ib linear --gap-flux 4
+run_root 1 p1_hard 48 --ib linear --moment-compliance 0
+c++ -std=c++17 -O2 -Iinclude tests/valve/audit_vtk.cpp -o "$out/audit_vtk"
+for tag in p0 p1_mpi4 p1_high p0_narrow p1_narrow
+do
+  "$out/audit_vtk" "$out/${tag}"_volume_*.vtk > "$out/${tag}_audit.csv"
+  "$out/audit_vtk" --gaps "$out/${tag}_volume_000016.vtk" "$out/${tag}_volume_000072.vtk" > "$out/${tag}_sensitivity.csv"
+  python3 tests/valve/projected_gap.py "$out/$tag" > "$out/${tag}_area.csv"
+done
+```
+
 ## 复算
 
 在仓库根目录配置锁定的 PETSc 3.23.7、MPI 和 LP64 BLAS/LAPACK。此处复算使用 Linux、GCC 14.2、C++17、CMake 3.31.10、Ninja、Open MPI 5.0.7、实双精度和 32 位 PetscInt，单机 Release。按本机安装目录设置 PETSc、METIS、HDF5 和 BLAS 搜索路径。
@@ -82,11 +168,16 @@ mpiexec -n 1 "$v" root --steps 96 --normal 3000 > "$out/n3000.csv"
 | --pressure / --closing-bias | 0.12 / 0.05 | 压力系数 P 与偏置 b |
 | --young / --wall-young | 110 / 700 | 壳与 Neo-Hookean 管壁的模量 |
 | --thickness / --viscosity | 0.04 / 0.002 | 壳厚和流体黏性系数 |
-| --ib / --quadrature | multiplier / exact | 每片 Tri3 一个常法向乘子。penalty 仅用罚项。1–12 为固定细分积分对照 |
+| --ib / --quadrature | multiplier / exact | 每片 Tri3 一个常法向乘子。penalty 仅用罚项。linear 另加两个一次模式。1–12 为固定细分积分对照 |
+| --moment-compliance | 1 / normal | 仅 linear 可用。取零时强制两个一次矩为零 |
+| --gap-flux | 省略时关闭 | double、triple、root 支持 1–32，建议先用 4 |
+| --setback | 0.9 | 相邻瓣叶交界处初始端点半距和参考尖端间距之比 |
 | --normal / --tangential | 300 / 1 | 法向增广与切向罚系数 |
 | --contact | 32 | 每对接触三角形的罚刚度，改变表面分辨率后需重新评估 |
 
 ## PETSc 装配与预条件
+
+以下基准数值来自 01c7f11 的历史记录，默认使用 P0。一次乘子的新对照见上文。
 
 - 体网格按周向切分，Tet4 各有唯一积分所有者。体节点与瓣环锚点按本地和幽灵节点存储。膜、边弯曲、弯曲交叉项、集中质量及接触三角形对分配给不同进程。接触对按较大面编号分配，最短安全步长取全局最小值，最大穿透取全局最大值，接触瓣叶对取并集。
 - 完整的小型壳几何和连接表在各进程保留，初始化会临时构造完整体网格。每个进程只在本地四面体积分 IB，逐面覆盖率全局求和。由 `VecGhost` 反向累加残量，正向同步迭代增量。`MatSetValuesCOO` 装配 AIJ 矩阵，出现新耦合位置时才集体重建符号结构，失活项清零，矩阵数值和分解随 Newton 更新。
