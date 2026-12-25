@@ -1,0 +1,33 @@
+#pragma once
+#include "eonsim/valve/types.hpp"
+
+namespace eonsim::valve {
+
+// Dimensionless, with scales R, U, rho_f; stresses in rho_f U^2, time in R/U.
+// The five cases switch on physical fields. No prescribed leaflet trajectory.
+enum class Case { single, double_valve, triple, elastic, root };
+struct Parameters {
+    Case model=Case::root;
+    int sectors=12, quadrature=2;
+    double thickness=.04, young=110., wall_young=700., viscosity=.002;
+    double normal=30., tangential=1., contact_k=8.;
+    // Smooth reversal starts with a closing pressure.
+    double pressure=0.16, period=4., dt=.05;
+};
+struct Attachment {
+    int left=-1,right=-1;
+    double fraction=0; // material interpolation on an annular edge
+};
+struct Anatomy {
+    Points grid, leaf;
+    Tets fluid,wall;
+    Faces faces;
+    std::vector<int> label, tips;
+    std::vector<Attachment> seam;
+    int nf=0,stride=0,outer=0;
+    bool end(int i) const;
+    bool boundary(int i) const;
+};
+/// Generate conforming Tet4 fluid and wall layers, and independent shell patches.
+Anatomy anatomy(const Parameters& p);
+} // namespace eonsim::valve
