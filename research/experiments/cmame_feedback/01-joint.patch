@@ -1,0 +1,177 @@
+diff --git a/src/algebra/preconditioner/pc_workspace.cpp b/src/algebra/preconditioner/pc_workspace.cpp
+--- a/src/algebra/preconditioner/pc_workspace.cpp
++++ b/src/algebra/preconditioner/pc_workspace.cpp
+@@ -108,6 +108,9 @@
+     PetscOwner<IS,ISDestroy> first_block,second_block;
+     PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p,ch;
+     bool trace_only=false,split_trace=false;
++    PetscOwner<Mat,MatDestroy> link_Q, predicted_B;
++    Mat trace_Q=nullptr; // parent-owned H_u B
++    Mat forcing() const {return predicted_B.get()?predicted_B.get():b.get();}
+     PetscInt revision=0;
+     TraceResponse::Handle response;
+     std::unique_ptr<NodalSchur> trace;
+@@ -242,6 +245,18 @@
+         // Validate and prepare the inverse scatter once, but extract/invert the
+         // current nodal values on every requested numerical refresh.
+         if(first) events.measure(events.pattern,[&]{prepare_inverse_pattern(root);});
++        // Keep the extracted B_Gamma untouched for MatCreateSubMatrix reuse.
++        // This same effective B trains the global model and forms Woodbury V.
++        if(trace_only&&trace_Q) {
++            EONSIM_PETSC(MatMatMult(response->restricted_L.get(),trace_Q,reuse,PETSC_DEFAULT,link_Q.put()));
++            if(first) EONSIM_PETSC(MatDuplicate(b.get(),MAT_COPY_VALUES,predicted_B.put()));
++            else {
++                EONSIM_PETSC(MatZeroEntries(predicted_B.get()));
++                EONSIM_PETSC(MatAXPY(predicted_B.get(),1.,b.get(),SUBSET_NONZERO_PATTERN));
++            }
++            EONSIM_PETSC(MatAXPY(predicted_B.get(),-1.,link_Q.get(),
++                                 first?DIFFERENT_NONZERO_PATTERN:SUBSET_NONZERO_PATTERN));
++        }
+         if(!keep_inverse) events.measure(events.invert,[&]{update_inverse(root,source);});
+     }
+     void update_matrix(Mat root,bool first,bool keep_trace=false,bool keep_inverse=false) {
+@@ -251,18 +266,27 @@
+             // L = D_gamma H_gamma is also needed to project the pressure load.
+             // Do not infer D_gamma from the transpose of the traction block.
+             EONSIM_PETSC(MatMatMult(c.get(),h.get(),reuse,PETSC_DEFAULT,ch.put()));
+-            EONSIM_PETSC(MatMatMult(ch.get(),b.get(),reuse,PETSC_DEFAULT,chb.put()));
++            EONSIM_PETSC(MatMatMult(ch.get(),forcing(),reuse,PETSC_DEFAULT,chb.put()));
+             return;
+         }
+-        if(trace&&!keep_trace) trace->update_matrix(root,first);
++        const bool predict=trace&&response&&response->predict_level;
++        if(trace&&!keep_trace&&!predict) trace->update_matrix(root,first);
+         events.measure(events.hb,[&]{
+             EONSIM_PETSC(MatMatMult(h.get(),b.get(),reuse,PETSC_DEFAULT,hb.put()));
+         });
++        if(predict) {
++            common_check(comm,!keep_trace&&!keep_inverse&&!native&&!trace->split_trace,
++                         "predictor requires one common M0 numeric generation");
++            EONSIM_PETSC(MatCreateSubMatrix(root,trace->first_block.get(),first_block.get(),reuse,
++                                              response->restricted_L.put()));
++            if(response->predict_level==2) trace->trace_Q=hb.get();
++            trace->update_matrix(root,first);
++        }
+         events.measure(events.chb,[&]{
+             EONSIM_PETSC(MatMatMult(c.get(),hb.get(),reuse,PETSC_DEFAULT,chb.put()));
+         });
+         events.measure(events.compose,[&]{compose(first);});
+-        if(trace&&response&&!keep_trace) response->refresh(root,trace->b.get(),trace->c.get(),trace->h.get(),p.get());
++        if(trace&&response&&!keep_trace) response->refresh(root,trace->forcing(),trace->c.get(),trace->h.get(),p.get());
+     }
+     void update_inverse(Mat root,Mat source=nullptr) {
+         bool valid=true;
+@@ -284,7 +308,7 @@
+         // Publish only after every rank has passed the current inverse checks.
+         EONSIM_PETSC(MatSetValuesCOO(h.get(),inverse_values.data(),INSERT_VALUES));
+         // Scale both the Schur contribution and the matching interface load.
+-        if(trace_only&&response) response->scale(source?source:root,b.get(),c.get(),h.get());
++        if(trace_only&&response) response->scale(source?source:root,forcing(),c.get(),h.get());
+     }
+     void compose(bool first) {
+         if(first) {
+diff --git a/src/algebra/preconditioner/trace_load.hpp b/src/algebra/preconditioner/trace_load.hpp
+--- a/src/algebra/preconditioner/trace_load.hpp
++++ b/src/algebra/preconditioner/trace_load.hpp
+@@ -185,6 +185,9 @@
+     PetscOwner<Vec,VecDestroy> wall,pressure;
+     std::vector<PetscInt> wall_offsets;
+     std::unique_ptr<CompactSweep> compact;
++    PetscOwner<Vec,VecDestroy> predicted_velocity_load;
++    int prediction_phase=0;
++    bool traced_prediction=false;
+ };
+
+ inline PetscErrorCode destroy(PC pc) {
+@@ -290,6 +293,33 @@
+     PetscCall(VecISAXPY(rhs,pressure,-1.,static_cast<Vec>(raw)));
+     PetscFunctionReturn(PETSC_SUCCESS);
+ }
++// The LOWER velocity solve has just produced uhat. Use its actual vector.
++inline PetscErrorCode after_velocity(KSP k,Vec,Vec uhat,void* ctx) {
++    PetscFunctionBeginUser;
++    auto& s=*static_cast<State*>(ctx);
++    if(!s.prediction_phase) PetscFunctionReturn(PETSC_SUCCESS);
++    PetscCheck(s.prediction_phase==1,PetscObjectComm((PetscObject)k),PETSC_ERR_ORDER,"duplicate velocity prediction");
++    PetscCall(MatMult(s.response->restricted_L.get(),uhat,s.predicted_velocity_load.get()));
++    PetscCall(VecAXPY(s.wall.get(),-1.,s.predicted_velocity_load.get()));
++    PetscCall(MatMult(s.coupling.get(),s.wall.get(),s.pressure.get()));
++    if(s.response->model&&s.response->model->wood.dim)
++        PetscCall(s.response->model->wood.force(s.wall.get()));
++    s.prediction_phase=2;
++    PetscFunctionReturn(PETSC_SUCCESS);
++}
++inline PetscErrorCode before_pressure(KSP k,Vec rhs,Vec,void* ctx) {
++    PetscFunctionBeginUser;
++    auto& s=*static_cast<State*>(ctx);
++    PetscCheck(s.prediction_phase==2,PetscObjectComm((PetscObject)k),PETSC_ERR_ORDER,"missing velocity prediction");
++    PetscCall(VecAXPY(rhs,-1.,s.pressure.get()));
++    s.prediction_phase=0;
++    if(!s.traced_prediction) {
++        PetscCall(PetscPrintf(s.response->comm,"joint_feedback level=%d rank=%d applied=1\n",
++                    int(s.response->predict_level),s.response->model?s.response->model->wood.dim:0));
++        s.traced_prediction=true;
++    }
++    PetscFunctionReturn(PETSC_SUCCESS);
++}
+ inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
+     PetscFunctionBeginUser;
+     State* s=nullptr;
+@@ -302,6 +332,12 @@
+     for(std::size_t i=0;i<s->wall_offsets.size();++i) dst[i]=src[s->wall_offsets[i]];
+     PetscCall(VecRestoreArrayWrite(s->wall.get(),&dst));
+     PetscCall(VecRestoreArrayRead(rhs,&src));
++    if(s->predicted_velocity_load.get()) {
++        s->prediction_phase=1;
++        PetscCall(s->compact->apply(pc,rhs,x));
++        PetscCheck(!s->prediction_phase,PetscObjectComm((PetscObject)pc),PETSC_ERR_ORDER,"incomplete predicted sweep");
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
+     PetscCall(MatMult(s->coupling.get(),s->wall.get(),s->pressure.get()));
+     if(s->response&&s->response->shared) PetscCall(s->response->shared->force(s->wall.get()));
+     if(s->response&&s->response->model&&s->response->model->wood.dim)
+@@ -436,7 +472,16 @@
+     // Also retain the work Vec on the child in case it outlives this shell.
+     EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(children.values[0]),
+         "EONSimTracePressureLoad",reinterpret_cast<PetscObject>(state->pressure.get())));
+-    EONSIM_PETSC(KSPSetPreSolve(children.values[0],reduce_fluid_load,state->pressure.get()));
++    if(response&&response->predict_level) {
++        PC lower=nullptr;
++        Children sub;
++        EONSIM_PETSC(KSPGetPC(children.values[0],&lower));
++        EONSIM_PETSC(PCFieldSplitGetSubKSP(lower,&count,&sub.values));
++        common_check(comm,count==2&&compact&&response->restricted_L.get(),"missing LOWER blocks for predictor");
++        EONSIM_PETSC(VecDuplicate(state->wall.get(),state->predicted_velocity_load.put()));
++        EONSIM_PETSC(KSPSetPostSolve(sub.values[0],after_velocity,state.get()));
++        EONSIM_PETSC(KSPSetPreSolve(sub.values[1],before_pressure,state.get()));
++    } else EONSIM_PETSC(KSPSetPreSolve(children.values[0],reduce_fluid_load,state->pressure.get()));
+     PetscOwner<PC,PCDestroy> shell;
+     EONSIM_PETSC(PCCreate(comm,shell.put()));
+     EONSIM_PETSC(PCSetType(shell.get(),PCSHELL));
+diff --git a/src/algebra/preconditioner/trace_response.hpp b/src/algebra/preconditioner/trace_response.hpp
+--- a/src/algebra/preconditioner/trace_response.hpp
++++ b/src/algebra/preconditioner/trace_response.hpp
+@@ -31,6 +31,9 @@
+     PetscOwner<IS,ISDestroy> solid;
+     std::vector<PetscInt> offsets;
+     PetscOwner<Mat,MatDestroy> structure;
++    // This experiment is restricted to the M0 compact LOWER path.
++    PetscInt predict_level=0;
++    PetscOwner<Mat,MatDestroy> restricted_L;
+     PetscOwner<KSP,KSPDestroy> auxiliary;
+     // Entries local to one solid/trace/pressure ownership partition.
+     Vector rhs,solution,residual,probe,load,exact,error;
+@@ -84,6 +87,13 @@
+                 "-pc_trace_audit_interval (positive requires nodal_trace without coarse/projection)");
+         if(!choice&&!report&&!interval&&!policy.enabled()&&!share) return {};
+         auto s=std::make_shared<TraceResponse>();
++        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-pc_trace_predict_level",&s->predict_level,nullptr));
++        if(s->predict_level) {
++            common_check(comm,s->predict_level>=1&&s->predict_level<=2&&plan.nodal_trace&&
++                         (choice==1||choice==3||choice==4)&&!interval&&!policy.enabled()&&
++                         !share&&!projection&&!config.history&&compact_trace_requested(comm),
++                         "predictor requires fixed-generation compact M0 with no competing pressure hooks");
++        }
+         s->delta.policy=policy;
+         if(share) s->shared=std::make_unique<TraceWoodbury>();
+         s->comm=comm;

@@ -1,0 +1,2887 @@
+diff --git a/include/eonsim/nonlinear_system.hpp b/include/eonsim/nonlinear_system.hpp
+--- a/include/eonsim/nonlinear_system.hpp
++++ b/include/eonsim/nonlinear_system.hpp
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <cstdint>
+ /** @file
+  * @brief 通用 assembled SNES 驱动；不依赖物理与网格。 */
+ #include "eonsim/linear_system.hpp"
+@@ -113,19 +114,22 @@
+     /// Collective preflight of the same field tolerances and owned constraint
+     /// rows used for nonlinear acceptance. Does not create SNES or evaluate a residual.
+     void validate_constraints(const SolverConfig& config,const std::vector<PetscInt>& constraints) const;
++    using CooRemap=std::function<void(const std::vector<std::uint32_t>&)>;
+     /** Opt in to a fixed COO Jacobian before the first solve (collective, once).
+      * rows/columns are global indices in contribution order, including duplicates and remote rows.
+      * Each rank may supply no entries. Invalid indices/sizes fail collectively before changing the matrix.
+      * Owned diagonal slots are added internally so constraint-only rows remain representable.
+      * The pattern, layout and partition are immutable for this system's lifetime.
+-     */
+-    void set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns);
+-    /** Borrowed, fixed-size buffer in the original COO contribution order (nullptr when disabled).
++     * M5 invokes remap once before the first assembly. It maps the original
++     * coordinates (including appended diagonals) into contiguous leaf slices.
++     */
++    void set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns,CooRemap remap={});
++    /** Borrowed, fixed-size buffer in original or explicitly remapped COO order (nullptr when disabled).
+      * During a callback with non-null Mat, fill these values instead of calling MatSetValues.
+      * The driver zeros the buffer each evaluation and performs the collective COO update only
+      * after all local callbacks succeed. Do not insert matrix values or call collective COO APIs
+      * inside the callback. Residual Vec insertion and final constraint/reaction semantics are unchanged.
+-     * The pointer stays valid until destruction; callers must not write past their pattern size.
++     * The pointer stays valid until destruction. Only write physical slots supplied by the plan.
+      */
+     PetscScalar* jacobian_coo_values() noexcept { return coo_enabled_?coo_values_.data():nullptr; }
+     /** Opt in to a fixed residual COO plan before the first solve (collective, once).
+@@ -223,6 +227,10 @@
+     std::vector<double> local_trial_;
+     bool coo_enabled_=false,residual_coo_enabled_=false,solve_started_=false,solving_=false;
+     std::vector<PetscScalar> coo_values_;
++    // Original producer numbering for opt-in native MatNest workspaces.
++    std::vector<PetscInt> nest_rows_,nest_columns_;
++    CooRemap coo_remap_;
++    bool split_only_=false;
+     std::vector<PetscInt> residual_coo_rows_;
+     std::vector<PetscScalar> residual_coo_values_;
+     std::vector<PetscObjectId> residual_coo_vectors_; ///< IDs only; never retains borrowed Vec handles.
+diff --git a/include/eonsim/pc_plan.hpp b/include/eonsim/pc_plan.hpp
+--- a/include/eonsim/pc_plan.hpp
++++ b/include/eonsim/pc_plan.hpp
+@@ -82,15 +82,27 @@
+  * matrix graph must stay fixed.
+  */
+ struct PcSchurUpdates {
++    // Optional current COO leaves in compact field numbering. Only called
++    // between Newton corrections. Returned matrices are borrowed and may
++    // change at the next linearization, so retained PCs own their snapshots.
++    enum class Leaf { Velocity, Gradient, Divergence, Pressure, Solid, Mesh };
++    using BlockSource=std::function<Mat(Leaf)>;
+     std::vector<std::function<void(Mat)>> refreshers;
+     // Optional observer of every constrained Newton tangent, including
+     // corrections which deliberately retain the previous numerical PC.
+     std::function<void(Mat)> inspect;
+     /// Executed between Newton corrections, before the independent observer.
+     std::function<void(Mat,bool)> advance;
++    // M5 receives the one-use initial-tangent flag to avoid a duplicate build.
++    std::function<void(bool,bool)> advance_split;
++    std::function<void(Vec,PetscInt,double)> accepted_load;
++    std::function<void()> split_statistics;
++    BlockSource native_block;
+     void refresh(Mat matrix) const { for(const auto& update:refreshers) update(matrix); }
+ };
+ /// Collective, assembled AIJ; creates fresh IS/PC objects, never changes physical fields or root numbering.
+ /// Nodal pressure/structure recipes require a fresh updates object and numeric refresh.
+ void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates=nullptr);
++// Explicit four-field FSI sweep. Both operators are native MATNEST.
++void configure_split_fsi(MPI_Comm,KSP,Mat,Mat,const PcBlock&,PcSchurUpdates&);
+ } // namespace eonsim
+diff --git a/src/algebra/linear/history_product.hpp b/src/algebra/linear/history_product.hpp
+--- a/src/algebra/linear/history_product.hpp
++++ b/src/algebra/linear/history_product.hpp
+@@ -2,6 +2,7 @@
+ #include "eonsim/linear_system.hpp"
+ #include "../../core/collective_stage.hpp"
+ #include <petscsf.h>
++#include "nest_product.hpp"
+ #include <algorithm>
+
+ namespace eonsim::nonlinear_detail {
+@@ -67,6 +68,10 @@
+ };
+
+ inline bool HistoryProduct::apply(Mat a,const Vec* directions,const Vec* images) {
++    if(auto* split=NestProduct::find(a)) {
++        split->apply<width>(directions,images);
++        return true;
++    }
+     const auto object=reinterpret_cast<PetscObject>(a);
+     const auto comm=PetscObjectComm(object);
+     PetscBool seq=PETSC_FALSE,mpi=PETSC_FALSE,assembled=PETSC_FALSE;
+diff --git a/src/algebra/linear/linear_callbacks.cpp b/src/algebra/linear/linear_callbacks.cpp
+--- a/src/algebra/linear/linear_callbacks.cpp
++++ b/src/algebra/linear/linear_callbacks.cpp
+@@ -1,4 +1,6 @@
+ #include "linear_callbacks.hpp"
++#include "eonsim/pc_plan.hpp"
++#include "../nonlinear/fsi_nest.hpp"
+ #include "../nonlinear/snes_callbacks.hpp"
+ #include "linear_policy.hpp"
+ #include "iterative_refinement.hpp"
+@@ -151,12 +153,13 @@
+ PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
+ {
+     auto& d=*static_cast<LinearDiagnostics*>(pointer);
++    if(d.correction_report||(d.policy&&d.policy->strategy==8)) d.linear_start=MPI_Wtime();
+     if(d.progress) d.progress->stage("linear solve");
+     if(d.enabled) { ++d.started; d.begin=std::chrono::steady_clock::now(); }
+     try {
+         if(!d.evidence_prefix.empty()&&d.step<1)
+             throw std::runtime_error("Linear evidence requires a positive physical step number");
+-        if(d.policy&&(d.policy->predict_newton||d.policy->krylov_predict)) {
++        if(d.policy&&(d.policy->predict_newton||d.policy->krylov_predict||d.policy->guarded)) {
+             if(d.adaptive_pc&&d.adaptive_pc->enabled&&d.adaptive_pc->pending_rebuild&&
+                (!d.policy->krylov_predict||d.adaptive_pc->reset_history))
+                 d.policy->invalidate_prediction();
+@@ -165,7 +168,20 @@
+             d.policy->ordinal=index;
+             d.policy->selected=d.policy->writing_step>0&&index==d.policy->predict_newton-1;
+         }
+-        if(d.policy) d.policy->before(ksp,b,x);
++        if(d.policy) {
++            if(d.policy->guarded&&(d.pc_attempt>1||d.attempt>1||
++               (d.active&&d.active->current&&d.active->current->domain_rejections))) {
++                d.policy->strict=true;
++                d.policy->invalidate_prediction();
++            }
++            d.policy->pc_changed=d.adaptive_pc&&d.adaptive_pc->pending_rebuild;
++            d.policy->before(ksp,b,x);
++            PetscBool accepted=PETSC_FALSE;
++            EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&accepted));
++            d.policy->adapt_guess(ksp,x,accepted);
++            if(d.policy->strategy==9) EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&accepted));
++            d.policy->used_guess=accepted;
++        }
+         if(d.operator_step) {
+             const int selected=d.step==d.operator_step;
+             int ranks=0,count=0;
+@@ -219,7 +235,18 @@
+                 <<" ksp_reason="<<int(reason)
+                 <<" reason="<<(scaled?"diagonal_scaling":"unconverged")<<'\n';
+         } else {
+-            Mat a; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
++            Mat a,p;
++            EONSIM_PETSC(KSPGetOperators(ksp,&a,&p));
++            MatType at,pt;
++            EONSIM_PETSC(MatGetType(a,&at)); EONSIM_PETSC(MatGetType(p,&pt));
++            // Use an independent AIJ whenever it is current. With a
++            // retained M4 preconditioner the exact operator is the Nest.
++            auto* active=d.active?d.active->current:nullptr;
++            if(active&&active->nest) {
++                if(a!=active->nest->a()||p!=active->nest->p())
++                    throw std::runtime_error("KSP changed the registered FSI operator pair");
++                if(active->nest->aij_current) a=active->nest->source;
++            }
+             EONSIM_PETSC(MatMult(a,x,d.residual.get()));
+             if(!d.evidence_prefix.empty()) write_linear_evidence(d,ksp,b,x,d.residual.get());
+             EONSIM_PETSC(VecAXPY(d.residual.get(),-1.,b));
+@@ -250,6 +277,27 @@
+                     if(d.componentwise) out<<" wide_norm="<<wide<<" backward_error="<<backward;
+                 } else if(d.policy&&d.policy->active()) out<<" requested_rtol="<<d.policy->requested_rtol
+                     <<" requested_atol="<<d.policy->base_atol<<" forcing="<<d.policy->inexact;
++                if(d.policy&&d.correction_report&&!tagged) {
++                    PetscInt index=0;
++                    EONSIM_PETSC(SNESGetIterationNumber(d.snes,&index));
++                    const auto fixed=std::max(d.policy->base_atol,d.policy->base_rtol*rhs);
++                    const auto target=std::max(d.policy->base_atol,d.policy->requested_rtol*rhs);
++                    if(!d.policy->active()) out<<" requested_rtol="<<d.policy->base_rtol
++                        <<" requested_atol="<<d.policy->base_atol<<" forcing=0";
++                    out<<" step="<<d.step<<" attempt="<<d.attempt<<" pc_attempt="<<d.pc_attempt
++                       <<" newton="<<index+1<<" nonzero_guess="<<d.policy->used_guess
++                       <<" ksp_iterations="<<iterations<<" ksp_reason="<<int(reason)
++                       <<" limit="<<target<<" fixed_limit="<<fixed<<" ratio="<<(target?norm/target:0)
++                       <<" fixed_ratio="<<(fixed?norm/fixed:0)<<" tightening="<<d.policy->tightening
++                       <<" A="<<at<<" P="<<pt<<" staged="<<int(d.policy->staged)<<" guard="<<int(d.policy->guarded)
++                       <<" strategy="<<d.policy->strategy<<" basis_used="<<d.policy->depth_used
++                       <<" predicted_norm="<<(d.policy->used_guess?d.policy->prediction_residual:rhs)
++                       <<" prediction_ratio="<<d.policy->prediction_ratio<<" pc_changed="<<d.policy->pc_changed
++                       <<" cost_budget="<<d.policy->loose_budget<<" previous_assembly="<<d.policy->assembly_cost
++                       <<" previous_setup="<<d.policy->setup_cost<<" strict_review="<<d.policy->terminal_guard
++                       <<" history="<<(d.policy->krylov_predict?d.policy->prediction_depth:0)
++                       <<" linear_seconds="<<linear_seconds;
++                }
+                 out<<'\n';
+                 for(const auto& f:d.fields->values)
+                     out<<prefix<<"_field_residual solve="<<d.completed<<" name="<<f.name<<identity.str()
+@@ -267,7 +315,7 @@
+         // C++ 异常不能穿越 PETSc 回调；诊断不改变原有求解失败分类。
+         int rank; MPI_Comm_rank(d.fields->comm,&rank);
+         if(rank==0) std::cout<<"linear_residual_unavailable solve="<<d.completed<<" detail="<<e.what()<<'\n';
+-        if(!d.protocol_hash.empty()||!d.evidence_prefix.empty()) {
++        if(d.correction_report||!d.protocol_hash.empty()||!d.evidence_prefix.empty()) {
+             d.policy_error=e.what(); return PETSC_ERR_NOT_CONVERGED;
+         }
+     }
+@@ -365,13 +413,41 @@
+             }
+         }
+     }
+-    try { if(d.policy) d.policy->after(ksp,b,x); }
++    try {
++        if(d.policy) {
++            if(d.active&&d.active->current&&d.active->current->pc_updates&&
++               d.active->current->pc_updates->accepted_load) {
++                PetscInt iterations;
++                KSPConvergedReason why;
++                EONSIM_PETSC(KSPGetIterationNumber(ksp,&iterations));
++                EONSIM_PETSC(KSPGetConvergedReason(ksp,&why));
++                if(why>0) d.active->current->pc_updates->accepted_load(x,iterations,
++                    d.policy->previous_rhs/std::max(1.e-30,d.policy->first_rhs));
++            }
++            if(d.policy->strategy==8) {
++                PetscInt iterations;
++                EONSIM_PETSC(KSPGetIterationNumber(ksp,&iterations));
++                d.policy->iteration_cost+=iterations;
++                d.policy->linear_cost+=MPI_Wtime()-d.linear_start;
++            }
++            d.policy->after(ksp,b,x);
++            // H4 commits by rotating Vec handles and returns before the
++            // generic recycling epilogue. Never leak eta into another solve.
++            if(d.policy->inexact&&d.policy->krylov_predict)
++                EONSIM_PETSC(KSPSetTolerances(ksp,d.policy->base_rtol,d.policy->base_atol,
++                    d.policy->base_dtol,d.policy->maximum_iterations));
++        }
++    }
+     catch(const std::exception& e) {
+         if(!d.protocol_hash.empty()||!d.evidence_prefix.empty()) (void)linear_end(ksp,b,x,pointer);
+         d.policy_error=e.what();
+         return PETSC_ERR_LIB;
+     }
+-    if(d.enabled) return linear_end(ksp,b,x,pointer);
++    if(d.enabled) {
++        const auto result=linear_end(ksp,b,x,pointer);
++        if(d.correction_report) d.linear_finish=MPI_Wtime();
++        return result;
++    }
+     if(d.progress) d.progress->stage("nonlinear solve");
+     return PETSC_SUCCESS;
+ }
+diff --git a/src/algebra/linear/linear_callbacks.hpp b/src/algebra/linear/linear_callbacks.hpp
+--- a/src/algebra/linear/linear_callbacks.hpp
++++ b/src/algebra/linear/linear_callbacks.hpp
+@@ -22,6 +22,9 @@
+     double solve_seconds=0,diagnostic_seconds=0;
+     PetscInt started=0,completed=0;
+     bool enabled=false;
++    PetscBool correction_report=PETSC_FALSE;
++    ActiveContext* active=nullptr;
++    double cycle_start=0,cycle_assembly=0,linear_start=0,linear_finish=0;
+     bool monitor_installed=false;
+     SolveProgress* progress=nullptr; // Borrowed only while the enclosing nonlinear solve is active.
+     std::string protocol_hash;
+diff --git a/src/algebra/linear/linear_policy.cpp b/src/algebra/linear/linear_policy.cpp
+--- a/src/algebra/linear/linear_policy.cpp
++++ b/src/algebra/linear/linear_policy.cpp
+@@ -27,6 +27,7 @@
+         EONSIM_PETSC(KSPGetType(ksp,&type));
+         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_predict",&predict,nullptr));
+         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_history",&prediction_depth,&depth_set));
++        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_forcing_strategy",&strategy,nullptr));
+         if(!depth_set) prediction_depth=2;
+         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_batched",&batched,nullptr));
+         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_spmm",&spmm,nullptr));
+@@ -34,6 +35,8 @@
+         if(spmm) spmm_prediction=std::make_unique<HistoryProduct>();
+         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_ordinals",&prediction_ordinals,&ordinals_set));
+         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_inexact_newton",&requested,nullptr));
++        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_forcing_guard",&guarded,nullptr));
++        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_forcing_staged",&staged,nullptr));
+         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_newton",&predict_newton,nullptr));
+         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_recycle",&capacity,nullptr));
+         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_deflation",&deflation_capacity,nullptr));
+@@ -48,7 +51,7 @@
+                            double(deflation_capacity),double(predict_newton),double(history_depth),
+                            double(predict),double(prediction_depth),double(depth_set),
+                            double(batched),double(prediction_ordinals),double(ordinals_set),double(spmm),
+-                           double(type&&std::strcmp(type,KSPPIPEFGMRES)==0),double(gram)};
++                           double(type&&std::strcmp(type,KSPPIPEFGMRES)==0),double(gram),double(guarded),double(staged),double(strategy)};
+     constexpr int n=sizeof(values)/sizeof(values[0]);
+     double low[n]{},high[n]{};
+     collective::check(comm,MPI_Allreduce(values,low,n,MPI_DOUBLE,MPI_MIN,comm));
+@@ -81,12 +84,17 @@
+     if(deflation_capacity) valid=valid&&type&&std::strcmp(type,KSPFGMRES)==0;
+     valid=valid&&predict_newton>=0&&predict_newton<=std::numeric_limits<int>::max()&&(!predict_newton||
+         (prediction_eligible&&!requested&&!capacity&&!deflation_capacity));
++    valid=valid&&low[18]==high[18]&&low[19]==high[19]&&(!staged||guarded)&&
++        (!guarded||(prediction_eligible&&requested));
++    valid=valid&&low[20]==high[20]&&(!strategy||
++        (strategy>=7&&strategy<=9&&requested&&guarded&&staged&&initial_eta<=.01&&maximum_eta<=.01&&
++         (strategy!=9||(predict&&batched))));
+     if(requested) valid=valid&&base_rtol>0&&base_rtol<=initial_eta;
+-    if(predict) valid=valid&&prediction_eligible&&!requested&&!capacity&&!deflation_capacity&&!predict_newton&&
++    if(predict) valid=valid&&prediction_eligible&&!capacity&&!deflation_capacity&&!predict_newton&&
+         low[16]==high[16];
+     if(capacity||deflation_capacity||predict_newton||predict) valid=valid&&!nonzero&&!knoll&&!other_guess;
+     int invalid=!valid,any=0; collective::check(comm,MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm));
+-    if(any&&high[9]) throw std::runtime_error("-nonlinear_krylov_predict requires fresh assembled FGMRES or PIPEFGMRES, original-residual verification, identical options and no competing forcing or guess");
++    if(any&&high[9]) throw std::runtime_error("-nonlinear_krylov_predict requires fresh assembled FGMRES or PIPEFGMRES, original-residual verification, identical options and no competing guess or PETSc EW");
+     if(any&&(high[8]!=1||low[8]!=1)) throw std::runtime_error("History depth two requires a consistent eligible step predictor");
+     if(any&&(high[7]!=0||low[7]!=0)) throw std::runtime_error("Step prediction requires one consistent positive Newton index, fresh assembled unscaled flexible GMRES with original-residual verification and no competing forcing/guess");
+     if(any) throw std::runtime_error("Inexact Newton/recycling requires ordinary fresh Newton, flexible GMRES, identical bounded forcing options, no diagonal scaling or conflicting initial-guess policy; deflation requires fgmres and cannot combine with correction warm starts");
+@@ -105,16 +113,19 @@
+
+ void LinearPolicy::begin_solve(KSP ksp) {
+     forcing_solves=projections=dot_batches=dot_products=vector_creations=0; seconds=0;
+-    gram_batches=gram_fallbacks=spmm_calls=0;
++    gram_batches=gram_fallbacks=spmm_calls=spmm_fallbacks=0;
+     if(krylov_predict) for(auto& slot:recent) {
+         if(!slot.updated) slot.count=0; // No correction at this ordinal in the previous solve.
+         slot.updated=false;
+     }
++    strict=false; terminal_guard=false; first_rhs=0;
++    linear_cost=0; iteration_cost=0;
+     reset_forcing(ksp);
+     if(deflation_capacity) { PC pc=nullptr; EONSIM_PETSC(KSPGetPC(ksp,&pc)); reset_deflated_fgmres_stats(pc); }
+ }
+
+ void LinearPolicy::invalidate_prediction() {
++    depth_target.fill(4);
+     writing_step=stored_step=0;
+     can_predict=selected=keep_previous=have_pair=false;
+     for(auto& slot:recent) { slot.count=0; slot.updated=false; }
+@@ -152,15 +163,107 @@
+     EONSIM_PETSC(VecAXPY(residual.get(),-1.,b));
+     PetscReal norm=0;
+     EONSIM_PETSC(VecNorm(residual.get(),NORM_2,&norm));
+-    if(predict_newton) prediction_residual=norm;
++    prediction_rhs=rhs; prediction_residual=norm;
+     if(have_direction&&std::isfinite(norm)&&norm<rhs) {
+         EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_TRUE));
+         ++projections;
+     } else EONSIM_PETSC(VecSet(x,0.));
+ }
+
++void LinearPolicy::finish_cost(MPI_Comm comm,double assembly,double setup) {
++    if(strategy!=8||!forcing_solves) return;
++    double cost[]={assembly,setup,linear_cost};
++    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,cost,3,MPI_DOUBLE,MPI_MAX,comm));
++    assembly_cost=cost[0]; setup_cost=cost[1];
++    // An extra correction costs at least one residual/Jacobian and a
++    // fraction of a solve. Ignore timing jitter inside the dead band.
++    const double per_iteration=cost[2]/std::max<PetscInt>(1,iteration_cost);
++    const double extra=(cost[0]+cost[1]+.25*cost[2])/forcing_solves;
++    if(forcing_solves>2||terminal_guard||extra>12*per_iteration) loose_budget*=.5;
++    else if(extra<8*per_iteration) loose_budget*=2;
++    loose_budget=std::clamp(loose_budget,1.e-4,1.e-2);
++}
++
++void LinearPolicy::adapt_guess(KSP ksp,Vec x,bool accepted) {
++    if(prediction_rhs>0&&prediction_residual>=0)
++        prediction_ratio=prediction_residual/prediction_rhs;
++    if(strategy!=9||ordinal<0||ordinal>=prediction_ordinals) return;
++    int& goal=depth_target[ordinal];
++    if(depth_used) {
++        if(!accepted||!std::isfinite(prediction_ratio)||prediction_ratio>=.97) {
++            if(accepted) {
++                EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_FALSE));
++                EONSIM_PETSC(VecSet(x,0.));
++                --projections;
++            }
++            goal=goal<=2?0:goal-2;
++        } else if(prediction_ratio<.35) goal=std::min<int>(prediction_depth,goal+2);
++        else if(prediction_ratio>.8) goal=std::max(2,goal-2);
++    }
++    if(!strict&&ordinal==0&&(pc_changed||prediction_ratio>.8)) {
++        requested_rtol=std::clamp(requested_rtol*.25,base_rtol,maximum_eta);
++        previous_eta=requested_rtol;
++        tightening=pc_changed?"pc_change":"poor_history";
++        EONSIM_PETSC(KSPSetTolerances(ksp,requested_rtol,base_atol,base_dtol,maximum_iterations));
++    }
++}
++
+ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
+     if(!active()) return;
++    // EW uses the original RHS, even when a history slot returns immediately.
++    used_guess=false; prediction_ratio=1; depth_used=0;
++    if(krylov_predict) prediction_rhs=prediction_residual=-1;
++    tightening="fixed";
++    PetscReal rhs=0;
++    if(inexact||capacity||deflation_capacity) EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
++    if(!std::isfinite(rhs)) throw std::runtime_error("Nonfinite inexact Newton right-hand side");
++    if(inexact) {
++        double eta=initial_eta;
++        if(previous_rhs>0) {
++            eta=gamma*std::pow(rhs/previous_rhs,alpha);
++            // EW-II safeguard avoids an abrupt oversolve after a single
++            // unusually successful Newton step; the original tolerance
++            // is the lower bound, never a relaxed final acceptance gate.
++            const double safeguard=gamma*std::pow(previous_eta,alpha);
++            if(safeguard>.1) eta=std::max(eta,safeguard);
++        }
++        requested_rtol=std::clamp(eta,base_rtol,maximum_eta);
++        tightening=previous_rhs>0?"ew2":"initial";
++        if(!forcing_solves) first_rhs=rhs;
++        if(guarded) {
++            if(previous_rhs>0&&rhs>=.9*previous_rhs) {
++                strict=true;
++                invalidate_prediction();
++                tightening="stagnation";
++            } else if(strict) tightening=terminal_guard?"strict_review":"recovery";
++            else if(strategy&&ordinal==0&&strategy==8) {
++                requested_rtol=std::clamp(loose_budget,base_rtol,maximum_eta);
++                tightening="work_budget";
++            } else if(strategy&&ordinal==1) {
++                const double ratio=rhs/std::max(1.e-300,double(previous_rhs));
++                // EW-II plus a bound on the predicted remaining nonlinear defect.
++                // Avoid paying for a third assembly on already rapidly converging steps.
++                if(rhs<=.002*first_rhs||ratio>=.25||strategy==8) {
++                    strict=true;
++                    tightening="close_or_cost";
++                } else {
++                    requested_rtol=std::clamp(std::min(requested_rtol,2.e-7/ratio),base_rtol,maximum_eta);
++                    tightening="scaled_stage2";
++                }
++            }
++            else if(ordinal>=2||(!staged&&ordinal>0&&rhs<=.02*first_rhs)) {
++                strict=true;
++                tightening="terminal";
++            } else if(staged&&ordinal==1) {
++                requested_rtol=std::min(requested_rtol,std::max(base_rtol,1e-4));
++                tightening="stage2";
++            }
++            if(strict) requested_rtol=base_rtol;
++        }
++        if(rhs==0) { requested_rtol=base_rtol; tightening="zero"; }
++        previous_eta=requested_rtol; previous_rhs=rhs; ++forcing_solves;
++        EONSIM_PETSC(KSPSetTolerances(ksp,requested_rtol,base_atol,base_dtol,maximum_iterations));
++    }
+     if(predict_newton||krylov_predict) {
+         // Clear the flag even on other Newton ordinals and on a rebuild retry.
+         EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_FALSE));
+@@ -168,7 +271,13 @@
+         if(krylov_predict) {
+             if(ordinal<0||ordinal>=prediction_ordinals) return;
+             auto& slot=recent[ordinal];
+-            if(batched_prediction&&slot.count>1) {
++            depth_used=slot.count;
++            if(strategy==9) {
++                if(pc_changed) depth_target[ordinal]=std::min(2,depth_target[ordinal]);
++                if(!depth_target[ordinal]) { depth_target[ordinal]=2; return; }
++                depth_used=std::min<int>(slot.count,depth_target[ordinal]);
++            }
++            if(batched_prediction&&depth_used>1) {
+                 const auto start=std::chrono::steady_clock::now();
+                 project_batched(ksp,b,x,slot);
+                 seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+@@ -192,6 +301,7 @@
+             // Try its first verified update under the new Newton Jacobian.
+             if(!first&&ordinal==1&&recent[0].updated) first=recent[0].corrections[0].get();
+             if(!first) return;
++            depth_used=second?2:1;
+         } else {
+             if(!selected||!can_predict) return;
+             can_predict=false;
+@@ -257,22 +367,6 @@
+         seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+         return;
+     }
+-    PetscReal rhs=0; EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
+-    if(!std::isfinite(rhs)) throw std::runtime_error("Nonfinite inexact Newton right-hand side");
+-    if(inexact) {
+-        double eta=initial_eta;
+-        if(previous_rhs>0) {
+-            eta=gamma*std::pow(rhs/previous_rhs,alpha);
+-            // EW-II safeguard avoids an abrupt oversolve after a single
+-            // unusually successful Newton step; the original tolerance
+-            // is the lower bound, never a relaxed final acceptance gate.
+-            const double safeguard=gamma*std::pow(previous_eta,alpha);
+-            if(safeguard>.1) eta=std::max(eta,safeguard);
+-        }
+-        requested_rtol=std::clamp(eta,base_rtol,maximum_eta);
+-        previous_eta=requested_rtol; previous_rhs=rhs; ++forcing_solves;
+-        EONSIM_PETSC(KSPSetTolerances(ksp,requested_rtol,base_atol,base_dtol,maximum_iterations));
+-    }
+     if(deflation_capacity) {
+         const auto start=std::chrono::steady_clock::now();
+         prepare_deflated_fgmres(ksp,b,x);
+@@ -299,7 +393,7 @@
+     PetscScalar r[max_history][max_history]{},weights[max_history]{};
+     PetscInt used=0;
+     PetscReal rhs=0;
+-    for(PetscInt i=0;i<slot.count;++i) {
++    for(PetscInt i=0;i<depth_used;++i) {
+         if(static_cast<std::size_t>(i)==images.size()) {
+             images.emplace_back();
+             EONSIM_PETSC(VecDuplicate(x,images.back().put()));
+@@ -308,15 +402,17 @@
+         d[i]=slot.corrections[i].get();
+         ad[i]=images[i].get();
+     }
+-    if(spmm_prediction&&slot.count==HistoryProduct::width&&spmm_prediction->apply(a,d,ad))
++    if(spmm_prediction&&depth_used==HistoryProduct::width&&spmm_prediction->apply(a,d,ad))
+         ++spmm_calls;
+-    else
+-        for(PetscInt i=0;i<slot.count;++i) EONSIM_PETSC(MatMult(a,d[i],ad[i]));
++    else {
++        if(spmm_prediction&&depth_used==HistoryProduct::width) ++spmm_fallbacks;
++        for(PetscInt i=0;i<depth_used;++i) EONSIM_PETSC(MatMult(a,d[i],ad[i]));
++    }
+     if(gram_prediction) {
+-        if(history_gram(*this,ksp,a,b,x,slot.count,d,ad)) return;
++        if(history_gram(*this,ksp,a,b,x,depth_used,d,ad)) return;
+         ++gram_fallbacks;
+     }
+-    for(PetscInt i=0;i<slot.count;++i) {
++    for(PetscInt i=0;i<depth_used;++i) {
+         Vec v=ad[i];
+         // Batch the original column norm with its first projection, or with
+         // the RHS norm on startup. Finish all operations before any rank drop.
+diff --git a/src/algebra/linear/linear_policy.hpp b/src/algebra/linear/linear_policy.hpp
+--- a/src/algebra/linear/linear_policy.hpp
++++ b/src/algebra/linear/linear_policy.hpp
+@@ -7,6 +7,19 @@
+ namespace eonsim::nonlinear_detail {
+ struct LinearPolicy {
+     bool inexact=false;
++    PetscBool guarded=PETSC_FALSE,staged=PETSC_FALSE;
++    bool strict=false,used_guess=false;
++    const char* tightening="fixed";
++    double first_rhs=0;
++    // Opt-in policies. Cost samples survive only accepted consecutive solves.
++    PetscInt strategy=0,depth_used=0;
++    bool terminal_guard=false,pc_changed=false;
++    double loose_budget=.001,linear_cost=0,assembly_cost=0,setup_cost=0;
++    double prediction_ratio=1;
++    PetscInt iteration_cost=0;
++    std::array<int,4> depth_target{{4,4,4,4}};
++    void adapt_guess(KSP ksp,Vec x,bool accepted);
++    void finish_cost(MPI_Comm comm,double assembly,double setup);
+     PetscInt capacity=0,deflation_capacity=0,forcing_solves=0,projections=0;
+     double initial_eta=.1,maximum_eta=.5,gamma=.9,alpha=1.5;
+     double base_rtol=0,base_atol=0,base_dtol=0,requested_rtol=0,previous_rhs=0,previous_eta=0;
+@@ -30,7 +43,7 @@
+     static constexpr PetscInt max_history=6,max_ordinals=4;
+     PetscInt prediction_depth=2,prediction_ordinals=2;
+     bool batched_prediction=false,gram_prediction=false;
+-    PetscInt gram_batches=0,gram_fallbacks=0,spmm_calls=0;
++    PetscInt gram_batches=0,gram_fallbacks=0,spmm_calls=0,spmm_fallbacks=0;
+     std::unique_ptr<HistoryProduct> spmm_prediction;
+     struct Recent {
+         std::array<PetscOwner<Vec,VecDestroy>,max_history> corrections;
+diff --git a/src/algebra/linear/nest_product.hpp b/src/algebra/linear/nest_product.hpp
+new file mode 100644
+--- /dev/null
++++ b/src/algebra/linear/nest_product.hpp
+@@ -0,0 +1,227 @@
++#pragma once
++#include "eonsim/linear_system.hpp"
++#include "../../core/collective_stage.hpp"
++#include <petscsf.h>
++#include <array>
++#include <map>
++#include <cstdint>
++#include <algorithm>
++#include <memory>
++#if defined(__AVX2__) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
++#include <immintrin.h>
++#endif
++
++namespace eonsim::nonlinear_detail {
++// A single halo over the union of the four column fields. Keep each leaf's
++// own CSR order. Numeric caches are invalidated on every exact publication.
++struct NestProduct {
++    struct Panel {
++        Mat seq=nullptr;
++        std::vector<PetscInt> start,col,row;
++        std::vector<PetscScalar> coefficients;
++        void build(Mat block,PetscInt dst,PetscInt base,const std::vector<PetscInt>* remote) {
++            if(!block) return;
++            PetscInt n;
++            const PetscInt *ia,*ja;
++            PetscBool done;
++            EONSIM_PETSC(MatGetRowIJ(block,0,PETSC_FALSE,PETSC_FALSE,&n,&ia,&ja,&done));
++            if(!done) throw std::runtime_error("M5 leaf needs CPU AIJ storage");
++            if(ia[n]) {
++                seq=block;
++                // Some off-diagonal couplings have only interface rows.
++                // Avoid scanning the empty interior on each Arnoldi product.
++                for(PetscInt i=0;i<n;++i) if(ia[i]!=ia[i+1]) {
++                    row.push_back(dst+i);
++                    start.push_back(ia[i]);
++                }
++                start.push_back(ia[n]);
++                coefficients.resize(ia[n]);
++                col.resize(ia[n]);
++                for(PetscInt j=0;j<ia[n];++j) col[j]=remote?remote->at(ja[j]):base+ja[j];
++            }
++            EONSIM_PETSC(MatRestoreRowIJ(block,0,PETSC_FALSE,PETSC_FALSE,&n,&ia,&ja,&done));
++        }
++        void refresh() {
++            if(!seq) return;
++            const PetscScalar* data=nullptr;
++            EONSIM_PETSC(MatSeqAIJGetArrayRead(seq,&data));
++            std::copy_n(data,coefficients.size(),coefficients.data());
++            EONSIM_PETSC(MatSeqAIJRestoreArrayRead(seq,&data));
++        }
++        template<int W>
++        void add(const PetscScalar* x,PetscScalar* y) const noexcept {
++            const auto* v=coefficients.data();
++            for(std::size_t i=0;i<row.size();++i) {
++                auto j=start[i];
++                const auto end=start[i+1];
++                auto* dst=y+std::size_t(W)*row[i];
++#if defined(__AVX2__) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
++                if constexpr(W==4) {
++                    auto sum=_mm256_loadu_pd(dst);
++                    for(;j<end;++j)
++                        sum=_mm256_add_pd(sum,_mm256_mul_pd(_mm256_set1_pd(v[j]),_mm256_loadu_pd(x+4ull*col[j])));
++                    _mm256_storeu_pd(dst,sum);
++                    continue;
++                }
++#if !defined(PETSC_USE_64BIT_INDICES)
++                if constexpr(W==1) {
++                    auto sum=_mm256_setzero_pd();
++                    for(;end-j>=4;j+=4) {
++                        const auto ids=_mm_loadu_si128(reinterpret_cast<const __m128i*>(col.data()+j));
++                        sum=_mm256_add_pd(sum,_mm256_mul_pd(_mm256_loadu_pd(v+j),_mm256_i32gather_pd(x,ids,8)));
++                    }
++                    const auto half=_mm_add_pd(_mm256_castpd256_pd128(sum),_mm256_extractf128_pd(sum,1));
++                    dst[0]+=_mm_cvtsd_f64(_mm_hadd_pd(half,half));
++                }
++#endif
++#endif
++                for(;j<end;++j) for(int w=0;w<W;++w) dst[w]+=v[j]*x[std::size_t(W)*col[j]+w];
++            }
++        }
++    };
++    std::array<Panel,32> panels;
++    PetscOwner<PetscSF,PetscSFDestroy> halo;
++    MPI_Datatype four=MPI_DATATYPE_NULL;
++    std::vector<PetscInt> order;
++    std::vector<PetscScalar> input,ghost,output;
++    std::uint64_t single=0,batch=0,exchanges=0;
++    bool current=false;
++    double refresh_seconds=0,wait_seconds=0,single_seconds=0,batch_seconds=0;
++    std::uint64_t refreshes=0;
++    ~NestProduct() {
++        halo={};
++        if(four!=MPI_DATATYPE_NULL) MPI_Type_free(&four);
++    }
++    static NestProduct* find(Mat a) {
++        PetscObject holder=nullptr;
++        EONSIM_PETSC(PetscObjectQuery((PetscObject)a,"EONSimNestProduct",&holder));
++        void* raw=nullptr;
++        if(holder) EONSIM_PETSC(PetscContainerGetPointer((PetscContainer)holder,&raw));
++        return static_cast<NestProduct*>(raw);
++    }
++    static void attach(Mat a,const std::vector<PetscInt>* const fields[4]) {
++        const auto comm=PetscObjectComm((PetscObject)a);
++        auto state=std::make_unique<NestProduct>();
++        state->init(a,fields);
++        PetscOwner<PetscContainer,PetscContainerDestroy> holder;
++        EONSIM_PETSC(PetscContainerCreate(comm,holder.put()));
++        EONSIM_PETSC(PetscContainerSetPointer(holder.get(),state.get()));
++#if PETSC_VERSION_GE(3,23,0)
++        EONSIM_PETSC(PetscContainerSetCtxDestroy(holder.get(),[](void** p)->PetscErrorCode {
++            delete static_cast<NestProduct*>(*p);
++            *p=nullptr;
++            return PETSC_SUCCESS;
++        }));
++#else
++        EONSIM_PETSC(PetscContainerSetUserDestroy(holder.get(),[](void* p)->PetscErrorCode {
++            delete static_cast<NestProduct*>(p);
++            return PETSC_SUCCESS;
++        }));
++#endif
++        state.release();
++        EONSIM_PETSC(PetscObjectCompose((PetscObject)a,"EONSimNestProduct",(PetscObject)holder.get()));
++    }
++    void init(Mat a,const std::vector<PetscInt>* const fields[4]) {
++        const auto comm=PetscObjectComm((PetscObject)a);
++        PetscInt lo,hi,base[4];
++        EONSIM_PETSC(MatGetOwnershipRange(a,&lo,&hi));
++        for(int f=0;f<4;++f) {
++            base[f]=static_cast<PetscInt>(order.size());
++            for(auto id:*fields[f]) order.push_back(id-lo);
++        }
++        int size;
++        collective::check(comm,MPI_Comm_size(comm,&size));
++        std::vector<PetscInt> bases(4*size);
++        collective::check(comm,MPI_Allgather(base,4,MPIU_INT,bases.data(),4,MPIU_INT,comm));
++        std::map<std::pair<int,PetscInt>,PetscInt> unique;
++        std::vector<PetscSFNode> nodes;
++        collective::local_stage(comm,"M5 fused leaf product",[&] {
++            for(int k=0;k<16;++k) {
++                Mat leaf,local,off=nullptr;
++                EONSIM_PETSC(MatNestGetSubMat(a,k/4,k%4,&leaf));
++                local=leaf;
++                const PetscInt* global=nullptr;
++                if(size>1) EONSIM_PETSC(MatMPIAIJGetSeqAIJ(leaf,&local,&off,&global));
++                panels[k].build(local,base[k/4],base[k%4],nullptr);
++                if(!off) continue;
++                PetscLayout layout;
++                EONSIM_PETSC(MatGetLayouts(leaf,nullptr,&layout));
++                PetscInt count;
++                EONSIM_PETSC(MatGetSize(off,nullptr,&count));
++                std::vector<PetscInt> ids(count);
++                for(PetscInt j=0;j<count;++j) {
++                    PetscSFNode node;
++                    EONSIM_PETSC(PetscLayoutFindOwnerIndex(layout,global[j],&node.rank,&node.index));
++                    node.index+=bases[4*node.rank+k%4];
++                    const auto pair=unique.emplace(std::make_pair(node.rank,node.index),nodes.size());
++                    if(pair.second) nodes.push_back(node);
++                    ids[j]=pair.first->second;
++                }
++                panels[k+16].build(off,base[k/4],0,&ids);
++            }
++            input.resize(4*order.size());
++            output.resize(input.size());
++            ghost.resize(4*nodes.size());
++            for(int k=0;k<32;++k) {
++                auto& panel=panels[k];
++                for(auto& r:panel.row) r=order[r];
++                if(k<16) for(auto& c:panel.col) c=order[c];
++            }
++        });
++        EONSIM_PETSC(PetscSFCreate(comm,halo.put()));
++        EONSIM_PETSC(PetscSFSetGraph(halo.get(),hi-lo,nodes.size(),nullptr,PETSC_COPY_VALUES,nodes.data(),PETSC_COPY_VALUES));
++        // Exchange the local physical permutation once. All subsequent
++        // single-column products read and write PETSc vectors in place.
++        std::vector<PetscInt> ids(nodes.size());
++        EONSIM_PETSC(PetscSFBcastBegin(halo.get(),MPIU_INT,order.data(),ids.data(),MPI_REPLACE));
++        EONSIM_PETSC(PetscSFBcastEnd(halo.get(),MPIU_INT,order.data(),ids.data(),MPI_REPLACE));
++        for(std::size_t i=0;i<nodes.size();++i) nodes[i].index=ids[i];
++        EONSIM_PETSC(PetscSFReset(halo.get()));
++        EONSIM_PETSC(PetscSFSetGraph(halo.get(),hi-lo,nodes.size(),nullptr,PETSC_COPY_VALUES,nodes.data(),PETSC_COPY_VALUES));
++        EONSIM_PETSC(PetscSFSetUp(halo.get()));
++        collective::check(comm,MPI_Type_contiguous(4,MPIU_SCALAR,&four));
++        collective::check(comm,MPI_Type_commit(&four));
++    }
++    template<int W> void apply(const Vec* x,const Vec* y) {
++        static_assert(W==1||W==4);
++        const auto start=MPI_Wtime();
++        if(!current) {
++            for(auto& panel:panels) panel.refresh();
++            current=true;
++            ++refreshes;
++            refresh_seconds+=MPI_Wtime()-start;
++        }
++        const PetscScalar* src=input.data();
++        PetscScalar* dst=output.data();
++        if constexpr(W==1) {
++            EONSIM_PETSC(VecGetArrayRead(x[0],&src));
++            EONSIM_PETSC(VecGetArrayWrite(y[0],&dst));
++        } else for(int w=0;w<W;++w) {
++            const PetscScalar* v;
++            EONSIM_PETSC(VecGetArrayRead(x[w],&v));
++            for(std::size_t i=0;i<order.size();++i) input[W*i+w]=v[i];
++            EONSIM_PETSC(VecRestoreArrayRead(x[w],&v));
++        }
++        const auto type=W==4?four:MPIU_SCALAR;
++        EONSIM_PETSC(PetscSFBcastBegin(halo.get(),type,src,ghost.data(),MPI_REPLACE));
++        std::fill_n(dst,W*order.size(),0.);
++        for(int k=0;k<16;++k) if(panels[k].seq) panels[k].add<W>(src,dst);
++        const auto wait=MPI_Wtime();
++        EONSIM_PETSC(PetscSFBcastEnd(halo.get(),type,src,ghost.data(),MPI_REPLACE));
++        wait_seconds+=MPI_Wtime()-wait;
++        for(int k=16;k<32;++k) if(panels[k].seq) panels[k].add<W>(ghost.data(),dst);
++        ++exchanges;
++        if constexpr(W==1) {
++            EONSIM_PETSC(VecRestoreArrayWrite(y[0],&dst));
++            EONSIM_PETSC(VecRestoreArrayRead(x[0],&src));
++        } else for(int w=0;w<W;++w) {
++            PetscScalar* v;
++            EONSIM_PETSC(VecGetArrayWrite(y[w],&v));
++            for(std::size_t i=0;i<order.size();++i) v[i]=output[W*i+w];
++            EONSIM_PETSC(VecRestoreArrayWrite(y[w],&v));
++        }
++        (W==4?batch_seconds:single_seconds)+=MPI_Wtime()-start;
++        ++(W==4?batch:single);
++    }
++};
++}
+diff --git a/src/algebra/linear/outer_fgmres.cpp b/src/algebra/linear/outer_fgmres.cpp
+--- a/src/algebra/linear/outer_fgmres.cpp
++++ b/src/algebra/linear/outer_fgmres.cpp
+@@ -15,6 +15,7 @@
+ #include <petsc/private/kspimpl.h>
+ #include "arnoldi_panel.hpp"
+ #include "outer_spmv.hpp"
++#include "nest_product.hpp"
+ #endif
+
+ namespace eonsim::nonlinear_detail {
+@@ -31,6 +32,7 @@
+     Options opt;
+     ArnoldiPanel basis;
+     OuterSpMV op;
++    NestProduct* split=nullptr;
+     PetscLogEvent events[6]{};
+     Owner seed,residual,answer;
+     std::array<Owner,width> images;
+@@ -39,7 +41,7 @@
+     std::vector<double> h,g,c,s,y,work,gram;
+     int ld=0,cols=0,limit=0,extra=0,batches=0,cycles=0;
+     bool packed=false,lagged=false;
+-    double previous_diag=0.,previous_rhs=0.;
++    double previous_diag=0.,previous_rhs=0.,pack_seconds=0.;
+     PetscInt n=0;
+     MPI_Comm comm=MPI_COMM_NULL;
+     Mat A=nullptr;
+@@ -72,11 +74,15 @@
+             for(int i=0;i<m;++i) { make(storage[i]); z[i]=storage[i].get(); }
+         }
+         EONSIM_PETSC(KSPGetOperators(ksp,&A,nullptr));
+-        packed=opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse,opt.stream);
++        const auto begin=opt.report?MPI_Wtime():0.;
++        split=opt.packed?NestProduct::find(A):nullptr;
++        packed=split||(opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse,opt.stream));
++        if(opt.report) pack_seconds=MPI_Wtime()-begin;
+         extra=batches=cycles=cols=0;
+     }
+     void product(Vec x,Vec w) {
+-        if(packed) timed(multiply,[&]{ op.apply(A,x,w); });
++        if(split) timed(multiply,[&]{ split->apply<1>(&x,&w); });
++        else if(packed) timed(multiply,[&]{ op.apply(A,x,w); });
+         else EONSIM_PETSC(MatMult(A,x,w));
+     }
+     void sum(double* values,int count) {
+@@ -391,8 +397,8 @@
+         }
+         if(!ksp->reason) ksp->reason=KSP_DIVERGED_ITS;
+         if(opt.report) EONSIM_PETSC(PetscPrintf(comm,
+-            "outer_pack packed=%d cache_hit=%d residual_products=%d\n",
+-            int(packed),int(packed&&op.cache_hit()),residual_products));
++            "outer_pack packed=%d cache_hit=%d residual_products=%d prepare_seconds=%.12g\n",
++            int(packed),int(split||(packed&&op.cache_hit())),residual_products,pack_seconds));
+     }
+ };
+
+diff --git a/src/algebra/nonlinear/fsi_native_coo.hpp b/src/algebra/nonlinear/fsi_native_coo.hpp
+new file mode 100644
+--- /dev/null
++++ b/src/algebra/nonlinear/fsi_native_coo.hpp
+@@ -0,0 +1,197 @@
++#pragma once
++#include "eonsim/pc_plan.hpp"
++#include "../../core/collective_stage.hpp"
++#include <petscsf.h>
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <limits>
++#include <unordered_map>
++
++namespace eonsim::nonlinear_detail {
++
++// Route the producer's unreduced COO slots once. Slots 0..3 are (u,p)^2.
++// Slots 4..11 are the other eight blocks of (fluid,solid,mesh)^2, row major.
++// In particular the two rectangular couplings of any field are independent.
++struct NativeFsiCoo {
++    using Matrix=PetscOwner<Mat,MatDestroy>;
++    using Leaf=PcSchurUpdates::Leaf;
++    struct Plan {
++        Mat matrix=nullptr;
++        std::vector<std::uint32_t> slot,zero,unit;
++        std::uint64_t version=0;
++    };
++    std::array<Plan,16> plans;
++    // In M5 the element scatter writes into contiguous leaf slices directly.
++    PetscScalar* direct=nullptr;
++    std::size_t offset[16]{};
++    std::vector<PetscScalar> scratch;
++    const std::vector<PetscScalar>* values=nullptr;
++    std::uint64_t version=0;
++    unsigned mask=0;
++    std::size_t bytes=0;
++    double graph_seconds=0,gather_seconds=0,insert_seconds=0;
++    bool report=false;
++
++    // A pressure port or a projected trace may occur on a producer rank
++    // with no owned unknowns of that field. Ask the owners for both levels
++    // of indices, including the constraint mask, without replicating the map.
++    struct Address {
++        PetscInt field=-1,inner=-1,outer=-1,fixed=0;
++    };
++
++    void init(Mat root,const PcBlock& tree,const std::vector<PetscInt>& rows,
++              const std::vector<PetscInt>& cols,const std::vector<PetscScalar>& coefficients,
++              const std::vector<PetscInt>& constraints,Matrix* outer,Matrix* inner,
++              std::vector<std::uint32_t>* permutation=nullptr) {
++        const bool flat=permutation!=nullptr;
++        const auto start=MPI_Wtime();
++        const auto comm=PetscObjectComm((PetscObject)root);
++        PetscInt lo,hi;
++        EONSIM_PETSC(MatGetOwnershipRange(root,&lo,&hi));
++        const auto owned=std::size_t(hi-lo);
++        using Index=std::uint32_t;
++        int bad=rows.size()!=cols.size()||rows.size()!=coefficients.size()||rows.size()<owned||
++            rows.size()>std::numeric_limits<Index>::max()||tree.begin!=lo;
++        const auto& fluid=tree.children[0];
++        const PcBlock* fields[]={&fluid.children[0],&fluid.children[1],&tree.children[1],&tree.children[2]};
++        std::vector<Address> local;
++        collective::local_stage(comm,"FSI MatNest owned addresses",[&] { local.resize(owned); });
++        for(int k=0;k<4;++k) {
++            const auto& f=*fields[k];
++            if(f.root_rows.size()!=f.parent_rows.size()) { bad=1; continue; }
++            for(std::size_t i=0;i<f.root_rows.size();++i) {
++                const auto row=f.root_rows[i];
++                if(row<lo||row>=hi||local[row-lo].field!=-1) { bad=1; continue; }
++                const PetscInt index=f.begin+static_cast<PetscInt>(i);
++                const auto top=k<2?f.parent_rows[i]:index;
++                if(k<2&&(top<fluid.begin||std::size_t(top-fluid.begin)>=fluid.root_rows.size()||
++                         fluid.root_rows[top-fluid.begin]!=row)) bad=1;
++                local[row-lo]={k,index,top,0};
++            }
++        }
++        for(const auto& entry:local) bad|=entry.field<0;
++        for(auto row:constraints) {
++            if(row<lo||row>=hi) bad=1;
++            else local[row-lo].fixed=1;
++        }
++        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
++        if(bad) throw std::runtime_error("Native MatNest needs -fsi_coo at graph creation, a complete FSI layout and 32-bit local slots");
++        values=&coefficients;
++        std::unordered_map<PetscInt,std::size_t> lookup;
++        std::vector<PetscInt> remote;
++        auto request=[&](PetscInt id) {
++            if((id<lo||id>=hi)&&lookup.emplace(id,remote.size()).second) remote.push_back(id);
++        };
++        std::vector<Address> ghost;
++        std::vector<PetscInt> send,recv;
++        collective::local_stage(comm,"FSI MatNest ghost addresses",[&] {
++            for(auto id:rows) request(id);
++            for(auto id:cols) request(id);
++            ghost.resize(remote.size());
++            send.resize(owned);
++            recv.resize(remote.size());
++        });
++        PetscOwner<PetscSF,PetscSFDestroy> sf;
++        PetscLayout layout;
++        EONSIM_PETSC(MatGetLayouts(root,&layout,nullptr));
++        EONSIM_PETSC(PetscSFCreate(comm,sf.put()));
++        EONSIM_PETSC(PetscSFSetGraphLayout(sf.get(),layout,static_cast<PetscInt>(remote.size()),
++                                           nullptr,PETSC_COPY_VALUES,remote.data()));
++        for(auto member:{&Address::field,&Address::inner,&Address::outer,&Address::fixed}) {
++            for(std::size_t k=0;k<owned;++k) send[k]=local[k].*member;
++            EONSIM_PETSC(PetscSFBcastBegin(sf.get(),MPIU_INT,send.data(),recv.data(),MPI_REPLACE));
++            EONSIM_PETSC(PetscSFBcastEnd(sf.get(),MPIU_INT,send.data(),recv.data(),MPI_REPLACE));
++            for(std::size_t k=0;k<ghost.size();++k) ghost[k].*member=recv[k];
++        }
++        auto address=[&](PetscInt id)->const Address& {
++            return id>=lo&&id<hi?local[id-lo]:ghost[lookup.at(id)];
++        };
++        // Keep only producer indices across all plans. PETSc may permute
++        // coordinates during preallocation, so fill one reusable pair per leaf.
++        std::vector<PetscInt> ii,jj;
++        collective::local_stage(comm,"FSI MatNest slot routing",[&] {
++            for(std::size_t k=0;k<rows.size();++k) {
++                const auto& a=address(rows[k]);
++                const auto& b=address(cols[k]);
++                const auto top=[](PetscInt field) { return field<2?0:field-1; };
++                const auto index=flat?4*a.field+b.field:a.field<2&&b.field<2?2*a.field+b.field:3+3*top(a.field)+top(b.field);
++                auto& plan=plans[index];
++                // Reproduce MatZeroRows, not MatZeroRowsColumns. Only the
++                // owner's appended diagonal contributes a one after reduction.
++                if(a.fixed) (k>=rows.size()-owned?plan.unit:plan.zero).push_back(static_cast<Index>(plan.slot.size()));
++                plan.slot.push_back(static_cast<Index>(k));
++            }
++            std::size_t largest=0;
++            for(const auto& plan:plans) largest=std::max(largest,plan.slot.size());
++            ii.resize(largest);
++            jj.resize(largest);
++            if(flat) permutation->resize(rows.size());
++            else scratch.resize(largest);
++        });
++        std::size_t base=0;
++        for(int k=0;k<(flat?16:12);++k) {
++            auto& plan=plans[k];
++            for(std::size_t i=0;i<plan.slot.size();++i) {
++                const auto slot=plan.slot[i];
++                const auto& a=address(rows[slot]);
++                const auto& b=address(cols[slot]);
++                ii[i]=flat||k<4?a.inner:a.outer;
++                jj[i]=flat||k<4?b.inner:b.outer;
++                if(flat) (*permutation)[slot]=static_cast<Index>(base+i);
++            }
++            auto& block=flat?outer[k]:k<4?inner[k]:outer[k-3];
++            const auto& group=k<4?fluid:tree;
++            const auto& r=flat?*fields[k/4]:group.children[k<4?k/2:(k-3)/3];
++            const auto& c=flat?*fields[k%4]:group.children[k<4?k%2:(k-3)%3];
++            EONSIM_PETSC(MatCreate(comm,block.put()));
++            plan.matrix=block.get();
++            EONSIM_PETSC(MatSetSizes(plan.matrix,r.root_rows.size(),c.root_rows.size(),r.global,c.global));
++            EONSIM_PETSC(MatSetType(plan.matrix,MATAIJ));
++            EONSIM_PETSC(MatSetPreallocationCOO(plan.matrix,static_cast<PetscCount>(plan.slot.size()),ii.data(),jj.data()));
++            EONSIM_PETSC(MatSetOption(plan.matrix,MAT_NEW_NONZERO_LOCATION_ERR,PETSC_TRUE));
++            if(flat) {
++                offset[k]=base;
++                base+=plan.slot.size();
++                std::vector<Index>().swap(plan.slot);
++            }
++            bytes+=(plan.slot.capacity()+plan.unit.capacity()+plan.zero.capacity())*sizeof(Index);
++        }
++        bytes+=scratch.capacity()*sizeof(PetscScalar)+(rows.capacity()+cols.capacity())*sizeof(PetscInt);
++        graph_seconds=MPI_Wtime()-start;
++    }
++
++    void next() {
++        ++version;
++        mask=0;
++        gather_seconds=insert_seconds=0.;
++    }
++
++    Mat publish(int k) {
++        auto& plan=plans[k];
++        if(plan.version==version) return plan.matrix;
++        const auto start=report?MPI_Wtime():0.;
++        auto* target=direct?direct+offset[k]:scratch.data();
++        if(!direct) {
++            const auto* data=values->data();
++            for(std::size_t i=0;i<plan.slot.size();++i) target[i]=data[plan.slot[i]];
++        }
++        for(auto i:plan.zero) target[i]=0.;
++        for(auto i:plan.unit) target[i]=1.;
++        const auto gathered=report?MPI_Wtime():0.;
++        EONSIM_PETSC(MatSetValuesCOO(plan.matrix,target,INSERT_VALUES));
++        plan.version=version;
++        mask|=1u<<k;
++        if(report) {
++            gather_seconds+=gathered-start;
++            insert_seconds+=MPI_Wtime()-gathered;
++        }
++        return plan.matrix;
++    }
++
++    Mat get(Leaf field) {
++        // Structure and ALE diagonal slots in the 3x3 root are 4 and 8.
++        return publish(field==Leaf::Solid?7:field==Leaf::Mesh?11:static_cast<int>(field));
++    }
++};
++}
+diff --git a/src/algebra/nonlinear/fsi_nest.hpp b/src/algebra/nonlinear/fsi_nest.hpp
+new file mode 100644
+--- /dev/null
++++ b/src/algebra/nonlinear/fsi_nest.hpp
+@@ -0,0 +1,289 @@
++#pragma once
++#include "fsi_native_coo.hpp"
++#include "../linear/nest_product.hpp"
++#include <memory>
++#include <algorithm>
++#include <cmath>
++#include <stdexcept>
++
++// Modes 1/2 extract from AIJ, 3/4 assemble leaves from producer COO slots.
++// Mode 5 has no root AIJ. A and P are separate four-field MATNEST objects.
++// The compact trace PC can borrow lower couplings without assuming symmetry.
++namespace eonsim::nonlinear_detail {
++struct FsiNest {
++    using Matrix=PetscOwner<Mat,MatDestroy>;
++    using Vector=PetscOwner<Vec,VecDestroy>;
++    struct Level {
++        PetscOwner<IS,ISDestroy> index[4];
++        IS sets[4]{};
++        Matrix blocks[16],matrix;
++        int n=0;
++        void init(Mat parent,const PcBlock& plan,int count,bool compact=false) {
++            const auto comm=PetscObjectComm((PetscObject)parent);
++            PetscInt lo=plan.begin,hi=lo+static_cast<PetscInt>(plan.root_rows.size());
++            if(!compact) EONSIM_PETSC(MatGetOwnershipRange(parent,&lo,&hi));
++            n=count;
++            std::vector<PetscInt> cover;
++            for(int i=0;i<n;++i) {
++                const auto& ids=plan.children.at(i).parent_rows;
++                cover.insert(cover.end(),ids.begin(),ids.end());
++                EONSIM_PETSC(ISCreateGeneral(comm,ids.size(),ids.data(),PETSC_COPY_VALUES,index[i].put()));
++                sets[i]=index[i].get();
++            }
++            std::sort(cover.begin(),cover.end());
++            int bad=cover.size()!=std::size_t(hi-lo);
++            for(auto id:cover) bad|=id!=lo++;
++            if(MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||bad)
++                throw std::runtime_error("FSI MatNest requires exact disjoint local coverage");
++        }
++        void extract(Mat parent,bool graph) {
++            for(int k=0;k<n*n;++k) {
++                if(graph) blocks[k]=Matrix{};
++                EONSIM_PETSC(MatCreateSubMatrix(parent,sets[k/n],sets[k%n],
++                    graph?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,blocks[k].put()));
++            }
++        }
++        MatInfo aggregate{};
++        void publish(bool graph,Mat fluid=nullptr,const MatInfo* fluid_info=nullptr) {
++            if(graph) {
++                aggregate={};
++                Mat parts[16]{};
++                for(int k=0;k<n*n;++k) parts[k]=blocks[k].get();
++                if(fluid) parts[0]=fluid;
++                if(!matrix.get()) {
++                    EONSIM_PETSC(MatCreateNest(PetscObjectComm((PetscObject)parts[0]),n,sets,n,sets,parts,matrix.put()));
++                    EONSIM_PETSC(MatNestSetVecType(matrix.get(),VECSTANDARD));
++                } else EONSIM_PETSC(MatNestSetSubMats(matrix.get(),n,sets,n,sets,parts));
++                for(int k=0;k<n*n;++k) {
++                    Mat block=nullptr;
++                    EONSIM_PETSC(MatNestGetSubMat(matrix.get(),k/n,k%n,&block));
++                    if(block!=parts[k]) throw std::runtime_error("MatNest child identity mismatch");
++                    MatInfo info{};
++                    PetscInt m,l;
++                    EONSIM_PETSC(MatGetSize(block,&m,&l));
++                    if(!k&&fluid_info) info=*fluid_info;
++                    else EONSIM_PETSC(MatGetInfo(blocks[k].get(),MAT_GLOBAL_SUM,&info));
++                    aggregate.nz_used+=info.nz_used;
++                    aggregate.nz_allocated+=info.nz_allocated;
++                    EONSIM_PETSC(PetscPrintf(PetscObjectComm((PetscObject)block),
++                        "nest_block fields=%d row=%d col=%d m=%d n=%d nnz=%.0f payload_estimate_bytes=%.0f\n",
++                        n,k/n,k%n,int(m),int(l),info.nz_used,info.nz_allocated*(sizeof(PetscInt)+sizeof(PetscScalar))));
++                }
++            }
++            EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
++            EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
++        }
++    } top,fluid,frozen;
++    Mat source=nullptr;
++    std::unique_ptr<NativeFsiCoo> native;
++    PetscBool report=PETSC_FALSE;
++    bool aij_current=true;
++    bool from_coo() const { return mode==3||mode==4; }
++    bool exact_nest() const { return mode==2||mode==4||mode==5; }
++    PetscInt mode=0;
++    PetscBool check=PETSC_FALSE;
++    PetscObjectState pattern=0;
++    int updates=0;
++    bool startup=false;
++    Mat root() const { return top.matrix.get(); }
++    Mat a() const { return exact_nest()?root():source; }
++    Mat p() const { return mode==5?frozen.matrix.get():exact_nest()?source:root(); }
++
++    static double verify(Mat original,Mat candidate) {
++        Vector x,y,z;
++        EONSIM_PETSC(MatCreateVecs(original,x.put(),y.put()));
++        EONSIM_PETSC(VecDuplicate(y.get(),z.put()));
++        PetscInt lo,hi;
++        PetscScalar* v;
++        EONSIM_PETSC(VecGetOwnershipRange(x.get(),&lo,&hi));
++        EONSIM_PETSC(VecGetArrayWrite(x.get(),&v));
++        for(auto i=lo;i<hi;++i) v[i-lo]=std::sin(713.+double(i)*1.618033989);
++        EONSIM_PETSC(VecRestoreArrayWrite(x.get(),&v));
++        double worst=0;
++        for(int op=0;op<3;++op) {
++            auto action=[&](Mat mat,Vec out) {
++                if(op==0) EONSIM_PETSC(MatMult(mat,x.get(),out));
++                else if(op==1) EONSIM_PETSC(MatMultAdd(mat,x.get(),x.get(),out));
++                else EONSIM_PETSC(MatGetDiagonal(mat,out));
++            };
++            action(original,y.get()); action(candidate,z.get());
++            PetscReal ref,diff;
++            EONSIM_PETSC(VecNorm(y.get(),NORM_2,&ref));
++            EONSIM_PETSC(VecAXPY(z.get(),-1.,y.get()));
++            EONSIM_PETSC(VecNorm(z.get(),NORM_2,&diff));
++            if(!std::isfinite(diff)||!std::isfinite(ref)||diff>std::max(1e-13,1e-11*ref))
++                throw std::runtime_error("Converted MatNest action disagrees with constrained AIJ");
++            worst=std::max(worst,diff/std::max(.01,double(ref)));
++        }
++        return worst;
++    }
++
++    // M5 exposes all directed couplings separately. The two nested
++    // matrices share the numbering, never their numeric leaf storage.
++    void init_split(Mat layout,const PcBlock& plan,const std::vector<PetscInt>& rows,
++                    const std::vector<PetscInt>& cols,std::vector<PetscScalar>& values,
++                    const std::vector<PetscInt>& constraints,std::vector<std::uint32_t>& permutation) {
++        if(!plan.nodal_trace||plan.children.size()!=3||plan.children[0].children.size()!=2)
++            throw std::runtime_error("M5 requires the four physical nodal_trace fields");
++        const auto& f=plan.children[0];
++        const PcBlock* fields[]={&f.children[0],&f.children[1],&plan.children[1],&plan.children[2]};
++        const auto comm=PetscObjectComm((PetscObject)layout);
++        top.n=frozen.n=4;
++        for(int i=0;i<4;++i) {
++            const auto& ids=fields[i]->root_rows;
++            EONSIM_PETSC(ISCreateGeneral(comm,ids.size(),ids.data(),PETSC_COPY_VALUES,top.index[i].put()));
++            top.sets[i]=frozen.sets[i]=top.index[i].get();
++        }
++        native=std::make_unique<NativeFsiCoo>();
++        native->report=report;
++        native->init(layout,plan,rows,cols,values,constraints,top.blocks,nullptr,&permutation);
++        native->direct=values.data();
++        for(int k=0;k<16;++k)
++            EONSIM_PETSC(MatDuplicate(top.blocks[k].get(),MAT_DO_NOT_COPY_VALUES,frozen.blocks[k].put()));
++        top.publish(true);
++        frozen.publish(true);
++        source=root();
++        aij_current=false;
++        const std::vector<PetscInt>* maps[4];
++        for(int i=0;i<4;++i) maps[i]=&fields[i]->root_rows;
++        NestProduct::attach(root(),maps);
++    }
++    void publish_split() {
++        native->next();
++        for(int k=0;k<16;++k) native->publish(k);
++        top.publish(false);
++        ++updates;
++        auto* product=NestProduct::find(root());
++        product->current=false;
++        if(check||updates==1) {
++            Vector x[4],y[4],ref;
++            Vec in[4],out[4];
++            EONSIM_PETSC(MatCreateVecs(root(),ref.put(),nullptr));
++            for(int w=0;w<4;++w) {
++                EONSIM_PETSC(VecDuplicate(ref.get(),x[w].put()));
++                EONSIM_PETSC(VecDuplicate(ref.get(),y[w].put()));
++                in[w]=x[w].get(); out[w]=y[w].get();
++                PetscInt lo,hi;
++                PetscScalar* v;
++                EONSIM_PETSC(VecGetOwnershipRange(in[w],&lo,&hi));
++                EONSIM_PETSC(VecGetArrayWrite(in[w],&v));
++                for(auto i=lo;i<hi;++i) v[i-lo]=std::sin((w+1.)*(i+1.31));
++                EONSIM_PETSC(VecRestoreArrayWrite(in[w],&v));
++            }
++            double worst=0;
++            auto compare=[&](int w) {
++                EONSIM_PETSC(MatMult(root(),in[w],ref.get()));
++                PetscReal scale,diff;
++                EONSIM_PETSC(VecNorm(ref.get(),NORM_2,&scale));
++                EONSIM_PETSC(VecAXPY(ref.get(),-1.,out[w]));
++                EONSIM_PETSC(VecNorm(ref.get(),NORM_2,&diff));
++                if(!std::isfinite(diff)||!std::isfinite(scale)||diff>std::max(1e-13,1e-11*scale))
++                    throw std::runtime_error("M5 fused product differs from MatNest");
++                worst=std::max(worst,diff/std::max(.01,double(scale)));
++            };
++            const auto old_single=product->single_seconds,old_batch=product->batch_seconds;
++            const auto old_wait=product->wait_seconds;
++            product->apply<1>(in,out);
++            compare(0);
++            const double single_error=worst;
++            worst=0;
++            product->apply<4>(in,out);
++            for(int w=0;w<4;++w) compare(w);
++            product->single_seconds=old_single;
++            product->batch_seconds=old_batch;
++            product->wait_seconds=old_wait;
++            --product->single;
++            --product->batch;
++            product->exchanges-=2;
++            EONSIM_PETSC(PetscPrintf(PetscObjectComm((PetscObject)root()),
++                "nest_update mode=5 update=%d graph=%d check=%.12g conversion=0 direct=1 leaves=16 spmv_error=%.12g spmm_error=%.12g graph_seconds=%.12g\n",
++                updates,int(updates==1),std::max(single_error,worst),single_error,worst,updates==1?native->graph_seconds:0.));
++        }
++    }
++    void publish_native(bool full) {
++        native->next();
++        if(!full&&mode==3) return; // Selective refresh will request just the needed leaves.
++        for(int k=0;k<12;++k) native->publish(k);
++        const bool first=!updates;
++        fluid.publish(first);
++        top.publish(first,fluid.matrix.get(),&fluid.aggregate);
++        if(mode==3&&first)
++            EONSIM_PETSC(PetscObjectCompose((PetscObject)root(),"EONSimSplitAIJ",(PetscObject)source));
++        ++updates;
++        if(first||check) {
++            if(!aij_current) throw std::runtime_error("Native MatNest verification requires the current AIJ");
++            const auto error=verify(source,root());
++            EONSIM_PETSC(PetscPrintf(PetscObjectComm((PetscObject)source),
++                "nest_update mode=%d update=%d graph=%d graph_seconds=%.12g check=%.12g conversion=0 local_plan_bytes=%llu\n",
++                int(mode),updates,int(first),first?native->graph_seconds:0.,error,
++                static_cast<unsigned long long>(native->bytes)));
++        }
++    }
++    void record(bool full) const {
++        if(!native||!report) return;
++        if(mode==5) {
++            auto* product=NestProduct::find(root());
++            EONSIM_PETSC(PetscPrintf(PetscObjectComm((PetscObject)root()),
++                "nest_product spmv=%llu spmm=%llu halos=%llu\n",
++                static_cast<unsigned long long>(product->single),static_cast<unsigned long long>(product->batch),
++                static_cast<unsigned long long>(product->exchanges)));
++        }
++        EONSIM_PETSC(PetscPrintf(PetscObjectComm((PetscObject)source),
++            "nest_coo mode=%d correction=%llu parent=%d root_aij=%d mask=%u gather_seconds=%.12g insert_seconds=%.12g\n",
++            int(mode),static_cast<unsigned long long>(native->version),int(full),int(aij_current),
++            native->mask,native->gather_seconds,native->insert_seconds));
++    }
++    void refresh(bool pc_refresh,bool same_startup=false) {
++        if(startup&&same_startup) { startup=false; return; }
++        startup=false;
++        if(native) { publish_native(pc_refresh); return; }
++        if(mode==1&&!pc_refresh) return;
++        const auto begin=MPI_Wtime();
++        auto comm=PetscObjectComm((PetscObject)source);
++        PetscObjectState current;
++        EONSIM_PETSC(MatGetNonzeroState(source,&current));
++        int graph=!updates||current!=pattern;
++        if(MPI_Allreduce(MPI_IN_PLACE,&graph,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
++            throw std::runtime_error("MatNest pattern vote failed");
++        pattern=current;
++        top.extract(source,graph);
++        if(!updates) fluid.init(top.blocks[0].get(),*fluid_plan,2);
++        fluid.extract(top.blocks[0].get(),graph);
++        const auto extracted=MPI_Wtime();
++        fluid.publish(graph);
++        top.publish(graph,fluid.matrix.get());
++        if(mode==1&&graph) EONSIM_PETSC(PetscObjectCompose((PetscObject)root(),"EONSimSplitAIJ",(PetscObject)source));
++        const auto published=MPI_Wtime();
++        const double error=(check||graph)?std::max(verify(source,root()),verify(top.blocks[0].get(),fluid.matrix.get())):-1;
++        ++updates;
++        EONSIM_PETSC(PetscPrintf(comm,
++            "nest_update mode=%d update=%d graph=%d extract_seconds=%.10g publish_seconds=%.10g check=%.12g conversion=1\n",
++            int(mode),updates,graph,extracted-begin,published-extracted,error));
++    }
++    const PcBlock* fluid_plan=nullptr; // owned by the same retained workspace
++    void bind(Mat j,const PcBlock& plan) {
++        if(plan.children.size()!=3||plan.children[0].name!="fluid"||plan.children[1].name!="solid"||
++           plan.children[2].name!="mesh"||plan.children[0].children.size()!=2)
++            throw std::runtime_error("FSI MatNest needs the physical three-way trace plan");
++        source=j;
++        top.init(j,plan,3);
++        fluid_plan=&plan.children[0];
++    }
++    void init_native(Mat j,const PcBlock& plan,const std::vector<PetscInt>& rows,
++                     const std::vector<PetscInt>& cols,const std::vector<PetscScalar>& values,
++                     const std::vector<PetscInt>& constraints) {
++        bind(j,plan);
++        fluid.init(j,*fluid_plan,2,true);
++        native=std::make_unique<NativeFsiCoo>();
++        native->report=report;
++        native->init(j,plan,rows,cols,values,constraints,top.blocks,fluid.blocks);
++        publish_native(true);
++        startup=true;
++    }
++    void init(Mat j,const PcBlock& plan) {
++        bind(j,plan);
++        refresh(true);
++        startup=true;
++    }
++};
++}
+diff --git a/src/algebra/nonlinear/nonlinear_workspace.cpp b/src/algebra/nonlinear/nonlinear_workspace.cpp
+--- a/src/algebra/nonlinear/nonlinear_workspace.cpp
++++ b/src/algebra/nonlinear/nonlinear_workspace.cpp
+@@ -427,6 +427,22 @@
+     diagnostics.adaptive_pc=&adaptive_pc;
+     linear_policy.initialize(comm,ksp,r,reusable,verify_true_residual&&!matrix_free);
+     diagnostics.policy=&linear_policy;
++    diagnostics.active=&callbacks;
++    PetscBool compact=PETSC_FALSE,packed=PETSC_FALSE;
++    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest.mode,nullptr));
++    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matnest_check",&nest.check,nullptr));
++    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_trace_compact",&compact,nullptr));
++    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv",&packed,nullptr));
++    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_correction_report",&diagnostics.correction_report,nullptr));
++    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matnest_report",&nest.report,nullptr));
++    const bool invalid=nest.mode&&(!semantic||matrix_free||!compact||!verify_true_residual||
++        (nest.mode==5&&(!plan.nodal_trace||permutation||diagnostics.operator_step||diagnostics.componentwise))||
++        (nest.mode!=5&&nest.exact_nest()&&(packed||linear_policy.spmm_prediction)));
++    int selected[]={int(nest.mode),int(nest.check)+2*int(nest.report),int(diagnostics.correction_report),int(invalid)},lo[4],hi[4];
++    if(MPI_Allreduce(selected,lo,4,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS||
++       MPI_Allreduce(selected,hi,4,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||
++       lo[0]!=hi[0]||lo[1]!=hi[1]||lo[2]!=hi[2]||lo[0]<0||hi[0]>5||hi[3])
++        throw std::runtime_error("Invalid FSI MatNest mode, PC recipe or AIJ-only product");
+     if(linear_policy.active()) EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
+     if(reusable) {
+         SNESLineSearch line_search;
+diff --git a/src/algebra/nonlinear/nonlinear_workspace.hpp b/src/algebra/nonlinear/nonlinear_workspace.hpp
+--- a/src/algebra/nonlinear/nonlinear_workspace.hpp
++++ b/src/algebra/nonlinear/nonlinear_workspace.hpp
+@@ -3,6 +3,7 @@
+ #include "eonsim/nonlinear_system.hpp"
+ #include "eonsim/pc_plan.hpp"
+ #include "field_acceptance.hpp"
++#include "fsi_nest.hpp"
+ #include "snes_callbacks.hpp"
+ #include "../linear/linear_callbacks.hpp"
+ #include "../linear/linear_policy.hpp"
+@@ -35,6 +36,7 @@
+     nonlinear_detail::AdaptivePcState adaptive_pc;
+     nonlinear_detail::LinearPolicy linear_policy;
+     PcBlock plan;
++    nonlinear_detail::FsiNest nest;
+     PcSchurUpdates pc_updates; // Must outlive the SNES/KSP/PC holding its USER matrices.
+     nonlinear_detail::ActiveContext callbacks;
+     PetscBool block=PETSC_FALSE,schur=PETSC_FALSE,report=PETSC_FALSE,rank_report=PETSC_FALSE;
+diff --git a/src/algebra/nonlinear/snes_callbacks.cpp b/src/algebra/nonlinear/snes_callbacks.cpp
+--- a/src/algebra/nonlinear/snes_callbacks.cpp
++++ b/src/algebra/nonlinear/snes_callbacks.cpp
+@@ -1,4 +1,6 @@
++#include "../linear/linear_policy.hpp"
+ #include "snes_callbacks.hpp"
++#include "fsi_nest.hpp"
+ #include "../../core/collective_stage.hpp"
+ #include "../preconditioner/adaptive_pc.hpp"
+ #include "eonsim/pc_plan.hpp"
+@@ -68,17 +70,28 @@
+ }
+
+ void Context::prepare_preconditioner(SNES snes,Mat j,bool user_current) {
++    const auto start=MPI_Wtime();
+     if(progress) progress->stage("preconditioner setup");
+     bool refresh=true;
+     if(adaptive_pc&&adaptive_pc->enabled) {
+         // A rejected trial cannot authorize retaining its prior factors.
+         if(domain_rejections) adaptive_pc->force=true;
+-        refresh=adaptive_pc->decide(j);
++        if(nest&&nest->mode!=5&&!nest->aij_current) {
++            refresh=adaptive_pc->decide(j,[&] {
++                EONSIM_PETSC(MatSetValuesCOO(j,coo_values->data(),INSERT_VALUES));
++                apply_constraints(nullptr,j);
++                nest->aij_current=true;
++            });
++        } else refresh=adaptive_pc->decide(j);
+         EONSIM_PETSC(SNESSetLagPreconditioner(snes,refresh?1:-1));
+     }
++    if(nest&&nest->mode!=5) nest->refresh(refresh,user_current);
+     if(refresh&&!user_current) refresh_user_schur(j);
+     if(pc_updates&&pc_updates->advance) pc_updates->advance(j,refresh);
++    if(pc_updates&&pc_updates->advance_split) pc_updates->advance_split(refresh,user_current);
+     if(pc_updates&&pc_updates->inspect) pc_updates->inspect(j);
++    if(nest) nest->record(refresh);
++    refresh_seconds+=MPI_Wtime()-start;
+ }
+
+ void Context::apply_constraints(Vec r,Mat j) {
+@@ -187,7 +200,15 @@
+         }
+     }
+     // COO publication is collective and only follows successful callbacks.
+-    if(j&&coo_values&&!any_failed) EONSIM_PETSC(MatSetValuesCOO(j,coo_values->data(),INSERT_VALUES));
++    // Initial setup, physical observers and diagnostic parity always see a
++    // fresh AIJ. Only a Jacobian-only callback may defer it to the PC probe.
++    const bool lazy=j&&coo_values&&defer_root&&!publish_residual;
++    const bool split=nest&&nest->mode==5;
++    if(j&&nest) nest->aij_current=!lazy&&!split;
++    if(j&&coo_values&&!lazy&&!any_failed) {
++        if(split) nest->publish_split();
++        else EONSIM_PETSC(MatSetValuesCOO(j,coo_values->data(),INSERT_VALUES));
++    }
+     const auto constraint_begin=std::chrono::steady_clock::now();
+     const double assembly_time=std::chrono::duration<double>(constraint_begin-assembly_begin).count();
+     if(any_failed) {
+@@ -201,7 +222,7 @@
+         if(any_failed==1) { recoverable=true; throw StepRejected(error); }
+         throw std::runtime_error(error);
+     }
+-    if(constrain) apply_constraints(publish_residual?r:nullptr,j);
++    if(constrain) apply_constraints(publish_residual?r:nullptr,(lazy||split)?nullptr:j);
+     if(j&&phases&&phases->after_jacobian) phases->after_jacobian(values,j);
+     const auto end=std::chrono::steady_clock::now();
+     // These phase totals cover only evaluations that completed successfully, like assembly_seconds.
+@@ -259,6 +280,10 @@
+             EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
+             return PETSC_SUCCESS;
+         }
++        if(c.nest) {
++            if(j!=c.nest->a()||p!=c.nest->p()) throw std::runtime_error("Unexpected FSI operator substitution");
++            j=c.nest->source;
++        }
+         if(c.consume_initial_jacobian(x,j)) {
+             c.prepare_preconditioner(snes,j,true);
+             return PETSC_SUCCESS;
+@@ -287,6 +312,13 @@
+             Vec r; EONSIM_PETSC(SNESGetFunction(snes,&r,nullptr,nullptr));
+             c.acceptance.measure(r);
+             if(!c.acceptance.passes()) *reason=SNES_CONVERGED_ITERATING;
++            else if(iteration>0&&c.forcing&&c.forcing->strategy&&
++                    c.forcing->requested_rtol>c.forcing->base_rtol) {
++                // The next normal Newton pass must recompute the exact tangent
++                // and pass the original-equation guard. Never relabel a loose step.
++                c.forcing->terminal_guard=c.forcing->strict=true;
++                *reason=SNES_CONVERGED_ITERATING;
++            }
+         }
+         return PETSC_SUCCESS;
+     } catch(const std::exception& e) { c.error=e.what(); return PETSC_ERR_LIB; }
+diff --git a/src/algebra/nonlinear/snes_callbacks.hpp b/src/algebra/nonlinear/snes_callbacks.hpp
+--- a/src/algebra/nonlinear/snes_callbacks.hpp
++++ b/src/algebra/nonlinear/snes_callbacks.hpp
+@@ -6,6 +6,8 @@
+
+ namespace eonsim::nonlinear_detail {
+ struct AdaptivePcState;
++struct FsiNest;
++struct LinearPolicy;
+
+ struct Context {
+     MPI_Comm comm;
+@@ -34,6 +36,10 @@
+     double callback_seconds=0,failure_sync_seconds=0,assembly_finalize_seconds=0,constraint_seconds=0;
+     PcSchurUpdates* pc_updates=nullptr;
+     AdaptivePcState* adaptive_pc=nullptr;
++    FsiNest* nest=nullptr;
++    LinearPolicy* forcing=nullptr;
++    double refresh_seconds=0;
++    bool defer_root=false;
+     PetscInt jacobian_assemblies=0,jacobian_callbacks=0,initial_jacobian_reuses=0,user_schur_updates=0;
+     Vec initial_trial=nullptr;
+     Mat initial_jacobian=nullptr;
+diff --git a/src/algebra/nonlinear_system.cpp b/src/algebra/nonlinear_system.cpp
+--- a/src/algebra/nonlinear_system.cpp
++++ b/src/algebra/nonlinear_system.cpp
+@@ -31,19 +31,34 @@
+
+ namespace {
+ PetscErrorCode report_iteration(SNES,PetscInt iteration,PetscReal norm,void* pointer) {
+-    const auto& diagnostics=*static_cast<LinearDiagnostics*>(pointer);
++    auto& diagnostics=*static_cast<LinearDiagnostics*>(pointer);
++    auto& d=diagnostics;
++    if(d.correction_report&&d.active&&d.active->current) {
++        const auto now=MPI_Wtime();
++        const auto assembly=d.active->current->jacobian_seconds;
++        if(iteration>0) {
++            const auto jac=assembly-d.cycle_assembly;
++            PetscCall(PetscPrintf(d.active->current->comm,
++                "correction_time step=%d newton=%d pc_attempt=%d jacobian=%.12g pre_ksp_other=%.12g linear_window=%.12g search_window=%.12g total=%.12g norm=%.16e\n",
++                int(d.step),int(iteration),int(d.pc_attempt),jac,d.linear_start-d.cycle_start-jac,
++                d.linear_finish-d.linear_start,now-d.linear_finish,now-d.cycle_start,double(norm)));
++        }
++        d.cycle_start=now;
++        d.cycle_assembly=assembly;
++    }
+     if(diagnostics.progress) diagnostics.progress->iteration(iteration,norm);
+     return PETSC_SUCCESS;
+ }
+
+-void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks) {
++void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks,const FsiNest& nest) {
+     Mat a=nullptr,p=nullptr;
+     decltype(&jacobian) effective=nullptr;
+     void* context=nullptr;
+     PetscBool mf_operator=PETSC_FALSE,mf=PETSC_FALSE;
+     EONSIM_PETSC(SNESGetJacobian(snes,&a,&p,&effective,&context));
+     EONSIM_PETSC(SNESGetUseMatrixFree(snes,&mf_operator,&mf));
+-    const int invalid=effective!=jacobian||context!=&callbacks||a!=assembled||p!=assembled||mf_operator||mf;
++    const int invalid=effective!=jacobian||context!=&callbacks||a!=(nest.root()?nest.a():assembled)||p!=(nest.root()?nest.p():assembled)||
++        (nest.root()&&nest.source!=assembled)||mf_operator||mf;
+     int any=0;
+     if(MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+         throw std::runtime_error("Step prediction Jacobian provenance check failed");
+@@ -54,7 +69,17 @@
+ NonlinearSystem::NonlinearSystem(MPI_Comm comm,const AlgebraLayout& l,PetscOwner<Mat,MatDestroy> pattern)
+     :communicator_(comm),layout_(l),matrix_(std::move(pattern)),local_trial_(l.local_to_global.size())
+ {
+-    if(matrix_.get()) {
++    PetscInt selected=0;
++    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&selected,nullptr));
++    split_only_=selected==5;
++    int local=(split_only_?1:2)|(matrix_.get()?4:8),global=0;
++    collective::check(comm,MPI_Allreduce(&local,&global,1,MPI_INT,MPI_BOR,comm));
++    if((global&3)==3||(global&12)==12) throw std::runtime_error("Inconsistent M5 selection or pattern ownership");
++    if(split_only_) {
++        if(matrix_.get()) throw std::runtime_error("M5 needs COO without a monolithic pattern");
++        // Layout only, replaced by the exact Nest before any evaluation.
++        EONSIM_PETSC(MatCreateShell(comm,l.owned,l.owned,l.global,l.global,nullptr,matrix_.put()));
++    } else if(matrix_.get()) {
+         int comparison;
+         MPI_Comm_compare(comm,PetscObjectComm(reinterpret_cast<PetscObject>(matrix_.get())),&comparison);
+         PetscInt rows,columns,begin,end,column_begin,column_end;
+@@ -82,13 +107,13 @@
+     EONSIM_PETSC(VecDuplicate(solution_.get(),scratch_.put()));
+     EONSIM_PETSC(VecSetOption(residual_.get(),VEC_IGNORE_NEGATIVE_INDICES,PETSC_TRUE));
+     EONSIM_PETSC(VecSetOption(scratch_.get(),VEC_IGNORE_NEGATIVE_INDICES,PETSC_TRUE));
+-    EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_KEEP_NONZERO_PATTERN,PETSC_TRUE));
++    if(!split_only_) EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_KEEP_NONZERO_PATTERN,PETSC_TRUE));
+ }
+ void NonlinearSystem::validate_constraints(const SolverConfig& config,const std::vector<PetscInt>& constraints) const
+ {
+     const FieldAcceptance acceptance(communicator_,layout_,config,constraints);
+ }
+-void NonlinearSystem::set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns)
++void NonlinearSystem::set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns,CooRemap remap)
+ {
+     int invalid=coo_enabled_||solve_started_||rows.size()!=columns.size(),any_invalid=0;
+     const auto limit=static_cast<std::uintmax_t>(std::numeric_limits<PetscCount>::max());
+@@ -104,6 +129,22 @@
+         i.push_back(row); j.push_back(row);
+     }
+     coo_values_.assign(i.size(),0.);
++    PetscInt nest_mode=0;
++    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest_mode,nullptr));
++    if(split_only_) {
++        int missing=!remap;
++        collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE,&missing,1,MPI_INT,MPI_MAX,communicator_));
++        if(missing) throw std::runtime_error("M5 requires a physical leaf scatter");
++        nest_rows_=std::move(i);
++        nest_columns_=std::move(j);
++        coo_remap_=std::move(remap);
++        coo_enabled_=true;
++        return;
++    }
++    if(nest_mode==3||nest_mode==4) {
++        // MatSetPreallocationCOO can permute both arguments in place.
++        nest_rows_=i; nest_columns_=j;
++    }
+     pc_detail::solid_bddc::capture(matrix_.get(),rows,columns,coo_values_);
+     EONSIM_PETSC(MatSetPreallocationCOO(matrix_.get(),static_cast<PetscCount>(i.size()),i.data(),j.data()));
+     EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_KEEP_NONZERO_PATTERN,PETSC_TRUE));
+@@ -131,6 +172,7 @@
+     const std::vector<double>& prescribed,const std::function<void(const std::vector<double>&,Vec,Mat)>& assemble,
+     const BlockIteration& iteration)
+ {
++    if(split_only_) throw std::runtime_error("M5 requires the monolithic FSI Newton solve");
+     if(solving_) throw std::runtime_error("NonlinearSystem is not reentrant");
+     solving_=true; solve_started_=true;
+     struct Scope { bool& active; ~Scope() { active=false; } } scope{solving_};
+@@ -340,6 +382,23 @@
+         workspace_=std::make_unique<Workspace>(comm,l,config,constraints);
+         ++solver_generation_;
+         workspace_->initialize(comm,l,r.get(),j.get(),bool(phases.jacobian_action));
++        auto& split=workspace_->nest;
++        if(split_only_!=(split.mode==5)) throw std::runtime_error("M5 layout selection changed after graph creation");
++        if(split_only_) {
++            if(!coo_enabled_) throw std::runtime_error("Native MatNest requires -fsi_coo true");
++            std::vector<std::uint32_t> permutation;
++            split.init_split(j.get(),workspace_->plan,nest_rows_,nest_columns_,coo_values_,constraints,permutation);
++            // The physical graph and physical field ordering are immutable
++            // even across a rejected step that retires the solver workspace.
++            collective::local_stage(comm,"Route FSI element contributions",[&] {
++                if(coo_remap_) coo_remap_(permutation);
++            });
++            coo_remap_={};
++            EONSIM_PETSC(PetscObjectReference((PetscObject)split.a()));
++            j={};
++            *j.put()=split.a();
++            EONSIM_PETSC(SNESSetJacobian(workspace_->snes.get(),split.a(),split.p(),jacobian,&workspace_->callbacks));
++        }
+         if(residual_coo_enabled_) {
+             // A failed MatShell action retires the KSP's locked residual too.
+             // VecDuplicate preserves its ghost layout, but not the COO plan.
+@@ -368,7 +427,7 @@
+     diagnostics.progress=config.progress;
+     // SNES owns a list of monitors. Append once to the retained workspace
+     // and resolve its borrowed observer afresh for each solve.
+-    if(config.progress&&!diagnostics.monitor_installed) {
++    if((config.progress||diagnostics.correction_report)&&!diagnostics.monitor_installed) {
+         EONSIM_PETSC(SNESMonitorSet(snes.get(),report_iteration,&diagnostics,nullptr));
+         if(!report&&!workspace.linear_policy.active())
+             EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
+@@ -379,7 +438,9 @@
+         // A physical step can still be rejected after a successful SNES solve.
+         // Discard predictions on a retry, a gap, or an unnumbered solve.
+         auto& policy=workspace.linear_policy;
+-        int adjacent=phases.attempt==1&&phases.step>1&&policy.stored_step==phases.step-1;
++        int adjacent=phases.attempt==1&&phases.step>1&&policy.stored_step==phases.step-1&&
++            policy.previous_time==phases.preconditioner_context;
++        policy.previous_time=phases.preconditioner_context;
+         int keep=0;
+         if(MPI_Allreduce(&adjacent,&keep,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
+             throw std::runtime_error("Krylov history agreement failed");
+@@ -405,6 +466,9 @@
+     context.phases=&phases;
+     context.progress=config.progress;
+     context.adaptive_pc=&workspace.adaptive_pc;
++    context.forcing=&workspace.linear_policy;
++    if(phases.attempt>1||phases.step<=1) workspace.linear_policy.loose_budget=.001;
++    if(split_only_) context.nest=&workspace.nest;
+     context.matrix_free=workspace.matrix_free;
+     context.direction_ghost=workspace.direction_ghost.get();
+     context.assembled_pc_interval=workspace.assembled_pc_interval;
+@@ -416,13 +480,13 @@
+         ~CallbackScope() { solve.capture(*callbacks.current); callbacks.current=nullptr; }
+     } callback_scope{workspace.callbacks,context,scope};
+     if(workspace.linear_policy.predict_newton||workspace.linear_policy.krylov_predict) {
+-        require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
++        require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks,workspace.nest);
+         if(!solver_reused) {
+             // SNES setup can still install MFFD or change the Jacobian on the shared DM.
+             // Bind this solve's solution before setup, as SNESSolve normally does.
+             EONSIM_PETSC(SNESSetSolution(snes.get(),x.get()));
+             EONSIM_PETSC(SNESSetUp(snes.get()));
+-            require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
++            require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks,workspace.nest);
+         }
+     }
+     if(workspace.pc_configured&&semantic) context.pc_updates=&workspace.pc_updates;
+@@ -464,8 +528,16 @@
+             const bool options_unchanged=petsc_options_snapshot()==workspace.options;
+             if(schur) configure_schur_solver(comm,ksp,l,j.get());
+             else {
+-                configure_pc_plan(comm,ksp,j.get(),workspace.plan,&workspace.pc_updates);
+-                if(workspace.pc_updates.advance&&!workspace.adaptive_pc.enabled)
++                if(workspace.nest.from_coo()) {
++                    if(!coo_enabled_) throw std::runtime_error("Native MatNest requires -fsi_coo true");
++                    workspace.nest.init_native(j.get(),workspace.plan,nest_rows_,nest_columns_,coo_values_,constraints);
++                    workspace.pc_updates.native_block=[&nest=workspace.nest](PcSchurUpdates::Leaf leaf) {
++                        return nest.native->get(leaf);
++                    };
++                }
++                if(split_only_) configure_split_fsi(comm,ksp,j.get(),workspace.nest.p(),workspace.plan,workspace.pc_updates);
++                else configure_pc_plan(comm,ksp,j.get(),workspace.plan,&workspace.pc_updates);
++                if(!split_only_&&workspace.pc_updates.advance&&!workspace.adaptive_pc.enabled)
+                     throw std::runtime_error("independent block refresh requires -nonlinear_adaptive_pc true");
+                 // Interface load elimination can wrap the original FieldSplit PC.
+                 EONSIM_PETSC(KSPGetPC(ksp,&pc));
+@@ -475,7 +547,11 @@
+             workspace.reusable=workspace.reusable&&options_unchanged&&
+                 workspace.options.text.find("_reuse_preconditioner")==std::string::npos;
+             workspace.pc_configured=true;
+-        } else if(semantic&&initial_jacobian_assembled&&!workspace.adaptive_pc.enabled) context.refresh_user_schur(j.get());
++        } else if(semantic&&initial_jacobian_assembled&&!workspace.adaptive_pc.enabled&&!workspace.nest.native) {
++            // Native leaves are published together in the Jacobian callback.
++            // A pre-solve refresh here would still read the preceding generation.
++            context.refresh_user_schur(j.get());
++        }
+         if(semantic) context.pc_updates=&workspace.pc_updates;
+     }
+     // Only startup PC configuration needs a tangent before SNESSolve. The
+@@ -498,6 +574,24 @@
+         EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+         bind_exact_multigrid_action(ksp,workspace.action_matrix.get());
+     }
++    auto& nest=workspace.nest;
++    if(nest.mode&&workspace.pc_configured) {
++        if(!nest.root()||nest.startup) {
++            PetscObject split=nullptr;
++            EONSIM_PETSC(PetscObjectQuery((PetscObject)pc,"EONSimTraceFields",&split));
++            if(!split) throw std::runtime_error("FSI MatNest needs the compact trace shell");
++            if(!nest.root()) nest.init(j.get(),workspace.plan);
++            EONSIM_PETSC(SNESSetJacobian(snes.get(),nest.a(),nest.p(),jacobian,&workspace.callbacks));
++            EONSIM_PETSC(KSPSetOperators(ksp,nest.a(),nest.p()));
++            EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
++        }
++        context.nest=&nest;
++        if(nest.mode==4&&workspace.adaptive_pc.enabled&&!nest.check) {
++            int observe=bool(phases.after_jacobian)||bool(workspace.pc_updates.inspect);
++            collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&observe,1,MPI_INT,MPI_MAX,comm));
++            context.defer_root=!observe;
++        }
++    }
+     if(workspace.linear_policy.deflation_capacity) {
+         configure_deflated_fgmres(ksp,workspace.linear_policy.deflation_capacity);
+         EONSIM_PETSC(KSPGetPC(ksp,&pc));
+@@ -520,7 +614,7 @@
+             auto guarded=std::make_unique<KrylovConvergence>();
+             guarded->callbacks=&workspace.callbacks;
+             guarded->verify_residual=workspace.verify_true_residual;
+-            guarded->rhs_gate=!diagnostics.protocol_hash.empty()||workspace.linear_policy.krylov_predict;
++            guarded->rhs_gate=!diagnostics.protocol_hash.empty()||workspace.linear_policy.krylov_predict||workspace.linear_policy.inexact;
+             EONSIM_PETSC(KSPGetAndClearConvergenceTest(ksp,&guarded->original,
+                 &guarded->original_context,&guarded->original_destroy));
+             EONSIM_PETSC(KSPSetConvergenceTest(ksp,guarded_krylov_convergence,guarded.get(),
+@@ -677,6 +771,22 @@
+     result.true_residual_checks=context.true_residual_checks;
+     result.true_residual_rejections=context.true_residual_rejections;
+     result.true_residual_seconds=context.true_residual_seconds;
++    if(workspace.linear_policy.strategy&&workspace.linear_policy.forcing_solves&&
++       workspace.linear_policy.requested_rtol>workspace.linear_policy.base_rtol)
++        throw StepRejected("Missing strict terminal Newton correction");
++    if(workspace.pc_updates.split_statistics) {
++        workspace.pc_updates.split_statistics();
++        auto* op=NestProduct::find(workspace.nest.a());
++        double t[]={op->single_seconds,op->batch_seconds,op->refresh_seconds,op->wait_seconds,double(op->refreshes)};
++        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,t,5,MPI_DOUBLE,MPI_MAX,comm));
++        EONSIM_PETSC(PetscPrintf(comm,
++            "nest_cost aggregation=max_rank spmv=%.12g spmm=%.12g cache=%.12g wait=%.12g refreshes=%.0f single=%llu batch=%llu halos=%llu\n",
++            t[0],t[1],t[2],t[3],t[4],static_cast<unsigned long long>(op->single),
++            static_cast<unsigned long long>(op->batch),static_cast<unsigned long long>(op->exchanges)));
++        op->single_seconds=op->batch_seconds=op->refresh_seconds=op->wait_seconds=0;
++        op->refreshes=0;
++    }
++    workspace.linear_policy.finish_cost(comm,context.assembly_seconds,context.refresh_seconds);
+     result.inexact_linear_solves=workspace.linear_policy.forcing_solves;
+     result.recycle_projections=workspace.linear_policy.projections;
+     result.recycle_vectors=static_cast<PetscInt>(workspace.linear_policy.basis.size());
+@@ -686,6 +796,12 @@
+     result.recycle_dot_products=workspace.linear_policy.dot_products;
+     result.recycle_vector_creations=workspace.linear_policy.vector_creations;
+     result.recycle_seconds=workspace.linear_policy.seconds;
++    if(diagnostics.correction_report) {
++        double t[]={result.recycle_seconds,context.refresh_seconds,context.true_residual_seconds};
++        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,t,3,MPI_DOUBLE,MPI_MAX,comm));
++        EONSIM_PETSC(PetscPrintf(comm,"correction_cost aggregation=max_rank history=%.12g pc_refresh=%.12g gate=%.12g\n",
++            t[0],t[1],t[2]));
++    }
+     DeflatedFgmresStats deflated;
+     if(query_deflated_fgmres_stats(pc,deflated)) {
+         result.deflation_vectors=deflated.vectors;
+@@ -723,7 +839,9 @@
+             " field_reduction_calls=%" PetscInt_FMT " rank0_overlap_seconds=%.17g\n",
+             int(bool(phases.owned)),int(acceptance.fused_reductions),context.ghost_exchanges,
+             acceptance.reduction_calls,context.ghost_overlap_seconds));
+-        MatInfo info; EONSIM_PETSC(MatGetInfo(j.get(),MAT_GLOBAL_SUM,&info));
++        MatInfo info{};
++        if(split_only_) info=workspace.nest.top.aggregate;
++        else EONSIM_PETSC(MatGetInfo(j.get(),MAT_GLOBAL_SUM,&info));
+         PetscLogDouble memory=0; EONSIM_PETSC(PetscMemoryGetCurrentUsage(&memory));
+         double system_peak=memory;
+ #if defined(__linux__)
+@@ -750,7 +868,8 @@
+             effective<<" krylov_predict=1 krylov_history="<<workspace.linear_policy.prediction_depth;
+         if(workspace.linear_policy.batched_prediction) effective<<" krylov_batched=1";
+         if(workspace.linear_policy.spmm_prediction)
+-            effective<<" krylov_spmm=1 krylov_spmm_calls="<<workspace.linear_policy.spmm_calls;
++            effective<<" krylov_spmm=1 krylov_spmm_calls="<<workspace.linear_policy.spmm_calls
++                     <<" krylov_spmm_fallbacks="<<workspace.linear_policy.spmm_fallbacks;
+         if(workspace.linear_policy.gram_prediction)
+             effective<<" krylov_gram_batches="<<workspace.linear_policy.gram_batches
+                      <<" krylov_gram_fallbacks="<<workspace.linear_policy.gram_fallbacks;
+diff --git a/src/algebra/preconditioner/adaptive_pc.cpp b/src/algebra/preconditioner/adaptive_pc.cpp
+--- a/src/algebra/preconditioner/adaptive_pc.cpp
++++ b/src/algebra/preconditioner/adaptive_pc.cpp
+@@ -138,7 +138,7 @@
+     time_context=context;
+ }
+
+-bool AdaptivePcState::decide(Mat matrix) {
++bool AdaptivePcState::decide(Mat matrix,const std::function<void()>& before_probe) {
+     const auto start=std::chrono::steady_clock::now();
+     const bool mandatory=!ready||force||age>=maximum_reuse||iteration_trigger;
+     if(probe_interval>1) {
+@@ -154,6 +154,9 @@
+             return false;
+         }
+     }
++    // All ranks took the same probe vote. Only now does a native
++    // MatNest operator need the monolithic preconditioner coefficients.
++    if(before_probe) before_probe();
+     ++matrix_probes;
+     PetscInt local_size=0;
+     const PetscScalar *diag=nullptr,*rows=nullptr;
+@@ -164,7 +167,25 @@
+         diag=current_diagonal.data(); rows=current_row_sum.data();
+     } else {
+         EONSIM_PETSC(MatGetDiagonal(matrix,diagonal.get()));
+-        EONSIM_PETSC(MatGetRowSumAbs(matrix,row_sum.get()));
++        PetscBool split=PETSC_FALSE;
++        EONSIM_PETSC(PetscObjectTypeCompare((PetscObject)matrix,MATNEST,&split));
++        if(!split) EONSIM_PETSC(MatGetRowSumAbs(matrix,row_sum.get()));
++        else {
++            // The four column fields are disjoint, so absolute row sums add.
++            IS fields[4];
++            EONSIM_PETSC(MatNestGetISs(matrix,fields,nullptr));
++            EONSIM_PETSC(VecSet(row_sum.get(),0.));
++            for(int i=0;i<4;++i) {
++                PetscOwner<Vec,VecDestroy> work;
++                for(int k=0;k<4;++k) {
++                    Mat leaf;
++                    EONSIM_PETSC(MatNestGetSubMat(matrix,i,k,&leaf));
++                    if(!k) EONSIM_PETSC(MatCreateVecs(leaf,nullptr,work.put()));
++                    EONSIM_PETSC(MatGetRowSumAbs(leaf,work.get()));
++                    EONSIM_PETSC(VecISAXPY(row_sum.get(),fields[i],1.,work.get()));
++                }
++            }
++        }
+         EONSIM_PETSC(VecGetLocalSize(diagonal.get(),&local_size));
+         EONSIM_PETSC(VecGetArrayRead(diagonal.get(),&diag));
+         EONSIM_PETSC(VecGetArrayRead(row_sum.get(),&rows));
+diff --git a/src/algebra/preconditioner/adaptive_pc.hpp b/src/algebra/preconditioner/adaptive_pc.hpp
+--- a/src/algebra/preconditioner/adaptive_pc.hpp
++++ b/src/algebra/preconditioner/adaptive_pc.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ // Only P factors may be reused; current residual/Jacobian and collective policy remain independent.
+ #include "eonsim/linear_system.hpp"
++#include <functional>
+
+ namespace eonsim::nonlinear_detail {
+ struct AdaptivePcState {
+@@ -23,7 +24,7 @@
+     PetscOwner<Vec,VecDestroy> diagonal,row_sum;
+     void initialize(MPI_Comm comm,Mat matrix,bool eligible,KSP solver,bool verified_lu=false);
+     void begin_solve(const std::vector<double>& context);
+-    bool decide(Mat matrix);
++    bool decide(Mat matrix,const std::function<void()>& before_probe={});
+     PetscErrorCode complete(KSP solver);
+ };
+ }
+diff --git a/src/algebra/preconditioner/packed_icc.hpp b/src/algebra/preconditioner/packed_icc.hpp
+--- a/src/algebra/preconditioner/packed_icc.hpp
++++ b/src/algebra/preconditioner/packed_icc.hpp
+@@ -1,4 +1,6 @@
+ #pragma once
++#include <cstdio>
++#include <string>
+ #include <petscmat.h>
+ #include <algorithm>
+ #include <cmath>
+@@ -150,7 +152,15 @@
+     bool nodal=false;
+     std::size_t tile_count=0;
+     std::size_t padded_columns=0;
+-    PetscBool report=PETSC_FALSE;
++    PetscBool report=PETSC_FALSE,timing=PETSC_FALSE;
++    double factor_seconds=0,solve_seconds=0;
++    unsigned long long factors=0,solves=0;
++    std::string prefix;
++    ~Context() {
++        if(timing&&factors)
++            std::fprintf(stderr,"icc_cost prefix=%s factors=%llu factor_s=%.12g solves=%llu triangular_s=%.12g\n",
++                prefix.empty()?"unclassified":prefix.c_str(),factors,factor_seconds,solves,solve_seconds);
++    }
+ #ifdef _OPENMP
+     std::unique_ptr<Levels> levels;
+ #endif
+@@ -457,7 +467,9 @@
+     double* y=nullptr;
+     PetscCall(VecGetArrayRead(rhs,&b));
+     PetscCall(VecGetArrayWrite(x,&y));
++    const auto start=ctx->timing?MPI_Wtime():0.;
+     ctx->apply(b,y);
++    if(ctx->timing) { ctx->solve_seconds+=MPI_Wtime()-start; ++ctx->solves; }
+     PetscCall(VecRestoreArrayWrite(x,&y));
+     PetscCall(VecRestoreArrayRead(rhs,&b));
+     return PETSC_SUCCESS;
+@@ -494,7 +506,16 @@
+     auto obj=reinterpret_cast<PetscObject>(f);
+     PetscCall(PetscObjectContainerQuery(obj,key,&ctx));
+     if(ctx->original) PetscCall(MatSetOperation(f,MATOP_SOLVE,reinterpret_cast<Operation>(ctx->original)));
++    const auto start=ctx->timing?MPI_Wtime():0.;
+     PetscCall(ctx->numeric(f,a,info));
++    if(ctx->timing) {
++        ctx->factor_seconds+=MPI_Wtime()-start;
++        ++ctx->factors;
++        const char* prefix=nullptr;
++        PetscCall(MatGetOptionsPrefix(a,&prefix));
++        if(!prefix||!*prefix) PetscCall(MatGetOptionsPrefix(f,&prefix));
++        if(prefix) ctx->prefix=prefix;
++    }
+     Operation op=nullptr;
+     PetscCall(MatGetOperation(f,MATOP_SOLVE,&op));
+     ctx->original=reinterpret_cast<Solve>(op);
+@@ -586,6 +607,7 @@
+     auto ctx=std::unique_ptr<Context>(new(std::nothrow) Context);
+     if(!ctx) return PETSC_SUCCESS;
+     ctx->threads=threads;
++    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_timing",&ctx->timing,nullptr));
+     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_tiles",&ctx->tiles,nullptr));
+     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_stream",&ctx->stream,nullptr));
+     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_compact",&ctx->compact,nullptr));
+diff --git a/src/algebra/preconditioner/pc_factory.cpp b/src/algebra/preconditioner/pc_factory.cpp
+--- a/src/algebra/preconditioner/pc_factory.cpp
++++ b/src/algebra/preconditioner/pc_factory.cpp
+@@ -972,6 +972,19 @@
+     }
+ }
+ }
++void configure_split_fsi(MPI_Comm comm,KSP solver,Mat a,Mat p,const PcBlock& plan,PcSchurUpdates& updates) {
++    using namespace pc_detail;
++    EONSIM_PETSC(packed_icc::register_solver());
++    validate_pc_plan_options(comm,solver,plan);
++    common_check(comm,plan.nodal_trace&&!solid_audit_requested(comm),"M5 requires physical nodal_trace without the AIJ audit");
++    EONSIM_PETSC(KSPSetOperators(solver,a,p));
++    SchurCache cache;
++    const auto report=report_requested(comm);
++    bind_split_sweep(comm,solver,a,p,plan,updates,[&](KSP child,const PcBlock& field) {
++        configure(comm,child,field,p,&updates,cache,report,false,true);
++    });
++    measure_outer_orthogonalization(solver);
++}
+ void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {
+     using namespace pc_detail;
+     EONSIM_PETSC(packed_icc::register_solver());
+diff --git a/src/algebra/preconditioner/pc_internal.hpp b/src/algebra/preconditioner/pc_internal.hpp
+--- a/src/algebra/preconditioner/pc_internal.hpp
++++ b/src/algebra/preconditioner/pc_internal.hpp
+@@ -58,6 +58,8 @@
+
+ // The cache is local to one recursive construction. Node addresses are only
+ // lookup keys here. Captures in PcSchurUpdates own the numerical state later.
++using SplitLeafSetup=std::function<void(KSP,const PcBlock&)>;
++void bind_split_sweep(MPI_Comm,KSP,Mat,Mat,const PcBlock&,PcSchurUpdates&,const SplitLeafSetup&);
+ struct NodalSchur;
+ struct TraceResponse;
+ struct SchurCache {
+diff --git a/src/algebra/preconditioner/pc_workspace.cpp b/src/algebra/preconditioner/pc_workspace.cpp
+--- a/src/algebra/preconditioner/pc_workspace.cpp
++++ b/src/algebra/preconditioner/pc_workspace.cpp
+@@ -1,5 +1,6 @@
+ #include "pc_internal.hpp"
+ #include "trace_response.hpp"
++#include "../../core/collective_stage.hpp"
+ #include <algorithm>
+ #include <array>
+ #include <cmath>
+@@ -100,12 +101,13 @@
+ };
+
+ struct NodalSchur {
++    PcSchurUpdates::BlockSource native;
+     NodalEvents events;
+     MPI_Comm comm;
+     bool mixed_fluid;
+     PetscOwner<IS,ISDestroy> first_block,second_block;
+     PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p,ch;
+-    bool trace_only=false;
++    bool trace_only=false,split_trace=false;
+     PetscInt revision=0;
+     TraceResponse::Handle response;
+     std::unique_ptr<NodalSchur> trace;
+@@ -173,16 +175,19 @@
+                     }
+         }
+         valid=valid&&std::all_of(covered.begin(),covered.end(),[](char value){return value!=0;});
+-        // COO uses compact field rows. Translate only our private read map,
+-        // once, into the root of this solver (possibly an RCR bulk matrix).
+-        const PetscInt* indices=nullptr;
+-        EONSIM_PETSC(ISGetIndices(first_block.get(),&indices));
+-        if(valid) for(auto& group:groups) for(PetscInt i=0;i<group.count;++i) {
+-            auto& row=group.rows[i];
+-            row=indices[row-begin];
+-            valid=valid&&row>=root_begin&&row<root_end;
+-        }
+-        EONSIM_PETSC(ISRestoreIndices(first_block.get(),&indices));
++        // The native velocity matrix already uses the nodal group numbering.
++        if(!native) {
++            // COO uses compact field rows. Translate only our private read map,
++            // once, into the root of this solver (possibly an RCR bulk matrix).
++            const PetscInt* indices=nullptr;
++            EONSIM_PETSC(ISGetIndices(first_block.get(),&indices));
++            if(valid) for(auto& group:groups) for(PetscInt i=0;i<group.count;++i) {
++                auto& row=group.rows[i];
++                row=indices[row-begin];
++                valid=valid&&row>=root_begin&&row<root_end;
++            }
++            EONSIM_PETSC(ISRestoreIndices(first_block.get(),&indices));
++        } else valid=valid&&begin==root_begin&&end==root_end;
+         common_check(comm,valid,mixed_fluid?"incomplete nodal fluid block ownership":
+                                           "incomplete nodal velocity block ownership");
+         inverse_values.resize(rows.size());
+@@ -201,9 +206,34 @@
+         events.measure(first?events.build:events.refresh,[&]{update_matrix(root,first);});
+         ++revision;
+     }
+-    void extract_inverse(Mat root,bool first) {
++    void extract_inverse(Mat root,bool first,bool keep_inverse=false) {
++        Mat source=root;
+         const MatReuse reuse=first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX;
+         events.measure(events.extract,[&]{
++            if(split_trace) {
++                Mat sp,ps;
++                EONSIM_PETSC(MatNestGetSubMat(source,2,1,&sp));
++                EONSIM_PETSC(MatNestGetSubMat(source,1,2,&ps));
++                EONSIM_PETSC(MatNestGetSubMat(source,2,2,&root));
++                EONSIM_PETSC(MatCreateSubMatrix(sp,first_block.get(),second_block.get(),reuse,b.put()));
++                EONSIM_PETSC(MatCreateSubMatrix(ps,second_block.get(),first_block.get(),reuse,c.put()));
++                return;
++            }
++            if(native) {
++                // A trial drift probe must not change the last accepted B/C/D
++                // snapshot, even when probe and commit share a COO generation.
++                using Leaf=PcSchurUpdates::Leaf;
++                auto snapshot=[&](Leaf k,PetscOwner<Mat,MatDestroy>& matrix) {
++                    Mat current=native(k);
++                    if(first) EONSIM_PETSC(MatDuplicate(current,MAT_COPY_VALUES,matrix.put()));
++                    else EONSIM_PETSC(MatCopy(current,matrix.get(),SAME_NONZERO_PATTERN));
++                };
++                snapshot(Leaf::Gradient,b);
++                snapshot(Leaf::Divergence,c);
++                snapshot(Leaf::Pressure,d);
++                root=native(Leaf::Velocity);
++                return;
++            }
+             EONSIM_PETSC(MatCreateSubMatrix(root,first_block.get(),second_block.get(),reuse,b.put()));
+             EONSIM_PETSC(MatCreateSubMatrix(root,second_block.get(),first_block.get(),reuse,c.put()));
+             if(!trace_only) EONSIM_PETSC(MatCreateSubMatrix(root,second_block.get(),second_block.get(),reuse,d.put()));
+@@ -212,11 +242,11 @@
+         // Validate and prepare the inverse scatter once, but extract/invert the
+         // current nodal values on every requested numerical refresh.
+         if(first) events.measure(events.pattern,[&]{prepare_inverse_pattern(root);});
+-        events.measure(events.invert,[&]{update_inverse(root);});
+-    }
+-    void update_matrix(Mat root,bool first,bool keep_trace=false) {
++        if(!keep_inverse) events.measure(events.invert,[&]{update_inverse(root,source);});
++    }
++    void update_matrix(Mat root,bool first,bool keep_trace=false,bool keep_inverse=false) {
+         const MatReuse reuse=first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX;
+-        extract_inverse(root,first);
++        extract_inverse(root,first,keep_inverse);
+         if(trace_only) {
+             // L = D_gamma H_gamma is also needed to project the pressure load.
+             // Do not infer D_gamma from the transpose of the traction block.
+@@ -234,7 +264,7 @@
+         events.measure(events.compose,[&]{compose(first);});
+         if(trace&&response&&!keep_trace) response->refresh(root,trace->b.get(),trace->c.get(),trace->h.get(),p.get());
+     }
+-    void update_inverse(Mat root) {
++    void update_inverse(Mat root,Mat source=nullptr) {
+         bool valid=true;
+         std::size_t offset=0;
+         for(const auto& group:groups) {
+@@ -254,7 +284,7 @@
+         // Publish only after every rank has passed the current inverse checks.
+         EONSIM_PETSC(MatSetValuesCOO(h.get(),inverse_values.data(),INSERT_VALUES));
+         // Scale both the Schur contribution and the matching interface load.
+-        if(trace_only&&response) response->scale(root,b.get(),c.get(),h.get());
++        if(trace_only&&response) response->scale(source?source:root,b.get(),c.get(),h.get());
+     }
+     void compose(bool first) {
+         if(first) {
+@@ -283,6 +313,7 @@
+     }
+ };
+
++#include "split_sweep.hpp"
+ #include "selective_refresh.hpp"
+ #include "schur_reference.hpp"
+
+@@ -441,6 +472,12 @@
+         auto& state=nodal[&node];
+         if(!state) {
+             state=std::make_shared<NodalSchur>(comm,node,response);
++            if(updates->native_block) {
++                common_check(comm,node.name=="fluid"&&state->trace&&!state->mixed_fluid,
++                             "native FSI blocks require nodal_trace on the physical fluid split");
++                state->native=updates->native_block;
++                if(response) response->native_block=state->native;
++            }
+             state->update(root_matrix);
+             if(state->trace&&response&&response->delta.policy.enabled()) {
+                 auto local=std::make_shared<SelectiveRefresh>(node,state,root_matrix);
+diff --git a/src/algebra/preconditioner/schur_delta.hpp b/src/algebra/preconditioner/schur_delta.hpp
+--- a/src/algebra/preconditioner/schur_delta.hpp
++++ b/src/algebra/preconditioner/schur_delta.hpp
+@@ -9,16 +9,17 @@
+ // All ages count accepted linearizations within the current parent PC
+ // generation. A forced parent rebuild always supersedes the local schedules.
+ struct RefreshPolicy {
+-    PetscInt pressure=0,solid=0,mesh=0,rank=0,limit=0;
++    PetscInt pressure=0,solid=0,mesh=0,rank=0,limit=0,velocity=0;
+     PetscReal tolerance=0;
+     PetscBool report=PETSC_FALSE,share=PETSC_FALSE,errors=PETSC_FALSE;
+-    bool enabled() const { return pressure||solid||mesh; }
++    bool enabled() const { return pressure||solid||mesh||velocity; }
+     void read(MPI_Comm comm) {
+         bool ok=true;
+         auto integer=[&](const char* key,PetscInt& value) {
+             ok&=!PetscOptionsGetInt(nullptr,nullptr,key,&value,nullptr);
+             ok&=value>=0;
+         };
++        integer("-eon_velocity_refresh_interval",velocity);
+         integer("-eon_pressure_refresh_interval",pressure);
+         integer("-eon_solid_refresh_interval",solid);
+         integer("-eon_ale_refresh_interval",mesh);
+@@ -31,11 +32,12 @@
+         ok&=rank<=8&&std::isfinite(tolerance)&&tolerance>=0.&&
+             (pressure||(!rank&&!limit&&!tolerance))&&(!limit||limit>=pressure);
+         const double local[]={double(pressure),double(solid),double(mesh),double(rank),
+-                              double(limit),ok?tolerance:-1.,double(report),double(share),double(errors)};
+-        double lo[9],hi[9];
+-        EONSIM_PETSC(MPI_Allreduce(local,lo,9,MPI_DOUBLE,MPI_MIN,comm));
+-        EONSIM_PETSC(MPI_Allreduce(local,hi,9,MPI_DOUBLE,MPI_MAX,comm));
+-        if(lo[5]<0.||!std::equal(lo,lo+9,hi))
++                              double(limit),ok?tolerance:-1.,double(report),double(share),double(errors),double(velocity)};
++        constexpr int entries=sizeof(local)/sizeof(local[0]);
++        double lo[entries],hi[entries];
++        EONSIM_PETSC(MPI_Allreduce(local,lo,entries,MPI_DOUBLE,MPI_MIN,comm));
++        EONSIM_PETSC(MPI_Allreduce(local,hi,entries,MPI_DOUBLE,MPI_MAX,comm));
++        if(lo[5]<0.||!std::equal(lo,lo+entries,hi))
+             throw std::runtime_error("inconsistent refresh options: nonnegative intervals, tolerance >= 0, "
+                 "pressure rank 0..8 and max age 0 or >= pressure interval; rank/tolerance/age require pressure interval");
+     }
+diff --git a/src/algebra/preconditioner/selective_refresh.hpp b/src/algebra/preconditioner/selective_refresh.hpp
+--- a/src/algebra/preconditioner/selective_refresh.hpp
++++ b/src/algebra/preconditioner/selective_refresh.hpp
+@@ -13,6 +13,7 @@
+
+     SelectiveRefresh(const PcBlock& node,const std::shared_ptr<NodalSchur>& state,Mat root)
+         :old(state),probe(state->comm,node,nullptr) {
++        probe.native=old->native;
+         EONSIM_PETSC(MatGetNonzeroState(root,&pattern));
+         EONSIM_PETSC(PetscObjectGetId((PetscObject)root,&id));
+         auto& delta=old->response->delta;
+@@ -59,8 +60,9 @@
+             if(response.refresh_children) response.refresh_children(j,true);
+             if(opt.report) EONSIM_PETSC(PetscPrintf(old->comm,
+                 "selective_refresh correction=%" PetscInt_FMT " kind=parent pressure_interval=%" PetscInt_FMT
+-                " solid_interval=%" PetscInt_FMT " ale_interval=%" PetscInt_FMT " rank_limit=%" PetscInt_FMT "\n",
+-                index,opt.pressure,opt.solid,opt.mesh,opt.rank));
++                " solid_interval=%" PetscInt_FMT " ale_interval=%" PetscInt_FMT " rank_limit=%" PetscInt_FMT
++                " velocity_interval=%" PetscInt_FMT "\n",
++                index,opt.pressure,opt.solid,opt.mesh,opt.rank,opt.velocity));
+             return;
+         }
+         PetscObjectState graph;
+diff --git a/src/algebra/preconditioner/split_sweep.hpp b/src/algebra/preconditioner/split_sweep.hpp
+new file mode 100644
+--- /dev/null
++++ b/src/algebra/preconditioner/split_sweep.hpp
+@@ -0,0 +1,424 @@
++#pragma once
++// Included after NodalSchur inside eonsim::pc_detail. M5 owns the physical
++// sweep instead of asking multiplicative FieldSplit for complete block rows.
++struct SplitSweep {
++    using Matrix=PetscOwner<Mat,MatDestroy>;
++    using Vector=PetscOwner<Vec,VecDestroy>;
++    using Solver=PetscOwner<KSP,KSPDestroy>;
++    static constexpr int inverse=16,pressure=17,count=18;
++    static constexpr const char* names[count]={
++        "velocity","up","us","ua","pu","pp","ps","pa",
++        "su","sp","solid","sa","au","ap","as","ale","velocity_inverse","pressure"};
++    struct Clock {
++        PetscInt interval=0,limit=0,age=0;
++        PetscReal tolerance=0;
++        bool forced() const { return limit&&age>=limit; }
++        bool due() const { return forced()||(interval&&age%interval==0); }
++        bool accept(double drift) const { return forced()||!tolerance||drift>tolerance; }
++    } clocks[count];
++    MPI_Comm comm;
++    Mat a[16]{},p[16]{},pre=nullptr;
++    Matrix inverse_source;
++    // The pressure factor can outlive several separate updates of H, B, C,
++    // D or the wall response. Keep exactly the inputs it last accepted.
++    static constexpr int inputs[]={1,4,5,6,9,10,-1};
++    Matrix snapshot[7];
++    std::unique_ptr<NodalSchur> schur;
++    TraceResponse::Handle response;
++    Solver solve[4];
++    Vector rhs[4],x[4],tmp[4],wall,work,previous;
++    std::vector<PetscInt> rows[4],wall_offsets;
++    PetscBool report=PETSC_FALSE;
++    PetscInt sweeps=1;
++    PetscBool load_policy=PETSC_FALSE;
++    bool has_load=false,growth=false;
++    PetscInt previous_its=0;
++    Vector load[4],action[4];
++    unsigned dirty=0,nonempty=0;
++    PetscInt lag[4]{},held[4]{};
++    double setup[4]{},apply_time[4]{},coupling_time=0;
++    unsigned long long calls=0;
++    void observe(Vec v,PetscInt its,double ratio) {
++        const PetscScalar* src;
++        EONSIM_PETSC(VecGetArrayRead(v,&src));
++        for(int i=0;i<4;++i) EONSIM_PETSC(gather(src,rows[i],load[i].get()));
++        EONSIM_PETSC(VecRestoreArrayRead(v,&src));
++        has_load=true;
++        growth=previous_its>0&&(its>std::max(double(previous_its)+4,1.6*previous_its)||(ratio>=.9&&ratio<1.));
++        previous_its=its;
++    }
++    std::uint64_t step=0;
++
++    void policy() {
++        PetscInt common=0;
++        PetscReal tolerance=0.;
++        bool valid=true;
++        auto integer=[&](const std::string& name,PetscInt& value) {
++            valid&=!PetscOptionsGetInt(nullptr,nullptr,name.c_str(),&value,nullptr)&&value>=0;
++        };
++        auto real=[&](const std::string& name,PetscReal& value) {
++            valid&=!PetscOptionsGetReal(nullptr,nullptr,name.c_str(),&value,nullptr)&&std::isfinite(value)&&value>=0;
++        };
++        integer("-eon_nest_sweeps",sweeps);
++        integer("-eon_coupling_refresh_interval",common);
++        real("-eon_coupling_refresh_tolerance",tolerance);
++        PetscInt cap=0;
++        integer("-eon_coupling_max_age",cap);
++        valid&=!PetscOptionsGetBool(nullptr,nullptr,"-eon_refresh_report",&report,nullptr);
++        valid&=!PetscOptionsGetBool(nullptr,nullptr,"-eon_load_refresh",&load_policy,nullptr);
++        double local[3*count+7]{},lo[3*count+7],hi[3*count+7];
++        local[3*count+2]=load_policy;
++        for(int i=0;i<4;++i) {
++            integer(std::string("-eon_")+(i==1?"pressure":names[5*i])+"_factor_lag",lag[i]);
++            local[3*count+3+i]=lag[i];
++        }
++        for(int i=0;i<count;++i) {
++            auto& c=clocks[i];
++            if(i<16&&i%5) { c.interval=common; c.limit=cap; c.tolerance=tolerance; }
++            const auto key=std::string("-eon_")+names[i];
++            integer(key+"_refresh_interval",c.interval);
++            integer(key+"_max_age",c.limit);
++            real(key+"_refresh_tolerance",c.tolerance);
++            valid&=(!c.tolerance||c.interval)&&(!c.limit||c.limit>=c.interval);
++            local[3*i]=c.interval;
++            local[3*i+1]=c.limit;
++            local[3*i+2]=c.tolerance;
++        }
++        PetscBool adaptive=PETSC_FALSE;
++        valid&=!PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_adaptive_pc",&adaptive,nullptr);
++        for(const auto& c:clocks) valid&=adaptive||(!c.interval&&!c.limit);
++        local[3*count]=report;
++        local[3*count+1]=valid?sweeps:-1;
++        collective::check(comm,MPI_Allreduce(local,lo,3*count+7,MPI_DOUBLE,MPI_MIN,comm));
++        collective::check(comm,MPI_Allreduce(local,hi,3*count+7,MPI_DOUBLE,MPI_MAX,comm));
++        common_check(comm,std::equal(std::begin(lo),std::end(lo),hi)&&lo[3*count+1]>=1&&sweeps<=2,
++            "M5 requires consistent refresh periods, adaptive PC for local updates, nonnegative tolerances with intervals, max_age >= interval or 0, and 1 or 2 sweeps");
++    }
++
++    // AIJ duplicates preserve the compressed column order and off-rank map.
++    // Compare retained coefficients themselves, including sign changes.
++    static void distance(Mat live,Mat old,double* pair) {
++        auto sum=[&](Mat left,Mat right) {
++            const PetscScalar *v,*w;
++            MatInfo info{};
++            EONSIM_PETSC(MatGetInfo(left,MAT_LOCAL,&info));
++            EONSIM_PETSC(MatSeqAIJGetArrayRead(left,&v));
++            EONSIM_PETSC(MatSeqAIJGetArrayRead(right,&w));
++            for(std::size_t j=0;j<static_cast<std::size_t>(info.nz_used);++j) {
++                const double diff=v[j]-w[j];
++                pair[0]+=diff*diff;
++                pair[1]+=v[j]*v[j];
++            }
++            EONSIM_PETSC(MatSeqAIJRestoreArrayRead(right,&w));
++            EONSIM_PETSC(MatSeqAIJRestoreArrayRead(left,&v));
++        };
++        PetscBool dist;
++        EONSIM_PETSC(PetscObjectTypeCompare((PetscObject)live,MATMPIAIJ,&dist));
++        if(!dist) return sum(live,old);
++        Mat l,r,gl,gr;
++        EONSIM_PETSC(MatMPIAIJGetSeqAIJ(live,&l,&gl,nullptr));
++        EONSIM_PETSC(MatMPIAIJGetSeqAIJ(old,&r,&gr,nullptr));
++        sum(l,r);
++        sum(gl,gr);
++    }
++    static double relative(const double* pair) {
++        if(!std::isfinite(pair[0])||!std::isfinite(pair[1]))
++            throw std::runtime_error("Nonfinite M5 refresh statistic");
++        return std::sqrt(pair[0]/std::max(1.e-60,pair[1]));
++    }
++    Mat input(int index) const {
++        return inputs[index]<0?schur->h.get():p[inputs[index]];
++    }
++    void remember() {
++        if(!clocks[pressure].tolerance) return;
++        for(int k=0;k<7;++k) {
++            if(!snapshot[k].get()) EONSIM_PETSC(MatDuplicate(input(k),MAT_COPY_VALUES,snapshot[k].put()));
++            else EONSIM_PETSC(MatCopy(input(k),snapshot[k].get(),SAME_NONZERO_PATTERN));
++        }
++    }
++    void rebuild(int field) {
++        const auto start=MPI_Wtime();
++        auto child=solve[field].get();
++        Mat op=field==1?schur->p.get():p[5*field];
++        EONSIM_PETSC(KSPSetReusePreconditioner(child,PETSC_FALSE));
++        EONSIM_PETSC(KSPSetOperators(child,op,op));
++        EONSIM_PETSC(KSPSetUp(child));
++        held[field]=0;
++        setup[field]=MPI_Wtime()-start;
++    }
++    void advance(bool full,bool startup) {
++        ++step;
++        const auto start=report?MPI_Wtime():0.;
++        double metrics[4*pressure+4]{};
++        for(int i=0;i<4;++i) metrics[4*pressure+i]=setup[i];
++        bool sample=false;
++        constexpr unsigned all=(1u<<count)-1;
++        if(startup&&step==1) {
++            // The exact same tangent already initialized all block snapshots.
++            for(int i=0;i<4;++i) rebuild(i);
++            if(report) EONSIM_PETSC(PetscPrintf(comm,
++                "nest_refresh correction=%llu parent=1 probed=%u mask=%u pressure_drift=0 seconds=%.12g\n",
++                static_cast<unsigned long long>(step),all,all,MPI_Wtime()-start));
++            return;
++        }
++        unsigned mask=0,probed=0,changed=0,forced=0,rebuilt=0;
++        for(auto& c:clocks) ++c.age;
++        for(int k=0;k<pressure;++k) if(full||clocks[k].due()) {
++            sample=true;
++            Mat live=k==inverse?a[0]:a[k],old=k==inverse?inverse_source.get():p[k];
++            distance(live,old,metrics+4*k);
++            if(load_policy&&has_load&&!full&&(nonempty&(1u<<(k%16)))) {
++                const int row=(k%16)/4;
++                Vec w=action[row].get(),d=tmp[row].get(),v=load[k%4].get();
++                EONSIM_PETSC(MatMult(live,v,w));
++                EONSIM_PETSC(MatMult(old,v,d));
++                const PetscScalar *l,*r;
++                PetscInt n;
++                EONSIM_PETSC(VecGetLocalSize(w,&n));
++                EONSIM_PETSC(VecGetArrayRead(w,&l));
++                EONSIM_PETSC(VecGetArrayRead(d,&r));
++                for(PetscInt i=0;i<n;++i) {
++                    const double diff=l[i]-r[i];
++                    metrics[4*k+2]+=diff*diff;
++                    metrics[4*k+3]+=l[i]*l[i];
++                }
++                EONSIM_PETSC(VecRestoreArrayRead(d,&r));
++                EONSIM_PETSC(VecRestoreArrayRead(w,&l));
++            }
++        }
++        if(sample) collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,metrics,4*pressure+4,MPI_DOUBLE,MPI_SUM,comm));
++        for(int k=0;k<pressure;++k) {
++            auto& c=clocks[k];
++            if(!full&&!c.due()) continue;
++            probed|=1u<<k;
++            if(c.forced()) forced|=1u<<k;
++            const double drift=relative(metrics+4*k),action_drift=relative(metrics+4*k+2);
++            const double* costs=metrics+4*pressure;
++            const bool expensive=k<16&&!(k%5)&&costs[k/5]>.45*(costs[0]+costs[1]+costs[2]+costs[3]);
++            const double factor=!load_policy?1.:growth?2.:expensive?.75:1.;
++            if(report&&c.tolerance) EONSIM_PETSC(PetscPrintf(comm,
++                "nest_probe item=%d age=%d drift=%.10g load=%.10g multiplier=%.3g\n",
++                k,int(c.age),drift,action_drift,factor));
++            if(!full&&!c.accept(factor*std::max(drift,action_drift))) continue;
++            c.age=0;
++            mask|=1u<<k;
++            // A scheduled check may accept the current snapshot unchanged.
++            if(metrics[4*k]==0.) continue;
++            changed|=1u<<k;
++            if(k==inverse) {
++                EONSIM_PETSC(MatCopy(a[0],inverse_source.get(),SAME_NONZERO_PATTERN));
++                schur->update_inverse(a[0]);
++            } else EONSIM_PETSC(MatCopy(a[k],p[k],SAME_NONZERO_PATTERN));
++        }
++        // MatCopy completes each affected leaf. Reassembling the parent walks
++        // all sixteen leaves and spuriously invalidates retained child factors.
++        dirty|=changed;
++        auto& c=clocks[pressure];
++        double drift=0.;
++        if(full||c.due()) {
++            probed|=1u<<pressure;
++            if(!full&&c.tolerance&&!c.forced()) {
++                double diff[14]{};
++                for(int k=0;k<7;++k) distance(input(k),snapshot[k].get(),diff+2*k);
++                collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,diff,14,MPI_DOUBLE,MPI_SUM,comm));
++                // Separate scales keep a small pressure stabilization term
++                // visible even beside a stiff structural tangent.
++                for(int k=0;k<7;++k) drift=std::max(drift,relative(diff+2*k));
++            }
++            if(c.forced()) forced|=1u<<pressure;
++            if(full||c.accept(drift*(load_policy&&growth?2.:1.))) {
++                c.age=0;
++                mask|=1u<<pressure;
++                constexpr unsigned sources=(1u<<1)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<9)|(1u<<10)|(1u<<inverse);
++                if((dirty&sources)||(full&&response)) {
++                    schur->update_matrix(pre,false,false,true);
++                    remember();
++                    changed|=1u<<pressure;
++                }
++                dirty=0;
++            }
++        }
++        for(int field=0;field<4;++field) {
++            const bool change=changed&(1u<<(field==1?pressure:5*field));
++            if((change||held[field])&&(full||growth||++held[field]>lag[field])) {
++                rebuild(field);
++                rebuilt|=1u<<field;
++            }
++            else EONSIM_PETSC(KSPSetReusePreconditioner(solve[field].get(),PETSC_TRUE));
++        }
++        if(report) EONSIM_PETSC(PetscPrintf(comm,
++            "nest_refresh correction=%llu parent=%d probed=%u mask=%u pressure_drift=%.12g seconds=%.12g changed=%u factors=%u forced=%u growth=%d\n",
++            static_cast<unsigned long long>(step),int(full),probed,mask,drift,MPI_Wtime()-start,changed,rebuilt,forced,int(growth)));
++    }
++
++    void initialize(MPI_Comm communicator,Mat exact,Mat retained,const PcBlock& plan,const SplitLeafSetup& configure) {
++        comm=communicator;
++        pre=retained;
++        policy();
++        const auto& fluid=plan.children[0];
++        const auto& solid=plan.children[1];
++        const auto& pressure_field=fluid.children[1];
++        const PcBlock* fields[]={&fluid.children[0],&pressure_field,&solid,&plan.children[2]};
++        const char* prefix[]={"fieldsplit_fluid_fieldsplit_velocity_","fieldsplit_fluid_fieldsplit_pressure_",
++                              "fieldsplit_solid_","fieldsplit_mesh_"};
++        response=TraceResponse::create(comm,plan);
++        PetscBool projection=PETSC_FALSE;
++        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&projection,nullptr));
++        common_check(comm,!projection&&!fluid.apply_nodal_velocity_inverse&&
++            (!response||(!response->shared&&!response->audit_interval&&!response->delta.policy.rank)),
++            "M5 requires separate velocity PC, no whole-matrix audit, shared basis, pressure projection or Schur delta rank");
++        // The split controller owns the Schur clock and compares accepted
++        // matrix snapshots. Do not attach the old AIJ sample recorder.
++        if(response) response->delta.policy.pressure=0;
++        for(int k=0;k<16;++k) {
++            EONSIM_PETSC(MatNestGetSubMat(exact,k/4,k%4,&a[k]));
++            EONSIM_PETSC(MatNestGetSubMat(pre,k/4,k%4,&p[k]));
++            EONSIM_PETSC(MatCopy(a[k],p[k],SAME_NONZERO_PATTERN));
++        }
++        EONSIM_PETSC(MatAssemblyBegin(pre,MAT_FINAL_ASSEMBLY));
++        EONSIM_PETSC(MatAssemblyEnd(pre,MAT_FINAL_ASSEMBLY));
++        unsigned bits=0;
++        for(int k=0;k<16;++k) {
++            MatInfo info{};
++            EONSIM_PETSC(MatGetInfo(a[k],MAT_LOCAL,&info));
++            if(info.nz_used) bits|=1u<<k;
++        }
++        collective::check(comm,MPI_Allreduce(&bits,&nonempty,1,MPI_UNSIGNED,MPI_BOR,comm));
++        EONSIM_PETSC(MatDuplicate(a[0],MAT_COPY_VALUES,inverse_source.put()));
++        schur=std::make_unique<NodalSchur>(comm,fluid,response);
++        schur->native=[this](PcSchurUpdates::Leaf leaf) {
++            constexpr int location[]={0,1,4,5,10,15};
++            return p[location[static_cast<int>(leaf)]];
++        };
++        auto& trace=*schur->trace;
++        trace.split_trace=true;
++        std::vector<PetscInt> restriction;
++        bool valid=true;
++        for(auto row:fluid.trace_rows) {
++            const auto it=std::lower_bound(solid.root_rows.begin(),solid.root_rows.end(),row);
++            if(it==solid.root_rows.end()||*it!=row) { valid=false; continue; }
++            restriction.push_back(solid.begin+(it-solid.root_rows.begin()));
++            wall_offsets.push_back(row-plan.begin);
++        }
++        common_check(comm,valid,"M5 interface is not a subset of solid rows");
++        trace.first_block={};
++        trace.second_block={};
++        EONSIM_PETSC(ISCreateGeneral(comm,restriction.size(),restriction.data(),PETSC_COPY_VALUES,trace.first_block.put()));
++        EONSIM_PETSC(ISCreateStride(comm,pressure_field.root_rows.size(),pressure_field.begin,1,trace.second_block.put()));
++        schur->update(pre);
++        remember();
++        EONSIM_PETSC(MatCreateVecs(trace.h.get(),wall.put(),nullptr));
++        for(int i=0;i<4;++i) {
++            for(auto id:fields[i]->root_rows) rows[i].push_back(id-plan.begin);
++            EONSIM_PETSC(MatCreateVecs(p[5*i],x[i].put(),rhs[i].put()));
++            EONSIM_PETSC(VecDuplicate(rhs[i].get(),tmp[i].put()));
++            if(load_policy) {
++                EONSIM_PETSC(VecDuplicate(x[i].get(),load[i].put()));
++                EONSIM_PETSC(VecDuplicate(rhs[i].get(),action[i].put()));
++            }
++            EONSIM_PETSC(KSPCreate(comm,solve[i].put()));
++            EONSIM_PETSC(KSPSetOptionsPrefix(solve[i].get(),prefix[i]));
++            Mat op=i==1?schur->p.get():p[5*i];
++            EONSIM_PETSC(KSPSetOperators(solve[i].get(),op,op));
++            configure(solve[i].get(),*fields[i]);
++            if(i==1) TraceResponse::bind(solve[i].get(),response);
++        }
++        if(sweeps==2) EONSIM_PETSC(MatCreateVecs(pre,previous.put(),work.put()));
++    }
++
++    static PetscErrorCode gather(const PetscScalar* src,const std::vector<PetscInt>& ids,Vec v) {
++        PetscScalar* dst;
++        PetscCall(VecGetArrayWrite(v,&dst));
++        for(std::size_t i=0;i<ids.size();++i) dst[i]=src[ids[i]];
++        PetscCall(VecRestoreArrayWrite(v,&dst));
++        return PETSC_SUCCESS;
++    }
++    PetscErrorCode sweep(PC pc,Vec b,Vec y) {
++        PetscFunctionBeginUser;
++        double last=report?MPI_Wtime():0.;
++        ++calls;
++        const PetscScalar* src;
++        PetscCall(VecGetArrayRead(b,&src));
++        for(int i=0;i<4;++i) PetscCall(gather(src,rows[i],rhs[i].get()));
++        PetscCall(gather(src,wall_offsets,wall.get()));
++        PetscCall(VecRestoreArrayRead(b,&src));
++        PetscCall(MatMult(schur->trace->ch.get(),wall.get(),tmp[1].get()));
++        PetscCall(VecAXPY(rhs[1].get(),-1.,tmp[1].get()));
++        if(response&&response->model&&response->model->wood.dim)
++            PetscCall(response->model->wood.force(wall.get()));
++        if(response&&response->active)
++            response->force_status=TraceResponse::local_dot(response->u.get(),wall.get(),response->local_force);
++        for(int i=0;i<4;++i) {
++            for(int j=0;j<i;++j) {
++                if(!(nonempty&(1u<<(4*i+j)))) continue;
++                PetscCall(MatMult(p[4*i+j],x[j].get(),tmp[i].get()));
++                PetscCall(VecAXPY(rhs[i].get(),-1.,tmp[i].get()));
++            }
++            if(report) { const double now=MPI_Wtime(); coupling_time+=now-last; last=now; }
++            PetscCall(KSPSolve(solve[i].get(),rhs[i].get(),x[i].get()));
++            PetscCall(KSPCheckSolve(solve[i].get(),pc,x[i].get()));
++            if(report) { const double now=MPI_Wtime(); apply_time[i]+=now-last; last=now; }
++            if(i==1) {
++                // H and B use their own generations even if the pressure
++                // factor still holds the previous D-C*H*B approximation.
++                PetscCall(MatMult(p[1],x[1].get(),rhs[0].get()));
++                PetscCall(MatMult(schur->h.get(),rhs[0].get(),tmp[0].get()));
++                PetscCall(VecAXPY(x[0].get(),-1.,tmp[0].get()));
++            }
++        }
++        PetscScalar* dst;
++        PetscCall(VecGetArrayWrite(y,&dst));
++        for(int i=0;i<4;++i) {
++            PetscCall(VecGetArrayRead(x[i].get(),&src));
++            for(std::size_t j=0;j<rows[i].size();++j) dst[rows[i][j]]=src[j];
++            PetscCall(VecRestoreArrayRead(x[i].get(),&src));
++        }
++        PetscCall(VecRestoreArrayWrite(y,&dst));
++        if(report) coupling_time+=MPI_Wtime()-last;
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++    static PetscErrorCode apply(PC pc,Vec b,Vec y) {
++        PetscFunctionBeginUser;
++        SplitSweep* state=nullptr;
++        PetscCall(PCShellGetContext(pc,&state));
++        PetscCall(PCSetFailedReason(pc,PC_NOERROR));
++        PetscCall(state->sweep(pc,b,y));
++        if(state->sweeps==2) {
++            // One optional defect correction consumes the upper couplings as
++            // well, always through the frozen P generation, never through A.
++            PetscCall(VecCopy(y,state->previous.get()));
++            PetscCall(MatMult(state->pre,y,state->work.get()));
++            PetscCall(VecAYPX(state->work.get(),-1.,b));
++            PetscCall(state->sweep(pc,state->work.get(),y));
++            PetscCall(VecAXPY(y,1.,state->previous.get()));
++        }
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++};
++
++void bind_split_sweep(MPI_Comm comm,KSP solver,Mat a,Mat p,const PcBlock& plan,PcSchurUpdates& updates,
++                      const SplitLeafSetup& configure) {
++    auto state=std::make_shared<SplitSweep>();
++    state->initialize(comm,a,p,plan,configure);
++    PetscOwner<PC,PCDestroy> pc;
++    EONSIM_PETSC(PCCreate(comm,pc.put()));
++    EONSIM_PETSC(PCSetType(pc.get(),PCSHELL));
++    EONSIM_PETSC(PCSetOperators(pc.get(),a,p));
++    EONSIM_PETSC(PCShellSetContext(pc.get(),state.get()));
++    EONSIM_PETSC(PCShellSetName(pc.get(),"Native four-field FSI sweep"));
++    EONSIM_PETSC(PCShellSetApply(pc.get(),SplitSweep::apply));
++    EONSIM_PETSC(KSPSetPC(solver,pc.get()));
++    // The workspace destroys SNES and its PC before releasing this capture.
++    if(state->report) updates.split_statistics=[state] {
++        double t[]={state->apply_time[0],state->apply_time[1],state->apply_time[2],state->apply_time[3],
++            state->coupling_time,double(state->calls)};
++        collective::check(state->comm,MPI_Allreduce(MPI_IN_PLACE,t,6,MPI_DOUBLE,MPI_MAX,state->comm));
++        EONSIM_PETSC(PetscPrintf(state->comm,
++            "nest_apply aggregation=max_rank velocity=%.12g pressure=%.12g solid=%.12g ale=%.12g coupling=%.12g calls=%.0f\n",
++            t[0],t[1],t[2],t[3],t[4],t[5]));
++        for(auto& a:state->apply_time) a=0;
++        state->coupling_time=0; state->calls=0;
++    };
++    if(state->load_policy) updates.accepted_load=[state](Vec v,PetscInt its,double ratio){state->observe(v,its,ratio);};
++    updates.advance_split=[state](bool full,bool startup){ state->advance(full,startup); };
++}
+diff --git a/src/algebra/preconditioner/trace_load.hpp b/src/algebra/preconditioner/trace_load.hpp
+--- a/src/algebra/preconditioner/trace_load.hpp
++++ b/src/algebra/preconditioner/trace_load.hpp
+@@ -59,16 +59,27 @@
+             }
+         });
+     }
+-    PetscErrorCode refresh(Mat p) {
++    static PetscErrorCode borrow(Mat nest,int row,int col,PetscOwner<Mat,MatDestroy>& target) {
++        PetscFunctionBeginUser;
++        Mat block=nullptr;
++        PetscCall(MatNestGetSubMat(nest,row,col,&block));
++        PetscCall(PetscObjectReference((PetscObject)block));
++        target={};
++        *target.put()=block;
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++    PetscErrorCode refresh(Mat p,Mat nest=nullptr) {
+         PetscFunctionBeginUser;
+         const auto mode=sf.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX;
+-        PetscCall(MatCreateSubMatrix(p,rows[1].get(),rows[0].get(),mode,sf.put()));
++        if(nest) PetscCall(borrow(nest,1,0,sf));
++        else PetscCall(MatCreateSubMatrix(p,rows[1].get(),rows[0].get(),mode,sf.put()));
+         if(sparse) {
+             // ALE normally sees the solid trace alone. Check every numeric
+             // refresh, including explicit zeros and off-rank fluid columns.
+             // A null IS means every row has a nonzero entry.
+             PetscOwner<IS,ISDestroy> nonzero;
+-            PetscCall(MatCreateSubMatrix(p,rows[2].get(),rows[0].get(),mode,mf.put()));
++            if(nest) PetscCall(borrow(nest,2,0,mf));
++            else PetscCall(MatCreateSubMatrix(p,rows[2].get(),rows[0].get(),mode,mf.put()));
+             PetscCall(MatFindNonzeroRows(mf.get(),nonzero.put()));
+             PetscInt count=0;
+             if(nonzero.get()) PetscCall(ISGetSize(nonzero.get(),&count));
+@@ -78,7 +89,8 @@
+         // change as fluid couplings appear or disappear on the same graph.
+         auto& coupling=solid_only?ms:mfs;
+         const auto reuse=coupling.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX;
+-        PetscCall(MatCreateSubMatrix(p,rows[2].get(),solid_only?rows[1].get():previous.get(),reuse,coupling.put()));
++        if(nest&&solid_only) PetscCall(borrow(nest,2,1,ms));
++        else PetscCall(MatCreateSubMatrix(p,rows[2].get(),solid_only?rows[1].get():previous.get(),reuse,coupling.put()));
+         if(!solid_only&&!prior.get()) PetscCall(MatCreateVecs(mfs.get(),prior.put(),nullptr));
+         if(mode==MAT_INITIAL_MATRIX) {
+             PetscCall(MatCreateVecs(sf.get(),solution[0].put(),load[1].put()));
+@@ -232,13 +244,29 @@
+     PetscCall(PCShellGetContext(pc,&s));
+     Mat p=nullptr;
+     PetscCall(PCGetOperators(pc,nullptr,&p));
+-    // The outer Amat can be matrix-free. Both the split and trace are built on P.
++    PetscBool report=PETSC_FALSE;
++    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_correction_report",&report,nullptr));
++    const double start=report?MPI_Wtime():0.;
++    // PETSc 3.23 multiplicative splits request a complete row with a
++    // null column IS. Keep their diagonal setup on the original AIJ.
++    PetscObject split=nullptr;
++    PetscCall(PetscObjectQuery((PetscObject)p,"EONSimSplitAIJ",&split));
++    Mat nest=split?p:nullptr;
++    if(nest) {
++        PetscCheck(s->compact,PetscObjectComm((PetscObject)p),PETSC_ERR_SUP,"Missing compact MatNest consumer");
++        p=(Mat)split;
++    }
+     PetscCall(PCSetOperators(s->fields.get(),p,p));
+     PetscBool reuse=PETSC_FALSE;
+     PetscCall(PCGetReusePreconditioner(pc,&reuse));
+     PetscCall(PCSetReusePreconditioner(s->fields.get(),reuse));
+     PetscCall(PCSetUp(s->fields.get()));
+-    if(s->compact&&(!reuse||!s->compact->sf.get())) PetscCall(s->compact->refresh(p));
++    const double fields_ready=report?MPI_Wtime():0.;
++    const bool refresh=s->compact&&(!reuse||!s->compact->sf.get());
++    if(refresh) PetscCall(s->compact->refresh(p,nest));
++    if(report) PetscCall(PetscPrintf(PetscObjectComm((PetscObject)p),
++        "trace_setup nest=%d refresh=%d split_seconds=%.12g coupling_seconds=%.12g\n",
++        int(nest!=nullptr),int(refresh),fields_ready-start,MPI_Wtime()-fields_ready));
+     if(s->response&&s->response->shared&&(!reuse||!s->response->shared_ready)) {
+         PetscCallCXX(project_solid(*s->response,s->compact->child[1]));
+         s->response->shared_ready=true;
+@@ -350,39 +378,57 @@
+     if(compact) {
+         state->compact=std::make_unique<CompactSweep>();
+         state->compact->prepare(comm,root,children.values);
+-        if(response&&(response->delta.policy.solid||response->delta.policy.mesh)) {
++        if(response&&(response->delta.policy.solid||response->delta.policy.mesh||response->delta.policy.velocity)) {
+             // FieldSplit owns the child KSP and its square submatrix. Preserve
+             // its symbolic extraction data: copy numeric values from a private
+             // extraction, never replace an object behind the parent's back.
+             struct ChildUpdates {
+                 PetscInt step=0,age=0;
+                 PetscOwner<Mat,MatDestroy> block[2];
++                KSP velocity=nullptr; // borrowed from the fluid Schur split
+             };
+             auto work=std::make_shared<ChildUpdates>();
+             auto* sweep=state->compact.get();
+             const auto policy=response->delta.policy;
+-            response->refresh_children=[comm,work,sweep,policy](Mat j,bool full) {
++            if(policy.velocity) {
++                common_check(comm,bool(response->native_block)&&!fluid.apply_nodal_velocity_inverse,
++                             "-eon_velocity_refresh_interval needs native FSI COO and a separate velocity PC");
++                PC fluid_pc=nullptr;
++                Children sub;
++                EONSIM_PETSC(KSPGetPC(sweep->child[0],&fluid_pc));
++                EONSIM_PETSC(PCFieldSplitGetSubKSP(fluid_pc,&count,&sub.values));
++                common_check(comm,count==2,"expected velocity and pressure subsolvers");
++                work->velocity=sub.values[0];
++            }
++            response->refresh_children=[comm,work,sweep,policy,source=response->native_block](Mat j,bool full) {
+                 ++work->step;
+                 if(full) { work->age=0; return; }
+                 ++work->age;
+-                for(int i=1;i<=2;++i) {
+-                    const auto interval=i==1?policy.solid:policy.mesh;
++                for(int i=0;i<=2;++i) {
++                    const auto interval=i==0?policy.velocity:(i==1?policy.solid:policy.mesh);
+                     if(!interval||work->age%interval) continue;
+                     const auto start=MPI_Wtime();
+-                    KSP sub=sweep->child[i];
++                    KSP sub=i==0?work->velocity:sweep->child[i];
+                     Mat a=nullptr,p=nullptr;
+                     EONSIM_PETSC(KSPGetOperators(sub,&a,&p));
+                     common_check(comm,a==p,"local refresh needs matching child A and P");
+-                    auto& block=work->block[i-1];
+-                    auto is=sweep->rows[i].get();
+-                    EONSIM_PETSC(MatCreateSubMatrix(j,is,is,block.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX,block.put()));
+-                    EONSIM_PETSC(MatCopy(block.get(),p,SAME_NONZERO_PATTERN));
++                    Mat current=nullptr;
++                    if(source) {
++                        using Leaf=PcSchurUpdates::Leaf;
++                        current=source(i==0?Leaf::Velocity:(i==1?Leaf::Solid:Leaf::Mesh));
++                    } else {
++                        auto& block=work->block[i-1];
++                        auto is=sweep->rows[i].get();
++                        EONSIM_PETSC(MatCreateSubMatrix(j,is,is,block.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX,block.put()));
++                        current=block.get();
++                    }
++                    EONSIM_PETSC(MatCopy(current,p,SAME_NONZERO_PATTERN));
+                     EONSIM_PETSC(KSPSetReusePreconditioner(sub,PETSC_FALSE));
+                     EONSIM_PETSC(KSPSetOperators(sub,p,p));
+                     EONSIM_PETSC(KSPSetUp(sub));
+                     if(policy.report) EONSIM_PETSC(PetscPrintf(comm,
+                         "selective_refresh correction=%" PetscInt_FMT " kind=%s seconds=%.10g\n",
+-                        work->step,i==1?"solid":"ale",MPI_Wtime()-start));
++                        work->step,i==0?"velocity":(i==1?"solid":"ale"),MPI_Wtime()-start));
+                 }
+             };
+         }
+diff --git a/src/algebra/preconditioner/trace_response.hpp b/src/algebra/preconditioner/trace_response.hpp
+--- a/src/algebra/preconditioner/trace_response.hpp
++++ b/src/algebra/preconditioner/trace_response.hpp
+@@ -20,6 +20,7 @@
+     std::function<void(Mat)> after_projection;
+     Mat shared_b=nullptr,shared_c=nullptr,shared_h=nullptr;
+     std::function<void(Mat,bool)> refresh_children;
++    PcSchurUpdates::BlockSource native_block;
+     MPI_Comm comm=MPI_COMM_NULL;
+     bool coarse=false,report=false,active=false,prepared=false;
+     PetscReal impedance=1.;
+@@ -115,8 +116,15 @@
+         local_force=0.;
+         force_status=PETSC_SUCCESS;
+         ++generation;
+-        EONSIM_PETSC(MatCreateSubMatrix(root,solid.get(),solid.get(),first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,
+-                                        structure.put()));
++        PetscBool split=PETSC_FALSE;
++        EONSIM_PETSC(PetscObjectTypeCompare((PetscObject)root,MATNEST,&split));
++        if(split) {
++            Mat block;
++            EONSIM_PETSC(MatNestGetSubMat(root,2,2,&block));
++            if(first) EONSIM_PETSC(MatDuplicate(block,MAT_COPY_VALUES,structure.put()));
++            else EONSIM_PETSC(MatCopy(block,structure.get(),SAME_NONZERO_PATTERN));
++        } else EONSIM_PETSC(MatCreateSubMatrix(root,solid.get(),solid.get(),first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,
++                                               structure.put()));
+         if(first) {
+             EONSIM_PETSC(MatCreateVecs(structure.get(),solution.put(),rhs.put()));
+             EONSIM_PETSC(VecDuplicate(rhs.get(),residual.put()));
+diff --git a/src/physics/fsi.cpp b/src/physics/fsi.cpp
+--- a/src/physics/fsi.cpp
++++ b/src/physics/fsi.cpp
+@@ -732,14 +732,18 @@
+     if(execution.pcd) pressure_operators=std::make_unique<FsiPressureOperators>(comm,mesh,reduced,fluid_cell,pressure_tags,
+         f.inlet?std::vector<int>{f.inlet->tag}:std::vector<int>{});
+     NonlinearSystem system(comm,layout,std::move(reduced.jacobian_pattern));
+-    if(execution.coo) system.set_jacobian_coo(coo_rows,coo_columns);
++    if(execution.coo) system.set_jacobian_coo(coo_rows,coo_columns,
++        [&](const auto& destination) { plan_storage->route_leaves(destination); });
+     if(execution.residual_coo) system.set_residual_coo(residual_rows);
+     // PETSc owns the communication/summation plan; coordinate copies are setup-only.
+     std::vector<PetscInt>().swap(coo_rows); std::vector<PetscInt>().swap(coo_columns);
+     std::vector<PetscInt>().swap(residual_rows);
+     const double system_seconds=MPI_Wtime()-system_start;
+     if(execution.assembly_report) {
+-        EONSIM_PETSC(PetscPrintf(comm,"fsi_preconditioner reduced=%d stores_full_jacobian=%d\n",int(execution.reduced_pc),int(!execution.reduced_pc)));
++        PetscInt nest_mode=0;
++        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest_mode,nullptr));
++        EONSIM_PETSC(PetscPrintf(comm,"fsi_preconditioner reduced=%d stores_full_jacobian=%d root_aij=%d\n",
++            int(execution.reduced_pc),int(!execution.reduced_pc),int(nest_mode!=5)));
+         unsigned long long local_overlap[]{static_cast<unsigned long long>(owned_cells.size()),
+             static_cast<unsigned long long>(halo_cells.size())},total_overlap[2]{};
+         MPI_Reduce(local_overlap,total_overlap,2,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
+@@ -943,6 +947,15 @@
+                     EONSIM_PETSC(PetscPrintf(comm,"reference_projection_action field=%s norm=%.17g assembled_relative=%.17g central_relative=%.17g\n",
+                         field.c_str(),errors[0],errors[1],errors[2]));
+                 }
++            }
++            if(execution.assembly_report&&execution.threads>1&&workspace.actual_team>0) {
++                const int sizes[]={workspace.actual_team,-workspace.actual_team};
++                int extremes[2];
++                collective::check(comm,MPI_Allreduce(sizes,extremes,2,MPI_INT,MPI_MAX,comm));
++                EONSIM_PETSC(PetscPrintf(comm,"fsi_team requested=%d min=%d max=%d\n",
++                    int(execution.threads),-extremes[1],extremes[0]));
++                workspace.actual_team=0;
++                workspace.team_reported=true;
+             }
+             if(execution.matrix_free&&execution.assembly_report) {
+                 unsigned long long cache_bytes=workspace.fluid_action_cache.capacity()*sizeof(FsiElementLinearization)+workspace.solid_action_cache.capacity()*sizeof(SolidElementLinearization);
+diff --git a/src/physics/fsi/assembly.cpp b/src/physics/fsi/assembly.cpp
+--- a/src/physics/fsi/assembly.cpp
++++ b/src/physics/fsi/assembly.cpp
+@@ -314,6 +314,15 @@
+ #pragma omp parallel num_threads(options.threads)
+ #endif
+         {
++#ifdef _OPENMP
++#pragma omp master
++            {
++                if(!workspace.team_reported) {
++                    workspace.actual_team=omp_get_num_threads();
++                    workspace.team_reported=true;
++                }
++            }
++#endif
+             for(std::size_t begin=0;begin<count_cells;begin+=batch_size) {
+                 const auto count=std::min(batch_size,count_cells-begin);
+ #ifdef _OPENMP
+diff --git a/src/physics/fsi/assembly.hpp b/src/physics/fsi/assembly.hpp
+--- a/src/physics/fsi/assembly.hpp
++++ b/src/physics/fsi/assembly.hpp
+@@ -46,6 +46,8 @@
+     FsiAssemblyEvents events;
+     const FsiAssemblyEvents unmeasured;
+     bool batch_failure_injected=false,batch_failure_reported=false;
++    int actual_team=1;
++    bool team_reported=false;
+     int batch_failure_thread=-1,batch_failure_team=0;
+     std::size_t batch_failure_batch=0;
+     bool verify_worker_failure,verify_insert_failure;
+diff --git a/src/physics/fsi/assembly_plan.cpp b/src/physics/fsi/assembly_plan.cpp
+--- a/src/physics/fsi/assembly_plan.cpp
++++ b/src/physics/fsi/assembly_plan.cpp
+@@ -303,3 +303,27 @@
+     run_scatter=true;
+ }
+ } // namespace eonsim::fsi_detail
++
++void eonsim::fsi_detail::FsiAssemblyPlan::route_leaves(const std::vector<std::uint32_t>& destination) {
++    for(auto& slot:value_slots) slot=destination.at(slot);
++    if(!run_scatter) return;
++    std::vector<Run> routed;
++    routed.reserve(runs.size());
++    for(auto& cell:cells) {
++        const auto first=cell.coo_begin,last=cell.coo_end;
++        cell.coo_begin=routed.size();
++        for(auto i=first;i<last;++i) {
++            const auto& run=runs[i];
++            for(int j=0;j<run.length;) {
++                const auto target=destination.at(run.target+j);
++                int n=1;
++                while(j+n<run.length&&destination.at(run.target+j+n)==target+n) ++n;
++                routed.push_back({target,static_cast<std::uint16_t>(run.source+j),
++                                  static_cast<std::uint8_t>(n),run.trace});
++                j+=n;
++            }
++        }
++        cell.coo_end=routed.size();
++    }
++    runs.swap(routed);
++}
+diff --git a/src/physics/fsi/assembly_plan.hpp b/src/physics/fsi/assembly_plan.hpp
+--- a/src/physics/fsi/assembly_plan.hpp
++++ b/src/physics/fsi/assembly_plan.hpp
+@@ -32,6 +32,9 @@
+     };
+     std::vector<Run> runs;
+     bool run_scatter=false;
++    // Called once before the first element evaluation. A former row run can
++    // straddle several physical fields in the new COO numbering.
++    void route_leaves(const std::vector<std::uint32_t>& destination);
+     bool weighted=false;
+     std::vector<ReducedSlot> maps; ///< Unit-time primal/dual stencils, physical slot order.
+     std::vector<PetscInt> test_rows;
