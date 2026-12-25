@@ -1,0 +1,87 @@
+#include "eonsim/valve/output.hpp"
+#include "eonsim/valve/solve.hpp"
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+namespace {
+int integer(const std::string& s) {
+    std::size_t end=0;
+    int n=std::stoi(s,&end);
+    if(end!=s.size() || n<=0 || n>1000000) throw std::invalid_argument("invalid count "+s);
+    return n;
+}
+double number(const std::string& s) {
+    std::size_t end=0;
+    double v=std::stod(s,&end);
+    if(end!=s.size()) throw std::invalid_argument("invalid number "+s);
+    return v;
+}
+}
+int main(int argc,char** argv) {
+    using namespace eonsim::valve;
+    try {
+        if(argc<2 || std::string(argv[1])=="--help") {
+            std::cerr<<"eonsim_valve single|double|triple|elastic|root [--steps N] [--dt T] "
+                "[--period T] [--pressure P] [--sectors N] [--quadrature N] [--normal B] "
+                "[--tangential B] [--young E] [--wall-young E] [--thickness H] [--contact K] "
+                "[--viscosity V] [--vtk PREFIX] [--stride N] [--check-jacobian]\n";
+            return argc<2?2:0;
+        }
+        Parameters p;
+        const std::string mode=argv[1];
+        if(mode=="single") p.model=Case::single;
+        else if(mode=="double") p.model=Case::double_valve;
+        else if(mode=="triple") p.model=Case::triple;
+        else if(mode=="elastic") p.model=Case::elastic;
+        else if(mode!="root") throw std::invalid_argument("unknown case "+mode);
+        std::string prefix;
+        int steps=80,stride=1;
+        bool check=false;
+        for(int i=2;i<argc;++i) {
+            const std::string key=argv[i];
+            if(key=="--check-jacobian") { check=true; continue; }
+            if(++i>=argc) throw std::invalid_argument("missing value for "+key);
+            const std::string val=argv[i];
+            if(key=="--steps") steps=integer(val);
+            else if(key=="--sectors") p.sectors=integer(val);
+            else if(key=="--quadrature") p.quadrature=integer(val);
+            else if(key=="--dt") p.dt=number(val);
+            else if(key=="--period") p.period=number(val);
+            else if(key=="--pressure") p.pressure=number(val);
+            else if(key=="--normal") p.normal=number(val);
+            else if(key=="--tangential") p.tangential=number(val);
+            else if(key=="--young") p.young=number(val);
+            else if(key=="--wall-young") p.wall_young=number(val);
+            else if(key=="--contact") p.contact_k=number(val);
+            else if(key=="--viscosity") p.viscosity=number(val);
+            else if(key=="--thickness") p.thickness=number(val);
+            else if(key=="--vtk") prefix=val;
+            else if(key=="--stride") stride=integer(val);
+            else throw std::invalid_argument("unknown option "+key);
+        }
+        if(check) {
+            const double e=check_linearization(p);
+            std::cerr<<"scaled Jv error="<<e<<'\n';
+            if(!(e<1.e-6)) throw std::runtime_error("coupled tangent check failed");
+        }
+        std::cout<<std::setprecision(12)<<"step,t,load,inlet,outlet,dVdt,imbalance,tip_radius,tip_z,wall_max,"
+            "contact_pairs,penetration,slip_rms,penalty_power,shell_energy,min_volume_ratio,residual,newton,retries\n";
+        solve(p,steps,[&](int k,const Anatomy& m,const State& s,const Diagnostics& d) {
+            if(!prefix.empty() && (k%stride==0 || k==steps)) {
+                Points grid=m.grid;
+                for(std::size_t j=0;j<grid.size();++j) for(int c=0;c<3;++c) grid[j][c]+=s.displacement[j][c];
+                write_frame(prefix,k,s.time,grid,m.fluid,m.wall,s.velocity,s.pressure,s.displacement,
+                            s.x,m.faces,s.v,m.label);
+            }
+            std::cout<<k<<','<<s.time<<','<<d.load<<','<<d.flow_in<<','<<d.flow_out<<','<<d.volume_rate
+                <<','<<d.flow_in-d.flow_out-d.volume_rate<<','<<d.tip_radius<<','<<d.tip_height<<','<<d.wall_motion
+                <<','<<d.contact.active<<','<<d.contact.penetration<<','<<d.ib.slip<<','<<d.ib.power
+                <<','<<d.energy<<','<<d.min_volume_ratio<<','<<d.residual<<','<<d.iterations<<','<<d.retries<<'\n';
+        });
+    } catch(const std::exception& ex) {
+        std::cerr<<"eonsim_valve: "<<ex.what()<<'\n';
+        return 1;
+    }
+}
