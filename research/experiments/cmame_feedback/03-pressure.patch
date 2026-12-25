@@ -1,0 +1,255 @@
+diff --git a/src/algebra/preconditioner/roundtrip.hpp b/src/algebra/preconditioner/roundtrip.hpp
+--- a/src/algebra/preconditioner/roundtrip.hpp
++++ b/src/algebra/preconditioner/roundtrip.hpp
+@@ -8,19 +8,23 @@
+ // Experimental real double M0 only. H^{-1} is the same S -> ALE sweep as REV.
+ // For V=[v_i], Y=-A_pc^{-1}[E F]V, D=-H_pc^{-1}[L;0]Y = W V.
+ // W_r=D V^T.  c=(I-V^T D)^{-1} V^T h0, u=u0+Yc, h=h0+Dc.
+-// The pressure correction remains outside this round trip.
++// With -pc_trip_condense, replace [Y;0;D] by Psi=[Y;0;D]-Base(0,Lp,0),
++// Lp=J_pressure [Y;0;D]. The same dense solve now uses Psi_h instead of D.
++// This eliminates pressure and the projected feedback coefficients together.
+ namespace eonsim::pc_detail {
+ struct RoundTrip {
+     using Vector=PetscOwner<Vec,VecDestroy>;
+     using Matrix=PetscOwner<Mat,MatDestroy>;
+     static constexpr int cap=4;
+-    struct Column { Vector v[2], image[3]; };
++    struct Column { Vector v[2], image[4]; };
++    using Base=PetscErrorCode(*)(PC,Vec,Vec);
++    PetscBool paired=PETSC_FALSE;
+     Column col[cap];
+     MPI_Comm comm=MPI_COMM_NULL;
+     int wanted=0,dim=0,generation=0;
+     bool used=false;
+     double inverse[cap][cap]{};
+-    std::vector<PetscInt> map[3];
++    std::vector<PetscInt> map[4];
+     PetscOwner<IS,ISDestroy> ids[4];
+     Matrix e,f,l,w,b,t;
+     Vector bu,bs,bm,p;
+@@ -28,9 +32,11 @@
+         comm=c;
+         PetscInt r=0;
+         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-pc_trip_rank",&r,nullptr));
+-        int bounds[2]={int(r),-int(r)};
+-        if(MPI_Allreduce(MPI_IN_PLACE,bounds,2,MPI_INT,MPI_MAX,c)!=MPI_SUCCESS)
++        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_trip_condense",&paired,nullptr));
++        int bounds[4]={int(r),-int(r),int(paired),-int(paired)};
++        if(MPI_Allreduce(MPI_IN_PLACE,bounds,4,MPI_INT,MPI_MAX,c)!=MPI_SUCCESS)
+             throw std::runtime_error("roundtrip option error");
++        common_check(c,bounds[2]==-bounds[3]&&(!paired||r>0),"condensation requires a common positive rank");
+         common_check(c,bounds[0]==-bounds[1]&&(r==0||r==2||r==4),"roundtrip rank must be 0, 2 or 4");
+         wanted=int(r);
+         if(!wanted) return;
+@@ -42,7 +48,7 @@
+         for(int j=0;j<4;++j) {
+             const auto& list=fields[j]->root_rows;
+             EONSIM_PETSC(ISCreateGeneral(c,list.size(),list.data(),PETSC_COPY_VALUES,ids[j].put()));
+-            if(j<3) for(auto i:list) {
++            if(j<3||paired) for(auto i:list) {
+                 valid=valid&&i>=start&&i<end;
+                 map[j].push_back(i-start);
+             }
+@@ -57,7 +63,75 @@
+         val=PetscRealPart(a+bv);
+         PetscFunctionReturn(PETSC_SUCCESS);
+     }
+-    PetscErrorCode refresh(Mat a,KSP vel,KSP solid,KSP mesh) {
++    PetscErrorCode pressure_columns(Mat a,PC outer,Base base) {
++        PetscFunctionBeginUser;
++        PetscCheck(outer&&base,comm,PETSC_ERR_SUP,"pressure condensation requires Compact");
++        Vector work,load;
++        PetscCall(MatCreateVecs(a,work.put(),load.put()));
++        PetscInt n,rows,cols;
++        PetscCall(VecGetLocalSize(work.get(),&cols));
++        PetscCall(VecGetLocalSize(load.get(),&rows));
++        PetscInt total=0;
++        for(int j=0;j<4;++j) {
++            PetscCall(VecGetLocalSize(col[0].image[j].get(),&n));
++            PetscCheck(n==PetscInt(map[j].size()),comm,PETSC_ERR_ARG_SIZ,"field size mismatch");
++            total+=n;
++        }
++        PetscCheck(total==rows&&total==cols,comm,PETSC_ERR_ARG_SIZ,"incomplete field coverage");
++        double lp=0.,bp=0.,shift=0.;
++        for(int i=0;i<dim;++i) {
++            auto& z=col[i].image;
++            PetscScalar* dst;
++            const PetscScalar* src;
++            PetscCall(VecSet(work.get(),0.));
++            PetscCall(VecGetArray(work.get(),&dst));
++            for(int j=0;j<3;++j) {
++                PetscCall(VecGetArrayRead(z[j].get(),&src));
++                for(size_t k=0;k<map[j].size();++k) dst[map[j][k]]=src[k];
++                PetscCall(VecRestoreArrayRead(z[j].get(),&src));
++            }
++            PetscCall(VecRestoreArray(work.get(),&dst));
++            // Include continuity against BOTH the wall and ALE images.
++            PetscCall(MatMult(a,work.get(),load.get()));
++            PetscCall(VecGetArray(load.get(),&dst));
++            for(int j=0;j<3;++j) for(auto k:map[j]) dst[k]=0.;
++            PetscCall(VecRestoreArray(load.get(),&dst));
++            PetscReal norm;
++            PetscCall(VecNorm(load.get(),NORM_2,&norm));
++            PetscCheck(std::isfinite(norm),comm,PETSC_ERR_FP,"bad pressure image");
++            lp=std::max(lp,double(norm));
++            // Direct base sweep only. Do not re-enter PCSetUp or use an old trip inverse.
++            PetscCall(VecSet(work.get(),0.));
++            PetscCall(base(outer,load.get(),work.get()));
++            PCFailedReason reason;
++            PetscCall(PCGetFailedReason(outer,&reason));
++            PetscCheck(reason==PC_NOERROR,comm,PETSC_ERR_CONV_FAILED,"pressure probe failed");
++            double prior[cap]{};
++            for(int k=0;k<dim;++k)
++                PetscCall(dot(col[k].v[0].get(),col[k].v[1].get(),z[1].get(),z[2].get(),prior[k]));
++            PetscCall(VecGetArrayRead(work.get(),&src));
++            for(int j=0;j<4;++j) {
++                PetscCall(VecGetArray(z[j].get(),&dst));
++                for(size_t k=0;k<map[j].size();++k)
++                    dst[k]=(j==3?0.:dst[k])-src[map[j][k]];
++                PetscCall(VecRestoreArray(z[j].get(),&dst));
++            }
++            PetscCall(VecRestoreArrayRead(work.get(),&src));
++            PetscCall(VecNorm(z[3].get(),NORM_2,&norm));
++            PetscCheck(std::isfinite(norm),comm,PETSC_ERR_FP,"nonfinite pressure response");
++            bp=std::max(bp,double(norm));
++            for(int k=0;k<dim;++k) {
++                double g=0.;
++                PetscCall(dot(col[k].v[0].get(),col[k].v[1].get(),z[1].get(),z[2].get(),g));
++                shift=std::max(shift,std::abs(g-prior[k]));
++            }
++        }
++        PetscCheck(lp>0.&&bp>0.&&shift>0.&&std::isfinite(shift),comm,PETSC_ERR_CONV_FAILED,"inactive pressure condensation");
++        PetscCall(PetscPrintf(comm,"trip_condense generation=%d rank=%d pressure_load=%.10g pressure_image=%.10g schur_shift=%.10g\n",
++                              generation+1,dim,lp,bp,shift));
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++    PetscErrorCode refresh(Mat a,KSP vel,KSP solid,KSP mesh,PC outer=nullptr,Base base=nullptr) {
+         PetscFunctionBeginUser;
+         if(!wanted) PetscFunctionReturn(PETSC_SUCCESS);
+         const double begin=MPI_Wtime();
+@@ -87,6 +161,7 @@
+                 PetscCall(VecDuplicate(bu.get(),col[i].image[0].put()));
+                 PetscCall(VecDuplicate(bs.get(),col[i].image[1].put()));
+                 PetscCall(VecDuplicate(bm.get(),col[i].image[2].put()));
++                if(paired) PetscCall(VecDuplicate(p.get(),col[i].image[3].put()));
+             }
+         }
+         double peak=0.;
+@@ -118,7 +193,7 @@
+             double initial=0.,length=0.;
+             PetscCall(dot(vs,vm,vs,vm,initial));
+             for(int pass=0;pass<2;++pass) for(int k=0;k<dim;++k) {
+-                double coeff;
++                double coeff=0.;
+                 PetscCall(dot(vs,vm,col[k].v[0].get(),col[k].v[1].get(),coeff));
+                 PetscCall(VecAXPY(vs,-coeff,col[k].v[0].get()));
+                 PetscCall(VecAXPY(vm,-coeff,col[k].v[1].get()));
+@@ -138,17 +213,18 @@
+             PetscCall(MatMult(w.get(),ds,bm.get()));
+             PetscCall(VecScale(bm.get(),-1.));
+             PetscCall(KSPSolve(mesh,bm.get(),dm));
+-            double n2;
++            double n2=0.;
+             PetscCall(dot(ds,dm,ds,dm,n2));
+             PetscCheck(std::isfinite(n2),comm,PETSC_ERR_FP,"nonfinite image");
+             peak=std::max(peak,std::sqrt(n2));
+             ++dim;
+         }
+         PetscCheck(dim==wanted&&peak>1.e-15,comm,PETSC_ERR_CONV_FAILED,"missing roundtrip basis or null feedback");
++        if(paired) PetscCall(pressure_columns(a,outer,base));
+         double orig[cap][cap]{},mat[cap][cap]{};
+         double coupling=0.;
+         for(int i=0;i<dim;++i) for(int j=0;j<dim;++j) {
+-            double g;
++            double g=0.;
+             PetscCall(dot(col[i].v[0].get(),col[i].v[1].get(),col[j].image[1].get(),col[j].image[2].get(),g));
+             coupling=std::max(coupling,std::abs(g));
+             inverse[i][j]=double(i==j);
+@@ -188,7 +264,8 @@
+         PetscFunctionBeginUser;
+         if(!wanted) PetscFunctionReturn(PETSC_SUCCESS);
+         PetscCheck(dim==wanted&&generation,comm,PETSC_ERR_ORDER,"roundtrip not set up");
+-        Vec field[3]={u,s,m};
++        PetscCheck(!paired||root,comm,PETSC_ERR_SUP,"missing pressure vector");
++        Vec field[4]={u,s,m,nullptr};
+         double local[cap]{},global[cap]{},c[cap]{};
+         for(int j=1;j<=2;++j) {
+             Vec v=root?root:field[j];
+@@ -213,7 +290,15 @@
+             PetscCheck(std::isfinite(c[i]),comm,PETSC_ERR_FP,"invalid Woodbury coefficient");
+             higher=std::max(higher,std::abs(c[i]-global[i]));
+         }
+-        for(int j=0;j<3;++j) {
++        if(paired&&!used&&higher>0.) {
++            PetscCall(VecSet(p.get(),0.));
++            for(int i=0;i<dim;++i) PetscCall(VecAXPY(p.get(),c[i],col[i].image[3].get()));
++            PetscReal delta;
++            PetscCall(VecNorm(p.get(),NORM_2,&delta));
++            PetscCheck(std::isfinite(delta)&&delta>0.,comm,PETSC_ERR_FP,"no pressure correction");
++            PetscCall(PetscPrintf(comm,"trip_pressure generation=%d rank=%d delta=%.10g\n",generation,dim,double(delta)));
++        }
++        for(int j=0;j<(paired?4:3);++j) {
+             Vec v=root?root:field[j];
+             PetscScalar *x;
+             PetscCall(VecGetArray(v,&x));
+diff --git a/src/algebra/preconditioner/trace_load.hpp b/src/algebra/preconditioner/trace_load.hpp
+--- a/src/algebra/preconditioner/trace_load.hpp
++++ b/src/algebra/preconditioner/trace_load.hpp
+@@ -243,6 +243,7 @@
+     wood.finish();
+     if(r.report) EONSIM_PETSC(PetscPrintf(r.comm,"trace_shared rank=%d fallback=none\n",n));
+ }
++inline PetscErrorCode apply_base(PC pc,Vec rhs,Vec x);
+ inline PetscErrorCode setup(PC pc) {
+     PetscFunctionBeginUser;
+     State* s=nullptr;
+@@ -279,7 +280,7 @@
+         KSP velocity=n==2?sub[0]:nullptr;
+         PetscCall(PetscFree(sub));
+         PetscCheck(velocity&&!nest,PetscObjectComm((PetscObject)p),PETSC_ERR_SUP,"trip requires M0 LOWER");
+-        PetscCall(s->trip.refresh(p,velocity,s->compact->child[1],s->compact->child[2]));
++        PetscCall(s->trip.refresh(p,velocity,s->compact->child[1],s->compact->child[2],pc,apply_base));
+     }
+     if(report) PetscCall(PetscPrintf(PetscObjectComm((PetscObject)p),
+         "trace_setup nest=%d refresh=%d split_seconds=%.12g coupling_seconds=%.12g\n",
+@@ -334,7 +335,7 @@
+     }
+     PetscFunctionReturn(PETSC_SUCCESS);
+ }
+-inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
++inline PetscErrorCode apply_base(PC pc,Vec rhs,Vec x) {
+     PetscFunctionBeginUser;
+     State* s=nullptr;
+     PetscCall(PCShellGetContext(pc,&s));
+@@ -349,7 +350,6 @@
+     if(s->predicted_velocity_load.get()) {
+         s->prediction_phase=1;
+         PetscCall(s->compact->apply(pc,rhs,x));
+-        if(s->trip.wanted) PetscCall(s->trip.correct(x));
+         PetscCheck(!s->prediction_phase,PetscObjectComm((PetscObject)pc),PETSC_ERR_ORDER,"incomplete predicted sweep");
+         PetscFunctionReturn(PETSC_SUCCESS);
+     }
+@@ -361,7 +361,6 @@
+         s->response->force_status=TraceResponse::local_dot(s->response->u.get(),s->wall.get(),s->response->local_force);
+     if(s->compact) {
+         PetscCall(s->compact->apply(pc,rhs,x));
+-        if(s->trip.wanted) PetscCall(s->trip.correct(x));
+         PetscFunctionReturn(PETSC_SUCCESS);
+     }
+     // PETSc skips the outer setup callback when reusing P. The nested
+@@ -374,6 +373,14 @@
+     PCFailedReason failure=PC_NOERROR;
+     PetscCall(PCGetFailedReason(s->fields.get(),&failure));
+     PetscCall(PCSetFailedReason(pc,failure));
++    PetscFunctionReturn(PETSC_SUCCESS);
++}
++inline PetscErrorCode apply(PC pc,Vec rhs,Vec x) {
++    PetscFunctionBeginUser;
++    State* s=nullptr;
++    PetscCall(PCShellGetContext(pc,&s));
++    PetscCall(apply_base(pc,rhs,x));
++    if(s->trip.wanted) PetscCall(s->trip.correct(x));
+     PetscFunctionReturn(PETSC_SUCCESS);
+ }
+ inline PetscErrorCode view(PC pc,PetscViewer viewer) {

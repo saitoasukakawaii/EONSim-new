@@ -233,6 +233,7 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths":["research/experiments/cmame_feedback/*","tests/test_cmame_archive.py"],"tests":[],"python":["tests/test_cmame_archive.py"]},
     {"paths": ["docs/research/reproductions/balanced_projection.py", "src/algebra/pc_plan.cpp", "tests/verify_pc_plan.cpp"], "tests": [], "python": ["docs/research/reproductions/balanced_projection.py", "docs/research/reproductions/trace_schur.py"]},
     {"paths": ["docs/research/reproductions/trace_schur.py"], "tests": [], "python": ["docs/research/reproductions/trace_schur.py"]},
     {"paths": ["src/main.cpp", "src/physics/poisson.cpp", "src/fem/problem_plan.cpp", "include/eonsim/volume_fe.hpp", "include/eonsim/mechanics_cells.hpp", "tests/verify_generic_poisson.py", "cases/mechanics/*", "cmake/EONSimTests.cmake", "cmake/EONSimModules.cmake", "CMakeLists.txt"], "tests": ["generic_poisson_verification"], "python": []},
