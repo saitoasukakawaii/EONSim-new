@@ -2,19 +2,19 @@
 #include "eonsim/linear_system.hpp"
 #include "../../core/collective_stage.hpp"
 #include <petscsf.h>
+#include "nest_product.hpp"
 #include <algorithm>
 
 namespace eonsim::nonlinear_detail {
-// A row of D contains the four most recent verified Newton corrections.
+// A row of D contains the most recent verified Newton corrections.
 // Only the halo graph and scratch storage survive an application. Never
 // retain pointers into a Jacobian across assembly, even with a fixed graph.
-class HistoryProduct {
+template<int width> class ColumnProduct {
 public:
-    static constexpr int width=4;
-    HistoryProduct()=default;
-    HistoryProduct(const HistoryProduct&)=delete;
-    HistoryProduct& operator=(const HistoryProduct&)=delete;
-    ~HistoryProduct() {
+    ColumnProduct()=default;
+    ColumnProduct(const ColumnProduct&)=delete;
+    ColumnProduct& operator=(const ColumnProduct&)=delete;
+    ~ColumnProduct() {
         halo={};
         if(row_type!=MPI_DATATYPE_NULL) MPI_Type_free(&row_type);
     }
@@ -66,7 +66,11 @@ private:
     std::vector<Row> owned,remote,product;
 };
 
-inline bool HistoryProduct::apply(Mat a,const Vec* directions,const Vec* images) {
+template<int width> inline bool ColumnProduct<width>::apply(Mat a,const Vec* directions,const Vec* images) {
+    if(auto* split=NestProduct::find(a)) {
+        split->apply<width>(directions,images,true);
+        return true;
+    }
     const auto object=reinterpret_cast<PetscObject>(a);
     const auto comm=PetscObjectComm(object);
     PetscBool seq=PETSC_FALSE,mpi=PETSC_FALSE,assembled=PETSC_FALSE;
@@ -140,10 +144,10 @@ inline bool HistoryProduct::apply(Mat a,const Vec* directions,const Vec* images)
     }
     // The local loop cannot throw or enter MPI while the broadcast is active.
     if(mpi) EONSIM_PETSC(PetscSFBcastBegin(halo.get(),row_type,owned.data(),remote.data(),MPI_REPLACE));
-    local.multiply<false>(owned.data(),product.data());
+    local.template multiply<false>(owned.data(),product.data());
     if(mpi) {
         EONSIM_PETSC(PetscSFBcastEnd(halo.get(),row_type,owned.data(),remote.data(),MPI_REPLACE));
-        other.multiply<true>(remote.data(),product.data());
+        other.template multiply<true>(remote.data(),product.data());
     }
     for(int k=0;k<width;++k) {
         PetscScalar* out=nullptr;
@@ -153,4 +157,25 @@ inline bool HistoryProduct::apply(Mat a,const Vec* directions,const Vec* images)
     }
     return true;
 }
+class HistoryProduct {
+    ColumnProduct<1> h1;
+    ColumnProduct<2> h2;
+    ColumnProduct<3> h3;
+    ColumnProduct<4> h4;
+    ColumnProduct<5> h5;
+    ColumnProduct<6> h6;
+public:
+    static constexpr int width=4;
+    bool apply(Mat a,const Vec* x,const Vec* y,int n=width) {
+        switch(n) {
+            case 1: return h1.apply(a,x,y);
+            case 2: return h2.apply(a,x,y);
+            case 3: return h3.apply(a,x,y);
+            case 4: return h4.apply(a,x,y);
+            case 5: return h5.apply(a,x,y);
+            case 6: return h6.apply(a,x,y);
+            default: return false;
+        }
+    }
+};
 }

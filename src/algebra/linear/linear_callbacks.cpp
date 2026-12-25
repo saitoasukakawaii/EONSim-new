@@ -1,4 +1,7 @@
+#include "krylov_convergence.hpp"
 #include "linear_callbacks.hpp"
+#include "eonsim/pc_plan.hpp"
+#include "../nonlinear/fsi_nest.hpp"
 #include "../nonlinear/snes_callbacks.hpp"
 #include "linear_policy.hpp"
 #include "iterative_refinement.hpp"
@@ -151,12 +154,25 @@ PetscErrorCode check_refined_step(SNESLineSearch search,Vec state,Vec step,Petsc
 PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
 {
     auto& d=*static_cast<LinearDiagnostics*>(pointer);
+    if(d.policy&&(d.policy->accel&2)) {
+        decltype(KrylovConvergence::original) test=nullptr;
+        void* ptr=nullptr;
+        PetscCall(KSPGetConvergenceTest(ksp,&test,&ptr,nullptr));
+        if(test==guarded_krylov_convergence) {
+            auto& gate=*static_cast<KrylovConvergence*>(ptr);
+            gate.verified=nullptr;
+            PetscBool custom;
+            PetscCall(PetscObjectTypeCompare((PetscObject)ksp,"eon_arnoldi",&custom));
+            gate.memoize=custom&&d.enabled&&d.fields&&d.protocol_hash.empty()&&d.evidence_prefix.empty();
+        }
+    }
+    if(d.correction_report||(d.policy&&d.policy->strategy==8)) d.linear_start=MPI_Wtime();
     if(d.progress) d.progress->stage("linear solve");
     if(d.enabled) { ++d.started; d.begin=std::chrono::steady_clock::now(); }
     try {
         if(!d.evidence_prefix.empty()&&d.step<1)
             throw std::runtime_error("Linear evidence requires a positive physical step number");
-        if(d.policy&&(d.policy->predict_newton||d.policy->krylov_predict)) {
+        if(d.policy&&(d.policy->predict_newton||d.policy->krylov_predict||d.policy->guarded)) {
             if(d.adaptive_pc&&d.adaptive_pc->enabled&&d.adaptive_pc->pending_rebuild&&
                (!d.policy->krylov_predict||d.adaptive_pc->reset_history))
                 d.policy->invalidate_prediction();
@@ -165,7 +181,20 @@ PetscErrorCode linear_begin(KSP ksp,Vec b,Vec x,void* pointer)
             d.policy->ordinal=index;
             d.policy->selected=d.policy->writing_step>0&&index==d.policy->predict_newton-1;
         }
-        if(d.policy) d.policy->before(ksp,b,x);
+        if(d.policy) {
+            if(d.policy->guarded&&(d.pc_attempt>1||d.attempt>1||
+               (d.active&&d.active->current&&d.active->current->domain_rejections))) {
+                d.policy->strict=true;
+                d.policy->invalidate_prediction();
+            }
+            d.policy->pc_changed=d.adaptive_pc&&d.adaptive_pc->pending_rebuild;
+            d.policy->before(ksp,b,x);
+            PetscBool accepted=PETSC_FALSE;
+            EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&accepted));
+            d.policy->adapt_guess(ksp,x,accepted);
+            if(d.policy->strategy==9) EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&accepted));
+            d.policy->used_guess=accepted;
+        }
         if(d.operator_step) {
             const int selected=d.step==d.operator_step;
             int ranks=0,count=0;
@@ -219,12 +248,50 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                 <<" ksp_reason="<<int(reason)
                 <<" reason="<<(scaled?"diagonal_scaling":"unconverged")<<'\n';
         } else {
-            Mat a; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
-            EONSIM_PETSC(MatMult(a,x,d.residual.get()));
-            if(!d.evidence_prefix.empty()) write_linear_evidence(d,ksp,b,x,d.residual.get());
-            EONSIM_PETSC(VecAXPY(d.residual.get(),-1.,b));
-            PetscReal norm,rhs;
-            EONSIM_PETSC(VecNorm(d.residual.get(),NORM_2,&norm));
+            Mat a,p;
+            EONSIM_PETSC(KSPGetOperators(ksp,&a,&p));
+            MatType at,pt;
+            EONSIM_PETSC(MatGetType(a,&at)); EONSIM_PETSC(MatGetType(p,&pt));
+            // Use an independent AIJ whenever it is current. With a
+            // retained M4 preconditioner the exact operator is the Nest.
+            auto* active=d.active?d.active->current:nullptr;
+            if(active&&active->nest) {
+                if(a!=active->nest->a()||p!=active->nest->p())
+                    throw std::runtime_error("KSP changed the registered FSI operator pair");
+                if(active->nest->aij_current) a=active->nest->source;
+            }
+            PetscReal norm=0,rhs;
+            bool hit=false;
+            if(reason>0&&d.policy&&(d.policy->accel&2)&&!tagged&&d.evidence_prefix.empty()) {
+                decltype(KrylovConvergence::original) test=nullptr;
+                void* ptr=nullptr;
+                EONSIM_PETSC(KSPGetConvergenceTest(ksp,&test,&ptr,nullptr));
+                if(test==guarded_krylov_convergence) {
+                    auto& gate=*static_cast<KrylovConvergence*>(ptr);
+                    PetscObjectState now;
+                    EONSIM_PETSC(MatGetState(a,&now));
+                    int valid=gate.verified==a&&now==gate.generation;
+                    collective::check(d.fields->comm,MPI_Allreduce(MPI_IN_PLACE,&valid,1,MPI_INT,MPI_MIN,d.fields->comm));
+                    if(valid) {
+                        PetscBool sx,sb;
+                        EONSIM_PETSC(VecEqual(x,gate.solution_work.get(),&sx));
+                        EONSIM_PETSC(VecEqual(b,gate.rhs_copy.get(),&sb));
+                        if(sx&&sb) {
+                            EONSIM_PETSC(VecCopy(gate.residual.get(),d.residual.get()));
+                            EONSIM_PETSC(VecScale(d.residual.get(),-1.));
+                            norm=gate.verified_norm;
+                            hit=true;
+                        }
+                    }
+                    gate.verified=nullptr;
+                }
+            }
+            if(!hit) {
+                EONSIM_PETSC(MatMult(a,x,d.residual.get()));
+                if(!d.evidence_prefix.empty()) write_linear_evidence(d,ksp,b,x,d.residual.get());
+                EONSIM_PETSC(VecAXPY(d.residual.get(),-1.,b));
+                EONSIM_PETSC(VecNorm(d.residual.get(),NORM_2,&norm));
+            }
             EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
             d.fields->measure(d.residual.get());
             PetscInt iterations=0;
@@ -236,6 +303,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                 std::ostringstream out; out<<std::setprecision(17);
                 const char* prefix=iteration_limit?"linear_iteration_limit":"linear";
                 out<<prefix<<"_residual solve="<<d.completed<<" norm="<<norm<<" rhs_norm="<<rhs;
+                if(d.policy&&(d.policy->accel&2)) out<<" residual_reuse="<<int(hit);
                 if(d.capture_only) {
                     out<<identity.str()<<" identity_mode=capture ksp_reason="<<int(reason)
                        <<" ksp_iterations="<<iterations;
@@ -250,6 +318,27 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                     if(d.componentwise) out<<" wide_norm="<<wide<<" backward_error="<<backward;
                 } else if(d.policy&&d.policy->active()) out<<" requested_rtol="<<d.policy->requested_rtol
                     <<" requested_atol="<<d.policy->base_atol<<" forcing="<<d.policy->inexact;
+                if(d.policy&&d.correction_report&&!tagged) {
+                    PetscInt index=0;
+                    EONSIM_PETSC(SNESGetIterationNumber(d.snes,&index));
+                    const auto fixed=std::max(d.policy->base_atol,d.policy->base_rtol*rhs);
+                    const auto target=std::max(d.policy->base_atol,d.policy->requested_rtol*rhs);
+                    if(!d.policy->active()) out<<" requested_rtol="<<d.policy->base_rtol
+                        <<" requested_atol="<<d.policy->base_atol<<" forcing=0";
+                    out<<" step="<<d.step<<" attempt="<<d.attempt<<" pc_attempt="<<d.pc_attempt
+                       <<" newton="<<index+1<<" nonzero_guess="<<d.policy->used_guess
+                       <<" ksp_iterations="<<iterations<<" ksp_reason="<<int(reason)
+                       <<" limit="<<target<<" fixed_limit="<<fixed<<" ratio="<<(target?norm/target:0)
+                       <<" fixed_ratio="<<(fixed?norm/fixed:0)<<" tightening="<<d.policy->tightening
+                       <<" A="<<at<<" P="<<pt<<" staged="<<int(d.policy->staged)<<" guard="<<int(d.policy->guarded)
+                       <<" strategy="<<d.policy->strategy<<" basis_used="<<d.policy->depth_used
+                       <<" predicted_norm="<<(d.policy->used_guess?d.policy->prediction_residual:rhs)
+                       <<" prediction_ratio="<<d.policy->prediction_ratio<<" pc_changed="<<d.policy->pc_changed
+                       <<" cost_budget="<<d.policy->loose_budget<<" previous_assembly="<<d.policy->assembly_cost
+                       <<" previous_setup="<<d.policy->setup_cost<<" strict_review="<<d.policy->terminal_guard
+                       <<" history="<<(d.policy->krylov_predict?d.policy->prediction_depth:0)
+                       <<" linear_seconds="<<linear_seconds;
+                }
                 out<<'\n';
                 for(const auto& f:d.fields->values)
                     out<<prefix<<"_field_residual solve="<<d.completed<<" name="<<f.name<<identity.str()
@@ -267,7 +356,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
         // C++ 异常不能穿越 PETSc 回调；诊断不改变原有求解失败分类。
         int rank; MPI_Comm_rank(d.fields->comm,&rank);
         if(rank==0) std::cout<<"linear_residual_unavailable solve="<<d.completed<<" detail="<<e.what()<<'\n';
-        if(!d.protocol_hash.empty()||!d.evidence_prefix.empty()) {
+        if(d.correction_report||!d.protocol_hash.empty()||!d.evidence_prefix.empty()) {
             d.policy_error=e.what(); return PETSC_ERR_NOT_CONVERGED;
         }
     }
@@ -365,13 +454,41 @@ PetscErrorCode linear_complete(KSP ksp,Vec b,Vec x,void* pointer)
             }
         }
     }
-    try { if(d.policy) d.policy->after(ksp,b,x); }
+    try {
+        if(d.policy) {
+            if(d.active&&d.active->current&&d.active->current->pc_updates&&
+               d.active->current->pc_updates->accepted_load) {
+                PetscInt iterations;
+                KSPConvergedReason why;
+                EONSIM_PETSC(KSPGetIterationNumber(ksp,&iterations));
+                EONSIM_PETSC(KSPGetConvergedReason(ksp,&why));
+                if(why>0) d.active->current->pc_updates->accepted_load(x,iterations,
+                    d.policy->previous_rhs/std::max(1.e-30,d.policy->first_rhs));
+            }
+            if(d.policy->strategy==8) {
+                PetscInt iterations;
+                EONSIM_PETSC(KSPGetIterationNumber(ksp,&iterations));
+                d.policy->iteration_cost+=iterations;
+                d.policy->linear_cost+=MPI_Wtime()-d.linear_start;
+            }
+            d.policy->after(ksp,b,x);
+            // H4 commits by rotating Vec handles and returns before the
+            // generic recycling epilogue. Never leak eta into another solve.
+            if(d.policy->inexact&&d.policy->krylov_predict)
+                EONSIM_PETSC(KSPSetTolerances(ksp,d.policy->base_rtol,d.policy->base_atol,
+                    d.policy->base_dtol,d.policy->maximum_iterations));
+        }
+    }
     catch(const std::exception& e) {
         if(!d.protocol_hash.empty()||!d.evidence_prefix.empty()) (void)linear_end(ksp,b,x,pointer);
         d.policy_error=e.what();
         return PETSC_ERR_LIB;
     }
-    if(d.enabled) return linear_end(ksp,b,x,pointer);
+    if(d.enabled) {
+        const auto result=linear_end(ksp,b,x,pointer);
+        if(d.correction_report) d.linear_finish=MPI_Wtime();
+        return result;
+    }
     if(d.progress) d.progress->stage("nonlinear solve");
     return PETSC_SUCCESS;
 }

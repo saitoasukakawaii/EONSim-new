@@ -11,6 +11,7 @@ PetscErrorCode guarded_krylov_convergence(KSP ksp,PetscInt iteration,PetscReal n
     auto& guard=*static_cast<KrylovConvergence*>(pointer);
     if(!guard.callbacks||!guard.callbacks->current||!guard.original) return PETSC_ERR_ARG_WRONGSTATE;
     auto& context=*guard.callbacks->current;
+    guard.verified=nullptr;
     if(!context.action_error.empty()) {
         // Both supported Krylov methods invoke this after their reductions.
         *reason=KSP_DIVERGED_BREAKDOWN;
@@ -38,7 +39,19 @@ PetscErrorCode guarded_krylov_convergence(KSP ksp,PetscInt iteration,PetscReal n
         PetscCall(VecDuplicate(solution,guard.residual.put()));
     }
     Vec residual=nullptr; PetscReal actual=0;
-    PetscCall(KSPBuildResidual(ksp,guard.solution_work.get(),guard.residual.get(),&residual));
+    Mat exact=nullptr;
+    if(guard.memoize) {
+        Vec iterate=nullptr,b=nullptr;
+        PetscCall(KSPBuildSolution(ksp,guard.solution_work.get(),&iterate));
+        PetscCall(KSPGetOperators(ksp,&exact,nullptr));
+        PetscCall(KSPGetRhs(ksp,&b));
+        residual=guard.residual.get();
+        PetscCall(MatMult(exact,iterate,residual));
+        PetscCall(VecAYPX(residual,-1.,b));
+        if(iterate!=guard.solution_work.get()) PetscCall(VecCopy(iterate,guard.solution_work.get()));
+        if(!guard.rhs_copy.get()) PetscCall(VecDuplicate(b,guard.rhs_copy.put()));
+        PetscCall(VecCopy(b,guard.rhs_copy.get()));
+    } else PetscCall(KSPBuildResidual(ksp,guard.solution_work.get(),guard.residual.get(),&residual));
     PetscCall(VecNorm(residual,NORM_2,&actual));
     ++context.true_residual_checks;
     if(!context.action_error.empty()) *reason=KSP_DIVERGED_BREAKDOWN;
@@ -53,6 +66,11 @@ PetscErrorCode guarded_krylov_convergence(KSP ksp,PetscInt iteration,PetscReal n
         else *reason=KSP_CONVERGED_ITERATING;
     } else PetscCall(guard.original(ksp,iteration,actual,reason,guard.original_context));
     if(*reason<=0) ++context.true_residual_rejections;
+    if(exact&&*reason>0) {
+        guard.verified=exact;
+        PetscCall(MatGetState(exact,&guard.generation));
+        guard.verified_norm=actual;
+    }
     context.true_residual_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
     return PETSC_SUCCESS;
 }

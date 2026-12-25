@@ -82,15 +82,27 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan);
  * matrix graph must stay fixed.
  */
 struct PcSchurUpdates {
+    // Optional current COO leaves in compact field numbering. Only called
+    // between Newton corrections. Returned matrices are borrowed and may
+    // change at the next linearization, so retained PCs own their snapshots.
+    enum class Leaf { Velocity, Gradient, Divergence, Pressure, Solid, Mesh };
+    using BlockSource=std::function<Mat(Leaf)>;
     std::vector<std::function<void(Mat)>> refreshers;
     // Optional observer of every constrained Newton tangent, including
     // corrections which deliberately retain the previous numerical PC.
     std::function<void(Mat)> inspect;
     /// Executed between Newton corrections, before the independent observer.
     std::function<void(Mat,bool)> advance;
+    // M5 receives the one-use initial-tangent flag to avoid a duplicate build.
+    std::function<void(bool,bool)> advance_split;
+    std::function<void(Vec,PetscInt,double)> accepted_load;
+    std::function<void()> split_statistics;
+    BlockSource native_block;
     void refresh(Mat matrix) const { for(const auto& update:refreshers) update(matrix); }
 };
 /// Collective, assembled AIJ; creates fresh IS/PC objects, never changes physical fields or root numbering.
 /// Nodal pressure/structure recipes require a fresh updates object and numeric refresh.
 void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates=nullptr);
+// Explicit four-field FSI sweep. Both operators are native MATNEST.
+void configure_split_fsi(MPI_Comm,KSP,Mat,Mat,const PcBlock&,PcSchurUpdates&);
 } // namespace eonsim

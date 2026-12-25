@@ -972,6 +972,19 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
     }
 }
 }
+void configure_split_fsi(MPI_Comm comm,KSP solver,Mat a,Mat p,const PcBlock& plan,PcSchurUpdates& updates) {
+    using namespace pc_detail;
+    EONSIM_PETSC(packed_icc::register_solver());
+    validate_pc_plan_options(comm,solver,plan);
+    common_check(comm,plan.nodal_trace&&!solid_audit_requested(comm),"M5 requires physical nodal_trace without the AIJ audit");
+    EONSIM_PETSC(KSPSetOperators(solver,a,p));
+    SchurCache cache;
+    const auto report=report_requested(comm);
+    bind_split_sweep(comm,solver,a,p,plan,updates,[&](KSP child,const PcBlock& field) {
+        configure(comm,child,field,p,&updates,cache,report,false,true);
+    });
+    measure_outer_orthogonalization(solver);
+}
 void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {
     using namespace pc_detail;
     EONSIM_PETSC(packed_icc::register_solver());

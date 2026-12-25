@@ -427,6 +427,22 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     diagnostics.adaptive_pc=&adaptive_pc;
     linear_policy.initialize(comm,ksp,r,reusable,verify_true_residual&&!matrix_free);
     diagnostics.policy=&linear_policy;
+    diagnostics.active=&callbacks;
+    PetscBool compact=PETSC_FALSE,packed=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest.mode,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matnest_check",&nest.check,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_trace_compact",&compact,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv",&packed,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_correction_report",&diagnostics.correction_report,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matnest_report",&nest.report,nullptr));
+    const bool invalid=nest.mode&&(!semantic||matrix_free||!compact||!verify_true_residual||
+        (nest.mode==5&&(!plan.nodal_trace||permutation||diagnostics.operator_step||diagnostics.componentwise))||
+        (nest.mode!=5&&nest.exact_nest()&&(packed||linear_policy.spmm_prediction)));
+    int selected[]={int(nest.mode),int(nest.check)+2*int(nest.report),int(diagnostics.correction_report),int(invalid)},lo[4],hi[4];
+    if(MPI_Allreduce(selected,lo,4,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS||
+       MPI_Allreduce(selected,hi,4,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||
+       lo[0]!=hi[0]||lo[1]!=hi[1]||lo[2]!=hi[2]||lo[0]<0||hi[0]>5||hi[3])
+        throw std::runtime_error("Invalid FSI MatNest mode, PC recipe or AIJ-only product");
     if(linear_policy.active()) EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
     if(reusable) {
         SNESLineSearch line_search;

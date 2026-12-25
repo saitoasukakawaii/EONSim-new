@@ -195,6 +195,31 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
     }
 }
 
+// Merge only after the global columns have been mapped to local COO slots.
+// Never merge across a cell, a trace multiplier or a repeated destination.
+void FsiAssemblyPlan::coalesce_runs() {
+    if(!run_scatter) return;
+    std::size_t end=0;
+    for(auto& cell:cells) {
+        auto i=cell.coo_begin;
+        cell.coo_begin=end;
+        for(;i<cell.coo_end;++i) {
+            const Run r=runs[i];
+            if(end!=cell.coo_begin) {
+                auto& last=runs[end-1];
+                if(last.trace==r.trace&&last.length+last.source==r.source&&
+                   last.target+last.length==r.target&&last.length+r.length<=255) {
+                    last.length=static_cast<std::uint8_t>(last.length+r.length);
+                    continue;
+                }
+            }
+            runs[end++]=r;
+        }
+        cell.coo_end=end;
+    }
+    runs.resize(end);
+}
+
 void FsiAssemblyPlan::prepare_runs(const MeshPartition& mesh,const ReducedLayout& reduced,
         FsiCouplingPattern blocks,std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns) {
     // Build a row list of intervals instead of allocating scalar contribution
@@ -303,3 +328,31 @@ void FsiAssemblyPlan::prepare_runs(const MeshPartition& mesh,const ReducedLayout
     run_scatter=true;
 }
 } // namespace eonsim::fsi_detail
+
+void eonsim::fsi_detail::FsiAssemblyPlan::route_leaves(const std::vector<std::uint32_t>& destination) {
+    for(auto& slot:value_slots) slot=destination.at(slot);
+    if(!run_scatter) return;
+    std::vector<Run> routed;
+    routed.reserve(runs.size());
+    for(auto& cell:cells) {
+        const auto first=cell.coo_begin,last=cell.coo_end;
+        cell.coo_begin=routed.size();
+        for(auto i=first;i<last;++i) {
+            const auto& run=runs[i];
+            for(int j=0;j<run.length;) {
+                const auto target=destination.at(run.target+j);
+                int n=1;
+                while(j+n<run.length&&destination.at(run.target+j+n)==target+n) ++n;
+                if(packed_cells&&routed.size()>cell.coo_begin&&routed.back().trace==run.trace&&
+                   routed.back().target+routed.back().length==target&&
+                   routed.back().source+routed.back().length==run.source+j&&routed.back().length+n<=255)
+                    routed.back().length+=n;
+                else routed.push_back({target,static_cast<std::uint16_t>(run.source+j),
+                                  static_cast<std::uint8_t>(n),run.trace});
+                j+=n;
+            }
+        }
+        cell.coo_end=routed.size();
+    }
+    runs.swap(routed);
+}

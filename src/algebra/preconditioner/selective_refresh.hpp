@@ -13,6 +13,7 @@ struct SelectiveRefresh {
 
     SelectiveRefresh(const PcBlock& node,const std::shared_ptr<NodalSchur>& state,Mat root)
         :old(state),probe(state->comm,node,nullptr) {
+        probe.native=old->native;
         EONSIM_PETSC(MatGetNonzeroState(root,&pattern));
         EONSIM_PETSC(PetscObjectGetId((PetscObject)root,&id));
         auto& delta=old->response->delta;
@@ -59,8 +60,9 @@ struct SelectiveRefresh {
             if(response.refresh_children) response.refresh_children(j,true);
             if(opt.report) EONSIM_PETSC(PetscPrintf(old->comm,
                 "selective_refresh correction=%" PetscInt_FMT " kind=parent pressure_interval=%" PetscInt_FMT
-                " solid_interval=%" PetscInt_FMT " ale_interval=%" PetscInt_FMT " rank_limit=%" PetscInt_FMT "\n",
-                index,opt.pressure,opt.solid,opt.mesh,opt.rank));
+                " solid_interval=%" PetscInt_FMT " ale_interval=%" PetscInt_FMT " rank_limit=%" PetscInt_FMT
+                " velocity_interval=%" PetscInt_FMT "\n",
+                index,opt.pressure,opt.solid,opt.mesh,opt.rank,opt.velocity));
             return;
         }
         PetscObjectState graph;

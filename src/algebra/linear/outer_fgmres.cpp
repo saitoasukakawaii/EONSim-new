@@ -15,13 +15,14 @@
 #include <petsc/private/kspimpl.h>
 #include "arnoldi_panel.hpp"
 #include "outer_spmv.hpp"
+#include "nest_product.hpp"
 #endif
 
 namespace eonsim::nonlinear_detail {
 namespace {
 struct Options {
     int batch=1,restart=0;
-    bool single=false,packed=false,adaptive=false,report=false,block_qr=false,trim=false,reuse=false,stream=false;
+    bool single=false,packed=false,adaptive=false,report=false,block_qr=false,trim=false,reuse=false,stream=false,pin=false;
 };
 #ifdef EON_OUTER_KSP_AVAILABLE
 using Owner=PetscOwner<Vec,VecDestroy>;
@@ -30,7 +31,9 @@ enum Operation { multiply,dot,update,norm,scale,reduce };
 struct State {
     Options opt;
     ArnoldiPanel basis;
+    std::uint64_t dot_vectors=0;
     OuterSpMV op;
+    NestProduct* split=nullptr;
     PetscLogEvent events[6]{};
     Owner seed,residual,answer;
     std::array<Owner,width> images;
@@ -38,8 +41,10 @@ struct State {
     std::vector<Vec> z;
     std::vector<double> h,g,c,s,y,work,gram;
     int ld=0,cols=0,limit=0,extra=0,batches=0,cycles=0;
-    bool packed=false,lagged=false;
-    double previous_diag=0.,previous_rhs=0.;
+    bool packed=false,lagged=false,fuse=false;
+    bool fuse_vectors=false;
+    PetscInt fused_products=0,fused_updates=0;
+    double previous_diag=0.,previous_rhs=0.,pack_seconds=0.;
     PetscInt n=0;
     MPI_Comm comm=MPI_COMM_NULL;
     Mat A=nullptr;
@@ -72,11 +77,20 @@ struct State {
             for(int i=0;i<m;++i) { make(storage[i]); z[i]=storage[i].get(); }
         }
         EONSIM_PETSC(KSPGetOperators(ksp,&A,nullptr));
-        packed=opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse,opt.stream);
+        const auto begin=opt.report?MPI_Wtime():0.;
+        split=opt.packed?NestProduct::find(A):nullptr;
+        packed=split||(opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse,opt.stream,opt.pin));
+        if(opt.report) pack_seconds=MPI_Wtime()-begin;
         extra=batches=cycles=cols=0;
+        dot_vectors=0;
+        fused_products=fused_updates=0;
+        const auto flags=fsi_kernels();
+        fuse=packed&&!split&&opt.batch==1&&!opt.single&&(flags&2048);
+        fuse_vectors=opt.batch==1&&!opt.single&&(flags&32768);
     }
     void product(Vec x,Vec w) {
-        if(packed) timed(multiply,[&]{ op.apply(A,x,w); });
+        if(split) timed(multiply,[&]{ split->apply<1>(&x,&w); });
+        else if(packed) timed(multiply,[&]{ op.apply(A,x,w); });
         else EONSIM_PETSC(MatMult(A,x,w));
     }
     void sum(double* values,int count) {
@@ -101,6 +115,24 @@ struct State {
             EONSIM_PETSC(VecRestoreArray(v,&a));
         });
     }
+    double project_norm(int count,Vec v,const double* values) {
+        double squared=0.;
+        timed(update,[&]{
+            for(int i=0;i<count;++i) work[i]=-values[i];
+            double* a=nullptr;
+            EONSIM_PETSC(VecGetArray(v,&a));
+            squared=basis.add_norm2(count,work.data(),a);
+            EONSIM_PETSC(VecRestoreArray(v,&a));
+        });
+        ++fused_updates;
+        // Still a measured two-reduction Arnoldi step. Extreme magnitudes
+        // use the original norm implementation on every rank.
+        sum(&squared,1);
+        if(std::isnormal(squared)&&squared>0.) return std::sqrt(squared);
+        double fallback=0.;
+        EONSIM_PETSC(VecNorm(v,NORM_2,&fallback));
+        return fallback;
+    }
     // A block of q candidate images W. Reduce [V'W, W'W] together.
     // After cancellation, use a fresh projection and measured residual norm.
     void products(int count,int q,bool combined) {
@@ -111,6 +143,7 @@ struct State {
                 EONSIM_PETSC(VecGetArrayRead(images[j].get(),&a[j]));
                 auto* values=gram.data()+stride*j;
                 basis.dots(count,a[j],values);
+                if(opt.report) dot_vectors+=basis.dot_vectors(count);
                 if(combined) {
                     for(int k=0;k<=j;++k) {
                         double t=0.;
@@ -140,6 +173,7 @@ struct State {
             const double* a=nullptr;
             EONSIM_PETSC(VecGetArrayRead(v,&a));
             basis.dots(count,a,y.data());
+            if(opt.report) dot_vectors+=basis.dot_vectors(count);
             EONSIM_PETSC(VecRestoreArrayRead(v,&a));
         });
         sum(y.data(),count);
@@ -221,7 +255,11 @@ struct State {
         if(opt.block_qr&&q>1) return residual_qr(start,q);
         const bool combined=opt.single||q>1;
         const int count=start+1,stride=count+(combined?q:0);
-        products(count,q,combined);
+        if(fuse) {
+            // Local dots were computed as the SpMV emitted completed slabs.
+            sum(gram.data(),count);
+            ++batches;
+        } else products(count,q,combined);
         if(lagged) {
             // The Pythagorean norm from the last column only provided a
             // provisional scaling. Recover its actual length in this reduction
@@ -252,9 +290,10 @@ struct State {
                 col[count+t]=v/prior[count+t];
             }
             Vec w=images[j].get();
-            subtract(k+1,w,col);
+            if(!fuse_vectors) subtract(k+1,w,col);
             double length=0.;
-            if(combined) {
+            if(fuse_vectors) length=project_norm(k+1,w,col);
+            else if(combined) {
                 const double raw=a[count+j];
                 double pivot=raw;
                 for(int i=0;i<=k;++i) pivot-=col[i]*col[i];
@@ -269,8 +308,17 @@ struct State {
                length<=64.*PETSC_MACHINE_EPSILON*std::sqrt(a[count+j])) length=0.;
             col[k+1]=length;
             if(!std::isfinite(length)||length<=std::numeric_limits<double>::min()) return j+1;
-            EONSIM_PETSC(VecScale(w,1./length));
-            store(k+1,w);
+            if(fuse_vectors) {
+                timed(scale,[&]{
+                    double* a=nullptr;
+                    EONSIM_PETSC(VecGetArray(w,&a));
+                    basis.normalize_store(k+1,1./length,a);
+                    EONSIM_PETSC(VecRestoreArray(w,&a));
+                });
+            } else {
+                EONSIM_PETSC(VecScale(w,1./length));
+                store(k+1,w);
+            }
         }
         return q;
     }
@@ -348,7 +396,20 @@ struct State {
                 Vec input=v;
                 for(int j=0;j<q;++j) {
                     EONSIM_PETSC(KSP_PCApply(ksp,input,z[start+j]));
-                    product(z[start+j],images[j].get());
+                    if(fuse) {
+                        std::size_t cursor=0;
+                        const int count=start+1;
+                        std::fill_n(gram.data(),count,0.);
+                        timed(multiply,[&] {
+                            op.apply_completed(z[start],images[0].get(),[&](PetscInt end,const double* dst) noexcept {
+                                if(end==n||static_cast<std::size_t>(end)>=cursor+ArnoldiPanel::slab_size)
+                                    basis.complete_dots(count,dst,gram.data(),cursor,end);
+                            });
+                        });
+                        assert(cursor==static_cast<std::size_t>(n));
+                        if(opt.report) dot_vectors+=basis.dot_vectors(count);
+                        ++fused_products;
+                    } else product(z[start+j],images[j].get());
                     if(j+1<q) {
                         if(j==0) EONSIM_PETSC(VecWAXPY(seed.get(),-1.,input,images[j].get()));
                         else EONSIM_PETSC(VecAYPX(seed.get(),-1.,images[j].get()));
@@ -391,8 +452,11 @@ struct State {
         }
         if(!ksp->reason) ksp->reason=KSP_DIVERGED_ITS;
         if(opt.report) EONSIM_PETSC(PetscPrintf(comm,
-            "outer_pack packed=%d cache_hit=%d residual_products=%d\n",
-            int(packed),int(packed&&op.cache_hit()),residual_products));
+            "outer_pack packed=%d cache_hit=%d residual_products=%d prepare_seconds=%.12g persistent=%d single=%d "
+            "arnoldi_lanes=%d arnoldi_dot_vectors_rank0=%llu fused_products=%lld fused_updates=%lld\n",
+            int(packed),int(split||(packed&&op.cache_hit())),residual_products,pack_seconds,int(!split&&packed&&op.persistent()),int(opt.single),
+            ArnoldiPanel::lanes,static_cast<unsigned long long>(dot_vectors),static_cast<long long>(fused_products),
+            static_cast<long long>(fused_updates)));
     }
 };
 
@@ -448,7 +512,7 @@ PetscErrorCode create(KSP ksp) {
 void configure_outer_fgmres(KSP ksp,bool eligible) {
     const auto comm=PetscObjectComm(reinterpret_cast<PetscObject>(ksp));
     PetscBool enabled=PETSC_FALSE,single=PETSC_FALSE,packed=PETSC_FALSE,adaptive=PETSC_FALSE,report=PETSC_FALSE;
-    PetscBool block_qr=PETSC_FALSE,trim=PETSC_FALSE,reuse=PETSC_FALSE,stream=PETSC_FALSE;
+    PetscBool block_qr=PETSC_FALSE,trim=PETSC_FALSE,reuse=PETSC_FALSE,stream=PETSC_FALSE,pin=PETSC_FALSE;
     PetscInt batch=1,restart=0;
     collective::local_stage(comm,"Outer FGMRES options",[&] {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer",&enabled,nullptr));
@@ -460,6 +524,7 @@ void configure_outer_fgmres(KSP ksp,bool eligible) {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_trim",&trim,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_reuse",&reuse,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_stream",&stream,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_fixed_halo",&pin,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_outer_batch",&batch,nullptr));
     });
     KSPType type=nullptr;
@@ -472,19 +537,19 @@ void configure_outer_fgmres(KSP ksp,bool eligible) {
         EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
         eligible=eligible&&side==PC_RIGHT&&!scaled;
     }
-    const PetscInt options[]={enabled,single,packed,adaptive,report,batch,restart,block_qr,trim,reuse,stream,eligible};
+    const PetscInt options[]={enabled,single,packed,adaptive,report,batch,restart,block_qr,trim,reuse,stream,pin,eligible};
     constexpr int count=sizeof(options)/sizeof(PetscInt);
     PetscInt lo[count]{},hi[count]{};
     collective::check(comm,MPI_Allreduce(options,lo,count,MPIU_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(options,hi,count,MPIU_INT,MPI_MAX,comm));
-    if(!std::equal(lo,lo+count-1,hi)||(!enabled&&(single||packed||adaptive||report||block_qr||trim||reuse||stream||batch!=1)))
+    if(!std::equal(lo,lo+count-1,hi)||(!enabled&&(single||packed||adaptive||report||block_qr||trim||reuse||stream||pin||batch!=1)))
         throw std::runtime_error("Inconsistent or missing -eon_outer option");
     if(!enabled) return;
 #ifdef EON_OUTER_KSP_AVAILABLE
     if(stream&&(!packed||trim))
         throw std::runtime_error("-eon_outer_stream requires -eon_outer_spmv and excludes -eon_outer_trim");
-    if(((trim||reuse)&&!packed)||(block_qr&&batch==1)||(single&&batch!=1))
-        throw std::runtime_error("Outer trim and reuse need packed SpMV, block QR needs batch 2 or 4, single reduction needs batch 1");
+    if(((trim||reuse||pin)&&!packed)||(block_qr&&batch==1)||(single&&batch!=1))
+        throw std::runtime_error("Outer trim, reuse and fixed halo need packed SpMV, block QR needs batch 2 or 4, single reduction needs batch 1");
     if(!lo[count-1]||restart<2||restart>512||(batch!=1&&batch!=2&&batch!=4)||batch>restart)
         throw std::runtime_error("Outer Arnoldi requires unscaled, right-preconditioned, assembled verified FGMRES, restart 2..512 and batch 1, 2 or 4");
     EONSIM_PETSC(KSPRegister("eon_arnoldi",create));
@@ -492,7 +557,7 @@ void configure_outer_fgmres(KSP ksp,bool eligible) {
     EONSIM_PETSC(KSPSetPCSide(ksp,PC_RIGHT));
     EONSIM_PETSC(KSPSetNormType(ksp,KSP_NORM_UNPRECONDITIONED));
     state(ksp).opt={static_cast<int>(batch),static_cast<int>(restart),bool(single),bool(packed),
-                    bool(adaptive),bool(report),bool(block_qr),bool(trim),bool(reuse),bool(stream)};
+                    bool(adaptive),bool(report),bool(block_qr),bool(trim),bool(reuse),bool(stream),bool(pin)};
 #else
     throw std::runtime_error("Outer Arnoldi requires real double PETSc 3.23+ with solver extension headers");
 #endif

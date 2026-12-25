@@ -1,5 +1,6 @@
 /** @file @brief 全 ALE 局部耦合切线，独立方向扰动覆盖几何/压力面积/网格速度。 */
 #include "eonsim/fsi_element.hpp"
+#include "eonsim/action_lanes.hpp"
 #include "eonsim/fsi.hpp"
 #include "eonsim/fsi_coupling_pattern.hpp"
 #include "eonsim/reduced_layout.hpp"
@@ -1099,8 +1100,9 @@ int main(int argc,char** argv) {
     verify_pressure_face_backflow();
     verify_step_mesh_elasticity();
     {
-        std::array<FsiElementLinearization,7> caches;
-        std::array<Tet4Ale::State<double>,7> changes{},oracle{};
+        constexpr auto width=ActionLanes::width;
+        std::array<FsiElementLinearization,width+3> caches;
+        std::array<Tet4Ale::State<double>,width+3> changes{},oracle{};
         for(std::size_t k=0;k<caches.size();++k) {
             auto cell=data;
             cell.fluid.convection=k%2; cell.fluid.viscosity+=.1*k;
@@ -1115,17 +1117,19 @@ int main(int argc,char** argv) {
             for(int i=0;i<Tet4Ale::dofs;++i) for(int j=0;j<Tet4Ale::dofs;++j)
                 oracle[k][i]+=tangent[Tet4Ale::matrix(i,j)]*changes[k][j];
         }
-        for(std::size_t start=0;start<caches.size();start+=4) {
-            const auto count=std::min(std::size_t(4),caches.size()-start);
-            std::array<const FsiElementLinearization*,4> pointers{};
-            std::array<Tet4Ale::State<double>,4> output{};
+        for(std::size_t start=0;start<caches.size();start+=width)
+        for(std::size_t count=1;count<=std::min(width,caches.size()-start);++count) {
+            std::array<const FsiElementLinearization*,width> pointers{};
+            std::array<Tet4Ale::State<double>,width> output{};
             for(std::size_t k=0;k<count;++k) pointers[k]=&caches[start+k];
-            fsi_element_action_batch(pointers.data(),changes.data()+start,output.data(),count);
+            if(!fsi_element_action_batch(pointers.data(),changes.data()+start,output.data(),count))
+                throw std::runtime_error("Expected packed FSI action");
             for(std::size_t k=0;k<count;++k) for(int i=0;i<Tet4Ale::dofs;++i)
                 if(!std::isfinite(output[k][i])||std::abs(output[k][i]-oracle[start+k][i])>3e-12*(1+std::abs(oracle[start+k][i])))
                     throw std::runtime_error("SoA FSI lanes/tail disagree with independent full tangents");
         }
-        std::cout<<"fsi_partial_assembly mixed_cells=7 simd_tail=3 reference=full_tangent passed\n";
+        std::cout<<"fsi_partial_assembly mixed_cells="<<caches.size()<<" pack_width="<<width
+                 <<" simd_tail=3 reference=full_tangent passed\n";
     }
     for(bool convection:{false,true}) for(bool pressure_face:{false,true})
     for(double mesh_dt:{0.,.043}) for(auto [gd,metric_dt]:{std::pair{0.,0.},std::pair{.7,0.},std::pair{0.,.011}}) {

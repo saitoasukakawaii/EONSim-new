@@ -1,5 +1,33 @@
 # EONSim Knowledge Log
 
+## 2026-12-25 | 装配与 ICC 的并行粒度
+
+[分线程试验](../../benchmarks/kernels/fsi_server/P0.md)中，257 万单元双线程 ICC 经窄层合并和双线程同步，三角求解从 57.195 降到 54.549 秒。保留两核绑定，双线程装配配合单线程 ICC 的 PackSolo 用时 34.477 秒完成三角求解，整体用时 339.856 秒。分配核数与各内核的线程数应分开测量。分配两核的效果受网格、分区与 CPU 影响，需用实际场景复核。向量融合把部分范数计时移至更新及归约，比较应同时检查完整求解时间和真实残差。
+
+## 2026-12-25 | 交错推进稀疏乘法与 Arnoldi 投影
+
+[P0 实现与计时](../../benchmarks/kernels/fsi_server/P0.md)记录了只有在跨秩贡献完成之后才能消费的行块。融合后首轮本地点积归入 SpMV；独立比较 dot 读数会高估收益。正式比较采用相同布局、轮次和求解器总时间。
+
+## 2026-12-24 | 八路内核与双进程性能
+
+[弹性 FSI 指令集对照草稿](../../website/drafts/fsi-simd-isa.md)基于 `7951cd7` 工作区，分别记录 CPU 与编译器选择、单元批次、跨场行包及 Krylov 内积计数。执行宽度翻倍没有使小网格整体耗时稳定下降。评审重点为变长行掩码和计时波动。未发布。
+
+## 2026-12-24 | 不同所有者的接收排列
+
+子图重新压缩后必须再次应用接收置换。父图有序不代表子图有序，两秩只涉及一个远端所有者，难以暴露错误。验证应覆盖三个以上进程、空秩、只发送秩、多个来源和数值刷新。Schur 漂移监测只需要读取自上次采纳后变动的输入，拒绝刷新时必须保留累积变更集合。
+
+## 2026-12-23 | 物理场分块通信、独立刷新和总耗时
+
+在 3,360 单元双秩 RCR 上，M5 融合单列乘法和 H4 四列乘法使 9 步线性耗时中位数从 128.74 ms 降至 87.85 ms，总耗时仍高于整体 AIJ。需要区分精确切线发布、速度节点逆更新、压力近似重建以及各求解器的独立复用。见[四场 MatNest 开发记录](../../website/drafts/fsi-matnest-m5.md)。
+
+## 2026-12-23 | 原生 MatNest 的切线与预条件器更新时机
+
+子块写入次数、压力漂移探测次数和 PC 重建次数应分开记录。精确切线每次更新，预条件器按需重建。双秩 9 步算例中 M4 在 18 次修正中跳过 14 次整体 AIJ 数值写入，仍更新所有精确切线块。大网格加速比未测。见[原生分块开发记录](../../website/drafts/fsi-native-matnest.md)。
+
+## 2026-12-23 | 终步验收与矩阵来源
+
+H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹只作探索。紧凑扫描可以借用 Nest 下三角块，乘法分裂的对角建立仍需验证整块行访问条件。见[开发记录](../../website/drafts/fsi-newton-matnest.md)。
+
 ## 2026-12-23 | 压力近似的数值漂移和全耦合误差
 
 257 万 128 秩 200 步每 48 次局部刷新使真实载荷方向矩阵 RMS 从 1.605% 降至 0.356%，4 个完整消元探针却从 9.958% 升至 11.634%。小样本随取样时刻变化。速度节点逆、冻结误差与最终场误差应分别报告。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
@@ -1328,3 +1356,11 @@ Snapshot evidence tools (2babf4b). Use scripts/svfsi_restart_evidence.py togethe
 ## 2026-12-19 | M94 cofactor audit
 
 The [M94 draft](../../website/drafts/svfsi-nhk-m94-consistent-tangent.md) now distinguishes the cofactor calculation in `b5b9c8c` from the existing four-node comparison. See [the audit instructions](data/fsi-qual-01/weak-form/README.md). Review the contribution of inertia and the effect of retaining FP64 global accumulation before drawing any conclusion about the archived B80 result.
+
+## 2026-12-23 | FSI-MX | 非精确 Newton 与四场装配
+
+M5 单向量乘通过在建图时交换物理排列消除每次全向量重排。独立区分刷新判据通过、数值变化和实际分解。成本模型用最大秩的装配、刷新和线性求解代价更新下一步预算。参见 [本轮记录](../../website/drafts/fsi-matnest-m5.md)。
+
+## 2026-12-23 | FSI-MP | 原生 MatNest 与 N9 的配对试验
+
+M5 的融合执行图只保留跨场面板和数值映射。每次重新发布精确切线都重新取数。R5 在装配之后用同一组远端载荷同时计算当前和差值作用，合并本地与远端行贡献后再平方。诊断残差要求当前矩阵版本、解与右端一致。详见[开关及配对协议](../../website/drafts/fsi-matnest-m5.md)。

@@ -1061,19 +1061,19 @@ Tet4Ale::State<double> fsi_element_action(const FsiElementLinearization& cache,c
     return out;
 }
 
-void fsi_element_action_batch(const FsiElementLinearization* const* data,const Tet4Ale::State<double>* directions,
+bool fsi_element_action_batch(const FsiElementLinearization* const* data,const Tet4Ale::State<double>* directions,
     Tet4Ale::State<double>* result,std::size_t count) {
-    if(count==0||count>ActionLanes::width) throw std::runtime_error("FSI action batch needs 1..4 cells");
+    if(count==0||count>ActionLanes::width) throw std::runtime_error("Invalid FSI action batch size");
     // A production mesh uses a single mesh law; heterogeneous library batches
     // retain per-lane semantics when the 16 mesh slots have mixed meanings.
     // Use scalar exact cached actions until nonlinear mesh SIMD is qualified.
     for(std::size_t lane=0;lane<count;++lane)if(data[lane]->vms_tangent||data[lane]->mesh_hyperelastic) {
         for(std::size_t i=0;i<count;++i)result[i]=fsi_element_action(*data[i],directions[i]);
-        return;
+        return false;
     }
     for(std::size_t lane=1;lane<count;++lane) if(data[lane]->mesh_elasticity!=data[0]->mesh_elasticity) {
         for(std::size_t i=0;i<count;++i) result[i]=fsi_element_action(*data[i],directions[i]);
-        return;
+        return false;
     }
     std::array<ActionLanes,FsiElementLinearization::coefficient_count> coefficients;
     Tet4Ale::State<ActionLanes> direction;
@@ -1089,6 +1089,7 @@ void fsi_element_action_batch(const FsiElementLinearization* const* data,const T
         for(std::size_t i=0;i<out.size();++i) result[lane][i]=out[i].values[lane];
         cached_face_action(*data[lane],directions[lane],result[lane]);
     }
+    return true;
 }
 
 Tet4Ale::Matrix<double> fsi_element_tangent_fd(const FsiElementData& data,const Tet4Ale::State<double>& x)

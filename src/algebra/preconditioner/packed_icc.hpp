@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdio>
+#include <string>
 #include <petscmat.h>
 #include <algorithm>
 #include <cmath>
@@ -10,6 +12,7 @@
 #include <immintrin.h>
 #endif
 #ifdef _OPENMP
+#include <atomic>
 #include <omp.h>
 #endif
 
@@ -63,6 +66,40 @@ inline double tile_sum(__m256d x) {
 #ifdef _OPENMP
 struct Schedule {
     std::vector<PetscInt> offset,ids;
+    std::vector<PetscInt> cut;
+    // Merge consecutive thin levels without permuting their topological
+    // order. One worker owns each merged interval, so no level inside it
+    // needs a barrier. Wider levels retain the cost-weighted split.
+    void fold_thin() {
+        std::size_t last=0;
+        for(std::size_t l=1;l<offset.size();) {
+            const auto lo=offset[l-1];
+            auto end=l;
+            if(offset[l]-lo<=3)
+                while(end+1<offset.size()&&offset[end+1]-offset[end]<=3) ++end;
+            ++last;
+            cut[last]=end>l?offset[end]:cut[l];
+            offset[last]=offset[end];
+            l=end+1;
+        }
+        offset.resize(last+1);
+        cut.resize(last+1);
+    }
+
+    // The two-thread layout often has a few large separator panels in a
+    // level. Split contiguous ranges by nonzeros once per numeric factor.
+    template<class Cost>
+    void balance(Cost cost) {
+        cut.resize(offset.size());
+        for(std::size_t l=1;l<offset.size();++l) {
+            const auto begin=offset[l-1],end=offset[l];
+            std::size_t total=0,left=0;
+            for(auto k=begin;k<end;++k) total+=cost(ids[k]);
+            auto mid=begin;
+            while(mid<end&&2*left+cost(ids[mid])<=total) left+=cost(ids[mid++]);
+            cut[l]=mid;
+        }
+    }
 
     // Stable bucketing preserves row locality within a level.
     void build(const std::vector<PetscInt>& depth) {
@@ -78,6 +115,7 @@ struct Schedule {
 struct Levels {
     Schedule forward,backward;
     int actual_threads=0;
+    std::size_t original_depth=0;
     std::vector<PetscInt> row;
     std::vector<std::uint16_t> source;
     std::vector<double> lower;
@@ -147,10 +185,20 @@ struct Context {
     PetscBool tiles=PETSC_FALSE;
     PetscBool stream=PETSC_FALSE;
     PetscBool compact=PETSC_FALSE;
-    bool nodal=false;
+    PetscBool balance=PETSC_FALSE;
+    PetscBool pair_schedule=PETSC_FALSE;
+    bool nodal=false,lookahead=false,interleave=false;
     std::size_t tile_count=0;
     std::size_t padded_columns=0;
-    PetscBool report=PETSC_FALSE;
+    PetscBool report=PETSC_FALSE,timing=PETSC_FALSE;
+    double factor_seconds=0,solve_seconds=0;
+    unsigned long long factors=0,solves=0;
+    std::string prefix;
+    ~Context() {
+        if(timing&&factors)
+            std::fprintf(stderr,"icc_cost prefix=%s factors=%llu factor_s=%.12g solves=%llu triangular_s=%.12g\n",
+                prefix.empty()?"unclassified":prefix.c_str(),factors,factor_seconds,solves,solve_seconds);
+    }
 #ifdef _OPENMP
     std::unique_ptr<Levels> levels;
 #endif
@@ -274,8 +322,23 @@ struct Context {
         if(threads>1) {
             auto plan=std::make_unique<Levels>();
             if(!plan->build(panels,order,row,col,a)) return false;
+            plan->original_depth=plan->forward.offset.size()-1;
+            if((balance||pair_schedule)&&threads==2) {
+                plan->forward.balance([&](PetscInt id)->std::size_t {
+                    const auto& p=panels[id];
+                    return (p.triple?6:1)+plan->row[p.first+(p.triple?3:1)]-plan->row[p.first];
+                });
+                plan->backward.balance([&](PetscInt id)->std::size_t {
+                    const auto& p=panels[id];
+                    return p.triple?6+3*std::size_t(p.count)+12*std::size_t(p.tiles):1+p.count;
+                });
+                if(pair_schedule) {
+                    plan->forward.fold_thin();
+                    plan->backward.fold_thin();
+                }
+            }
             // A chain has no parallel work in either direction.
-            if(plan->forward.offset.size()<=panels.size()) levels=std::move(plan);
+            if(plan->original_depth<panels.size()) levels=std::move(plan);
         }
 #endif
         return true;
@@ -301,6 +364,10 @@ struct Context {
                     // before the three coupled diagonal updates.
                     auto v0=u0,v1=u0,v2=u0;
                     for(;j+1<p.tiles;j+=2,a+=6*width) {
+                        if(lookahead&&j+5<p.tiles) {
+                            _mm_prefetch(reinterpret_cast<const char*>(t+c[j+4]),_MM_HINT_T0);
+                            _mm_prefetch(reinterpret_cast<const char*>(t+c[j+5]),_MM_HINT_T0);
+                        }
                         const auto x=_mm256_loadu_pd(t+c[j]);
                         const auto y1=_mm256_loadu_pd(t+c[j+1]);
                         u0=tile_add(x,a,u0);
@@ -351,17 +418,60 @@ struct Context {
         auto* t=work.data();
         const auto& f=levels->forward;
         const auto& b=levels->backward;
-        // One team, with an implicit barrier after each level. No MPI,
-        // PETSc calls, shared scatters or allocations in the parallel region.
+        // Each counter has one writer. A release publishes the completed
+        // rows and the matching acquire protects dependent reads, including
+        // the transition between the two sweeps. No reset within a solve.
+        struct alignas(64) Progress { std::atomic<std::size_t> done{0}; };
+        Progress progress[2];
 #pragma omp parallel num_threads(threads)
         {
 #pragma omp master
             { levels->actual_threads=omp_get_num_threads(); }
+            const int tid=omp_get_thread_num(),team=omp_get_num_threads();
+            const bool paired=pair_schedule&&team==2;
+            const auto arrive=[&](std::size_t phase) {
+                progress[tid].done.store(phase,std::memory_order_release);
+                while(progress[1-tid].done.load(std::memory_order_acquire)<phase) {
+#if defined(__AVX2__)
+                    _mm_pause();
+#endif
+                }
+            };
+            // Use the actual team size. A runtime may supply only one worker.
+            auto boundary=[&](const Schedule& s,std::size_t l,int part) {
+                const auto lo=s.offset[l-1],hi=s.offset[l];
+                if(!part) return lo;
+                if(part==team) return hi;
+                if(team==2&&!s.cut.empty()) return s.cut[l];
+                const auto n=hi-lo;
+                return PetscInt(lo+(n/team)*part+std::min<PetscInt>(part,n%team));
+            };
             for(std::size_t l=1;l<f.offset.size();++l) {
-#pragma omp for schedule(static)
-                for(PetscInt k=f.offset[l-1];k<f.offset[l];++k) {
+                const auto end=boundary(f,l,tid+1);
+                for(PetscInt k=boundary(f,l,tid);k<end;++k) {
                     const auto& p=panels[f.ids[k]];
                     const auto i=p.first;
+                    // Traverse the three independent lower rows together; the
+                    // within-panel edges remain explicit and in their original order.
+                    if(interleave&&p.triple) {
+                        const auto& ptr=levels->row;
+                        PetscInt a=ptr[i],b0=ptr[i+1],c0=ptr[i+2];
+                        double z=rhs[order[i]],y=rhs[order[i+1]],w=rhs[order[i+2]];
+                        const auto step=[&](double& v,PetscInt& j) {
+                            v=add_product(levels->lower[j],t[levels->source[j]],v);
+                            ++j;
+                        };
+                        while(a<ptr[i+1]&&b0<ptr[i+2]&&c0<ptr[i+3]) {
+                            step(z,a); step(y,b0); step(w,c0);
+                        }
+                        while(a<ptr[i+1]) step(z,a);
+                        while(b0<ptr[i+2]) step(y,b0);
+                        while(c0<ptr[i+3]) step(w,c0);
+                        t[i]=z;
+                        t[i+1]=y+p.u01*z;
+                        t[i+2]=w+p.u02*z+p.u12*t[i+1];
+                        continue;
+                    }
                     const auto z=levels->gather(i,rhs[order[i]],t);
                     t[i]=z;
                     if(p.triple) {
@@ -370,22 +480,31 @@ struct Context {
                         t[i+2]=levels->gather(i+2,rhs[order[i+2]],t)+p.u02*z+p.u12*y;
                     }
                 }
+                if(paired) arrive(l);
+                else {
+#pragma omp barrier
+                }
             }
             // Keep forward values unscaled until their last consumer is
             // done. Fold D^-1 and the output permutation into backsolve.
             for(std::size_t l=1;l<b.offset.size();++l) {
-#pragma omp for schedule(static)
-                for(PetscInt k=b.offset[l-1];k<b.offset[l];++k) {
+                const auto end=boundary(b,l,tid+1);
+                for(PetscInt k=boundary(b,l,tid);k<end;++k) {
                     const auto& p=panels[b.ids[k]];
                     backward<true>(p,t);
                     for(PetscInt j=p.first;j<=p.first+(p.triple?2:0);++j) x[order[j]]=t[j];
+                }
+                if(paired) {
+                    if(l+1<b.offset.size()) arrive(f.offset.size()-1+l);
+                } else {
+#pragma omp barrier
                 }
             }
         }
     }
 #endif
 
-    template<bool nodes>
+    template<bool nodes,bool Prefetch=false>
     void serial_solve(const double* rhs,double* x) {
         constexpr int width=nodes?3:4;
         auto* t=work.data();
@@ -411,6 +530,8 @@ struct Context {
                     };
                     const auto u0=broadcast(z),u1=broadcast(y),u2=broadcast(w);
                     for(int j=0;j<p.tiles;++j,a+=3*width) {
+                        if constexpr(Prefetch) if(j+4<p.tiles) _mm_prefetch(
+                            reinterpret_cast<const char*>(t+c[j+4]),_MM_HINT_T0);
                         auto* dst=t+c[j];
                         const auto v=tile_add(u0,a,_mm256_loadu_pd(dst));
                         _mm256_storeu_pd(dst,tile_add(u2,a+2*width,tile_add(u1,a+width,v)));
@@ -429,6 +550,20 @@ struct Context {
                 for(PetscInt j=0;j<p.count;++j) t[c[j]]=add_product(a[j],z,t[c[j]]);
             }
         }
+        if(interleave) {
+            // Finalize the permutation while a completed panel is still hot.
+            for(auto it=panels.rbegin();it!=panels.rend();++it) {
+                backward<false,nodes>(*it,t);
+                const auto i=it->first;
+                const auto base=nodes?i/4*3:i;
+                x[order[base]]=t[i];
+                if(it->triple) {
+                    x[order[base+1]]=t[i+1];
+                    x[order[base+2]]=t[i+2];
+                }
+            }
+            return;
+        }
         for(auto it=panels.rbegin();it!=panels.rend();++it) backward<false,nodes>(*it,t);
         if constexpr(nodes) {
             for(std::size_t i=0,j=0;i<order.size();i+=3,j+=4) {
@@ -438,7 +573,9 @@ struct Context {
     }
 
     void serial_apply(const double* rhs,double* x) {
-        if(nodal) serial_solve<true>(rhs,x);
+        if(lookahead&&nodal) serial_solve<true,true>(rhs,x);
+        else if(lookahead) serial_solve<false,true>(rhs,x);
+        else if(nodal) serial_solve<true>(rhs,x);
         else serial_solve<false>(rhs,x);
     }
 
@@ -457,7 +594,9 @@ inline PetscErrorCode solve(Mat f,Vec rhs,Vec x) {
     double* y=nullptr;
     PetscCall(VecGetArrayRead(rhs,&b));
     PetscCall(VecGetArrayWrite(x,&y));
+    const auto start=ctx->timing?MPI_Wtime():0.;
     ctx->apply(b,y);
+    if(ctx->timing) { ctx->solve_seconds+=MPI_Wtime()-start; ++ctx->solves; }
     PetscCall(VecRestoreArrayWrite(x,&y));
     PetscCall(VecRestoreArrayRead(rhs,&b));
     return PETSC_SUCCESS;
@@ -494,7 +633,16 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
     auto obj=reinterpret_cast<PetscObject>(f);
     PetscCall(PetscObjectContainerQuery(obj,key,&ctx));
     if(ctx->original) PetscCall(MatSetOperation(f,MATOP_SOLVE,reinterpret_cast<Operation>(ctx->original)));
+    const auto start=ctx->timing?MPI_Wtime():0.;
     PetscCall(ctx->numeric(f,a,info));
+    if(ctx->timing) {
+        ctx->factor_seconds+=MPI_Wtime()-start;
+        ++ctx->factors;
+        const char* prefix=nullptr;
+        PetscCall(MatGetOptionsPrefix(a,&prefix));
+        if(!prefix||!*prefix) PetscCall(MatGetOptionsPrefix(f,&prefix));
+        if(prefix) ctx->prefix=prefix;
+    }
     Operation op=nullptr;
     PetscCall(MatGetOperation(f,MATOP_SOLVE,&op));
     ctx->original=reinterpret_cast<Solve>(op);
@@ -524,18 +672,20 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
     if(ok) PetscCall(MatSetOperation(f,MATOP_SOLVE,reinterpret_cast<Operation>(solve)));
     if(ctx->report) {
         int rank=0,team=1;
-        std::size_t depth=0;
+        std::size_t depth=0,original=0;
         PetscCallMPI(MPI_Comm_rank(PETSC_COMM_WORLD,&rank));
 #ifdef _OPENMP
         if(ok&&ctx->levels) {
             team=ctx->levels->actual_threads;
             depth=ctx->levels->forward.offset.size()-1;
+            original=ctx->levels->original_depth;
         }
 #endif
         PetscCall(PetscPrintf(PETSC_COMM_SELF,"eon_icc rank=%d packed=%d rows=%zu panels=%zu "
-            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu stream=%d padded=%zu compact=%d\n",
+            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu stream=%d padded=%zu compact=%d interleave=%d paired=%d original_levels=%zu\n",
             rank,int(ok),ctx->order.size(),ctx->panels.size(),ctx->threads,team,depth,relative,ctx->tile_count,
-            int(ok&&!ctx->nodal&&ctx->stream&&ctx->threads==1&&ctx->tile_count),ctx->padded_columns,int(ok&&ctx->nodal)));
+            int(ok&&!ctx->nodal&&ctx->stream&&ctx->threads==1&&ctx->tile_count),ctx->padded_columns,int(ok&&ctx->nodal),int(ok&&ctx->interleave),
+            int(ok&&ctx->pair_schedule&&team==2),original));
     }
     PetscCall(PetscInfo(f,"eon_icc: packed=%d rows=%zu panels=%zu\n",int(ok),ctx->order.size(),ctx->panels.size()));
     return PETSC_SUCCESS;
@@ -585,7 +735,16 @@ inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
     if(!op) return PETSC_SUCCESS;
     auto ctx=std::unique_ptr<Context>(new(std::nothrow) Context);
     if(!ctx) return PETSC_SUCCESS;
+    PetscInt kernels=0;
+    PetscCall(PetscOptionsGetInt(nullptr,nullptr,"-eon_fsi_accel",&kernels,nullptr));
+    ctx->lookahead=kernels&256;
+    ctx->interleave=kernels&16384;
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_balance",&ctx->balance,nullptr));
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_pair",&ctx->pair_schedule,nullptr));
+    PetscCheck(!ctx->pair_schedule||threads==2,PETSC_COMM_SELF,PETSC_ERR_ARG_OUTOFRANGE,
+               "-eon_icc_pair requires -eon_icc_threads 2");
     ctx->threads=threads;
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_timing",&ctx->timing,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_tiles",&ctx->tiles,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_stream",&ctx->stream,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_compact",&ctx->compact,nullptr));

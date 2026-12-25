@@ -2,6 +2,8 @@
 #include "eonsim/linear_system.hpp"
 #include "../../core/collective_stage.hpp"
 #include <petscsf.h>
+#include "fsi_kernels.hpp"
+#include <memory>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -16,6 +18,7 @@ namespace eonsim::nonlinear_detail {
 // One instance per solver. Prepare again before each solve, even on an
 // unchanged graph. The tangent is immutable during that solve.
 class OuterSpMV {
+public:
     struct Block {
         // Consecutive rows with the same graph share one column index. A
         // negative width means that column j in lane k refers to x[j+k].
@@ -254,9 +257,10 @@ class OuterSpMV {
             std::copy_n(sum,Width,y);
         }
 
-        template<bool Add,bool Stream,class Index>
-        void multiply(const Index* col,const double* x,double* y) const noexcept {
+        template<bool Add,bool Stream,class Index,class Consume>
+        void multiply(const Index* col,const double* x,double* y,Consume& consume) const noexcept {
             for(const auto& p:panels) {
+                consume(p.row,y);
                 const auto* c=col+p.index;
                 const auto* a=values.data()+p.offset;
                 auto* dst=y+p.row;
@@ -276,18 +280,25 @@ class OuterSpMV {
         }
         template<bool Add>
         void multiply(const double* x,double* y) const noexcept {
+            multiply<Add>(x,y,[](PetscInt,const double*) noexcept {});
+        }
+        template<bool Add,class Consume>
+        void multiply(const double* x,double* y,Consume consume) const noexcept {
             if(streamed) {
-                if(wide.empty()) multiply<Add,true>(narrow.data(),x,y);
-                else multiply<Add,true>(wide.data(),x,y);
+                if(wide.empty()) multiply<Add,true>(narrow.data(),x,y,consume);
+                else multiply<Add,true>(wide.data(),x,y,consume);
             } else {
-                if(wide.empty()) multiply<Add,false>(narrow.data(),x,y);
-                else multiply<Add,false>(wide.data(),x,y);
+                if(wide.empty()) multiply<Add,false>(narrow.data(),x,y,consume);
+                else multiply<Add,false>(wide.data(),x,y,consume);
             }
         }
     };
 
+private:
     Block owned,external;
     PetscOwner<PetscSF,PetscSFDestroy> halo;
+    std::unique_ptr<FixedExchange> fixed;
+    std::vector<PetscInt> receive_order;
     std::vector<PetscInt> ghosts;
     std::vector<double> remote;
     PetscObjectId matrix_id=0;
@@ -309,10 +320,11 @@ class OuterSpMV {
 
 public:
     bool cache_hit() const noexcept { return hit; }
-    bool prepare(Mat a,Vec prototype,bool skip_zeros=false,bool reuse=false,bool stream=false) {
-        return prepare_rectangular(a,prototype,prototype,skip_zeros,reuse,stream);
+    bool persistent() const noexcept { return bool(fixed); }
+    bool prepare(Mat a,Vec prototype,bool skip_zeros=false,bool reuse=false,bool stream=false,bool pin=false) {
+        return prepare_rectangular(a,prototype,prototype,skip_zeros,reuse,stream,pin);
     }
-    bool prepare_rectangular(Mat a,Vec x,Vec y,bool skip_zeros,bool reuse=false,bool stream=false) {
+    bool prepare_rectangular(Mat a,Vec x,Vec y,bool skip_zeros,bool reuse=false,bool stream=false,bool pin=false) {
         hit=false;
         const auto obj=reinterpret_cast<PetscObject>(a);
         const auto comm=PetscObjectComm(obj);
@@ -351,7 +363,7 @@ public:
         constexpr int fallback=1,rebuild=2,refresh=4;
         int request=0,decision=0;
         if(!supported||(ng&&!g)||(skip_zeros&&stream)) request=fallback;
-        else if(mpi&&(id!=matrix_id||!halo.get()||ghosts.size()!=static_cast<std::size_t>(ng)||
+        else if(mpi&&(id!=matrix_id||!halo.get()||pin!=bool(fixed)||ghosts.size()!=static_cast<std::size_t>(ng)||
                       (ng&&!std::equal(ghosts.begin(),ghosts.end(),g)))) request=rebuild;
         if(!reuse||!valid||trimmed!=skip_zeros||owned.streamed!=stream||current!=saved) request|=refresh;
         collective::check(comm,MPI_Allreduce(&request,&decision,1,MPI_INT,MPI_BOR,comm));
@@ -374,8 +386,20 @@ public:
             EONSIM_PETSC(MatGetLayouts(a,nullptr,&layout));
             EONSIM_PETSC(PetscSFCreate(comm,halo.put()));
             EONSIM_PETSC(PetscSFSetGraphLayout(halo.get(),layout,ng,nullptr,PETSC_COPY_VALUES,g));
+            fixed.reset();
+            receive_order.clear();
+            if(pin) {
+                // Use the actual layout, also on send-only ranks. Sorted
+                // MPIAIJ ghost maps consume the receive buffer directly.
+                std::vector<PetscSFNode> nodes(ng);
+                for(PetscInt j=0;j<ng;++j)
+                    EONSIM_PETSC(PetscLayoutFindOwnerIndex(layout,g[j],&nodes[j].rank,&nodes[j].index));
+                fixed=std::make_unique<FixedExchange>();
+                receive_order=fixed->build(comm,nodes);
+                if(std::is_sorted(receive_order.begin(),receive_order.end())) receive_order.clear();
+            }
         }
-        if(!mpi) halo={};
+        if(!mpi) { halo={}; fixed.reset(); }
         matrix_id=id;
         saved=current;
         valid=reuse;
@@ -384,17 +408,28 @@ public:
     }
 
     void apply(Mat,Vec x,Vec y) {
+        apply_completed(x,y,[](PetscInt,const double*) noexcept {});
+    }
+    template<class Consume>
+    void apply_completed(Vec x,Vec y,Consume consume) {
         const double* src=nullptr;
         double* dst=nullptr;
         EONSIM_PETSC(VecGetArrayRead(x,&src));
         EONSIM_PETSC(VecGetArrayWrite(y,&dst));
-        if(halo.get()) EONSIM_PETSC(PetscSFBcastBegin(halo.get(),MPIU_SCALAR,src,remote.data(),MPI_REPLACE));
+        if(fixed) fixed->start(src);
+        else if(halo.get()) EONSIM_PETSC(PetscSFBcastBegin(halo.get(),MPIU_SCALAR,src,remote.data(),MPI_REPLACE));
         if(rows) std::fill_n(dst,rows,0.);
-        owned.multiply<false>(src,dst);
-        if(halo.get()) {
+        if(fixed||halo.get()) owned.multiply<false>(src,dst,[](PetscInt,const double*) noexcept {});
+        else owned.multiply<false>(src,dst,consume);
+        if(fixed) {
+            fixed->finish();
+            for(std::size_t i=0;i<receive_order.size();++i) remote[i]=fixed->recv[receive_order[i]];
+            external.multiply<true>(receive_order.empty()?fixed->recv.data():remote.data(),dst,consume);
+        } else if(halo.get()) {
             EONSIM_PETSC(PetscSFBcastEnd(halo.get(),MPIU_SCALAR,src,remote.data(),MPI_REPLACE));
-            external.multiply<true>(remote.data(),dst);
+            external.multiply<true>(remote.data(),dst,consume);
         }
+        consume(rows,dst);
         EONSIM_PETSC(VecRestoreArrayWrite(y,&dst));
         EONSIM_PETSC(VecRestoreArrayRead(x,&src));
     }

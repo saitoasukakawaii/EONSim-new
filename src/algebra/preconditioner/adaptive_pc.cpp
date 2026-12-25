@@ -138,7 +138,7 @@ void AdaptivePcState::begin_solve(const std::vector<double>& context) {
     time_context=context;
 }
 
-bool AdaptivePcState::decide(Mat matrix) {
+bool AdaptivePcState::decide(Mat matrix,const std::function<void()>& before_probe) {
     const auto start=std::chrono::steady_clock::now();
     const bool mandatory=!ready||force||age>=maximum_reuse||iteration_trigger;
     if(probe_interval>1) {
@@ -154,6 +154,9 @@ bool AdaptivePcState::decide(Mat matrix) {
             return false;
         }
     }
+    // All ranks took the same probe vote. Only now does a native
+    // MatNest operator need the monolithic preconditioner coefficients.
+    if(before_probe) before_probe();
     ++matrix_probes;
     PetscInt local_size=0;
     const PetscScalar *diag=nullptr,*rows=nullptr;
@@ -164,7 +167,25 @@ bool AdaptivePcState::decide(Mat matrix) {
         diag=current_diagonal.data(); rows=current_row_sum.data();
     } else {
         EONSIM_PETSC(MatGetDiagonal(matrix,diagonal.get()));
-        EONSIM_PETSC(MatGetRowSumAbs(matrix,row_sum.get()));
+        PetscBool split=PETSC_FALSE;
+        EONSIM_PETSC(PetscObjectTypeCompare((PetscObject)matrix,MATNEST,&split));
+        if(!split) EONSIM_PETSC(MatGetRowSumAbs(matrix,row_sum.get()));
+        else {
+            // The four column fields are disjoint, so absolute row sums add.
+            IS fields[4];
+            EONSIM_PETSC(MatNestGetISs(matrix,fields,nullptr));
+            EONSIM_PETSC(VecSet(row_sum.get(),0.));
+            for(int i=0;i<4;++i) {
+                PetscOwner<Vec,VecDestroy> work;
+                for(int k=0;k<4;++k) {
+                    Mat leaf;
+                    EONSIM_PETSC(MatNestGetSubMat(matrix,i,k,&leaf));
+                    if(!k) EONSIM_PETSC(MatCreateVecs(leaf,nullptr,work.put()));
+                    EONSIM_PETSC(MatGetRowSumAbs(leaf,work.get()));
+                    EONSIM_PETSC(VecISAXPY(row_sum.get(),fields[i],1.,work.get()));
+                }
+            }
+        }
         EONSIM_PETSC(VecGetLocalSize(diagonal.get(),&local_size));
         EONSIM_PETSC(VecGetArrayRead(diagonal.get(),&diag));
         EONSIM_PETSC(VecGetArrayRead(row_sum.get(),&rows));

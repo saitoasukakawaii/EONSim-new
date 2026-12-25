@@ -39,7 +39,10 @@ def metrics(a, b):
     # the field-dependent floor and the absolute error there separately.
     floor = max(1.e-30, 1.e-12 * float(np.max(np.abs(a))))
     valid = np.abs(a) > floor
-    return dict(count=int(a.size), relative_l2=relative, max_abs=float(np.max(np.abs(diff))),
+    peak = float(np.max(np.abs(a)))
+    worst = float(np.max(np.abs(diff)))
+    return dict(count=int(a.size), relative_linf=worst/peak if peak else (None if worst else 0.),
+                reference_linf=peak, relative_l2=relative, max_abs=float(np.max(np.abs(diff))),
                 relative_floor=floor, near_zero_count=int(np.sum(~valid)),
                 near_zero_max_abs=float(np.max(np.abs(diff[~valid]))) if np.any(~valid) else 0.,
                 max_relative=float(np.max(np.abs(diff[valid]/a[valid]))) if np.any(valid) else None,

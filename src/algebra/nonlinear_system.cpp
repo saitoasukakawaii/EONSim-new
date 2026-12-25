@@ -31,19 +31,34 @@ using solver_diagnostics::local_solver_report;
 
 namespace {
 PetscErrorCode report_iteration(SNES,PetscInt iteration,PetscReal norm,void* pointer) {
-    const auto& diagnostics=*static_cast<LinearDiagnostics*>(pointer);
+    auto& diagnostics=*static_cast<LinearDiagnostics*>(pointer);
+    auto& d=diagnostics;
+    if(d.correction_report&&d.active&&d.active->current) {
+        const auto now=MPI_Wtime();
+        const auto assembly=d.active->current->jacobian_seconds;
+        if(iteration>0) {
+            const auto jac=assembly-d.cycle_assembly;
+            PetscCall(PetscPrintf(d.active->current->comm,
+                "correction_time step=%d newton=%d pc_attempt=%d jacobian=%.12g pre_ksp_other=%.12g linear_window=%.12g search_window=%.12g total=%.12g norm=%.16e\n",
+                int(d.step),int(iteration),int(d.pc_attempt),jac,d.linear_start-d.cycle_start-jac,
+                d.linear_finish-d.linear_start,now-d.linear_finish,now-d.cycle_start,double(norm)));
+        }
+        d.cycle_start=now;
+        d.cycle_assembly=assembly;
+    }
     if(diagnostics.progress) diagnostics.progress->iteration(iteration,norm);
     return PETSC_SUCCESS;
 }
 
-void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks) {
+void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks,const FsiNest& nest) {
     Mat a=nullptr,p=nullptr;
     decltype(&jacobian) effective=nullptr;
     void* context=nullptr;
     PetscBool mf_operator=PETSC_FALSE,mf=PETSC_FALSE;
     EONSIM_PETSC(SNESGetJacobian(snes,&a,&p,&effective,&context));
     EONSIM_PETSC(SNESGetUseMatrixFree(snes,&mf_operator,&mf));
-    const int invalid=effective!=jacobian||context!=&callbacks||a!=assembled||p!=assembled||mf_operator||mf;
+    const int invalid=effective!=jacobian||context!=&callbacks||a!=(nest.root()?nest.a():assembled)||p!=(nest.root()?nest.p():assembled)||
+        (nest.root()&&nest.source!=assembled)||mf_operator||mf;
     int any=0;
     if(MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
         throw std::runtime_error("Step prediction Jacobian provenance check failed");
@@ -54,7 +69,17 @@ void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const Act
 NonlinearSystem::NonlinearSystem(MPI_Comm comm,const AlgebraLayout& l,PetscOwner<Mat,MatDestroy> pattern)
     :communicator_(comm),layout_(l),matrix_(std::move(pattern)),local_trial_(l.local_to_global.size())
 {
-    if(matrix_.get()) {
+    PetscInt selected=0;
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&selected,nullptr));
+    split_only_=selected==5;
+    int local=(split_only_?1:2)|(matrix_.get()?4:8),global=0;
+    collective::check(comm,MPI_Allreduce(&local,&global,1,MPI_INT,MPI_BOR,comm));
+    if((global&3)==3||(global&12)==12) throw std::runtime_error("Inconsistent M5 selection or pattern ownership");
+    if(split_only_) {
+        if(matrix_.get()) throw std::runtime_error("M5 needs COO without a monolithic pattern");
+        // Layout only, replaced by the exact Nest before any evaluation.
+        EONSIM_PETSC(MatCreateShell(comm,l.owned,l.owned,l.global,l.global,nullptr,matrix_.put()));
+    } else if(matrix_.get()) {
         int comparison;
         MPI_Comm_compare(comm,PetscObjectComm(reinterpret_cast<PetscObject>(matrix_.get())),&comparison);
         PetscInt rows,columns,begin,end,column_begin,column_end;
@@ -82,13 +107,13 @@ NonlinearSystem::NonlinearSystem(MPI_Comm comm,const AlgebraLayout& l,PetscOwner
     EONSIM_PETSC(VecDuplicate(solution_.get(),scratch_.put()));
     EONSIM_PETSC(VecSetOption(residual_.get(),VEC_IGNORE_NEGATIVE_INDICES,PETSC_TRUE));
     EONSIM_PETSC(VecSetOption(scratch_.get(),VEC_IGNORE_NEGATIVE_INDICES,PETSC_TRUE));
-    EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_KEEP_NONZERO_PATTERN,PETSC_TRUE));
+    if(!split_only_) EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_KEEP_NONZERO_PATTERN,PETSC_TRUE));
 }
 void NonlinearSystem::validate_constraints(const SolverConfig& config,const std::vector<PetscInt>& constraints) const
 {
     const FieldAcceptance acceptance(communicator_,layout_,config,constraints);
 }
-void NonlinearSystem::set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns)
+void NonlinearSystem::set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns,CooRemap remap)
 {
     int invalid=coo_enabled_||solve_started_||rows.size()!=columns.size(),any_invalid=0;
     const auto limit=static_cast<std::uintmax_t>(std::numeric_limits<PetscCount>::max());
@@ -104,6 +129,22 @@ void NonlinearSystem::set_jacobian_coo(const std::vector<PetscInt>& rows,const s
         i.push_back(row); j.push_back(row);
     }
     coo_values_.assign(i.size(),0.);
+    PetscInt nest_mode=0;
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest_mode,nullptr));
+    if(split_only_) {
+        int missing=!remap;
+        collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE,&missing,1,MPI_INT,MPI_MAX,communicator_));
+        if(missing) throw std::runtime_error("M5 requires a physical leaf scatter");
+        nest_rows_=std::move(i);
+        nest_columns_=std::move(j);
+        coo_remap_=std::move(remap);
+        coo_enabled_=true;
+        return;
+    }
+    if(nest_mode==3||nest_mode==4) {
+        // MatSetPreallocationCOO can permute both arguments in place.
+        nest_rows_=i; nest_columns_=j;
+    }
     pc_detail::solid_bddc::capture(matrix_.get(),rows,columns,coo_values_);
     EONSIM_PETSC(MatSetPreallocationCOO(matrix_.get(),static_cast<PetscCount>(i.size()),i.data(),j.data()));
     EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_KEEP_NONZERO_PATTERN,PETSC_TRUE));
@@ -131,6 +172,7 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
     const std::vector<double>& prescribed,const std::function<void(const std::vector<double>&,Vec,Mat)>& assemble,
     const BlockIteration& iteration)
 {
+    if(split_only_) throw std::runtime_error("M5 requires the monolithic FSI Newton solve");
     if(solving_) throw std::runtime_error("NonlinearSystem is not reentrant");
     solving_=true; solve_started_=true;
     struct Scope { bool& active; ~Scope() { active=false; } } scope{solving_};
@@ -340,6 +382,23 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         workspace_=std::make_unique<Workspace>(comm,l,config,constraints);
         ++solver_generation_;
         workspace_->initialize(comm,l,r.get(),j.get(),bool(phases.jacobian_action));
+        auto& split=workspace_->nest;
+        if(split_only_!=(split.mode==5)) throw std::runtime_error("M5 layout selection changed after graph creation");
+        if(split_only_) {
+            if(!coo_enabled_) throw std::runtime_error("Native MatNest requires -fsi_coo true");
+            std::vector<std::uint32_t> permutation;
+            split.init_split(j.get(),workspace_->plan,nest_rows_,nest_columns_,coo_values_,constraints,permutation);
+            // The physical graph and physical field ordering are immutable
+            // even across a rejected step that retires the solver workspace.
+            collective::local_stage(comm,"Route FSI element contributions",[&] {
+                if(coo_remap_) coo_remap_(permutation);
+            });
+            coo_remap_={};
+            EONSIM_PETSC(PetscObjectReference((PetscObject)split.a()));
+            j={};
+            *j.put()=split.a();
+            EONSIM_PETSC(SNESSetJacobian(workspace_->snes.get(),split.a(),split.p(),jacobian,&workspace_->callbacks));
+        }
         if(residual_coo_enabled_) {
             // A failed MatShell action retires the KSP's locked residual too.
             // VecDuplicate preserves its ghost layout, but not the COO plan.
@@ -368,7 +427,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     diagnostics.progress=config.progress;
     // SNES owns a list of monitors. Append once to the retained workspace
     // and resolve its borrowed observer afresh for each solve.
-    if(config.progress&&!diagnostics.monitor_installed) {
+    if((config.progress||diagnostics.correction_report)&&!diagnostics.monitor_installed) {
         EONSIM_PETSC(SNESMonitorSet(snes.get(),report_iteration,&diagnostics,nullptr));
         if(!report&&!workspace.linear_policy.active())
             EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
@@ -379,7 +438,9 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         // A physical step can still be rejected after a successful SNES solve.
         // Discard predictions on a retry, a gap, or an unnumbered solve.
         auto& policy=workspace.linear_policy;
-        int adjacent=phases.attempt==1&&phases.step>1&&policy.stored_step==phases.step-1;
+        int adjacent=phases.attempt==1&&phases.step>1&&policy.stored_step==phases.step-1&&
+            policy.previous_time==phases.preconditioner_context;
+        policy.previous_time=phases.preconditioner_context;
         int keep=0;
         if(MPI_Allreduce(&adjacent,&keep,1,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS)
             throw std::runtime_error("Krylov history agreement failed");
@@ -405,6 +466,9 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     context.phases=&phases;
     context.progress=config.progress;
     context.adaptive_pc=&workspace.adaptive_pc;
+    context.forcing=&workspace.linear_policy;
+    if(phases.attempt>1||phases.step<=1) workspace.linear_policy.loose_budget=.001;
+    if(split_only_) context.nest=&workspace.nest;
     context.matrix_free=workspace.matrix_free;
     context.direction_ghost=workspace.direction_ghost.get();
     context.assembled_pc_interval=workspace.assembled_pc_interval;
@@ -416,13 +480,13 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         ~CallbackScope() { solve.capture(*callbacks.current); callbacks.current=nullptr; }
     } callback_scope{workspace.callbacks,context,scope};
     if(workspace.linear_policy.predict_newton||workspace.linear_policy.krylov_predict) {
-        require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
+        require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks,workspace.nest);
         if(!solver_reused) {
             // SNES setup can still install MFFD or change the Jacobian on the shared DM.
             // Bind this solve's solution before setup, as SNESSolve normally does.
             EONSIM_PETSC(SNESSetSolution(snes.get(),x.get()));
             EONSIM_PETSC(SNESSetUp(snes.get()));
-            require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks);
+            require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks,workspace.nest);
         }
     }
     if(workspace.pc_configured&&semantic) context.pc_updates=&workspace.pc_updates;
@@ -464,8 +528,16 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             const bool options_unchanged=petsc_options_snapshot()==workspace.options;
             if(schur) configure_schur_solver(comm,ksp,l,j.get());
             else {
-                configure_pc_plan(comm,ksp,j.get(),workspace.plan,&workspace.pc_updates);
-                if(workspace.pc_updates.advance&&!workspace.adaptive_pc.enabled)
+                if(workspace.nest.from_coo()) {
+                    if(!coo_enabled_) throw std::runtime_error("Native MatNest requires -fsi_coo true");
+                    workspace.nest.init_native(j.get(),workspace.plan,nest_rows_,nest_columns_,coo_values_,constraints);
+                    workspace.pc_updates.native_block=[&nest=workspace.nest](PcSchurUpdates::Leaf leaf) {
+                        return nest.native->get(leaf);
+                    };
+                }
+                if(split_only_) configure_split_fsi(comm,ksp,j.get(),workspace.nest.p(),workspace.plan,workspace.pc_updates);
+                else configure_pc_plan(comm,ksp,j.get(),workspace.plan,&workspace.pc_updates);
+                if(!split_only_&&workspace.pc_updates.advance&&!workspace.adaptive_pc.enabled)
                     throw std::runtime_error("independent block refresh requires -nonlinear_adaptive_pc true");
                 // Interface load elimination can wrap the original FieldSplit PC.
                 EONSIM_PETSC(KSPGetPC(ksp,&pc));
@@ -475,7 +547,11 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             workspace.reusable=workspace.reusable&&options_unchanged&&
                 workspace.options.text.find("_reuse_preconditioner")==std::string::npos;
             workspace.pc_configured=true;
-        } else if(semantic&&initial_jacobian_assembled&&!workspace.adaptive_pc.enabled) context.refresh_user_schur(j.get());
+        } else if(semantic&&initial_jacobian_assembled&&!workspace.adaptive_pc.enabled&&!workspace.nest.native) {
+            // Native leaves are published together in the Jacobian callback.
+            // A pre-solve refresh here would still read the preceding generation.
+            context.refresh_user_schur(j.get());
+        }
         if(semantic) context.pc_updates=&workspace.pc_updates;
     }
     // Only startup PC configuration needs a tangent before SNESSolve. The
@@ -497,6 +573,24 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         EONSIM_PETSC(KSPSetOperators(ksp,workspace.action_matrix.get(),j.get()));
         EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
         bind_exact_multigrid_action(ksp,workspace.action_matrix.get());
+    }
+    auto& nest=workspace.nest;
+    if(nest.mode&&workspace.pc_configured) {
+        if(!nest.root()||nest.startup) {
+            PetscObject split=nullptr;
+            EONSIM_PETSC(PetscObjectQuery((PetscObject)pc,"EONSimTraceFields",&split));
+            if(!split) throw std::runtime_error("FSI MatNest needs the compact trace shell");
+            if(!nest.root()) nest.init(j.get(),workspace.plan);
+            EONSIM_PETSC(SNESSetJacobian(snes.get(),nest.a(),nest.p(),jacobian,&workspace.callbacks));
+            EONSIM_PETSC(KSPSetOperators(ksp,nest.a(),nest.p()));
+            EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+        }
+        context.nest=&nest;
+        if(nest.mode==4&&workspace.adaptive_pc.enabled&&!nest.check) {
+            int observe=bool(phases.after_jacobian)||bool(workspace.pc_updates.inspect);
+            collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&observe,1,MPI_INT,MPI_MAX,comm));
+            context.defer_root=!observe;
+        }
     }
     if(workspace.linear_policy.deflation_capacity) {
         configure_deflated_fgmres(ksp,workspace.linear_policy.deflation_capacity);
@@ -520,7 +614,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             auto guarded=std::make_unique<KrylovConvergence>();
             guarded->callbacks=&workspace.callbacks;
             guarded->verify_residual=workspace.verify_true_residual;
-            guarded->rhs_gate=!diagnostics.protocol_hash.empty()||workspace.linear_policy.krylov_predict;
+            guarded->rhs_gate=!diagnostics.protocol_hash.empty()||workspace.linear_policy.krylov_predict||workspace.linear_policy.inexact;
             EONSIM_PETSC(KSPGetAndClearConvergenceTest(ksp,&guarded->original,
                 &guarded->original_context,&guarded->original_destroy));
             EONSIM_PETSC(KSPSetConvergenceTest(ksp,guarded_krylov_convergence,guarded.get(),
@@ -677,6 +771,22 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     result.true_residual_checks=context.true_residual_checks;
     result.true_residual_rejections=context.true_residual_rejections;
     result.true_residual_seconds=context.true_residual_seconds;
+    if(workspace.linear_policy.strategy&&workspace.linear_policy.forcing_solves&&
+       workspace.linear_policy.requested_rtol>workspace.linear_policy.base_rtol)
+        throw StepRejected("Missing strict terminal Newton correction");
+    if(workspace.pc_updates.split_statistics) {
+        workspace.pc_updates.split_statistics();
+        auto* op=NestProduct::find(workspace.nest.a());
+        double t[]={op->single_seconds,op->batch_seconds,op->refresh_seconds,op->wait_seconds,double(op->refreshes)};
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,t,5,MPI_DOUBLE,MPI_MAX,comm));
+        EONSIM_PETSC(PetscPrintf(comm,
+            "nest_cost aggregation=max_rank spmv=%.12g spmm=%.12g cache=%.12g wait=%.12g refreshes=%.0f single=%llu batch=%llu halos=%llu\n",
+            t[0],t[1],t[2],t[3],t[4],static_cast<unsigned long long>(op->single),
+            static_cast<unsigned long long>(op->batch),static_cast<unsigned long long>(op->exchanges)));
+        op->single_seconds=op->batch_seconds=op->refresh_seconds=op->wait_seconds=0;
+        op->refreshes=0;
+    }
+    workspace.linear_policy.finish_cost(comm,context.assembly_seconds,context.refresh_seconds);
     result.inexact_linear_solves=workspace.linear_policy.forcing_solves;
     result.recycle_projections=workspace.linear_policy.projections;
     result.recycle_vectors=static_cast<PetscInt>(workspace.linear_policy.basis.size());
@@ -686,6 +796,12 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     result.recycle_dot_products=workspace.linear_policy.dot_products;
     result.recycle_vector_creations=workspace.linear_policy.vector_creations;
     result.recycle_seconds=workspace.linear_policy.seconds;
+    if(diagnostics.correction_report) {
+        double t[]={result.recycle_seconds,context.refresh_seconds,context.true_residual_seconds};
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,t,3,MPI_DOUBLE,MPI_MAX,comm));
+        EONSIM_PETSC(PetscPrintf(comm,"correction_cost aggregation=max_rank history=%.12g pc_refresh=%.12g gate=%.12g\n",
+            t[0],t[1],t[2]));
+    }
     DeflatedFgmresStats deflated;
     if(query_deflated_fgmres_stats(pc,deflated)) {
         result.deflation_vectors=deflated.vectors;
@@ -723,7 +839,9 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             " field_reduction_calls=%" PetscInt_FMT " rank0_overlap_seconds=%.17g\n",
             int(bool(phases.owned)),int(acceptance.fused_reductions),context.ghost_exchanges,
             acceptance.reduction_calls,context.ghost_overlap_seconds));
-        MatInfo info; EONSIM_PETSC(MatGetInfo(j.get(),MAT_GLOBAL_SUM,&info));
+        MatInfo info{};
+        if(split_only_) info=workspace.nest.top.aggregate;
+        else EONSIM_PETSC(MatGetInfo(j.get(),MAT_GLOBAL_SUM,&info));
         PetscLogDouble memory=0; EONSIM_PETSC(PetscMemoryGetCurrentUsage(&memory));
         double system_peak=memory;
 #if defined(__linux__)
@@ -750,7 +868,12 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             effective<<" krylov_predict=1 krylov_history="<<workspace.linear_policy.prediction_depth;
         if(workspace.linear_policy.batched_prediction) effective<<" krylov_batched=1";
         if(workspace.linear_policy.spmm_prediction)
-            effective<<" krylov_spmm=1 krylov_spmm_calls="<<workspace.linear_policy.spmm_calls;
+            effective<<" krylov_spmm=1 krylov_spmm_calls="<<workspace.linear_policy.spmm_calls
+                     <<" krylov_spmm_fallbacks="<<workspace.linear_policy.spmm_fallbacks;
+        if(workspace.linear_policy.accel) {
+            effective<<" fsi_accel="<<workspace.linear_policy.accel;
+            for(int w=0;w<6;++w) effective<<" fused_h"<<w+1<<"="<<workspace.linear_policy.history_calls[w];
+        }
         if(workspace.linear_policy.gram_prediction)
             effective<<" krylov_gram_batches="<<workspace.linear_policy.gram_batches
                      <<" krylov_gram_fallbacks="<<workspace.linear_policy.gram_fallbacks;
