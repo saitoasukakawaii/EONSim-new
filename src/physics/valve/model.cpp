@@ -30,10 +30,16 @@ int append_tet(const Points& grid,Tets& cells,Tet t) {
 } // namespace
 
 bool Anatomy::end(int i) const {
+    if (!tags.empty()) return tags[i].end;
     const int k=i<nf?i/stride:(i-nf)/(stride-outer);
     return k==0 || k==layers-1;
 }
-bool Anatomy::boundary(int i) const { return i>=nf || i%stride>=outer; }
+bool Anatomy::boundary(int i) const {
+    return tags.empty() ? i>=nf || i%stride>=outer : tags[i].boundary;
+}
+bool Anatomy::inlet(int i) const {
+    return tags.empty() ? i<stride : tags[i].inlet;
+}
 
 Anatomy anatomy(const Parameters& p) {
     const int n=p.sectors;

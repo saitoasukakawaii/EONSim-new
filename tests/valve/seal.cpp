@@ -4,6 +4,7 @@
 // end tractions. They test prescribed motion, not a free valve simulation.
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/valve/immersed.hpp"
+#include "eonsim/valve/separator_lift.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -60,13 +61,16 @@ struct Domain {
 
 struct Observation {
     double top=0, bottom=0, jump=0, reaction=0, wall=0, normal=0, divergence=0;
-    double inertia=0, velocity_error=0, pressure_max=0;
+    double inertia=0, velocity_error=0, pressure_max=0, flux=0, abs_flux=0, lambda=0;
     Points u;
 };
 
+enum class Seal { penalty, mixed, lifted };
+
 Observation solve(const Domain& domain, double beta, double factor, double pressure=dp,
-                  const Points* previous=nullptr, double speed=0) {
-    const int n=domain.size;
+                  const Points* previous=nullptr, double speed=0, Seal method=Seal::penalty) {
+    const bool mixed=method!=Seal::penalty, lifted=method==Seal::lifted;
+    const int n=domain.size+int(mixed);
     const auto& grid=domain.grid;
     const auto& cells=domain.cells;
     const auto& map=domain.index;
@@ -102,6 +106,22 @@ Observation solve(const Domain& domain, double beta, double factor, double press
             d.previous_fluid[Tet4Flow::dof(a,c)]=(*previous)[e[a]][c];
         const auto op=fsi_element(d,{});
         const auto history=previous ? FsiElementHistory{} : fsi_element_history(d,{});
+        if (lifted) {
+            // The plate separates the entire duct. H is the indicator above
+            // the plate, Hh its P1 nodal interpolant. Use p=p_h-lambda(H-Hh).
+            // The jump cancels the singular IB force in the fluid equation.
+            // The remaining regular gradient lambda*grad Hh enters momentum
+            // AND PSPG. No pressure jump or fluid velocity is prescribed.
+            Tet4Topology::Nodal<bool> positive{};
+            for (int a=0;a<4;++a) positive[a]=nodes[a][2]>height;
+            const auto column=separator_lift(tet4_geometry(nodes),positive,tau/scale);
+            for (int a=0;a<4;++a) for (int k=0;k<4;++k) {
+                const int row=map[4*e[a]+k];
+                const double value=column[Tet4Flow::dof(a,k)];
+                if (row<0 && k==2) wall_row[domain.size]+=value;
+                else add(row,domain.size,value);
+            }
+        }
         for (int i=0;i<16;++i) {
             const int row=map[4*e[i/4]+i%4];
             if (row<0 && i%4!=2) continue;
@@ -121,10 +141,25 @@ Observation solve(const Domain& domain, double beta, double factor, double press
     auto& u=obs.u;
     u.resize(grid.size());
     Points rf(grid.size()), rs(domain.plate.size()), v(domain.plate.size(),Vec{0,0,speed});
-    auto index=[&](int i) { return i/3 < int(grid.size()) ? map[4*(i/3)+i%3] : -1; };
+    const int multiplier=3*int(grid.size()+v.size());
+    auto index=[&](int i) {
+        if (i==multiplier) return domain.size;
+        return i/3 < int(grid.size()) ? map[4*(i/3)+i%3] : -1;
+    };
+    std::vector<double> lambda(1),residual(1);
+    const std::vector<int> groups(domain.faces.size(),0);
+    const IBMultiplier constraint{lambda,residual,groups};
     constexpr int sub=4;
     immersed(grid,cells,u,domain.plate,domain.faces,v,beta,beta,rf,rs,
-             [&](int i,int j,double s){add(index(i),index(j),s);},{},sub);
+             [&](int i,int j,double s){
+                 if (lifted && j==multiplier) {
+                     // The full fluid column was assembled in volume form.
+                     // Remove this surface force from the wall reaction too.
+                     if (i/3<int(grid.size()) && i%3==2 && index(i)<0)
+                         wall_row[domain.size]-=s;
+                 } else add(index(i),index(j),s);
+             },{},sub,mixed?&constraint:nullptr);
+    if (mixed) b[domain.size]-=residual[0];
     // Known plate motion contributes a load, never prescribed fluid velocities.
     for (int i=0;i<int(grid.size());++i) for (int c=0;c<3;++c) {
         const int row=map[4*i+c];
@@ -144,7 +179,12 @@ Observation solve(const Domain& domain, double beta, double factor, double press
         obs.velocity_error=std::max(obs.velocity_error,std::abs(u[i][c]-(c==2 ? speed : 0.)));
         if (c==0) obs.pressure_max=std::max(obs.pressure_max,std::abs(b[map[4*i+3]]));
     }
-    const auto ib=immersed(grid,cells,u,domain.plate,domain.faces,v,beta,beta,rf,rs,{},{},sub);
+    if (mixed) lambda[0]=obs.lambda=b[domain.size];
+    residual[0]=0;
+    const auto ib=immersed(grid,cells,u,domain.plate,domain.faces,v,beta,beta,rf,rs,{},{},sub,
+                           mixed?&constraint:nullptr);
+    obs.flux=ib.flux;
+    obs.abs_flux=ib.abs_flux;
     // Recover the constrained wall force independently of the plate load.
     // R_wall + R_plate = pressure*L^2 + rate of axial momentum change.
     obs.wall=wall_load;
@@ -154,7 +194,7 @@ Observation solve(const Domain& domain, double beta, double factor, double press
     for (auto r:rs) obs.reaction+=r[2];
     // Positive plate orientation is upwards. Check the integrated relative
     // flow against the independently assembled total reaction, even in motion.
-    if (!(std::abs(obs.reaction+beta*ib.flux)<1.e-10*(1+std::abs(obs.reaction))))
+    if (!(std::abs(obs.reaction+beta*ib.flux+obs.lambda*ib.area)<1.e-10*(1+std::abs(obs.reaction))))
         throw std::runtime_error("seal: plate force and surface flux disagree");
     // Positive flux is from top to bottom. Tri3 quadrature integrates exactly
     // the linear velocity and pressure traces on both ends.
@@ -175,16 +215,24 @@ Observation solve(const Domain& domain, double beta, double factor, double press
     }
     obs.divergence=std::sqrt(obs.divergence/(L*L*L));
     if (previous) return obs;
-    std::cout<<std::setprecision(9)<<"dP="<<pressure<<" Pa beta="<<beta<<" factor="<<factor
+    std::cout<<std::setprecision(9)<<(lifted?"lifted ":mixed?"mixed ":"penalty ")
+             <<"dP="<<pressure<<" Pa beta="<<beta<<" factor="<<factor
              <<" Qtop="<<obs.top*1.e6<<" Qbottom="<<obs.bottom*1.e6<<" mL/s"
              <<" dp_ratio="<<obs.jump/pressure<<" reaction_ratio="<<obs.reaction/(L*L*pressure)
              <<" wall_ratio="<<obs.wall/(L*L*pressure)
              <<" normal_rms="<<obs.normal<<" m/s div_rms="<<obs.divergence<<" /s\n";
     if (!(std::abs((obs.wall+obs.reaction)/(pressure*L*L)-1)<1.e-6))
         throw std::runtime_error("seal: unbalanced wall, plate and traction forces");
-    if (!(obs.top>0 && std::abs(obs.bottom/obs.top-1)<1.e-5))
+    if (mixed && !(std::abs(obs.flux)<1.e-12 && std::abs(obs.top-obs.bottom)<1.e-12))
+        throw std::runtime_error("seal: mixed normal constraint or volume balance");
+    if (lifted && !(std::abs(obs.top)<1.e-12 && std::abs(obs.bottom)<1.e-12 &&
+                    obs.abs_flux<1.e-12 && obs.normal<1.e-8 && obs.divergence<1.e-6 &&
+                    std::abs(obs.jump/pressure-1)<1.e-7 && std::abs(obs.lambda/pressure+1)<1.e-7 &&
+                    std::abs(obs.reaction/(pressure*L*L)-1)<1.e-7))
+        throw std::runtime_error("seal: pressure lift failed hydrostatic balance");
+    if (!mixed && !(obs.top>0 && std::abs(obs.bottom/obs.top-1)<1.e-5))
         throw std::runtime_error("seal: reversed or unbalanced end flux");
-    if (beta>0) std::cout<<"  integrated plate flux="<<-ib.flux*1.e6
+    if (beta>0 || mixed) std::cout<<"  integrated plate flux="<<-ib.flux*1.e6
                          <<" absolute flux="<<ib.abs_flux*1.e6<<" mL/s\n";
     return obs;
 }
@@ -192,20 +240,24 @@ Observation solve(const Domain& domain, double beta, double factor, double press
 // With free axial motion at the side walls and zero end tractions, an exact
 // uniform plug follows the plate without any pressure or interface force.
 // Starting from rest instead tests acceleration by the plate alone.
-void moving_plate(bool accelerate) {
+void moving_plate(bool accelerate, bool lifted=false) {
     Domain domain(true);
     Points old(domain.grid.size(),Vec{0,0,accelerate ? 0. : -.4});
     for (int k=1;k<=4;++k) {
         const double speed=accelerate ? -.15*k : -.4;
         for (auto& p:domain.plate) p[2]+=moving_dt*speed;
-        const auto r=solve(domain,1.e7,100.,0.,&old,speed);
+        const auto r=solve(domain,lifted?0.:1.e7,lifted?1.:100.,0.,&old,speed,
+                           lifted?Seal::lifted:Seal::penalty);
         const double target=-L*L*speed;
-        std::cout<<(accelerate ? "driven" : "plug")<<" z_mm="<<domain.plate.front()[2]*1.e3
+        std::cout<<(lifted?"lifted ":"")<<(accelerate ? "driven" : "plug")<<" z_mm="<<domain.plate.front()[2]*1.e3
                  <<" Qtop="<<r.top*1.e6<<" Qbottom="<<r.bottom*1.e6<<" mL/s"
                  <<" reaction_N="<<r.reaction<<" inertia_N="<<r.inertia
                  <<" max_du="<<r.velocity_error<<" max_p="<<r.pressure_max<<" slip="<<r.normal<<'\n';
         if (!(std::abs(r.reaction-r.inertia)<1.e-7 && std::abs(r.top-r.bottom)<1.e-7*target))
             throw std::runtime_error("moving plate: momentum or volume imbalance");
+        if (lifted && !(std::abs(r.top/target-1)<1.e-8 && std::abs(r.bottom/target-1)<1.e-8 &&
+                        r.abs_flux<1.e-12 && r.velocity_error<1.e-8))
+            throw std::runtime_error("moving plate: lifted solution differs from exact plug");
         if (!accelerate) {
             if (!(r.velocity_error<1.e-8 && r.pressure_max<1.e-4 && std::abs(r.reaction)<1.e-7))
                 throw std::runtime_error("moving plate: uniform plug disturbed");
@@ -248,6 +300,14 @@ int main() {
             throw std::runtime_error("seal: axial-slip force balance");
         moving_plate(false);
         moving_plate(true);
+        solve(domain,beta,1.,dp,nullptr,0.,Seal::mixed);
+        solve(domain,0.,1.,dp,nullptr,0.,Seal::lifted);
+        solve(Domain(true),0.,1.,dp,nullptr,0.,Seal::lifted);
+        Domain reversed;
+        for (auto& p:reversed.plate) p[2]=.0087;
+        solve(reversed,0.,1.,-.4*dp,nullptr,0.,Seal::lifted);
+        moving_plate(false,true);
+        moving_plate(true,true);
         return 0;
     } catch (const std::exception& ex) {
         std::cerr<<ex.what()<<'\n';

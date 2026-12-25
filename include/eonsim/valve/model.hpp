@@ -26,9 +26,14 @@ struct Anatomy {
     Faces faces;
     std::vector<int> label, tips;
     std::vector<Attachment> seam;
+    // nf counts local fluid nodes, including ghosts. The original ring
+    // strides no longer address nodes after a volume partition is compacted.
     int nf=0,stride=0,outer=0;
+    struct NodeTag { bool end,boundary,inlet; };
+    std::vector<NodeTag> tags; // Only needed on compacted meshes.
     bool end(int i) const;
     bool boundary(int i) const;
+    bool inlet(int i) const;
 };
 /// Generate conforming Tet4 fluid and wall layers, and independent shell patches.
 Anatomy anatomy(const Parameters& p);
