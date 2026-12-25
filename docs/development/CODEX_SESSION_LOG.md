@@ -2,12 +2,12 @@
 
 ## 2026-12-26 | 弹性主动脉根部与浸入式瓣叶
 
-算例代码 [d0c807e](https://github.com/saitoasukakawaii/EONSim-new/commit/d0c807e7c71a167f095994ecc0b9b61031ec9cb2)。本地 GCC 14.2、C++17、单进程，独立编译相关源文件。未在此环境配置完整 PETSc 工具链。测试命令及可复用数据见 [VALVE](VALVE.md)。
+算例代码 [5335fb3](https://github.com/saitoasukakawaii/EONSim-new/commit/5335fb374d90cdae5385b5dfb407a1a231b9a04f)。本地 GCC 14.2、C++17、单进程，独立编译相关源文件。未在此环境配置完整 PETSc 工具链。测试命令及可复用数据见 [VALVE](VALVE.md)。
 
-- `g++ -O2 -std=c++17 -Wall -Wextra -Iinclude src/physics/valve/shell.cpp tests/valve/shell.cpp -o shell && ./shell` 对应薄壳测试使用额外的 `-DNDEBUG -Wpedantic`。圆柱约束悬臂的 8、24 段相对误差分别为 0.00444 和 0.000453。早期单排且自由侧边的壳随单元长宽比变化，误差未收敛。梁解析式对照仅验证约束后的圆柱弯曲。
+- `g++ -O2 -std=c++17 -Wall -Wextra -Iinclude src/physics/valve/shell.cpp tests/valve/shell.cpp -o shell && ./shell` 对应薄壳测试使用额外的 `-DNDEBUG -Wpedantic`。圆柱约束悬臂的 8、24 段相对误差分别为 0.00444 和 0.000453。早期单排且自由侧边的壳随单元长宽比变化，误差未收敛。梁解析式对照仅验证约束后的圆柱弯曲。另以二维板网格验证独立自由侧边，24×12 交替和同向剖分的最大端挠度误差分别为 0.202% 和 25.51%，保留取向偏差对照。
 - 以 `immersed` 替换薄壳文件名构建界面测试。两种导数误差分别为 5.68e-11 和 3.02e-11。独立接口测试沿用已验证源码。装配相关单元后，使用系统 LP64 LAPACK 运行 [压合与卸载](../research/data/valve/dry.log)、[接触](../research/data/valve/contact.log)、[静止及运动封板](../research/data/valve/seal.log)和[全系统测试](../research/data/valve/coupled.log)。较大干态压力 0.025 的双瓣探索曾在线搜索失败，回归明确限于 0.01。移动板给定速度跨层，末步流量 237.18 mL/s，对照为 240。
 - 对原 6 分区根部执行共享面邻接检查能复现重叠。主因是环向首尾壁层对角线选择导致棱柱翻折。重排之前检查符号，修复后 11 个周向分区均通过。先前正弦压力在一周期末未完全释放，采用双谐波压差并保留压力偏置参数。零偏置下刚壁三瓣第二周期可能不再接触。两周期对照显式使用偏置 0.05。
-- 五种动态算例用同一源码的 OpenBLAS LP64 运行，动态批量检查本地以 `-Ddgesv_=scipy_dgesv_` 指向运行环境的 OpenBLAS 符号。静态验证和六分区耦合另使用系统 LAPACK。三瓣在 96 步内有一次缩步，记录末子步时间并同时输出瞬时通量及体积差商。该测试未覆盖极薄膜或分布式预条件。
+- 五种动态算例用同一源码的 OpenBLAS LP64 运行，动态批量检查本地以 `-Ddgesv_=scipy_dgesv_` 指向运行环境的 OpenBLAS 符号。静态验证和六分区耦合另使用系统 LAPACK。三瓣在 96 步内有一次缩步，记录末子步时间并同时输出瞬时通量及体积差商。该测试未覆盖极薄膜或分布式预条件。5335fb3 新增运动中面有符号与绝对穿流。复算七组共 720 个名义步，原 23 列与 d0c807e 一致。VTK 9.3.1 回读三档步长 14 组体网格和瓣叶帧，时刻、分区、尖点坐标与 CSV 一致。
 
 ## 2026-12-23 | 独立压力更新与完整消元核验
 

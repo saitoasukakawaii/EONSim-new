@@ -1,6 +1,6 @@
 # 心脏瓣膜单体流固耦合示例
 
-[源码 d0c807e](https://github.com/saitoasukakawaii/EONSim-new/tree/d0c807e7c71a167f095994ecc0b9b61031ec9cb2/src/physics/valve) 提供独立的 `eonsim_valve` 入口，复用 EONSim 的 Tet4 流体、实体和 ALE 单元。该入口用于单进程研究与回归，采用三维理想化几何、后向 Euler 和稠密直接解。常规 `eonsim -case` 的配置及分布式求解路径保持原样。数据目录提供[弹性主动脉根部的两周期轨迹](../research/data/valve/root.125.csv)。
+[源码 5335fb3](https://github.com/saitoasukakawaii/EONSim-new/tree/5335fb374d90cdae5385b5dfb407a1a231b9a04f/src/physics/valve) 提供独立的 `eonsim_valve` 入口，复用 EONSim 的 Tet4 流体、实体和 ALE 单元。该入口用于单进程研究与回归，采用三维理想化几何、后向 Euler 和稠密直接解。常规 `eonsim -case` 的配置及分布式求解路径保持原样。数据目录提供[弹性主动脉根部的两周期轨迹](../research/data/valve/root.125.csv)。
 
 ## 构建与运行
 
@@ -30,7 +30,7 @@ echo "$output"
 
 | 入口 | 模型 | 主要检查 |
 |---|---|---|
-| verify_valve_shell | StVK 平面应力膜与有符号二面角弯曲 | 150° 弯曲、刚体旋转、悬臂条带、全列差分 |
+| verify_valve_shell | StVK 平面应力膜与有符号二面角弯曲 | 150° 弯曲、刚体旋转、自由侧边悬臂板、全列差分 |
 | verify_valve_contact / verify_valve_dry | 有厚度的离散接触和独立壳平衡 | 双叶和三叶压合、加载和卸载、接触切线 |
 | verify_valve_immersed / verify_valve_seal | 固定网格浸入面，静压与给定运动 | 力和功率、宿主切换、滑移、漏流和流体动量 |
 | single | 刚壁单叶 | 流致受迫振动 |
@@ -58,20 +58,25 @@ $P[\cos(2\theta)-\cos(\theta)-b(1-\cos(\theta))]$，其中 $\theta=2\pi t/T$。�
 
 - 每次 Newton 试算都重新定位浸入积分点并更新接触候选。壳、流体、实体、内部网格统一组装。非线性残量无穷范数低于 $10^{-9}$ 才接受，失败最多缩至名义步长的 1/128。只输出名义时刻，`newton` 累计各接受子步的校正次数，`retries` 记录该区间失败次数，`last_dt` 为最后一个接受子步的步长。
 - `continuity_error` 是端口流量之差减当前网格速度的外法向积分。`imbalance` 改用末子步体积差商，包含几何时间截断误差。两者均无法单独说明瓣叶密封。应结合界面法向相对速度均方根 `slip_rms`、压力平台及独立封板结果。
+- `ib_flux` 对运动中面相对法向速度 $(u-v)\cdot n$ 积分，法向按三角形顶点顺序确定。`ib_abs_flux` 先取绝对值再积分，以免正反穿流相互抵消。它们度量罚约束的穿流误差，均不含瓣叶之间的开放缝隙流量，也不等于端口反流量。参见[移动面导数](../research/data/valve/immersed.log)和[封板对照](../research/data/valve/seal.log)。
 - `contact_pairs` 数接触三角形对，`leaflet_pairs` 数互不相同的接触瓣叶对。三对同时接触仍可能存在间隙。`tip_radius` 是各尖点到 z 轴的距离均值，不等于有效瓣口面积。`min_volume_ratio` 为流体各单元当前体积比与 1 的较小值。
 - 对于 12 分区的 root，流体 540 个 Tet4，管壁 360 个 Tet4，瓣叶 36 个 Tri3。两周期、96 步下，三对瓣叶在第 12–30 步和第 69–78 步同时接触，之后分离。最大接触穿透量为 0.000647 R，约占厚度的 1.62%。载荷有两个周期，未证明运动已达到周期稳态。
+
+### 自由侧边悬臂板
+
+[弯曲对照](../research/data/valve/shell.log)采用长 1、宽 0.5 的平板，固定前两排节点，将夹持线置于两排的中线。各自由节点的横向位移独立。泊松比取零，弯曲刚度为 1，末端均布线载荷为 0.01，线性化的理论端挠度为 1/300。用逐排交替对角线剖分时，8×4、16×8、24×12 的最大端挠度相对误差依次为 0.981%、0.381%、0.202%。同向对角线对照由 21.25% 升至 25.51%。两种剖分均满足支承力和力矩平衡，但后者出现明显的人工扭转。回归检查交替网格的精度，并保留同向网格作为观察项。此问题限制了当前铰链模型在一般不规则网格上的应用。150° 大转动另以等距卷曲的离散能量验证。
 
 ### 时间步敏感性
 
 固定终点 12 和偏置 0.05。将上面命令改为相应的 `--dt` 和 `--steps` 即可复算。三条轨迹的入口绝对峰值相近，瓣尖径向运动对时间步更敏感。
 
-| 步长 | 总步数 | 入口流量绝对峰值 | 最大平均瓣尖半径 | 最大体积差商不平衡 |
-|---:|---:|---:|---:|---:|
-| [0.25](../research/data/valve/root.25.csv) | 48 | 0.11437 | 0.05327 | 3.44e-6 |
-| [0.125](../research/data/valve/root.125.csv) | 96 | 0.11262 | 0.05903 | 1.92e-6 |
-| [0.0625](../research/data/valve/root.0625.csv) | 192 | 0.11009 | 0.06559 | 9.70e-7 |
+| 步长 | 总步数 | 入口流量绝对峰值 | 最大平均瓣尖半径 | 最大体积差商不平衡 | 中面绝对穿流峰值 |
+|---:|---:|---:|---:|---:|---:|
+| [0.25](../research/data/valve/root.25.csv) | 48 | 0.11437 | 0.05327 | 3.44e-6 | 0.00551 |
+| [0.125](../research/data/valve/root.125.csv) | 96 | 0.11262 | 0.05903 | 1.92e-6 | 0.00718 |
+| [0.0625](../research/data/valve/root.0625.csv) | 192 | 0.11009 | 0.06559 | 9.70e-7 | 0.00873 |
 
-步长由 0.125 减半后最大平均瓣尖半径增加约 11.1%。这组网格和步长只用于验证求解链。其他轨迹包括[刚壁单叶](../research/data/valve/single.csv)、[双瓣](../research/data/valve/double.csv)、[三瓣](../research/data/valve/triple.csv)和[弹性管单叶](../research/data/valve/elastic.csv)。
+步长由 0.125 减半后最大平均瓣尖半径增加约 11.1%。以步长 0.125 为例，时刻 3.75 的三对瓣叶仍在接触，中面净穿流为 0.00167，绝对穿流为 0.00718。步长 0.0625 下同一时刻三对已分离，不能根据单帧认定接触持续时间。这组网格和步长只用于验证求解链。其他轨迹包括[刚壁单叶](../research/data/valve/single.csv)、[双瓣](../research/data/valve/double.csv)、[三瓣](../research/data/valve/triple.csv)和[弹性管单叶](../research/data/valve/elastic.csv)。
 
 ### 当前限制
 
