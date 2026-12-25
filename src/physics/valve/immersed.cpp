@@ -1,0 +1,292 @@
+#include "eonsim/valve/immersed.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <string>
+
+namespace eonsim::valve {
+namespace {
+
+constexpr double tol = 128 * std::numeric_limits<double>::epsilon();
+
+Vec operator+(const Vec& a, const Vec& b) {
+    return {a[0]+b[0], a[1]+b[1], a[2]+b[2]};
+}
+Vec operator-(const Vec& a, const Vec& b) {
+    return {a[0]-b[0], a[1]-b[1], a[2]-b[2]};
+}
+Vec operator*(double s, const Vec& a) {
+    return {s*a[0], s*a[1], s*a[2]};
+}
+double dot(const Vec& a, const Vec& b) {
+    return a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+}
+Vec cross(const Vec& a, const Vec& b) {
+    return {a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]};
+}
+double max_abs(const Vec& a) {
+    return std::max({std::abs(a[0]),std::abs(a[1]),std::abs(a[2])});
+}
+
+void validate(const Points& p, const Points& v, const Points& r) {
+    if (p.size()!=v.size() || p.size()!=r.size() || &p==&r || &v==&r)
+        throw std::invalid_argument("immersed: incompatible or aliased fields");
+    for (std::size_t i=0; i<p.size(); ++i)
+        for (int k=0; k<3; ++k)
+            if (!std::isfinite(p[i][k]) || !std::isfinite(v[i][k]))
+                throw std::invalid_argument("immersed: nonfinite coordinate or velocity");
+}
+
+template<class Element>
+void check_nodes(const Element& e, std::size_t count) {
+    for (int i : e)
+        if (i<0 || static_cast<std::size_t>(i)>=count)
+            throw std::out_of_range("immersed: node index out of range");
+}
+
+struct Box {
+    Vec lo, hi;
+    void include(const Vec& p) {
+        for (int k=0; k<3; ++k) {
+            lo[k] = std::min(lo[k],p[k]);
+            hi[k] = std::max(hi[k],p[k]);
+        }
+    }
+    bool contains(const Vec& p) const {
+        for (int k=0; k<3; ++k)
+            if (p[k]<lo[k] || p[k]>hi[k]) return false;
+        return true;
+    }
+};
+
+struct Cell {
+    std::size_t index;
+    Box box;
+    std::array<Vec,4> grad;
+    double eps;
+};
+
+struct Host {
+    const Cell* cell = nullptr;
+    std::array<double,4> H{};
+};
+
+// Build one bounding-volume hierarchy per assembly, including on ALE updates.
+// This keeps the point location independent of the previous nonlinear iterate.
+class Locator {
+    struct Node {
+        Box box;
+        std::size_t begin, end, left=0, right=0;
+    };
+    const Points& grid;
+    const Tets& tets;
+    std::vector<Cell> cells;
+    std::vector<Node> tree;
+
+    std::size_t build(std::size_t begin, std::size_t end) {
+        Box bounds = cells[begin].box;
+        for (std::size_t i=begin+1; i<end; ++i) {
+            bounds.include(cells[i].box.lo);
+            bounds.include(cells[i].box.hi);
+        }
+        const auto id = tree.size();
+        tree.push_back({bounds,begin,end});
+        if (end-begin>8) {
+            const Vec span = bounds.hi-bounds.lo;
+            const auto k = std::max_element(span.begin(),span.end())-span.begin();
+            const auto mid = begin+(end-begin)/2;
+            std::nth_element(cells.begin()+begin,cells.begin()+mid,cells.begin()+end,
+                [k](const Cell& a, const Cell& b) {
+                    return a.box.lo[k]+a.box.hi[k]<b.box.lo[k]+b.box.hi[k];
+                });
+            const auto left = build(begin,mid);
+            const auto right = build(mid,end);
+            tree[id].left = left;
+            tree[id].right = right;
+        }
+        return id;
+    }
+
+    void query(std::size_t id, const Vec& p, Host& out) const {
+        const auto& node = tree[id];
+        if (!node.box.contains(p)) return;
+        if (node.left) {
+            query(node.left,p,out);
+            query(node.right,p,out);
+            return;
+        }
+        for (auto i=node.begin; i<node.end; ++i) {
+            const auto& c = cells[i];
+            if ((out.cell && c.index>=out.cell->index) || !c.box.contains(p)) continue;
+            const Vec d = p-grid[tets[c.index][0]];
+            std::array<double,4> h{};
+            for (int j=1; j<4; ++j) h[j] = dot(c.grad[j],d);
+            h[0] = 1-h[1]-h[2]-h[3];
+            if (*std::min_element(h.begin(),h.end())>=-c.eps) out = {&c,h};
+        }
+    }
+
+public:
+    Locator(const Points& g, const Tets& t) : grid(g), tets(t) {
+        cells.reserve(tets.size());
+        for (std::size_t i=0; i<tets.size(); ++i) {
+            const auto& e = tets[i];
+            check_nodes(e,grid.size());
+            const auto& p = grid[e[0]];
+            const Vec a = grid[e[1]]-p, b = grid[e[2]]-p, c = grid[e[3]]-p;
+            const double det = dot(a,cross(b,c));
+            const double h = std::max({max_abs(a),max_abs(b),max_abs(c)});
+            if (!std::isfinite(det) || std::abs(det)<=tol*h*h*h)
+                throw std::domain_error("immersed: degenerate Tet4 "+std::to_string(i));
+            Cell cell{};
+            cell.index = i;
+            cell.box = {p,p};
+            for (int j=1; j<4; ++j) cell.box.include(grid[e[j]]);
+            cell.grad[1] = (1/det)*cross(b,c);
+            cell.grad[2] = (1/det)*cross(c,a);
+            cell.grad[3] = (1/det)*cross(a,b);
+            cell.grad[0] = -1.0*(cell.grad[1]+cell.grad[2]+cell.grad[3]);
+            const double pad = tol*std::max({h,max_abs(cell.box.lo),max_abs(cell.box.hi)});
+            for (int k=0; k<3; ++k) {
+                cell.box.lo[k] -= pad;
+                cell.box.hi[k] += pad;
+            }
+            cell.eps = tol;
+            for (const auto& grad : cell.grad)
+                cell.eps = std::max(cell.eps,pad*max_abs(grad));
+            cells.push_back(cell);
+        }
+        if (!cells.empty()) build(0,cells.size());
+    }
+
+    Host find(const Vec& p, std::size_t face) const {
+        Host host;
+        if (!tree.empty()) query(0,p,host);
+        if (!host.cell)
+            throw std::domain_error("immersed: missing Tet4 host on face "+std::to_string(face));
+        return host;
+    }
+};
+
+// Sample the reference triangle at three symmetric points per lattice cell
+// triangle. No derivative of a cut intersection is needed for this fixed rule.
+template<class Apply>
+void quadrature(int n, const Apply& apply) {
+    constexpr double a = 1.0/6.0, b = 2.0/3.0;
+    constexpr Vec bary[] = {{b,a,a},{a,b,a},{a,a,b}};
+    for (int i=0; i<n; ++i)
+        for (int j=0; j<n-i; ++j)
+            for (const auto& q : bary) {
+                const double s = (i+q[1])/n, t = (j+q[2])/n;
+                apply(Vec{1-s-t,s,t});
+                if (j<n-i-1) {
+                    const double r = (i+1-q[1])/n, w = (j+1-q[2])/n;
+                    apply(Vec{1-r-w,r,w});
+                }
+            }
+}
+
+} // namespace
+
+IBResult immersed(const Points& grid, const Tets& tets, const Points& u,
+                  const Points& x, const Faces& faces, const Points& v,
+                  double beta_n, double beta_t, Points& fluid_R, Points& shell_R,
+                  const Add& velocity, const Add& geometry, int subdivisions) {
+    validate(grid,u,fluid_R);
+    validate(x,v,shell_R);
+    if (&fluid_R==&shell_R || &fluid_R==&x || &fluid_R==&v || &shell_R==&grid || &shell_R==&u)
+        throw std::invalid_argument("immersed: aliased fields");
+    if (grid.size()+x.size()>std::size_t(std::numeric_limits<int>::max()/3))
+        throw std::overflow_error("immersed: too many nodes for Cartesian indices");
+    if (subdivisions<1 || beta_n<0 || beta_t<0 || !std::isfinite(beta_n) || !std::isfinite(beta_t))
+        throw std::invalid_argument("immersed: invalid penalty or subdivision count");
+
+    const int offset = static_cast<int>(grid.size());
+    const Locator locator(grid,tets);
+    IBResult result;
+    for (std::size_t face=0; face<faces.size(); ++face) {
+        const auto& f = faces[face];
+        check_nodes(f,x.size());
+        const Vec a = x[f[1]]-x[f[0]], b = x[f[2]]-x[f[0]];
+        const Vec normal = cross(a,b);
+        const double jac = std::sqrt(dot(normal,normal));
+        const double h = std::max(max_abs(a),max_abs(b));
+        if (!std::isfinite(jac) || jac<=tol*h*h)
+            throw std::domain_error("immersed: degenerate Tri3 "+std::to_string(face));
+        const Vec n = (1/jac)*normal;
+        result.area += jac/2;
+        const double weight = jac/(6.0*subdivisions*subdivisions);
+        const auto penalty = [&](const Vec& d) {
+            return beta_t*d + ((beta_n-beta_t)*dot(d,n))*n;
+        };
+
+        quadrature(subdivisions,[&](const Vec& B) {
+            const Vec p = x[f[0]]+B[1]*a+B[2]*b;
+            const auto host = locator.find(p,face);
+            const auto& e = tets[host.cell->index];
+            const auto& H = host.H;
+            const auto& grad = host.cell->grad;
+            const int node[] = {e[0],e[1],e[2],e[3],offset+f[0],offset+f[1],offset+f[2]};
+            // The same C=[H,-B] interpolates velocities and spreads reactions.
+            const double C[] = {H[0],H[1],H[2],H[3],-B[0],-B[1],-B[2]};
+            Vec d = u[e[0]]-v[f[0]];
+            for (int i=1; i<4; ++i) d = d+H[i]*(u[e[i]]-u[e[0]]);
+            for (int i=1; i<3; ++i) d = d-B[i]*(v[f[i]]-v[f[0]]);
+            const double dn = dot(d,n);
+            const Vec traction = penalty(d);
+            result.slip += weight*dn*dn;
+            const Vec tangent = d-dn*n;
+            result.power += weight*(beta_n*dn*dn+beta_t*dot(tangent,tangent));
+            for (int i=0; i<7; ++i) {
+                Vec& r = i<4 ? fluid_R[e[i]] : shell_R[f[i-4]];
+                r = r+(weight*C[i])*traction;
+            }
+            if (!velocity && !geometry) return;
+
+            for (int k=0; k<3; ++k) {
+                Vec axis{};
+                axis[k] = 1;
+                const Vec pk = penalty(axis);
+                Vec du{};
+                if (geometry)
+                    for (int l=1; l<4; ++l) du = du+grad[l][k]*(u[e[l]]-u[e[0]]);
+                for (int j=0; j<7; ++j) {
+                    const int col = 3*node[j]+k;
+                    Vec dt{};
+                    if (geometry) {
+                        // dH_i = grad H_i . (B dx - H dgrid) = -C_j grad H_i[k].
+                        dt = -C[j]*penalty(du);
+                        if (j>=4) {
+                            const int l = j-4;
+                            const Vec edge = x[f[(l+1)%3]]-x[f[(l+2)%3]];
+                            const Vec dj = (1/jac)*cross(axis,edge);
+                            const double dlogA = dot(dj,n);
+                            const Vec dn_vec = dj-dlogA*n;
+                            dt = dt+dlogA*traction+(beta_n-beta_t)*(dn*dn_vec+dot(d,dn_vec)*n);
+                        }
+                    }
+                    for (int i=0; i<7; ++i) {
+                        const double dC = (geometry && i<4) ? -C[j]*grad[i][k] : 0.0;
+                        for (int m=0; m<3; ++m) {
+                            const int row = 3*node[i]+m;
+                            if (velocity) {
+                                const double val = weight*C[i]*C[j]*pk[m];
+                                if (val!=0) velocity(row,col,val);
+                            }
+                            if (geometry) {
+                                const double val = weight*(C[i]*dt[m]+dC*traction[m]);
+                                if (val!=0) geometry(row,col,val);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    if (result.area>0) result.slip = std::sqrt(result.slip/result.area);
+    return result;
+}
+
+} // namespace eonsim::valve
