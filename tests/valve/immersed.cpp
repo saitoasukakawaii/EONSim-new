@@ -139,6 +139,20 @@ void coplanar_cut() {
     }
 }
 
+void almost_coplanar() {
+    // A thin crossing of the same facet computed independently from
+    // opposite apex nodes. Rounding barycentric offsets before clipping
+    // used to create a measurable hole or double count in the interface.
+    const Points g{{0,0,.37},{1,0,.37},{0,1,.37},{.1,.2,1.38},{.1,.2,-.293}};
+    const Tets cells{{3,1,2,0},{4,2,1,0}};
+    const Points x{{.1,.1,.37-2.e-10},{.5,.1,.37+1.e-10},{.1,.5,.37+4.e-10}};
+    Points rf(g.size()),rs(x.size());
+    const auto q=immersed(g,cells,Points(g.size(),Vec{0,0,1}),x,face,Points(3),
+                          0.,0.,rf,rs,{},{},0);
+    require(std::abs(q.coverage[0]-1.)<1.e-13 && std::abs(q.flux-.08)<1.e-13,
+            "almost coplanar interface coverage");
+}
+
 void affine_slip() {
     // A single Tri3 wholly inside a Tet4. With s=B0-B1, integral s=0
     // but integral |s|=A/3 and integral B0*s=-integral B1*s=A/12.
@@ -272,6 +286,7 @@ int main() {
         fixed_and_moving();
         cancelling_flux();
         affine_slip();
+        almost_coplanar();
         cut_integrals();
         coplanar_cut();
         for (int subdivisions:{2,0}) {

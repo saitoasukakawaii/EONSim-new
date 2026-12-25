@@ -9,7 +9,20 @@ struct State {
     Points velocity, displacement, x, v;
     std::vector<double> pressure;
 };
+struct SurfaceFlow {
+    double area=0, net=0, absolute=0;
+};
+struct GapFlux {
+    SurfaceFlow outer,center;
+};
+/// Relative flow through moving strips between free edges and the central
+/// tip triangle, for generated double/triple/root meshes only. A non-null
+/// coverage requests local contributions; reduce them and check every face.
+GapFlux gap_flux(const Anatomy& m,const State& s,int resolution,
+                 std::vector<double>* coverage=nullptr);
+
 struct Diagnostics {
+    GapFlux gaps;
     IBResult ib;
     ContactResult contact;
     double load=0, flow_in=0, flow_out=0, volume_rate=0;

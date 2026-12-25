@@ -218,17 +218,32 @@ double intersect(const Locator& locator,const Points& grid,const Tets& tets,
         const auto& e=tets[c.index];
         // H_i(B) is affine in the barycentric coordinates B of the shell.
         std::array<Vec,4> H{};
-        const Vec d=p-grid[e[0]];
+        // Clip both sides of a shared facet with the *same* signed
+        // distances, up to a sign. Independent barycentric ratios can
+        // lose several digits on an almost coplanar annular cap. The
+        // compact volume numbering preserves global node order on ranks.
+        std::array<Vec,4> side{};
         for(int i=0;i<4;++i) {
-            const double h0=double(i==0)+dot(c.grad[i],d);
-            H[i]={h0,h0+dot(c.grad[i],a),h0+dot(c.grad[i],b)};
-            for(double& w:H[i]) if(std::abs(w)<c.eps) w=0.;
+            Tri nodes{e[(i+1)%4],e[(i+2)%4],e[(i+3)%4]};
+            std::sort(nodes.begin(),nodes.end());
+            const auto& origin=grid[nodes[0]];
+            const Vec s=grid[nodes[1]]-origin,t=grid[nodes[2]]-origin;
+            const Vec plane=cross(s,t);
+            const double den=dot(plane,grid[e[i]]-origin);
+            const double eps=tol*max_abs(plane)*std::max({max_abs(s),max_abs(t),max_abs(origin)});
+            side[i]={dot(plane,p-origin),dot(plane,(p+a)-origin),dot(plane,(p+b)-origin)};
+            for(int j=0;j<3;++j) {
+                double& distance=side[i][j];
+                if(std::abs(distance)<eps) distance=0.;
+                H[i][j]=distance/den;
+                if(den<0.) distance=-distance;
+            }
         }
         std::array<Vec,10> polygon{},buffer{};
         polygon[0][0]=polygon[1][1]=polygon[2][2]=1.;
         int count=3;
         for(int k=0;k<4 && count>=3;++k) {
-            if(H[k]==Vec{}) {
+            if(side[k]==Vec{}) {
                 if(dot(n,c.grad[k])<0.) count=0;
                 continue;
             }
@@ -236,7 +251,7 @@ double intersect(const Locator& locator,const Points& grid,const Tets& tets,
             for(int j=0;j<count;++j) {
                 const auto& q=polygon[j];
                 const auto& r=polygon[(j+1)%count];
-                const double left=dot(q,H[k]),right=dot(r,H[k]);
+                const double left=dot(q,side[k]),right=dot(r,side[k]);
                 if(left>=0.) buffer[m++]=q;
                 if((left>0 && right<0) || (left<0 && right>0))
                     buffer[m++]=q+(left/(left-right))*(r-q);

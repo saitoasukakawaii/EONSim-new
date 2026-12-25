@@ -19,6 +19,7 @@ struct Parameters {
     // Discontinuous linear traction adds two zero-mean modes per face.
     bool linear_multiplier=false;
     std::optional<double> moment_compliance; // default 1/normal, zero is a hard constraint
+    int gap_resolution=0; // 0 disables measurement, 1..32 subintervals on each ruled patch
     double setback=.9; // half the reference commissural distance in tip gap units
 };
 struct Attachment {

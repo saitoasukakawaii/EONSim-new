@@ -4,6 +4,7 @@ add_library(eonsim_valve_physics STATIC
     src/physics/valve/shell.cpp
     src/physics/valve/contact.cpp
     src/physics/valve/immersed.cpp
+    src/physics/valve/gap_flux.cpp
     src/physics/valve/solve.cpp
     src/physics/valve/output.cpp)
 target_link_libraries(eonsim_valve_physics PUBLIC EONSim::kernels EONSimBLAS::BLASLAPACK)

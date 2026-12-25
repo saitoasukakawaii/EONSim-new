@@ -12,6 +12,38 @@ using namespace eonsim::valve;
 void require(bool condition,const char* why) {
     if(!condition) throw std::runtime_error(why);
 }
+void test_gap_geometry() {
+    for(const auto mode:{Case::double_valve,Case::triple}) {
+        Parameters p;
+        p.model=mode;
+        const auto m=anatomy(p);
+        const Points axial(m.nf,Vec{0.,0.,1.});
+        State s{0.,axial,Points(m.nf),m.leaf,Points(m.leaf.size()),{}};
+        Points rf(m.nf),rs(s.x.size());
+        const auto ib=immersed(m.grid,m.fluid,axial,s.x,m.faces,s.v,0.,0.,rf,rs,{},{},0);
+        // A uniform axial field through the fixed surface integrates to
+        // the area of the regular annular polygon for either tip count.
+        const double projected=p.sectors*std::sin(2*std::acos(-1.)/p.sectors)/2;
+        for(int n:{1,4,8}) {
+            const auto q=gap_flux(m,s,n);
+            const double net=q.outer.net+q.center.net;
+            require(net>0 && (q.center.net>0)==(mode==Case::triple) &&
+                    std::abs(ib.flux+net-projected)<1.e-11 &&
+                    std::abs(net-q.outer.absolute-q.center.absolute)<1.e-11,
+                    "leaflet and gap control surfaces do not span the annulus");
+        }
+    }
+    // Move every vertex, including the shared wall corners, with the flow.
+    // Nonzero Eulerian flux must disappear in the relative measurement.
+    Parameters p;
+    const auto m=anatomy(p);
+    const Vec uniform{.13,-.21,.36};
+    State s{0.,Points(m.grid.size(),uniform),Points(m.grid.size()),m.leaf,
+            Points(m.leaf.size(),uniform),{}};
+    const auto q=gap_flux(m,s,4);
+    require(q.outer.absolute+q.center.absolute<1.e-13,"co-moving gap flux");
+}
+
 void exercise(Case mode) {
     Parameters p;
     p.model=mode;
@@ -71,6 +103,7 @@ void exercise(Case mode) {
 int main() {
     try {
         check_topology();
+        test_gap_geometry();
         check_valve_bdf2();
         check_valve_retry();
         Parameters p;

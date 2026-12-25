@@ -26,7 +26,7 @@ int run(int argc,char** argv,int rank,int ranks) {
         if(argc<2 || std::string(argv[1])=="--help") {
             if(!rank) std::cerr<<"eonsim_valve single|double|triple|elastic|root [--steps N] [--dt T] "
                 "[--scheme be|bdf2] [--metric-dt T] [--ib penalty|multiplier|linear] [--moment-compliance C] [--period T] [--closing-bias B] [--pressure P] [--sectors N] [--quadrature exact|N] [--normal B] "
-                "[--tangential B] [--young E] [--wall-young E] [--thickness H] [--contact K] [--setback S] "
+                "[--tangential B] [--young E] [--wall-young E] [--thickness H] [--contact K] [--setback S] [--gap-flux N] "
                 "[--viscosity V] [--vtk PREFIX] [--stride N] [--check-jacobian] [--solver petsc|dense] [--petsc OPTIONS...]\n";
             return argc<2?2:0;
         }
@@ -69,6 +69,7 @@ int run(int argc,char** argv,int rank,int ranks) {
             else if(key=="--tangential") p.tangential=number(val);
             else if(key=="--young") p.young=number(val);
             else if(key=="--wall-young") p.wall_young=number(val);
+            else if(key=="--gap-flux") p.gap_resolution=integer(val);
             else if(key=="--setback") p.setback=number(val);
             else if(key=="--contact") p.contact_k=number(val);
             else if(key=="--viscosity") p.viscosity=number(val);
@@ -88,7 +89,11 @@ int run(int argc,char** argv,int rank,int ranks) {
         if(!rank) std::cout<<"step,t,load,inlet,outlet,dVdt,imbalance,tip_radius,tip_z,wall_max,"
             "contact_pairs,penetration,slip_rms,penalty_power,shell_energy,min_volume_ratio,residual,newton,retries,"
             "leaflet_pairs,last_dt,mesh_flux,continuity_error,ib_flux,ib_abs_flux,"
-            "ib_max_face_flux,ib_max_linear_moment,ib_constraint_power,ib_moment_power\n";
+            "ib_max_face_flux,ib_max_linear_moment,ib_constraint_power,ib_moment_power";
+        if(!rank && p.gap_resolution)
+            std::cout<<",gap_net,gap_abs,gap_outer_net,gap_outer_abs,gap_outer_area,"
+                        "gap_center_net,gap_center_abs,gap_center_area";
+        if(!rank) std::cout<<'\n';
         Observer frame;
         if(!prefix.empty()) frame=[&](int k,const Anatomy& m,const State& s,const Diagnostics&) {
             Points grid=m.grid;
@@ -96,7 +101,7 @@ int run(int argc,char** argv,int rank,int ranks) {
             write_frame(prefix,k,s.time,grid,m.fluid,m.wall,s.velocity,s.pressure,s.displacement,
                         s.x,m.faces,s.v,m.label);
         };
-        const Monitor monitor=[](int k,double time,const Diagnostics& d) {
+        const Monitor monitor=[&](int k,double time,const Diagnostics& d) {
             std::cout<<k<<','<<time<<','<<d.load<<','<<d.flow_in<<','<<d.flow_out<<','<<d.volume_rate
                 <<','<<d.flow_in-d.flow_out-d.volume_rate<<','<<d.tip_radius<<','<<d.tip_height<<','<<d.wall_motion
                 <<','<<d.contact.active<<','<<d.contact.penetration<<','<<d.ib.slip<<','<<d.ib.power
@@ -104,7 +109,15 @@ int run(int argc,char** argv,int rank,int ranks) {
                 <<','<<d.contact.interfaces()<<','<<d.last_dt<<','<<d.mesh_flux
                 <<','<<d.flow_in-d.flow_out-d.mesh_flux<<','<<d.ib.flux<<','<<d.ib.abs_flux
                 <<','<<d.ib.max_face_flux()<<','<<d.ib.max_linear_moment()
-                <<','<<d.ib.constraint_power<<','<<d.ib.moment_power<<'\n';
+                <<','<<d.ib.constraint_power<<','<<d.ib.moment_power;
+            if(p.gap_resolution) {
+                const auto& a=d.gaps.outer;
+                const auto& b=d.gaps.center;
+                std::cout<<','<<a.net+b.net<<','<<a.absolute+b.absolute
+                         <<','<<a.net<<','<<a.absolute<<','<<a.area
+                         <<','<<b.net<<','<<b.absolute<<','<<b.area;
+            }
+            std::cout<<'\n';
         };
         if(distributed) {
             const auto stats=solve_distributed(PETSC_COMM_WORLD,p,steps,frame,stride,monitor);

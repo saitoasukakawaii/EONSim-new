@@ -131,6 +131,19 @@ public:
         return local;
     }
 
+    GapFlux measure_gaps(const Anatomy& m,const State& s,int resolution) override {
+        GapFlux q;
+        std::vector<double> area;
+        collective::local_stage(comm,"valve gap control surface",[&]{q=gap_flux(m,s,resolution,&area);});
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,area.data(),int(area.size()),
+                                              MPI_DOUBLE,MPI_SUM,comm));
+        for(double v:area) if(!(std::abs(v-1.)<1.e-9))
+            throw std::runtime_error("gap flux: distributed coverage");
+        double sums[]={q.outer.area,q.outer.net,q.outer.absolute,q.center.area,q.center.net,q.center.absolute};
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,sums,6,MPI_DOUBLE,MPI_SUM,comm));
+        return {{sums[0],sums[1],sums[2]},{sums[3],sums[4],sums[5]}};
+    }
+
     void finish(const Values& r, Diagnostics& d) override {
         ::Vec local=nullptr;
         PetscScalar* a=nullptr;

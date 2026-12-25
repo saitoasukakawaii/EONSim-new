@@ -18,6 +18,7 @@ void compare(MPI_Comm comm,Case mode,int steps,bool linear=false) {
     p.metric_dt=.125;
     p.multiplier=true;
     p.linear_multiplier=linear;
+    if(linear) p.gap_resolution=4;
     p.closing_bias=.05;
     p.normal=300;
     if(mode==Case::single) p.quadrature=2;
@@ -71,6 +72,15 @@ void compare(MPI_Comm comm,Case mode,int steps,bool linear=false) {
         points(s.velocity,r.velocity); points(s.displacement,r.displacement);
         if(s.pressure.size()!=r.pressure.size()) throw std::runtime_error("valve pressure count");
         for(std::size_t i=0;i<s.pressure.size();++i) scalar(s.pressure[i],r.pressure[i]);
+        if(linear) {
+            const auto check_flow=[&](const SurfaceFlow& a,const SurfaceFlow& b){
+                if(!(a.area>0 && a.absolute+1.e-13>=std::abs(a.net)))
+                    throw std::runtime_error("inconsistent gap control surface");
+                scalar(a.area,b.area); scalar(a.net,b.net); scalar(a.absolute,b.absolute);
+            };
+            check_flow(d.gaps.outer,e.gaps.outer);
+            check_flow(d.gaps.center,e.gaps.center);
+        }
         scalar(d.ib.abs_flux,e.ib.abs_flux); scalar(d.ib.slip,e.ib.slip);
         scalar(d.ib.constraint_power,e.ib.constraint_power);
         scalar(d.ib.moment_power,e.ib.moment_power);

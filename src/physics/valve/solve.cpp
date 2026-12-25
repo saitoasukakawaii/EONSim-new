@@ -112,6 +112,8 @@ struct Problem {
     explicit Problem(const Parameters& params,detail::Parallel* backend=nullptr)
         : p(params),m(backend?std::move(backend->part.local):anatomy(p)),shell(m.leaf,m.faces,p.young,.32,p.thickness),
           vel(3*m.grid.size()),mesh(3*m.nf),pressure(m.nf),leaf(3*m.leaf.size()),mass(m.leaf.size()),parallel(backend) {
+        if(p.gap_resolution<0 || p.gap_resolution>32 || (p.gap_resolution && m.tips.size()<2))
+            throw std::invalid_argument("gap flux requires double, triple or root and resolution 1..32");
         for(double a:{p.young,p.wall_young,p.viscosity,p.normal,p.tangential,p.contact_k,p.period,p.dt})
             if(!std::isfinite(a)||a<=0) throw std::invalid_argument("valve: invalid positive coefficient");
         if(!std::isfinite(p.metric_dt) || p.metric_dt<0.) throw std::invalid_argument("valve: invalid VMS metric time");
@@ -456,6 +458,10 @@ State detail::integrate(const Parameters& p,int steps,const Observer& observe,de
         }
         d.retries=retries;
         d.iterations=iterations;
+        // Postprocess only accepted states, outside all residual trials.
+        if(observe && p.gap_resolution)
+            d.gaps=backend?backend->measure_gaps(problem.m,s,p.gap_resolution):
+                           gap_flux(problem.m,s,p.gap_resolution);
         if(observe) observe(i,problem.m,s,d);
     }
     return s;
