@@ -295,9 +295,44 @@ public:
             <<" accepted_steps="<<count<<" accepted_factor="<<accepted<<" next_radius="<<radius<<'\n';
     }
 };
-}
 
-SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
+// Keep the local energy private until the full solve and recovery have succeeded.
+struct SolidScaling {
+    const std::vector<double>& scale;
+    std::vector<double> energy;
+
+    void prepare(const Config& config,const std::vector<const SolidMaterial*>& materials) {
+        const auto& s=config.solid;
+        if(!config.is(PhysicsModel::solid)||s.transient||s.arc_length||s.load_control||
+           !config.checkpoint.empty()||!config.restart.empty())
+            throw std::runtime_error("Scaled solid requires static solid without continuation or checkpoints");
+        bool support=false,load=false;
+        for(const auto& b:s.boundaries) {
+            if(b.type==FluidBoundary::Type::follower_pressure||b.pressure_time||b.ramp_time!=0)
+                throw std::runtime_error("Scaled solid requires fixed reference loads");
+            if(b.type==FluidBoundary::Type::velocity) {
+                support=true;
+                for(int c:b.components) {
+                    if(b.value.at(c)!=0) throw std::runtime_error("Scaled solid requires zero prescribed displacements");
+                    for(int j=0;j<Space3::dimension;++j)
+                        if(b.gradient[Space3::index(c,j)]!=0)
+                            throw std::runtime_error("Scaled solid requires zero prescribed displacement gradients");
+                }
+            } else load=true;
+        }
+        if(!support||!load) throw std::runtime_error("Scaled solid requires explicit displacement and load boundaries");
+        if(scale.size()!=materials.size()) throw std::runtime_error("Expected one Young modulus scale per local cell");
+        for(std::size_t e=0;e<materials.size();++e) {
+            if(materials[e]->law!=SolidLaw::linear) throw std::runtime_error("Scaled solid requires linear elasticity");
+            const double young=materials[e]->young*scale[e];
+            if(!(scale[e]>0&&young>0&&std::isfinite(young)))
+                throw std::runtime_error("Scaled Young modulus must be finite and positive");
+        }
+        energy.resize(scale.size());
+    }
+};
+
+SolidResult solve_solid_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config,SolidScaling* scaling)
 {
     constexpr int components=Space3::dimension;
     const auto& s=config.solid;
@@ -315,6 +350,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     const auto layout=make_field_layout(mesh,components,{{"structure",{0,1,2}}});
     MechanicsCells<SolidGeometry> batches;
     collective::local_stage(comm,"Solid reference geometry",[&] {
+        if(scaling) scaling->prepare(config,materials);
         batches.prepare(mesh,[](auto tag,const auto& xyz) {
             return make_solid_geometry<decltype(tag)>(xyz);
         });
@@ -334,8 +370,9 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             work(L{},geometry,*materials[e],gather,e);
         });
     };
-    const auto parameters=[](const SolidMaterial& m,double rate_dt=0,double displacement_dt=0) {
-        return SolidParameters{m.young,m.poisson,m.density,rate_dt,
+    const auto parameters=[&](const SolidMaterial& m,std::size_t e,double rate_dt=0,double displacement_dt=0) {
+        const double young=scaling?m.young*scaling->scale[e]:m.young;
+        return SolidParameters{young,m.poisson,m.density,rate_dt,
             m.law,displacement_dt,&m.coefficients};
     };
     const auto boundary_plan=tagged?prepare_vector_boundaries(comm,mesh,layout,s.boundaries,components,false):FluidBoundaryPlan{};
@@ -495,12 +532,12 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if(step==0&&has_linear_follower) check_linear_volumes(x);
             const auto assemble_cells=[&](auto with_tangent) {
                 constexpr bool tangent=decltype(with_tangent)::value;
-                visit_cells([&](auto layout_tag,const auto& geometry,const auto& material,const auto& gather,std::size_t) {
+                visit_cells([&](auto layout_tag,const auto& geometry,const auto& material,const auto& gather,std::size_t e) {
                     using L=decltype(layout_tag);
                     using State=typename L::template State<double>;
                     const auto ids=gather(layout.local_to_global);
                     const auto local=solid_detail::evaluate<typename L::Topology,tangent>(
-                        geometry,parameters(material,integration_dt,displacement_dt),gather(x),
+                        geometry,parameters(material,e,integration_dt,displacement_dt),gather(x),
                         step?gather(reference_d):State{},step?gather(reference_v):State{});
                     EONSIM_PETSC(VecSetValues(r,L::dofs,ids.data(),local.residual.data(),ADD_VALUES));
                     if constexpr(tangent) {
@@ -514,11 +551,11 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if(step==0) loads(x,r,j,scale);
         };
         const auto action=[&](const auto& x,const auto& direction,Vec y,double scale,double dl) {
-            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t e) {
                 using L=decltype(layout_tag);
                 using State=typename L::template State<double>;
                 const auto ids=gather(layout.local_to_global);
-                const auto action=solid_element_action(geometry,parameters(m,integration_dt,displacement_dt),
+                const auto action=solid_element_action(geometry,parameters(m,e,integration_dt,displacement_dt),
                     gather(x),gather(direction),step?gather(reference_d):State{});
                 EONSIM_PETSC(VecSetValues(y,L::dofs,ids.data(),action.data(),ADD_VALUES));
             });
@@ -553,9 +590,12 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         double local[2]{},energy[2]{};
         collective::trial_stage<StepRejected>(comm,"Solid endpoint energy",[&] {
             if(step&&has_linear_follower) check_linear_volumes(next_d);
-            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t e) {
                 using L=decltype(layout_tag);
-                local[0]+=solid_detail::evaluate<typename L::Topology,false>(geometry,parameters(m),gather(next_d),{},{}).strain_energy;
+                const auto stored=solid_detail::evaluate<typename L::Topology,false>(
+                    geometry,parameters(m,e),gather(next_d),{},{}).strain_energy;
+                local[0]+=stored;
+                if(scaling) scaling->energy[e]=stored;
                 const auto v=gather(next_v);
                 double kinetic=0;
                 for(int a=0;a<L::nodes;++a) for(int i=0;i<components;++i) for(int b=0;b<L::nodes;++b)
@@ -628,11 +668,11 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         // gamma!=1/2 it is not a second-order endpoint physical acceleration.
         // Recover the latter from M*a+f_int(d)=0 at the accepted endpoint.
         const auto assemble_acceleration=[&](const std::vector<double>& x,Vec r,Mat j) {
-            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t e) {
                 using L=decltype(layout_tag);
                 const auto ids=gather(layout.local_to_global);
                 const auto trial=gather(x);
-                auto residual=solid_detail::evaluate<typename L::Topology,false>(geometry,parameters(m),gather(displacement),{},{}).residual;
+                auto residual=solid_detail::evaluate<typename L::Topology,false>(geometry,parameters(m,e),gather(displacement),{},{}).residual;
                 typename L::template Matrix<double> matrix{};
                 for(int a=0;a<L::nodes;++a) for(int b=0;b<L::nodes;++b) for(int c=0;c<components;++c) {
                     const double mass=solid_mass(geometry,m.density,a,b);
@@ -736,7 +776,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         for(auto& f:fields) f.values.resize(batches.size()*f.components);
         visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t e) {
             using L=decltype(layout_tag);
-            const auto q=solid_detail::cell_response<typename L::Topology>(geometry,parameters(m),gather(displacement));
+            const auto q=solid_detail::cell_response<typename L::Topology>(geometry,parameters(m,e),gather(displacement));
             std::copy(q.stress.begin(),q.stress.end(),fields[0].values.begin()+9*e);
             std::copy(q.strain.begin(),q.strain.end(),fields[1].values.begin()+9*e);
             fields[2].values[e]=q.von_mises;
@@ -745,6 +785,19 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             fields[5].values[e]=q.energy;
         });
     });
+    return result;
+}
+} // namespace
+
+SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config) {
+    return solve_solid_impl(comm,mesh,config,nullptr);
+}
+
+SolidResult solve_scaled_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+                               const std::vector<double>& young_scale,std::vector<double>& cell_energy) {
+    SolidScaling scaling{young_scale,{}};
+    auto result=solve_solid_impl(comm,mesh,config,&scaling);
+    cell_energy=std::move(scaling.energy);
     return result;
 }
 } // namespace eonsim
