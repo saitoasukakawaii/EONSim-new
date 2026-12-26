@@ -1063,7 +1063,10 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             EONSIM_PETSC(VecRestoreArrayRead(local_reaction,&raw)); EONSIM_PETSC(VecGhostRestoreLocalForm(reaction.get(),&local_reaction));
             result.nonlinear.values=accepted;
         }
-        if(heat)heat->commit(thermal,config.time_integration.scheme);
+        if(heat) {
+            heat->commit(thermal,config.time_integration.scheme);
+            result.heat=thermal.power;
+        }
         clock.accept();
         if(bdf2&&clock.at_event()) history.previous_dt=0;
         if(alpha&&clock.at_event()) alpha_ready=false;
@@ -1101,7 +1104,13 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             out << std::setprecision(16) << "fluid_step=" << step << " time=" << (transient?time:0)
                 << (monolithic?" snes_iterations=":" block_iterations=") << result.nonlinear.iterations << " residual=" << result.nonlinear.residual_norm
                 << " time_order=" << (alpha_step?2:derivative.order) << " evaluation_time=" << evaluation_time;
-            if(heat)out << " heat_iterations=" << thermal.stage.iterations << " heat_true_residual=" << thermal.stage.true_residual;
+            if(heat) {
+                const auto& b=thermal.power;
+                out << " heat_iterations=" << thermal.stage.iterations << " heat_true_residual=" << thermal.stage.true_residual
+                    << " heat_storage=" << b.storage << " heat_advection=" << b.advection << " heat_source=" << b.source
+                    << " heat_natural_in=" << b.natural << " heat_dirichlet_in=" << b.dirichlet
+                    << " heat_balance_error=" << b.defect();
+            }
             out << '\n';
         };
         if(!table.enabled()&&mesh.rank==0) write_step(std::cout);

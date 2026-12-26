@@ -106,19 +106,48 @@ def main():
 
     def solve(label, path, ranks=1, extra=(), reject=None):
         output = root / f"{label}.vtu"
-        command = [args.executable, "-case", path, "-output", output, *extra]
+        command = [args.executable, "-case", path, "-output", output, "-log_format", "kv", *extra]
         if ranks == 2:
             command = [args.mpiexec, "-n", 2, *command, "-partition", partition]
         run(label, command, reject)
         if reject and (output.exists() or output.with_suffix(".pvtu").exists()):
             raise AssertionError("Failed solve published output")
+        if not reject:
+            for row in powers(label):
+                if not abs(row["heat_balance_error"]) < 2e-7:
+                    raise AssertionError((label, row))
         return output
+
+    def powers(label):
+        lines = (root / f"{label}.log").read_text().splitlines()
+        rows = [dict((key, float(value)) for key, value in
+                     (item.split("=", 1) for item in line.split() if item.startswith("heat_")))
+                for line in lines if line.startswith("fluid_step=")]
+        if not rows:
+            raise AssertionError(f"Missing thermal balance in {label}")
+        return rows
+
+    def check_power(label, expected):
+        for row in powers(label):
+            for key, value in zip(("storage", "advection", "source", "natural_in", "dirichlet_in"), expected):
+                if not abs(row["heat_"+key]-value) < 2e-7:
+                    raise AssertionError((label, key, row, expected))
 
     # Exercise the shipped Tet4 case, including SUPG and Robin data.
     example = CASES / "fluid/flow_heat.yaml"
     check_output(solve("example", example), 1, 125, lambda x, y, z: 300+4*x, (.5, 0., 0.))
+    check_power("example", (0, 12, 12, 1, -1))
     solve("bad-solve", example, extra=("-heat_ksp_type", "preonly", "-heat_pc_type", "none"),
           reject="true residual")
+
+    # Nonuniform channel flow. The cool bath removes part of the unit wall
+    # input. The inlet heat reaction and advected power must close the balance.
+    channel = solve("channel", CASES / "fluid/heated_channel.yaml")
+    values = list(map(float, ET.parse(channel).find(".//PointData/DataArray[@Name='temperature']").text.split()))
+    net = powers("channel")[-1]
+    if not (min(values) > 300-2e-7 and max(values) > 301 and 0 < net["heat_natural_in"] < 1
+            and net["heat_advection"] > 0 and net["heat_dirichlet_in"] < 0):
+        raise AssertionError((min(values), max(values), net))
 
     # Reverse and rotate the flow. rho cp u.grad(T) = 6 and k dT/dn = +1 at y=0.
     heat = dict(specific_heat=3, conductivity=.25, source=6, supg=False,
@@ -129,6 +158,8 @@ def main():
         return check_output(solve(f"steady-{ranks}", steady, ranks), ranks, count,
                             lambda x, y, z: 20+4*(1-y), velocity)
     compare(patch(1), patch(2))
+    for label in ("steady-1", "steady-2"):
+        check_power(label, (0, 6, 6, 1, -1))
 
     # T = 20 + 2t. An event clips step one and the endpoint clips the last step.
     source = dict(specific_heat=3, conductivity=.25, source=12, initial_temperature=20)
@@ -140,6 +171,8 @@ def main():
     resumed = solve("resumed", transient, 2, ("-restart", checkpoint))
     compare(check_output(full, 1, count, lambda x, y, z: 20.75, velocity),
             check_output(resumed, 2, count, lambda x, y, z: 20.75, velocity))
+    for label in ("part", "full", "resumed"):
+        check_power(label, (12, 0, 12, 0, 0))
     changed = case("changed", dict(source, conductivity=.5), True)
     solve("changed", changed, 2, ("-restart", checkpoint), "Checkpoint mesh/partition/physics mismatch")
     solve("bad-k", case("bad-k", dict(heat, conductivity=0)), reject="fluid.heat.conductivity")

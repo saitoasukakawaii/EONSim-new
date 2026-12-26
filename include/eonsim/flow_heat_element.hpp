@@ -6,11 +6,14 @@ namespace eonsim {
 template<class T> struct FlowHeatElement {
     std::array<double,T::nodes*T::nodes> matrix{}; ///< 行主序，测试节点在前。
     std::array<double,T::nodes> load{};
+    // Integrated shape and transport coefficients for the stage power balance.
+    std::array<double,T::nodes> capacity_weight{},advection_weight{};
 };
 
 /** 返回体积分 A、b，局部残量为 A T - b。冻结本步速度 (m/s)，
  * capacity = rho cp (J/(m³ K))，conductivity = k (W/(m K))，source 为体积产热 (W/m³)。
- * dt > 0 时使用后向 Euler 和已接受的 previous (K)，dt = 0 时忽略历史。
+ * dt > 0 时导数为 (T - previous) / dt，previous 和 dt 为时间格式给定的
+ * 参考场与有效步长。dt = 0 时忽略历史。
  * 输入几何须已验证。无通信、不写历史，边界项由调用方另加。
  */
 template<class T>
@@ -45,6 +48,8 @@ FlowHeatElement<T> flow_heat_element(const VolumeGeometry<T>& geometry,
             }
         }
         for(int i=0;i<T::nodes;++i) {
+            element.capacity_weight[i]+=q.weight*capacity*q.value[i];
+            element.advection_weight[i]+=q.weight*capacity*adv[i];
             const double streamline=tau*adv[i];
             const double test=q.value[i]+streamline;
             element.load[i]+=q.weight*test*(source+capacity*rate*old);

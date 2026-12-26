@@ -2,7 +2,7 @@
 /** Private fixed-mesh thermal solve. No extra field or algebra objects for isothermal runs. */
 #include "eonsim/field_layout.hpp"
 #include "eonsim/flow_heat_element.hpp"
-#include "eonsim/fluid_boundary.hpp"
+#include "eonsim/fluid.hpp"
 #include "eonsim/mechanics_faces.hpp"
 #include "eonsim/problem_plan.hpp"
 #include "eonsim/time_step.hpp"
@@ -16,6 +16,7 @@ class FlowHeat {
     struct FaceTerm {
         PetscInt count;
         std::array<PetscInt,4> ids{};
+        std::array<LocalId,4> nodes{};
         std::array<double,16> matrix{};
         std::array<double,4> load{};
     };
@@ -24,6 +25,7 @@ class FlowHeat {
     std::vector<FaceTerm> faces_;
     std::vector<PetscInt> ids_,fixed_;
     std::vector<double> prescribed_;
+    std::vector<unsigned char> fixed_node_;
     std::optional<LinearSystem> system_;
     GlobalId entries_=0,owned_=0;
 
@@ -33,6 +35,7 @@ public:
     struct Trial {
         LinearResult stage;
         std::vector<double> next_rate;
+        HeatBalance power;
     };
 
     /// Collective. Check identical heat definitions before reducing variable-length
@@ -66,6 +69,7 @@ public:
             for(std::size_t i=0;i<mesh.owned_nodes;++i)entries_+=layout.diagonal[i]+layout.off_diagonal[i];
             const auto& ids=layout.local_to_global;
             temperature.assign(mesh.nodes.size(),heat_.initial_temperature);
+            fixed_node_.resize(mesh.nodes.size());
             if(config.time_integration.scheme!=TimeScheme::backward_euler)history.resize(temperature.size());
             // Initialize the trace on ghosts too. Only owners submit lifting rows.
             for(std::size_t n=0;n<mesh.nodes.size();++n) {
@@ -79,6 +83,7 @@ public:
                 }
                 if(!value)continue;
                 temperature[n]=*value;
+                fixed_node_[n]=1;
                 if(n<mesh.owned_nodes) {
                     fixed_.push_back(ids[n]);
                     prescribed_.push_back(*value);
@@ -101,6 +106,7 @@ public:
                 auto& term=faces_.emplace_back();
                 term.count=static_cast<PetscInt>(face.nodes.size());
                 for(PetscInt i=0;i<term.count;++i) {
+                    term.nodes[i]=face.nodes[i];
                     term.ids[i]=ids[face.nodes[i]];
                     for(const auto& q:rule) {
                         const double w=q.weight*q.value[i];
@@ -140,9 +146,29 @@ public:
                 const AlphaStep& alpha_map,bool alpha_step) {
         const bool transient=config.fluid.mode==FluidConfig::Mode::transient;
         const double dt=!transient?0.:alpha_step?alpha_map.effective_dt():derivative.effective_dt;
+        // Both Galerkin and SUPG use the same stage and derivative map.
+        // The flow clock also resets the thermal startup flag at events.
+        const auto reference=[&](std::size_t n) {
+            return alpha_step?alpha_map.reference(temperature[n],history[n]):
+                derivative.order==2?derivative.reference(temperature[n],history[n]):temperature[n];
+        };
+        // Accumulate element-local functionals before Dirichlet elimination.
+        // Include ghost rows of our cells exactly once. The final dot products
+        // use the synchronized stage, so only five powers need reduction.
+        struct Moment { double capacity=0,advection=0,natural=0,reaction=0; };
+        std::vector<Moment> weights;
+        enum { storage, advection, source, natural, reaction, powers };
+        std::array<double,powers> total{};
+        const auto reactions=[&](const auto& nodes,const auto& local,int count) {
+            for(int i=0;i<count;++i)if(fixed_node_[nodes[i]]) {
+                total[reaction]-=local.load[i];
+                for(int j=0;j<count;++j)weights[nodes[j]].reaction+=local.matrix[i*count+j];
+            }
+        };
         auto& system=system_.value();
         system.begin_assembly(LinearSystem::Assembly::refresh,fixed_);
         collective::local_stage(comm_,"Heat assembly",[&] {
+            weights.resize(temperature.size());
             cells.visit([&](auto tag,std::size_t e,const auto& nodes,const auto& geometry) {
                 using T=decltype(tag);
                 std::array<Point,T::nodes> velocity;
@@ -151,17 +177,28 @@ public:
                 for(int a=0;a<T::nodes;++a) {
                     const auto n=nodes[a];
                     for(int c=0;c<3;++c)velocity[a][c]=flow[FlowNode::dof(n,c)];
-                    // The same stage velocity and derivative map must enter
-                    // both Galerkin and SUPG. Events reset the shared startup flag.
-                    previous[a]=alpha_step?alpha_map.reference(temperature[n],history[n]):
-                        derivative.order==2?derivative.reference(temperature[n],history[n]):temperature[n];
+                    previous[a]=reference(n);
                     ids[a]=ids_[n];
                 }
                 const auto local=flow_heat_element<T>(geometry,velocity,previous,
                     materials[e].density*heat_.specific_heat,heat_.conductivity,heat_.source,dt,heat_.supg);
                 system.add(T::nodes,ids.data(),local.matrix.data(),local.load.data());
+                total[source]+=geometry.volume*heat_.source;
+                for(int i=0;i<T::nodes;++i) {
+                    weights[nodes[i]].capacity+=local.capacity_weight[i];
+                    weights[nodes[i]].advection+=local.advection_weight[i];
+                }
+                reactions(nodes,local,T::nodes);
             });
-            for(const auto& term:faces_)system.add(term.count,term.ids.data(),term.matrix.data(),term.load.data());
+            for(const auto& term:faces_) {
+                system.add(term.count,term.ids.data(),term.matrix.data(),term.load.data());
+                for(PetscInt i=0;i<term.count;++i) {
+                    total[natural]+=term.load[i];
+                    for(PetscInt j=0;j<term.count;++j)
+                        weights[term.nodes[j]].natural-=term.matrix[i*term.count+j];
+                }
+                reactions(term.nodes,term,term.count);
+            }
         });
         system.constrain(fixed_,prescribed_);
         Trial trial;
@@ -170,6 +207,17 @@ public:
         } catch(const LinearSolveFailure& failure) {
             throw StepRejected(std::string("Temperature solve failed: ")+failure.what());
         }
+        for(std::size_t n=0;n<weights.size();++n) {
+            const auto& w=weights[n];
+            const auto value=trial.stage.values[n];
+            if(transient)total[storage]+=w.capacity*((value-reference(n))/dt);
+            total[advection]+=w.advection*value;
+            total[natural]+=w.natural*value;
+            total[reaction]+=w.reaction*value;
+        }
+        collective::check(comm_,MPI_Allreduce(MPI_IN_PLACE,total.data(),powers,MPI_DOUBLE,MPI_SUM,comm_));
+        for(double value:total)if(!std::isfinite(value))throw std::runtime_error("Nonfinite thermal power");
+        trial.power={total[storage],total[advection],total[source],total[natural],total[reaction]};
         if(config.time_integration.scheme==TimeScheme::generalized_alpha)
             collective::local_stage(comm_,"Temperature endpoint",[&] {
                 trial.next_rate.resize(temperature.size());
