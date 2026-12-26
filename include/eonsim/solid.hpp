@@ -39,4 +39,12 @@ struct SolidResult {
 /// 可选 load_control 只在静力平衡期间逐级施加载荷和给定位移。
 /// 撤载以满载平衡为初值，支持 BE、BDF2、广义 α。无材料阻尼。
 SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config);
+/** @brief 为柔顺度优化求解一次静力线弹性平衡。通信及配置要求同 solve_solid。
+ * young_scale 是按本地体单元原序给出的有限正倍率，作用于各区域的杨氏模量。
+ * 只接受显式齐次位移约束和固定参考面牵引或压力，不支持续接、随动载荷和检查点。
+ * 成功后 cell_energy 按相同顺序返回积分应变能 (J)，跨 rank 求和为全局
+ * strain_energy。柔顺度 C 为该全局能量的两倍，dC/dscale_e = -2 U_e / scale_e。
+ */
+SolidResult solve_scaled_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+                               const std::vector<double>& young_scale,std::vector<double>& cell_energy);
 }

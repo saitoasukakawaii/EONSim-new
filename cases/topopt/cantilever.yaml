@@ -1,0 +1,25 @@
+# Clamp x=0, apply fixed transverse traction at x=2. Mesh units are metres.
+mesh: cantilever.msh
+output: ../../results/topopt/cantilever.vtu
+solid:
+  mode: static
+  young: 1000000
+  poisson: 0.3
+  boundaries:
+    - {tag: 1, type: displacement, value: [0, 0, 0]}
+    - {tag: 2, type: traction, value: [0, -1, 0]}
+    - {tag: 3, type: traction, value: [0, 0, 0]}
+    - {tag: 4, type: traction, value: [0, 0, 0]}
+    - {tag: 5, type: traction, value: [0, 0, 0]}
+    - {tag: 6, type: traction, value: [0, 0, 0]}
+  topology_optimization:
+    volume_fraction: 0.45
+    filter_radius: 0.30
+    penalty: 3
+    minimum_stiffness: 1.0e-6
+    move_limit: 0.2
+    change_tolerance: 0.005
+    max_iterations: 100
+solver:
+  relative_tolerance: 1.0e-11
+  absolute_tolerance: 1.0e-13

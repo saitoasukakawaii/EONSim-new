@@ -2165,9 +2165,34 @@
       "required": ["tag", "type", "value"],
       "additionalProperties": false
     },
+    "topologyOptimization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["volume_fraction", "filter_radius"],
+      "properties": {
+        "volume_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "filter_radius": {"type": "number", "minimum": 0},
+        "penalty": {"type": "number", "minimum": 1, "default": 3},
+        "minimum_stiffness": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 1e-6},
+        "move_limit": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.2},
+        "change_tolerance": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.001},
+        "max_iterations": {"type": "integer", "minimum": 1, "default": 100},
+        "solid_tags": {"type": "array", "items": {"type": "integer", "minimum": 1}, "uniqueItems": true},
+        "void_tags": {"type": "array", "items": {"type": "integer", "minimum": 1}, "uniqueItems": true}
+      }
+    },
     "solid": {
       "type": "object",
       "allOf": [
+        {
+          "if": {"required": ["topology_optimization"]},
+          "then": {
+            "required": ["boundaries"],
+            "properties": {"mode": {"const": "static"}, "material": {"const": "linear"},
+              "regions": {"items": {"properties": {"material": {"const": "linear"}}}}},
+            "not": {"anyOf": [{"required": ["load_control"]}, {"required": ["arc_length"]}, {"required": ["traction"]}]}
+          }
+        },
         {"$ref": "#/$defs/solidConstitutive"},
         {
           "if": {"required": ["arc_length"]},
@@ -2210,6 +2235,7 @@
         },
         "material": {"type": "string"},
         "material_parameters": {"type": "object"},
+        "topology_optimization": {"$ref": "#/$defs/topologyOptimization"},
         "cell_fields": {"type": "boolean", "default": false},
         "matrix_free": {"type": "boolean", "default": false},
         "load_control": {"$ref": "#/$defs/solidLoadControl"},

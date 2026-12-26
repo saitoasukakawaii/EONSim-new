@@ -1,6 +1,10 @@
 {
   "schema": 1,
   "tests": {
+    "topopt_density": {"targets": ["topopt_density"], "ranks": [1]},
+    "topopt_halo_mpi1": {"targets": ["topopt_halo"], "ranks": [1]},
+    "topopt_halo_mpi2": {"targets": ["topopt_halo"], "ranks": [2]},
+    "topopt_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_poisson_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_fluid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_solid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
@@ -233,6 +237,9 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["include/eonsim/topopt/density.hpp", "src/topopt/density.cpp", "tests/topopt_density.cpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake"], "tests": ["topopt_density"], "python": []},
+    {"paths": ["include/eonsim/topopt/density.hpp", "src/topopt/density.cpp", "src/topopt/halo.*", "tests/topopt_halo.cpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake"], "tests": ["topopt_halo_mpi1", "topopt_halo_mpi2"], "python": []},
+    {"paths": ["include/eonsim/topopt/*", "src/topopt/*", "tests/verify_topopt.py", "cases/topopt/*", "cases/mechanics/generate.py", "cases/hex8/extension.yaml", "cases/scalar3d/generate.py", "include/eonsim/solid.hpp", "src/physics/solid.cpp", "src/main.cpp", "src/core/config.cpp", "include/eonsim/config.hpp", "CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake"], "tests": ["topopt_verification"], "python": []},
     {"paths": ["docs/research/reproductions/balanced_projection.py", "src/algebra/pc_plan.cpp", "tests/verify_pc_plan.cpp"], "tests": [], "python": ["docs/research/reproductions/balanced_projection.py", "docs/research/reproductions/trace_schur.py"]},
     {"paths": ["docs/research/reproductions/trace_schur.py"], "tests": [], "python": ["docs/research/reproductions/trace_schur.py"]},
     {"paths": ["src/main.cpp", "src/physics/poisson.cpp", "src/fem/problem_plan.cpp", "include/eonsim/volume_fe.hpp", "include/eonsim/mechanics_cells.hpp", "tests/verify_generic_poisson.py", "cases/mechanics/*", "cmake/EONSimTests.cmake", "cmake/EONSimModules.cmake", "CMakeLists.txt"], "tests": ["generic_poisson_verification"], "python": []},

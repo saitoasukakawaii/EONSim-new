@@ -133,7 +133,13 @@ eonsim_module(io SOURCES
     PUBLIC_DEPS MPI::MPI_CXX
     PRIVATE_DEPS EONSimHDF5)
 
+eonsim_module(topopt_filter SOURCES
+    src/topopt/density.cpp
+    src/topopt/halo.cpp
+    PUBLIC_DEPS MPI::MPI_CXX)
+
 eonsim_module(physics SOURCES
+    src/topopt/optimizer.cpp
     src/physics/fsi_pressure_operators.cpp
     src/physics/fsi_diagnostics.cpp
     src/physics/fsi.cpp
@@ -160,7 +166,7 @@ eonsim_module(physics SOURCES
     src/physics/scalar3d.cpp
     src/physics/scalar_hex.cpp
     src/physics/reference_interface.cpp
-    PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_config eonsim_io)
+    PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_config eonsim_io eonsim_topopt_filter)
 
 # Independent mesh optimization consumes existing FEM/algebra and local kernels.
 eonsim_module(meshopt_kernels SOURCES

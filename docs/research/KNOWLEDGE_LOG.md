@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-26 | 密度滤波与转置通信
+
+[算法草稿](../../website/drafts/solid-topology-optimization.md)从静力平衡推导单元梯度，记录 `5fcbb81` 的独立方向差分和小规模 MPI 验证。尚未验证大规模性能。
+
 ## 2026-12-23 | 压力近似的数值漂移和全耦合误差
 
 257 万 128 秩 200 步每 48 次局部刷新使真实载荷方向矩阵 RMS 从 1.605% 降至 0.356%，4 个完整消元探针却从 9.958% 升至 11.634%。小样本随取样时刻变化。速度节点逆、冻结误差与最终场误差应分别报告。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

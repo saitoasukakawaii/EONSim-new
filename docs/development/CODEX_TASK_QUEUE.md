@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-26 | 已完成固定载荷下的结构拓扑优化
+
+`5fcbb81` 完成单工况最小柔度与体积约束的开发和本地小算例验证，见[运行说明](../../cases/topopt/README.md)。多载荷、非线性、流体及 FSI 目标仍未实现。
+
 ## 2026-12-23 | 完成局部压力更新与效率对照
 
 同方向复核、长复用误差诊断和两网格单节点扩展已完成。下一步考察一次低成本局部速度逆残差校正，同时验证不同分区下的应用成本。257 万 64 秩目前只有 200 步正式数据，完整周期与多节点长期验证未完成。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
