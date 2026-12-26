@@ -113,6 +113,7 @@ eonsim_module(algebra SOURCES
     PRIVATE_DEPS EONSimBLAS::BLASLAPACK)
 
 eonsim_module(kernels SOURCES
+    src/physics/heat_mass3d_element.cpp
     src/physics/scalar_operators.cpp
     src/physics/stokes2d_element.cpp
     src/physics/scalar_hex_element.cpp
