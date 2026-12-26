@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-26 | 三维线弹性结构拓扑优化
+
+`0984ab5` 接入静力固体、SIMP、体积加权滤波、跨分区转置和 OC 更新。`5fcbb81` 补充独立差分及混合单元验证。[250 单元悬臂梁](../../cases/topopt/README.md)在 45% 体积分数下更新 88 次，柔度降低 68.46%。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
