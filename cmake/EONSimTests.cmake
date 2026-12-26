@@ -78,6 +78,12 @@
             --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_stabilization_time")
     set_tests_properties(fsi_stabilization_time PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "rank-1;rank-2"
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME vascular_fluid
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vascular_fluid.py"
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+            --work "${CMAKE_CURRENT_BINARY_DIR}/vascular_fluid")
+    set_tests_properties(vascular_fluid PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "rank-1;rank-2"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME fluid_pressure_time
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fluid_pressure_time.py"
             --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
@@ -397,6 +403,10 @@
     add_executable(verify_solid_element tests/verify_solid_element.cpp)
     target_link_libraries(verify_solid_element PRIVATE EONSim::kernels)
     add_test(NAME solid_element_jacobian COMMAND verify_solid_element)
+    add_executable(verify_fixed_ale_flow tests/verify_fixed_ale_flow.cpp)
+    target_link_libraries(verify_fixed_ale_flow PRIVATE EONSim::kernels EONSim::config)
+    add_test(NAME fixed_ale_flow COMMAND verify_fixed_ale_flow)
+    set_tests_properties(fixed_ale_flow PROPERTIES LABELS "core;rank-1")
     add_executable(verify_fluid_element tests/verify_fluid_element.cpp)
     target_link_libraries(verify_fluid_element PRIVATE EONSim::kernels)
     add_test(NAME fluid_element_jacobian COMMAND verify_fluid_element)

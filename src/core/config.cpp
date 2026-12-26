@@ -372,6 +372,64 @@ SolidArcLength read_solid_arc_length(const YAML::Node& c)
         throw std::runtime_error("Invalid solid.arc_length growth, reduction, steps or max_retries");
     return v;
 }
+FsiFlowRate read_inlet_profile(const YAML::Node& q,FluidBoundary& inlet) {
+    keys(q,{"mean","amplitude","period","samples","axis","direction","lower","upper","profile","center","radius"},"fsi.inlet.flow_rate");
+    FsiFlowRate flow;
+    read_flow_waveform(q,flow);
+    const auto profile=q["profile"]?q["profile"].as<std::string>():"rectangle";
+    if(profile!="rectangle"&&profile!="circle") throw std::runtime_error("Invalid FSI flow_rate profile");
+    flow.circular=profile=="circle";
+    if(q["direction"]) {
+        if(!flow.circular || q["axis"])
+            throw std::runtime_error("FSI flow_rate.direction requires a circle and excludes axis");
+        inlet.value=vector3(q["direction"],"flow_rate.direction");
+        double scale=0;
+        for(double v:inlet.value) scale=std::max(scale,std::abs(v));
+        if(scale==0) throw std::runtime_error("FSI flow_rate.direction must be nonzero");
+        for(double& v:inlet.value) v/=scale;
+        const double norm=std::hypot(inlet.value[0],inlet.value[1],inlet.value[2]);
+        for(double& v:inlet.value) v=v==0?0:v/norm;
+        flow.axis=-1;
+        // Preserve the checkpoint identity of an equivalent positive Cartesian axis.
+        for(int c=0;c<3;++c)
+            if(inlet.value[c]==1 && inlet.value[(c+1)%3]==0 && inlet.value[(c+2)%3]==0) flow.axis=c;
+    } else {
+        if(!q["axis"]) throw std::runtime_error("FSI flow_rate requires axis or direction");
+        flow.axis=q["axis"].as<int>();
+        if(flow.axis<0 || flow.axis>2) throw std::runtime_error("Invalid FSI flow_rate axis");
+        inlet.value[flow.axis]=1;
+    }
+    if(flow.circular) {
+        if(q["lower"]||q["upper"]) throw std::runtime_error("Circular FSI flow_rate excludes rectangle bounds");
+        flow.center=vector3(q["center"],"flow_rate.center"); flow.radius=q["radius"].as<double>();
+        if(!(flow.radius>0)||!std::isfinite(flow.radius)) throw std::runtime_error("Invalid FSI flow_rate radius");
+    } else {
+        if(q["center"]||q["radius"]) throw std::runtime_error("Rectangular FSI flow_rate excludes circle parameters");
+        flow.lower=vector3(q["lower"],"flow_rate.lower"); flow.upper=vector3(q["upper"],"flow_rate.upper");
+    }
+    if(!flow.circular) for(int c=0;c<3;++c) if(c==flow.axis?flow.lower[c]!=flow.upper[c]:flow.lower[c]>=flow.upper[c])
+        throw std::runtime_error("Invalid FSI flow_rate rectangle");
+    return flow;
+}
+
+RcrOutlet read_rcr(const YAML::Node& r) {
+    const double distal=r["distal_pressure"].as<double>(0.);
+    RcrOutlet outlet{r["tag"].as<int>(),r["proximal_resistance"].as<double>(),
+        r["distal_resistance"].as<double>(),r["compliance"].as<double>(),distal,distal};
+    if(r["distal_pressure_time"]) outlet.distal_pressure_time=read_pressure_time(r["distal_pressure_time"],"RCR distal_pressure_time");
+    outlet.initial_capacitor_pressure=r["initial_capacitor_pressure"].as<double>(outlet.distal_pressure_at(0.));
+    if(r["moving_plane_axis"]) {
+        outlet.moving_plane_axis=r["moving_plane_axis"].as<int>();
+        if(outlet.moving_plane_axis<0||outlet.moving_plane_axis>=Space3::dimension)
+            throw std::runtime_error("RCR moving_plane_axis must be 0, 1 or 2");
+    }
+    for(double value:{outlet.proximal_resistance,outlet.distal_resistance,outlet.compliance})
+        if(!(value>0)||!std::isfinite(value)) throw std::runtime_error("RCR resistances and compliance must be finite and positive");
+    if(!std::isfinite(distal)||!std::isfinite(outlet.initial_capacitor_pressure))
+        throw std::runtime_error("RCR pressures must be finite");
+    return outlet;
+}
+
 void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
 {
     const auto boundaries=f["boundaries"];
@@ -381,7 +439,15 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
     for(const auto& entry:boundaries) {
         const auto type=entry["type"].as<std::string>();
         FluidBoundary b;
-        if(solid&&type=="follower_pressure") {
+        if(!solid&&type=="flow_rate") {
+            keys(entry,{"tag","type","flow_rate","ramp_time"},"fluid.boundaries.flow_rate");
+            b.flow_rate=read_inlet_profile(entry["flow_rate"],b);
+        } else if(!solid&&type=="rcr") {
+            keys(entry,{"tag","type","proximal_resistance","distal_resistance","compliance",
+                        "distal_pressure","distal_pressure_time","initial_capacitor_pressure"},"fluid.boundaries.rcr");
+            config.rcr_outlets.push_back(read_rcr(entry));
+            b.type=FluidBoundary::Type::pressure; // zero base load, implicit traction in the port operator
+        } else if(solid&&type=="follower_pressure") {
             keys(entry,{"tag","type","value"},"solid.boundaries.follower_pressure");
             b.type=FluidBoundary::Type::follower_pressure;
             b.pressure=entry["value"].as<double>();
@@ -603,7 +669,8 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         const auto f=root["fluid"];
         keys(f,{"mode","coupling","piso_correctors","pressure_relaxation","density","viscosity","pressure_drop",
                 "dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions",
-                "stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval"},"fluid");
+                "stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval",
+                "stabilization_model","svfsi_grad_div","backflow_stabilization","backflow_on_rcr","rcr_integration","svfsi_time_integration","initial_field_file"},"fluid");
         const auto mode=f["mode"].as<std::string>();
         if(mode=="stokes") config.fluid.mode=FluidConfig::Mode::stokes;
         else if(mode=="steady") config.fluid.mode=FluidConfig::Mode::steady;
@@ -646,6 +713,37 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         if(v.checkpoint_interval<=0) throw std::runtime_error("fluid.checkpoint_interval must be positive");
         if(f["boundaries"]) fluid_boundaries(f,v);
         else if(f["pressure_gauge"]||f["pressure_normalization"]) throw std::runtime_error("Pressure normalization requires tagged boundaries");
+        if(const auto initial=f["initial_field_file"]) {
+            const auto file=initial.as<std::string>();
+            if(file.empty()||std::none_of(v.boundaries.begin(),v.boundaries.end(),[](const auto& b){return bool(b.flow_rate);}))
+                throw std::runtime_error("fluid.initial_field_file requires a path and flow_rate inlet");
+            v.initial_field_file=(directory/file).lexically_normal();
+        }
+        if(const auto model=f["stabilization_model"]) {
+            const auto name=model.as<std::string>();
+            v.residual_vms=name=="svfsi_vms";
+            v.regular_tet_stabilization=name=="regular_tet"||v.residual_vms;
+            if(!v.regular_tet_stabilization&&name!="volume") throw std::runtime_error("Unknown fluid stabilization_model");
+            if(v.regular_tet_stabilization&&(v.stabilization_tau||f["grad_div_viscosity"]))
+                throw std::runtime_error("Metric stabilization computes tau and grad-div");
+        }
+        if(f["svfsi_grad_div"]) v.svfsi_grad_div=f["svfsi_grad_div"].as<bool>();
+        if(v.svfsi_grad_div&&(!v.regular_tet_stabilization||v.residual_vms))
+            throw std::runtime_error("fluid.svfsi_grad_div requires regular_tet");
+        if(f["backflow_stabilization"]) v.backflow_stabilization=f["backflow_stabilization"].as<double>();
+        if(f["backflow_on_rcr"]) v.backflow_on_rcr=f["backflow_on_rcr"].as<bool>();
+        if(!std::isfinite(v.backflow_stabilization)||v.backflow_stabilization<0||
+           (v.backflow_on_rcr&&(v.rcr_outlets.empty()||!v.backflow_stabilization)))
+            throw std::runtime_error("Invalid fluid backflow configuration");
+        if(f["svfsi_time_integration"]) v.svfsi_time_integration=f["svfsi_time_integration"].as<bool>();
+        if(const auto mode=f["rcr_integration"]) {
+            const auto name=mode.as<std::string>();
+            v.endpoint_rcr=name=="endpoint_linear";
+            if(v.rcr_outlets.empty()||(!v.endpoint_rcr&&name!="stage"))
+                throw std::runtime_error("Invalid fluid rcr_integration");
+            for(const auto& o:v.rcr_outlets) if(v.endpoint_rcr&&o.distal_pressure_time)
+                throw std::runtime_error("endpoint_linear requires constant distal pressure");
+        }
         if(f["outlet"]) {
             const auto outlet=f["outlet"].as<std::string>();
             if(outlet!="velocity" && outlet!="traction") throw std::runtime_error("Invalid fluid outlet");
@@ -849,21 +947,8 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             auto read_outlet=[&](const YAML::Node& r) {
                 keys(r,{"tag","proximal_resistance","distal_resistance","compliance","distal_pressure","initial_capacitor_pressure","moving_plane_axis","distal_pressure_time"},
                      "fsi.domains.rcr_outlet");
-                const double distal=r["distal_pressure"].as<double>(0.);
-                RcrOutlet outlet{r["tag"].as<int>(),r["proximal_resistance"].as<double>(),
-                    r["distal_resistance"].as<double>(),r["compliance"].as<double>(),distal,distal};
-                if(r["distal_pressure_time"]) outlet.distal_pressure_time=read_pressure_time(r["distal_pressure_time"],"RCR distal_pressure_time");
-                outlet.initial_capacitor_pressure=r["initial_capacitor_pressure"].as<double>(outlet.distal_pressure_at(0.));
-                if(r["moving_plane_axis"]) {
-                    outlet.moving_plane_axis=r["moving_plane_axis"].as<int>();
-                    if(outlet.moving_plane_axis<0||outlet.moving_plane_axis>=Space3::dimension)
-                        throw std::runtime_error("RCR moving_plane_axis must be 0, 1 or 2");
-                }
+                auto outlet=read_rcr(r);
                 if(!pressure_seen.count(outlet.tag)) throw std::runtime_error("RCR outlet must use a declared pressure tag");
-                for(double value:{outlet.proximal_resistance,outlet.distal_resistance,outlet.compliance})
-                    if(!(value>0)||!std::isfinite(value)) throw std::runtime_error("RCR resistances and compliance must be finite and positive");
-                if(!std::isfinite(distal)||!std::isfinite(outlet.initial_capacitor_pressure))
-                    throw std::runtime_error("RCR pressures must be finite");
                 domain.rcr_outlets.push_back(outlet);
             };
             if(d["rcr_outlet"]) read_outlet(d["rcr_outlet"]);
@@ -908,43 +993,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             FluidBoundary inlet; inlet.tag=b["tag"].as<int>();
             if(const auto q=b["flow_rate"]) {
                 if(b["value"]||b["origin"]||b["gradient"]) throw std::runtime_error("FSI flow_rate excludes affine inlet parameters");
-                keys(q,{"mean","amplitude","period","samples","axis","direction","lower","upper","profile","center","radius"},"fsi.inlet.flow_rate");
-                FsiFlowRate flow;
-                read_flow_waveform(q,flow);
-                const auto profile=q["profile"]?q["profile"].as<std::string>():"rectangle";
-                if(profile!="rectangle"&&profile!="circle") throw std::runtime_error("Invalid FSI flow_rate profile");
-                flow.circular=profile=="circle";
-                if(q["direction"]) {
-                    if(!flow.circular || q["axis"])
-                        throw std::runtime_error("FSI flow_rate.direction requires a circle and excludes axis");
-                    inlet.value=vector3(q["direction"],"flow_rate.direction");
-                    double scale=0;
-                    for(double v:inlet.value) scale=std::max(scale,std::abs(v));
-                    if(scale==0) throw std::runtime_error("FSI flow_rate.direction must be nonzero");
-                    for(double& v:inlet.value) v/=scale;
-                    const double norm=std::hypot(inlet.value[0],inlet.value[1],inlet.value[2]);
-                    for(double& v:inlet.value) v=v==0?0:v/norm;
-                    flow.axis=-1;
-                    // Preserve the checkpoint identity of an equivalent positive Cartesian axis.
-                    for(int c=0;c<3;++c)
-                        if(inlet.value[c]==1 && inlet.value[(c+1)%3]==0 && inlet.value[(c+2)%3]==0) flow.axis=c;
-                } else {
-                    if(!q["axis"]) throw std::runtime_error("FSI flow_rate requires axis or direction");
-                    flow.axis=q["axis"].as<int>();
-                    if(flow.axis<0 || flow.axis>2) throw std::runtime_error("Invalid FSI flow_rate axis");
-                    inlet.value[flow.axis]=1;
-                }
-                if(flow.circular) {
-                    if(q["lower"]||q["upper"]) throw std::runtime_error("Circular FSI flow_rate excludes rectangle bounds");
-                    flow.center=vector3(q["center"],"flow_rate.center"); flow.radius=q["radius"].as<double>();
-                    if(!(flow.radius>0)||!std::isfinite(flow.radius)) throw std::runtime_error("Invalid FSI flow_rate radius");
-                } else {
-                    if(q["center"]||q["radius"]) throw std::runtime_error("Rectangular FSI flow_rate excludes circle parameters");
-                    flow.lower=vector3(q["lower"],"flow_rate.lower"); flow.upper=vector3(q["upper"],"flow_rate.upper");
-                }
-                if(!flow.circular) for(int c=0;c<3;++c) if(c==flow.axis?flow.lower[c]!=flow.upper[c]:flow.lower[c]>=flow.upper[c])
-                    throw std::runtime_error("Invalid FSI flow_rate rectangle");
-                v.inlet_flow=flow;
+                v.inlet_flow=read_inlet_profile(q,inlet);
             } else inlet.value=vector3(b["value"],"fsi.inlet.value");
             if(b["origin"]) inlet.origin=vector3(b["origin"],"fsi.inlet.origin");
             if(const auto g=b["gradient"]) {

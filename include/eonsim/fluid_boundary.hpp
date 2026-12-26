@@ -11,7 +11,7 @@ struct FlowNode {
     static constexpr int pressure=Space3::dimension,components=pressure+1;
     template<class I> static constexpr auto dof(I n,int c=0) { return n*components+c; }
 };
-struct PrescribedDof { PetscInt id; double value,ramp_time; };
+struct PrescribedDof { PetscInt id; double value,ramp_time; int flow_index=-1; };
 using TriangleVector=NodalLayout<Tri3Topology,Space3::dimension>;
 struct SurfaceLoad {
     std::array<PetscInt,12> ids{};
@@ -64,11 +64,11 @@ struct FluidBoundaryPlan {
  * 每个法向速度封闭的连通域单独定压，逐 ramp 按节点分量通量绝对值之和的 1e-11 加仿射求值舍入界检查净通量。
  */
 FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& mesh,
-    const AlgebraLayout& layout,const FluidConfig& config);
+    const AlgebraLayout& layout,const FluidConfig& config,const InitialField& initial={});
 /// collective；流体/固体共用的分量约束与载荷准备。stride 为节点全场分量数。
 FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& mesh,
     const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries,
-    int stride,bool transient,std::optional<PressureGauge> gauge=std::nullopt,bool mean_pressure=false);
+    int stride,bool transient,std::optional<PressureGauge> gauge=std::nullopt,bool mean_pressure=false,const InitialField& initial={});
 /// t 是当前求解时间；稳态不应用时间 ramp。
 double boundary_scale(double ramp_time,double t,bool transient);
 /// 将所有边界物理参数纳入重启签名；64 位规范点 ID 分为两个精确可表示的整数。

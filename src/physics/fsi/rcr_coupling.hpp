@@ -8,6 +8,15 @@ struct OutletState {
     double capacitor=0,previous=0,rate=0;
 };
 
+// Both the explicit pressure DOF and its fixed-wall Schur condensation
+// advance the same accepted capacitor state, only after convergence.
+inline OutletState advance_outlet(const OutletState& h,double pc,double stage_rate,
+    bool interpolate,const AlphaStep& map,double dt) {
+    const double rate=interpolate?h.rate+(stage_rate-h.rate)/map.p.alpha_m:stage_rate;
+    const double next=interpolate?std::fma(dt,(1-map.p.gamma)*h.rate+map.p.gamma*rate,h.capacitor):pc;
+    return {next,h.capacitor,rate};
+}
+
 struct OutletObservation {
     double stage_pressure,endpoint_pressure,stage_capacitor,stage_rate;
 };

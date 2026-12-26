@@ -1,3 +1,4 @@
+#include "initial_flow.hpp"
 #include "eonsim/fsi.hpp"
 #include "eonsim/solve_progress.hpp"
 #include "../core/solve_log.hpp"
@@ -41,57 +42,6 @@ namespace eonsim {
 using namespace fsi_detail;
 using fsi_output_detail::output_stage;
 namespace {
-using InitialField=std::vector<std::array<double,5>>;
-// Parse once. A rank retains only the rows for its own nodes and their ghosts.
-InitialField initial_field(MPI_Comm comm,const MeshPartition& mesh,const FsiConfig& f) {
-    if(f.initial_field_file.empty()) return {};
-    using Row=std::array<double,8>;
-    const auto point=[](const Row& r){return Point{r[0],r[1],r[2]};};
-    std::vector<Row> rows;
-    InitialField field;
-    std::int64_t local=0,count=0;
-    for(std::size_t n=0;n<mesh.owned_nodes;++n) local+=node_in_region(mesh,n,f.domains.fluid_region);
-    collective::check(comm,MPI_Allreduce(&local,&count,1,MPI_INT64_T,MPI_SUM,comm));
-    collective::local_stage(comm,"FSI initial field input",[&]{
-        if(count<=0||count>std::numeric_limits<int>::max()/8)
-            throw std::runtime_error("FSI initial field size out of range");
-        field.resize(mesh.nodes.size());
-        rows.resize(count);
-        if(mesh.rank!=0) return;
-        std::ifstream input(f.initial_field_file);
-        if(!input) throw std::runtime_error("Cannot open FSI initial field file");
-        std::string line;
-        std::istringstream row;
-        row.imbue(std::locale::classic());
-        std::size_t i=0;
-        while(std::getline(input,line)) {
-            if(line.find_first_not_of(" \t\r")==std::string::npos) continue;
-            if(i==rows.size()) throw std::runtime_error("Extra FSI initial field row");
-            row.clear(); row.str(line);
-            for(auto& x:rows[i]) if(!(row>>x)||!std::isfinite(x))
-                throw std::runtime_error("Invalid FSI initial field value");
-            if(!(row>>std::ws).eof()||rows[i][7]<0)
-                throw std::runtime_error("Invalid FSI initial field profile or trailing column");
-            ++i;
-        }
-        if(input.bad()||i!=rows.size()) throw std::runtime_error("Incomplete FSI initial field");
-        std::sort(rows.begin(),rows.end());
-        for(i=1;i<rows.size();++i) if(point(rows[i])==point(rows[i-1]))
-            throw std::runtime_error("Duplicate FSI initial field coordinate");
-    });
-    static_assert(sizeof(Row)==8*sizeof(double));
-    collective::check(comm,MPI_Bcast(rows.data(),static_cast<int>(8*count),MPI_DOUBLE,0,comm));
-    collective::local_stage(comm,"FSI initial field mapping",[&]{
-        for(std::size_t n=0;n<field.size();++n) if(node_in_region(mesh,n,f.domains.fluid_region)) {
-            const auto& x=mesh.nodes[n].position;
-            const auto it=std::lower_bound(rows.begin(),rows.end(),x,
-                [&](const Row& r,const Point& p){return point(r)<p;});
-            if(it==rows.end()||point(*it)!=x) throw std::runtime_error("Missing FSI initial field coordinate");
-            std::copy(it->begin()+3,it->end(),field[n].begin());
-        }
-    });
-    return field;
-}
 
 // All Newton solves in an attempt share these inputs. Export only owned nodes and
 // cells, using joined-mesh IDs for connectivity (including remote vertices).
@@ -286,7 +236,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         }
     });
     const auto& interface=reduced.interface_nodes;
-    auto initial=initial_field(comm,mesh,f);
+    auto initial=fluid_detail::initial_field(comm,mesh,f.initial_field_file,
+        [&](std::size_t n){return node_in_region(mesh,n,f.domains.fluid_region);});
     std::vector<Point> inlet_values(mesh.nodes.size());
     std::vector<bool> inlet_nodes(mesh.nodes.size());
     output_stage(comm,"inlet validation",[&] {
@@ -345,7 +296,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const auto inlet_scale=[&](double t) {
         const double x=f.inlet&&f.inlet->ramp_time>0?std::clamp(t/f.inlet->ramp_time,0.,1.):1.;
         double scale=x*x*x*(10+x*(-15+6*x));
-        if(f.inlet_flow) scale*=f.inlet_flow->value_at(t);
+        if(f.inlet_flow) return flow_scale(*f.inlet,*f.inlet_flow,t);
         if(!std::isfinite(scale)) throw std::runtime_error("Nonfinite FSI inlet waveform");
         return scale;
     };

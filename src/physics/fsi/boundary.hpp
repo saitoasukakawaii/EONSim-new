@@ -1,5 +1,5 @@
 #pragma once
-#include "eonsim/config.hpp"
+#include "eonsim/vascular_boundary.hpp"
 #include "eonsim/mesh.hpp"
 #include "eonsim/solid_element.hpp"
 #include <mpi.h>
@@ -16,7 +16,7 @@ struct CellWallSupport {
     WallSupportFace face;
 };
 
-double inlet_profile(const FsiFlowRate& flow,const Point& x,const Point& inward);
+using eonsim::inlet_profile;
 
 template<class Layout>
 WallSupportBalance observe_wall_support(const MeshPartition& mesh,const CellWallSupport& support,

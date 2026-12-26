@@ -54,6 +54,28 @@ struct PressureTime {
     void append_sample_signature(std::vector<double>& values) const;
 };
 
+struct FsiFlowRate {
+    bool circular=false; ///< Circular parabolic profile; default preserves rectangle.
+    Space3::Vector<double> center{};
+    double radius=0;
+    double mean=0, amplitude=0, period=1;
+    /// Optional periodic (time in s, signed flow in m³/s) knots, closed at period.
+    PeriodicSamples samples;
+    double value_at(double time) const;
+    int axis=0; ///< Cartesian axis, or -1 for an oriented circle with unit direction in inlet.value.
+    Space3::Vector<double> lower{},upper{}; ///< Fixed axis-aligned rectangular inlet bounds.
+};
+/** Outward flow is positive. Rp/Rd [Pa s/m³], C [m³/Pa], pressures [Pa]. */
+struct RcrOutlet {
+    int tag;
+    double proximal_resistance,distal_resistance,compliance,distal_pressure,initial_capacitor_pressure;
+    int moving_plane_axis=-1; ///< Optional fixed normal axis 0/1/2; tangential ALE motion changes port area.
+    std::optional<PressureTime> distal_pressure_time{}; ///< Reservoir pressure downstream of Rd, in Pa.
+    double distal_pressure_at(double time) const {
+        return distal_pressure_time?distal_pressure_time->value_at(distal_pressure,time):distal_pressure;
+    }
+};
+
 /** @brief 按 physical tag 的固定网格流体边界。
  * velocity/traction: value + gradient*(x-origin)，gradient 按行存储；pressure: t=-pressure*n。
  * ramp_time=0 表示立即施加，否则乘 min(t/ramp_time,1)；稳态忽略 ramp。
@@ -68,6 +90,7 @@ struct FluidBoundary {
     Space3::Tensor<double> gradient{};
     double pressure=0,ramp_time=0;
     std::optional<PressureTime> pressure_time; ///< Transient pressure only. pressure is the base value.
+    std::optional<FsiFlowRate> flow_rate{};
 };
 struct PressureGauge { std::int64_t node; double value; }; // 原始网格 ID，非 PETSc 编号
 
@@ -78,6 +101,7 @@ struct SolidMaterial {
     SolidCoefficients coefficients{};
 };
 
+using InitialField=std::vector<std::array<double,5>>;
 struct FluidConfig {
     enum class Mode { stokes, steady, transient };
     enum class Coupling { monolithic, piso, simple, chorin, ipcs, ripcs };
@@ -98,6 +122,11 @@ struct FluidConfig {
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
     double density=1, viscosity=1, pressure_drop=1, dt=.05, ramp_time=.1;
     int steps=10;
+    std::filesystem::path initial_field_file;
+    std::vector<RcrOutlet> rcr_outlets;
+    bool regular_tet_stabilization=false,residual_vms=false,svfsi_grad_div=false;
+    bool backflow_on_rcr=false,endpoint_rcr=false,svfsi_time_integration=false;
+    double backflow_stabilization=0;
 };
 
 /// Optional continuation of the initial static equilibrium, including unload preload.
@@ -139,17 +168,6 @@ struct WallSupport {
     double damping=0;   ///< Traction per unit supported velocity, Pa s/m.
     bool normal_only=true; ///< Project onto the reference normal, or support all components.
 };
-/** Outward flow is positive. Rp/Rd [Pa s/m³], C [m³/Pa], pressures [Pa]. */
-struct RcrOutlet {
-    int tag;
-    double proximal_resistance,distal_resistance,compliance,distal_pressure,initial_capacitor_pressure;
-    int moving_plane_axis=-1; ///< Optional fixed normal axis 0/1/2; tangential ALE motion changes port area.
-    std::optional<PressureTime> distal_pressure_time{}; ///< Reservoir pressure downstream of Rd, in Pa.
-    double distal_pressure_at(double time) const {
-        return distal_pressure_time?distal_pressure_time->value_at(distal_pressure,time):distal_pressure;
-    }
-};
-
 struct FsiDomains {
     std::filesystem::path solid_mesh;
     int fluid_region=10,solid_region=20,fluid_interface=2,solid_interface=12;
@@ -170,17 +188,6 @@ struct FixedInterfaceConfig {
     std::map<int,Space3::Vector<double>> volume_load,dirichlet,natural;
 };
 using FsiPressureTime=PressureTime;
-struct FsiFlowRate {
-    bool circular=false; ///< Circular parabolic profile; default preserves rectangle.
-    Space3::Vector<double> center{};
-    double radius=0;
-    double mean=0, amplitude=0, period=1;
-    /// Optional periodic (time in s, signed flow in m³/s) knots, closed at period.
-    PeriodicSamples samples;
-    double value_at(double time) const;
-    int axis=0; ///< Cartesian axis, or -1 for an oriented circle with unit direction in inlet.value.
-    Space3::Vector<double> lower{},upper{}; ///< Fixed axis-aligned rectangular inlet bounds.
-};
 /// Opt-in nonlinear ALE on the accepted mesh, independent of wall material.
 struct FsiMeshHyperelasticConfig {
     double poisson=.25,weight_power=0,min_relative_volume=1e-6,min_mean_ratio=0;
