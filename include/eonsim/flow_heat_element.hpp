@@ -19,7 +19,7 @@ template<class T> struct FlowHeatElement {
 template<class T>
 FlowHeatElement<T> flow_heat_element(const VolumeGeometry<T>& geometry,
     const std::array<Point,T::nodes>& velocity,const std::array<double,T::nodes>& previous,
-    double capacity,double conductivity,double source,double dt,bool supg)
+    double capacity,double conductivity,double source,double dt,bool supg,bool lump_capacity=false)
 {
     if(!(capacity>0) || !(conductivity>0) || !(dt>=0) || !std::isfinite(capacity) ||
        !std::isfinite(conductivity) || !std::isfinite(source) || !std::isfinite(dt))
@@ -52,11 +52,20 @@ FlowHeatElement<T> flow_heat_element(const VolumeGeometry<T>& geometry,
             element.advection_weight[i]+=q.weight*capacity*adv[i];
             const double streamline=tau*adv[i];
             const double test=q.value[i]+streamline;
-            element.load[i]+=q.weight*test*(source+capacity*rate*old);
+            // Row-sum only the Galerkin time term on BOTH sides. Retain
+            // the interpolated strong time derivative in the SUPG residual.
+            const bool lump=lump_capacity&&dt>0;
+            const double time_test=lump?streamline:test;
+            if(lump) {
+                const double diagonal=q.weight*q.value[i]*capacity*rate;
+                element.matrix[i*T::nodes+i]+=diagonal;
+                element.load[i]+=diagonal*previous[i];
+            }
+            element.load[i]+=q.weight*(test*source+time_test*capacity*rate*old);
             for(int j=0;j<T::nodes;++j) {
-                const double transport=capacity*(rate*q.value[j]+adv[j]);
+                const double transport=capacity*(time_test*rate*q.value[j]+test*adv[j]);
                 const double diffusion=volume_dot(q.gradient[i],q.gradient[j])-streamline*laplacian[j];
-                element.matrix[i*T::nodes+j]+=q.weight*(test*transport+conductivity*diffusion);
+                element.matrix[i*T::nodes+j]+=q.weight*(transport+conductivity*diffusion);
             }
         }
     });

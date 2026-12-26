@@ -374,7 +374,7 @@ SolidArcLength read_solid_arc_length(const YAML::Node& c)
 }
 FluidHeatConfig read_fluid_heat(const YAML::Node& node)
 {
-    keys(node,{"specific_heat","conductivity","source","initial_temperature","supg","boundaries"},"fluid.heat");
+    keys(node,{"specific_heat","conductivity","source","initial_temperature","supg","lump_capacity","boundaries"},"fluid.heat");
     FluidHeatConfig heat;
     if(!node["specific_heat"]||!node["conductivity"])
         throw std::runtime_error("fluid.heat requires specific_heat and conductivity");
@@ -383,6 +383,7 @@ FluidHeatConfig read_fluid_heat(const YAML::Node& node)
     if(node["source"])heat.source=node["source"].as<double>();
     if(node["initial_temperature"])heat.initial_temperature=node["initial_temperature"].as<double>();
     if(node["supg"])heat.supg=node["supg"].as<bool>();
+    if(node["lump_capacity"])heat.lump_capacity=node["lump_capacity"].as<bool>();
     if(const auto boundaries=node["boundaries"]) {
         if(!boundaries.IsMap())throw std::runtime_error("fluid.heat.boundaries must map physical tags to conditions");
         for(const auto& entry:boundaries) {
@@ -412,6 +413,8 @@ void validate_fluid_heat(const Config& config)
     const auto& f=config.fluid;
     const auto& heat=*f.heat;
     if(!config.is(PhysicsModel::fluid))throw std::runtime_error("fluid.heat requires standalone 3D fluid");
+    if(heat.lump_capacity&&f.mode!=FluidConfig::Mode::transient)
+        throw std::runtime_error("fluid.heat.lump_capacity requires transient fluid");
     if(!(heat.specific_heat>0)||!std::isfinite(heat.specific_heat))
         throw std::runtime_error("fluid.heat.specific_heat must be finite and positive");
     if(!(heat.conductivity>0)||!std::isfinite(heat.conductivity))

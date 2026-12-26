@@ -48,6 +48,7 @@ public:
         const auto& boundaries=heat_.boundaries;
         std::vector<double> data{20512.,heat_.specific_heat,heat_.conductivity,heat_.source,
                                  heat_.initial_temperature,double(heat_.supg),double(boundaries.size())};
+        if(heat_.lump_capacity)data.push_back(20513.);
         for(const auto& [tag,b]:boundaries)
             data.insert(data.end(),{double(tag),double(b.type),b.value,b.coefficient,b.ambient_temperature});
         std::uint64_t count=data.size();
@@ -181,7 +182,7 @@ public:
                     ids[a]=ids_[n];
                 }
                 const auto local=flow_heat_element<T>(geometry,velocity,previous,
-                    materials[e].density*heat_.specific_heat,heat_.conductivity,heat_.source,dt,heat_.supg);
+                    materials[e].density*heat_.specific_heat,heat_.conductivity,heat_.source,dt,heat_.supg,heat_.lump_capacity);
                 system.add(T::nodes,ids.data(),local.matrix.data(),local.load.data());
                 total[source]+=geometry.volume*heat_.source;
                 for(int i=0;i<T::nodes;++i) {

@@ -149,6 +149,15 @@ def main():
             and net["heat_advection"] > 0 and net["heat_dirichlet_in"] < 0):
         raise AssertionError((min(values), max(values), net))
 
+    # A sudden wall flux on a coarse mesh exercises the optional row-sum
+    # capacity with nonzero, evolving velocity. This bound is case specific.
+    startup = solve("startup", CASES / "fluid/heated_startup.yaml")
+    initial = list(map(float, ET.parse(startup).find(".//PointData/DataArray[@Name='temperature']").text.split()))
+    if not (min(initial) > 300-1e-5 and max(initial) > 300.05 and len(powers("startup")) == 3):
+        raise AssertionError((min(initial), max(initial)))
+    solve("bad-lump", case("bad-lump", dict(specific_heat=1, conductivity=.1, lump_capacity=True)),
+          reject="fluid.heat.lump_capacity requires transient fluid")
+
     # Reverse and rotate the flow. rho cp u.grad(T) = 6 and k dT/dn = +1 at y=0.
     heat = dict(specific_heat=3, conductivity=.25, source=6, supg=False,
                 boundaries={4: dict(temperature=20), 3: dict(heat_flux=1)})

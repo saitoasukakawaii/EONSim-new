@@ -1828,6 +1828,7 @@
         "source": {"type": "number", "default": 0, "description": "Volumetric heating in W/m³."},
         "initial_temperature": {"type": "number", "default": 0, "description": "Initial temperature in K away from fixed temperature traces."},
         "supg": {"type": "boolean", "default": true},
+        "lump_capacity": {"type": "boolean", "default": false, "description": "Row-sum lump the transient Galerkin capacity only."},
         "boundaries": {
           "type": "object",
           "description": "Positive physical tag to thermal condition. Unspecified faces have zero conductive flux.",
@@ -1951,7 +1952,10 @@
       "allOf": [
         {
           "if": {"properties": {"mode": {"enum": ["stokes", "steady"]}}},
-          "then": {"properties": {"coupling": {"enum": ["monolithic", "simple"]}}}
+          "then": {"properties": {
+            "coupling": {"enum": ["monolithic", "simple"]},
+            "heat": {"properties": {"lump_capacity": {"const": false}}}
+          }}
         },
         {
           "if": {"required": ["piso_correctors"]},

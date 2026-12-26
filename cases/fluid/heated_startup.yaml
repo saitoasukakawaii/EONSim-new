@@ -1,0 +1,27 @@
+# A sudden unit heat flux on the y-min wall and a ramped velocity inlet.
+mesh: ../poisson/cube.msh
+output: ../../results/fluid/heated_startup.vtu
+time:
+  scheme: be
+fluid:
+  mode: transient
+  outlet: traction
+  dt: 0.005
+  steps: 3
+  ramp_time: 0.05
+  density: 1
+  viscosity: 1
+  pressure_drop: 1
+  heat:
+    specific_heat: 1
+    conductivity: 0.1
+    initial_temperature: 300
+    lump_capacity: true
+    boundaries:
+      1: {temperature: 300}
+      3: {heat_flux: 1}
+      4: {coefficient: 0.2, ambient_temperature: 300}
+solver:
+  relative_tolerance: 1.e-12
+  absolute_tolerance: 1.e-12
+  maximum_iterations: 200

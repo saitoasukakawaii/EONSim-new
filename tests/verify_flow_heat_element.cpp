@@ -47,14 +47,19 @@ template<class T> void patch() {
 
     // 零速度稳态应退化成对称扩散矩阵，与历史场无关。
     u.fill(Point{});
+    const auto history=previous;
+    const auto lumped=flow_heat_element<T>(geometry,u,history,capacity,k,source,dt,true,true);
     previous.fill(std::numeric_limits<double>::quiet_NaN());
     const auto steady=flow_heat_element<T>(geometry,u,previous,capacity,k,source,0,true);
     double total=0;
     for(int i=0;i<T::nodes;++i) {
         total+=steady.load[i];
+        const double diagonal=capacity*steady.load[i]/(source*dt);
+        check(lumped.load[i]-steady.load[i],diagonal*history[i],"lumped history");
         double sum=0;
         for(int j=0;j<T::nodes;++j) {
             sum+=steady.matrix[i*T::nodes+j];
+            check(lumped.matrix[i*T::nodes+j]-steady.matrix[i*T::nodes+j],i==j?diagonal:0.,"lumped capacity");
             check(steady.matrix[i*T::nodes+j],steady.matrix[j*T::nodes+i],"symmetric diffusion");
         }
         check(sum,0,"constant temperature");

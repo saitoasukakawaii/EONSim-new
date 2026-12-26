@@ -86,6 +86,7 @@ struct FluidHeatConfig {
     double specific_heat=0,conductivity=0; ///< 比热容 [J/(kg K)]，导热系数 [W/(m K)]。
     double source=0,initial_temperature=0; ///< 体热源 [W/m³]，初温 [K]。
     bool supg=true;
+    bool lump_capacity=false; ///< 瞬态时对 Galerkin 热容矩阵做行和集中，保留 SUPG 时间项。
     std::map<int,FluidHeatBoundary> boundaries; ///< 按物理面标签指定，省略的面为零导热通量。
 };
 
