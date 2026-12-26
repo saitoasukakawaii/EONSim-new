@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-26 | 固定网格强制对流传热
+
+`79b8827` 接入 `fluid.heat`、四类三维单元、温度边界条件、SUPG、三种时间格式及联合检查点。1、2 进程温度解析解、热收支、变步长及重启选测通过。见[入口与示例](../../README.md#固定网格流动传热)及[验证记录](../../website/drafts/flow-heat.md)。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

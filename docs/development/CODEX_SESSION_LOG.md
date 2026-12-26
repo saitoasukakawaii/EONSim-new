@@ -1,5 +1,22 @@
 # EONSim Codex Session Log
 
+## 2026-12-26 | 独立流体的强制对流传热
+
+从 `0afe92d` 开始，`d97e007` 加入局部单元，`ffd65f4` 集成独立热求解器，`2c4fc13` 接入二阶时间历史，`19c8f36` 加入热收支，`79b8827` 增加可选集中热容。温度使用流体评价阶段的速度，只有两场均成功才提交。分布式真残量不合格的解进入现有拒步流程。详见[算法与数值对照](../../website/drafts/flow-heat.md)。
+
+本地 GCC 14.2，C++17 Release，PETSc 3.22.5，Open MPI 5.0.7，1、2 进程。最终代码执行下列选测，6 项 CTest、7 项输入结构检查和 50 项选测规则检查通过。三个 YAML 算例另经 Draft 2020-12 校验。仓库锁定的 PETSc 3.23.7 由 PR 工作流另行验证，本地未运行。
+
+```bash
+cmake --build build -j5 --target eonsim verify_flow_heat_element verify_linear_lifetime
+ctest --test-dir build --output-on-failure -R '^(flow_heat_verification|flow_heat_element|linear_lifetime|linear_lifetime_mpi|fluid_verification|poisson_verification)$' -j4
+python3 tests/test_case_schema.py
+python3 tests/test_ci_selection.py
+```
+
+初次选测发现稀疏检出缺少 Poisson 生成器、工作流文件与入口清单。补齐同一基线后，给 `petsc_runtime.cpp` 和 `linear_system.cpp` 保持相同热测试映射。一次 MPI 启动遇到会话目录重名，改用独立临时目录后正常。HDF5 需要 `-vtu_format hdf5`，在 `19c8f36` 用原生 HDF5 读取加热通道 125 个温度值，范围为 300–304.487008 K。
+
+`79b8827` 的启动算例将一致热容与行和集中对照，最低温度由 299.883722 K 变为 300.000000 K。单进程再设 `time_control: {max_retries: 5}` 和 `-heat_ksp_max_it 6`，第一步被拒，步长从 0.005 s 改为 0.0025 s。与按接受时间序列设置 `time_control.step_sizes` 的直接计算对照，最终温度最大差为 4.55×10⁻¹³ K。该迭代次数与具体环境相关，未将其设为跨平台硬门槛。
+
 ## 2026-12-23 | 独立压力更新与完整消元核验
 
 计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
