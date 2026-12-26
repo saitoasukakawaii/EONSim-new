@@ -27,6 +27,9 @@
     "solid": {
       "$ref": "#/$defs/solid"
     },
+    "thermoelastic": {
+      "$ref": "#/$defs/thermoelastic"
+    },
     "motion": {
       "$ref": "#/$defs/motion"
     },
@@ -80,6 +83,9 @@
       ]
     },
     {
+      "required": ["thermoelastic"]
+    },
+    {
       "required": [
         "motion"
       ]
@@ -111,6 +117,26 @@
     }
   ],
   "allOf": [
+    {
+      "if": {"required": ["thermoelastic"]},
+      "then": {
+        "not": {"required": ["time_control"]},
+        "properties": {
+          "time": {"properties": {"scheme": {"const": "be"}}},
+          "solver": {
+            "properties": {
+              "fields": {
+                "properties": {"structure": {}, "temperature": {}},
+                "required": ["structure", "temperature"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "if": {"required": ["time"]},
+        "then": {"properties": {"thermoelastic": {"required": ["mode"], "properties": {"mode": {"const": "transient"}}}}}
+      }
+    },
     {
       "if": {
         "anyOf": [
@@ -2237,6 +2263,65 @@
         "mode"
       ],
       "description": "Legacy solid entry; native boundary and material checks remain authoritative. -inspect does not currently support this entry."
+    },
+    "thermalBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {"type": "integer", "minimum": 1},
+        "type": {"enum": ["temperature", "heat_flux", "convection"]},
+        "value": {"type": "number", "description": "Absolute or ambient temperature in K, or inward heat flux in W/m²."},
+        "coefficient": {"type": "number", "exclusiveMinimum": 0, "description": "Convection coefficient in W/(m² K)."}
+      },
+      "required": ["tag", "type", "value"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "convection"}}},
+          "then": {"required": ["coefficient"]},
+          "else": {"not": {"required": ["coefficient"]}}
+        },
+        {
+          "if": {"properties": {"type": {"enum": ["temperature", "convection"]}}},
+          "then": {"properties": {"value": {"exclusiveMinimum": 0}}}
+        }
+      ]
+    },
+    "thermoelastic": {
+      "type": "object",
+      "description": "Isotropic small-strain thermoelasticity, quasi-static mechanics and steady or backward Euler heat transfer.",
+      "properties": {
+        "mode": {"enum": ["steady", "transient"], "default": "steady"},
+        "young": {"type": "number", "exclusiveMinimum": 0},
+        "poisson": {"type": "number", "exclusiveMinimum": -1, "exclusiveMaximum": 0.5},
+        "conductivity": {"type": "number", "exclusiveMinimum": 0},
+        "expansion": {"type": "number", "description": "Linear thermal expansion coefficient in 1/K."},
+        "heat_capacity": {"type": "number", "exclusiveMinimum": 0, "description": "Volumetric heat capacity at fixed strain in J/(m³ K)."},
+        "source": {"type": "number", "default": 0, "description": "Heat supplied per unit volume in W/m³."},
+        "reference_temperature": {"type": "number", "exclusiveMinimum": 0, "description": "Stress-free initial temperature in K."},
+        "dt": {"type": "number", "exclusiveMinimum": 0},
+        "steps": {"type": "integer", "minimum": 1},
+        "boundaries": {
+          "type": "array",
+          "contains": {"properties": {"type": {"const": "displacement"}}},
+          "items": {
+            "$ref": "#/$defs/legacyBoundary",
+            "properties": {"type": {"enum": ["displacement", "traction", "pressure"]}},
+            "not": {"anyOf": [{"required": ["ramp_time"]}, {"required": ["pressure_time"]}]}
+          }
+        },
+        "thermal_boundaries": {"type": "array", "items": {"$ref": "#/$defs/thermalBoundary"}}
+      },
+      "required": ["young", "poisson", "conductivity", "expansion", "reference_temperature", "boundaries"],
+      "additionalProperties": false,
+      "if": {"required": ["mode"], "properties": {"mode": {"const": "transient"}}},
+      "then": {"required": ["heat_capacity", "dt", "steps"]},
+      "else": {
+        "not": {"anyOf": [{"required": ["dt"]}, {"required": ["steps"]}]},
+        "required": ["thermal_boundaries"],
+        "properties": {
+          "thermal_boundaries": {"contains": {"properties": {"type": {"enum": ["temperature", "convection"]}}}}
+        }
+      }
     },
     "motion": {
       "type": "object",

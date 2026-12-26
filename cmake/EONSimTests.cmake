@@ -394,6 +394,13 @@
     target_link_libraries(verify_time_integration PRIVATE EONSim::config eonsim_runtime)
     add_test(NAME time_integration COMMAND verify_time_integration)
     set_tests_properties(time_integration PROPERTIES LABELS "core;rank-1")
+    add_executable(verify_thermoelastic_element tests/verify_thermoelastic_element.cpp)
+    target_link_libraries(verify_thermoelastic_element PRIVATE EONSim::kernels)
+    add_test(NAME thermoelastic_element COMMAND verify_thermoelastic_element)
+    add_executable(verify_thermoelastic_config tests/verify_thermoelastic_config.cpp)
+    target_link_libraries(verify_thermoelastic_config PRIVATE EONSim::config)
+    add_test(NAME thermoelastic_config COMMAND verify_thermoelastic_config)
+    set_tests_properties(thermoelastic_element thermoelastic_config PROPERTIES LABELS "core;rank-1")
     add_executable(verify_solid_element tests/verify_solid_element.cpp)
     target_link_libraries(verify_solid_element PRIVATE EONSim::kernels)
     add_test(NAME solid_element_jacobian COMMAND verify_solid_element)
@@ -406,7 +413,7 @@
         add_test(NAME hex_${model}_element_jacobian COMMAND verify_hex_${model}_element)
         set_tests_properties(hex_${model}_element_jacobian PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     endforeach()
-    foreach(suite IN ITEMS hex_mechanics hex_boundary hex_pipe generic_fluid generic_solid generic_ale generic_poisson)
+    foreach(suite IN ITEMS hex_mechanics hex_boundary hex_pipe generic_fluid generic_solid generic_ale generic_poisson thermoelastic)
         add_test(NAME ${suite}_verification
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${suite}.py"
             --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"

@@ -14,7 +14,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = ROOT
 SCHEMA = ROOT / 'docs/schema/eonsim-case-v1.schema.json'
-PHYSICS = {'poisson', 'fluid', 'solid', 'motion', 'fsi', 'scalar2d', 'stokes2d', 'scalar3d', 'fixed_interface'}
+PHYSICS = {'poisson', 'fluid', 'solid', 'motion', 'fsi', 'scalar2d', 'stokes2d', 'scalar3d', 'fixed_interface', 'thermoelastic'}
 
 
 def walk(value, path=()):
@@ -96,6 +96,7 @@ class SchemaStructure(unittest.TestCase):
             ('case', None), ('poisson', 'poisson'), ('fluid', 'fluid'), ('solid', 'solid'),
             ('solid.load_control', 'solidLoadControl'), ('solid.arc_length', 'solidArcLength'),
             ('solid.boundaries.follower_pressure', 'solidFollowerPressure'),
+            ('thermoelastic', 'thermoelastic'), ('thermoelastic.thermal_boundaries', 'thermalBoundary'),
             ('motion', 'motion'), ('fsi', 'fsi'), ('fsi.domains', 'fsiDomains'),
             ('fsi.inlet', 'fsiInlet'), ('fsi.inlet.flow_rate', 'flowRate'),
             ('fixed_interface', 'fixedInterface'), ('stokes2d', 'stokes2d'), ('scalar3d', 'scalar3d'), ('scalar2d', 'scalar2d'),
@@ -130,7 +131,7 @@ class SchemaStructure(unittest.TestCase):
                    'additionalProperties', 'required', 'enum', 'const', 'default', 'oneOf', 'anyOf',
                    'allOf', 'not', 'if', 'then', 'else', 'minimum', 'maximum', 'exclusiveMinimum',
                    'exclusiveMaximum', 'minLength', 'pattern', 'items', 'prefixItems', 'minItems',
-                   'maxItems', 'uniqueItems', 'minProperties'}
+                   'maxItems', 'uniqueItems', 'minProperties', 'contains'}
         for path, item in walk(self.schema):
             if isinstance(item, str):
                 self.assertNotIn('/workspace/', item)

@@ -4,6 +4,7 @@
 
 #include "eonsim/discretization.hpp"
 #include "eonsim/hyperelastic.hpp"
+#include "eonsim/thermoelastic_material.hpp"
 #include "eonsim/scalar_material.hpp"
 #include "eonsim/stokes2d_config.hpp"
 #include "eonsim/scalar3d_config.hpp"
@@ -124,6 +125,25 @@ struct SolidConfig {
     bool cell_fields=false,matrix_free=false;
     std::optional<SolidLoadControl> load_control;
     std::optional<SolidArcLength> arc_length;
+};
+
+struct ThermalBoundary {
+    enum class Type { temperature, heat_flux, convection };
+    int tag=0;
+    Type type=Type::temperature;
+    double value=0; ///< Prescribed or ambient temperature (K), or inward heat flux (W/m²).
+    double coefficient=0; ///< Convection heat transfer coefficient (W/(m² K)).
+};
+
+/// Linear thermoelasticity, with quasi-static mechanics and optional backward Euler heat evolution.
+struct ThermoelasticConfig {
+    ThermoelasticMaterial material;
+    double reference_temperature=0; ///< Absolute, stress-free initial temperature (K).
+    bool transient=false;
+    double dt=0;
+    int steps=1;
+    std::vector<FluidBoundary> boundaries; ///< Same displacement/traction/pressure convention as solid.
+    std::vector<ThermalBoundary> thermal_boundaries; ///< Unlisted exterior faces are insulated.
 };
 
 struct MotionConfig {
@@ -317,7 +337,7 @@ struct Scalar2DConfig {
 
 /// A case has one entry model. Coupled FSI may still contain both sets of
 /// material parameters, without enabling the standalone fluid/solid drivers.
-enum class PhysicsModel { poisson, fluid, solid, motion, fsi, scalar2d, stokes2d, scalar3d, fixed_interface };
+enum class PhysicsModel { poisson, fluid, solid, motion, fsi, scalar2d, stokes2d, scalar3d, fixed_interface, thermoelastic };
 
 struct Config {
     PhysicsModel model=PhysicsModel::poisson;
@@ -327,6 +347,7 @@ struct Config {
         case PhysicsModel::scalar2d: return scalar2d.transient;
         case PhysicsModel::fluid: return fluid.mode==FluidConfig::Mode::transient;
         case PhysicsModel::solid: return solid.transient;
+        case PhysicsModel::thermoelastic: return thermoelastic.transient;
         case PhysicsModel::fsi: return true;
         case PhysicsModel::motion: return motion.mode!=MotionConfig::Mode::rigid;
         default: return false;
@@ -361,6 +382,7 @@ struct Config {
     FsiConfig fsi;
     MotionConfig motion;
     SolidConfig solid;
+    ThermoelasticConfig thermoelastic;
     FluidConfig fluid;
     std::filesystem::path mesh;
     std::filesystem::path output;

@@ -38,7 +38,7 @@ void validate_cell_schema(const std::vector<CellField>& fields) {
     std::set<std::string_view> names{"physical_tag","mesh_element_id"};
     for(const auto& field:fields) {
         if(!valid_field_name(field.name)||!names.insert(field.name).second||
-           (field.components!=1&&field.components!=9))
+           (field.components!=1&&field.components!=3&&field.components!=9))
             throw std::runtime_error("Invalid VTU cell field name or component count: "+field.name);
     }
 }

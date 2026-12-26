@@ -1,0 +1,23 @@
+# Insulated unit cube. Illustrative SI data, not a material calibration.
+# beta = 0.48 Pa/K. Effective stress-free capacity = 7.864 J/(m^3 K).
+# Heating at 15.728 W/m^3 for 1 s gives T = 302 K and u = 0.004 X.
+mesh: ../poisson/cube.msh
+output: ../../results/thermoelastic/free_heating.vtu
+thermoelastic:
+  mode: transient
+  reference_temperature: 300
+  young: 120
+  poisson: 0.25
+  expansion: 0.002
+  conductivity: 2.5
+  heat_capacity: 7
+  source: 15.728
+  dt: 0.25
+  steps: 4
+  boundaries:
+    - {tag: 1, type: displacement, components: [0], value: [0, 0, 0]}
+    - {tag: 3, type: displacement, components: [1], value: [0, 0, 0]}
+    - {tag: 5, type: displacement, components: [2], value: [0, 0, 0]}
+    - {tag: 2, type: traction, value: [0, 0, 0]}
+    - {tag: 4, type: traction, value: [0, 0, 0]}
+    - {tag: 6, type: traction, value: [0, 0, 0]}

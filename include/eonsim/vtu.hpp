@@ -42,7 +42,7 @@ struct PointField {
 /// One tuple per local volume cell in mesh order. Tensors are full row-major 3x3.
 struct CellField {
     std::string name;
-    int components=1; ///< 1 for a scalar or 9 for a tensor.
+    int components=1; ///< 1 for a scalar, 3 for a vector or 9 for a tensor.
     std::vector<double> values;
 };
 /// VTU writes local point fields without communication. HDF5 is collective on

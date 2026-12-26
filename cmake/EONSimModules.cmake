@@ -149,6 +149,7 @@ eonsim_module(physics SOURCES
     src/physics/motion.cpp
     src/physics/ale.cpp
     src/physics/solid.cpp
+    src/physics/thermoelastic.cpp
     src/physics/fluid.cpp
     src/physics/fluid_boundary.cpp
     src/physics/poisson.cpp

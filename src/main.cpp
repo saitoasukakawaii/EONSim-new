@@ -14,6 +14,7 @@
 #include "eonsim/scalar_p2_space.hpp"
 #include "eonsim/fluid.hpp"
 #include "eonsim/solid.hpp"
+#include "eonsim/thermoelastic.hpp"
 #include "eonsim/ale.hpp"
 #include "eonsim/motion.hpp"
 #include "eonsim/fsi.hpp"
@@ -282,6 +283,7 @@ std::string_view model_name(const eonsim::Config& config) {
     case PhysicsModel::poisson: return "Poisson";
     case PhysicsModel::fluid: return config.transient()?"Transient flow":"Steady flow";
     case PhysicsModel::solid: return config.transient()?"Transient solid":"Static solid";
+    case PhysicsModel::thermoelastic: return config.transient()?"Transient thermoelasticity":"Steady thermoelasticity";
     case PhysicsModel::motion: return config.transient()?"ALE":"Rigid motion";
     case PhysicsModel::fsi: return config.fsi.elastic?"Elastic FSI":"Rigid FSI";
     case PhysicsModel::scalar2d: return "2D scalar";
@@ -451,7 +453,7 @@ int main(int argc, char* argv[])
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-dry_run",&dry_run,nullptr));
             config.inspect=inspect||dry_run;
             if(config.inspect&&prepare)throw std::runtime_error("inspect/dry_run does not create partitions; run -prepare separately");
-            if(config.inspect&&(config.is(PhysicsModel::solid)||config.is(PhysicsModel::motion)))
+            if(config.inspect&&(config.is(PhysicsModel::solid)||config.is(PhysicsModel::motion)||config.is(PhysicsModel::thermoelastic)))
                 throw std::runtime_error("Native inspect currently supports Poisson, fluid, scalar2d, stokes2d, scalar3d, fixed_interface and FSI");
             eonsim::VtuOptions vtu_options;
             const auto vtu_format=option("-vtu_format").value_or("ascii");
@@ -459,6 +461,8 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("-vtu_format must be ascii, binary or hdf5");
             vtu_options.binary=vtu_format=="binary";
             vtu_options.hdf5=vtu_format=="hdf5";
+            if(vtu_options.hdf5&&config.is(PhysicsModel::thermoelastic))
+                throw std::runtime_error("Thermoelastic cell fields require ASCII or binary VTU output");
             if(vtu_options.hdf5&&config.is(PhysicsModel::solid)&&config.solid.cell_fields)
                 throw std::runtime_error("solid.cell_fields requires ASCII or binary VTU output");
             if(vtu_options.hdf5&&config.is(PhysicsModel::scalar2d)&&config.scalar2d.degree!=1)
@@ -533,7 +537,7 @@ int main(int argc, char* argv[])
             if(stop<0 || stop>1000000000) throw std::runtime_error("Invalid -stop_after");
             config.stop_after=static_cast<int>(stop);
             if((!config.checkpoint.empty()||!config.restart.empty()||stop) &&
-               !config.transient())
+               (!config.transient()||config.is(PhysicsModel::thermoelastic)))
                 throw std::runtime_error("Checkpoint/restart/stop_after require transient fluid/solid, ALE or FSI");
             if (auto mesh = option("-mesh")) config.mesh = std::filesystem::absolute(*mesh);
             if (auto output = option("-output")) config.output = std::filesystem::absolute(*output);
@@ -558,7 +562,7 @@ int main(int argc, char* argv[])
             if (diagnostics != "basic" && diagnostics != "full") throw std::runtime_error("diagnostics must be basic or full");
             const bool volume_problem=!config.fixed_interface &&
                 (config.is(PhysicsModel::poisson)||config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||
-                 config.is(PhysicsModel::motion));
+                 config.is(PhysicsModel::motion)||config.is(PhysicsModel::thermoelastic));
             const bool tagged_fluid=config.is(PhysicsModel::fluid)&&!config.fluid.boundaries.empty();
             const auto read_mesh=[&] {
                 if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
@@ -684,6 +688,23 @@ int main(int argc, char* argv[])
                     eonsim::write_fields(config.output,ale.current_mesh,ale.fields);
                     MPI_Barrier(PETSC_COMM_WORLD);
                     if(rank==0) eonsim::write_field_index(config.output,size,ale.fields);
+                }
+            } else if(config.is(PhysicsModel::thermoelastic)) {
+                const auto result=eonsim::solve_thermoelastic(PETSC_COMM_WORLD,mesh,config);
+                local_stage(PETSC_COMM_WORLD,"Thermoelastic VTU piece write",[&] {
+                    eonsim::write_fields(config.output,mesh,result.fields,result.cell_fields);
+                });
+                local_stage(PETSC_COMM_WORLD,"Thermoelastic PVTU index publication",[&] {
+                    if(rank==0) eonsim::write_field_index(config.output,size,result.fields,result.cell_fields);
+                });
+                if(rank==0&&table)
+                    eonsim::console::summary("Thermoelastic",{{"T min (K)",result.min_temperature},{"T max (K)",result.max_temperature},
+                                             {"Max |u| (m)",result.max_displacement}});
+                else if(rank==0) {
+                    const auto& c=config.thermoelastic;
+                    std::cout<<std::setprecision(16)<<"thermoelastic_steps="<<c.steps<<" time="<<c.steps*c.dt
+                             <<" temperature_min="<<result.min_temperature<<" temperature_max="<<result.max_temperature
+                             <<" max_displacement="<<result.max_displacement<<'\n';
                 }
             } else if(config.is(PhysicsModel::solid)) {
                 const auto solid=eonsim::solve_solid(PETSC_COMM_WORLD,mesh,config);
