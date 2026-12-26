@@ -372,6 +372,84 @@ SolidArcLength read_solid_arc_length(const YAML::Node& c)
         throw std::runtime_error("Invalid solid.arc_length growth, reduction, steps or max_retries");
     return v;
 }
+FluidHeatConfig read_fluid_heat(const YAML::Node& node)
+{
+    keys(node,{"specific_heat","conductivity","source","initial_temperature","supg","lump_capacity","boundaries"},"fluid.heat");
+    FluidHeatConfig heat;
+    if(!node["specific_heat"]||!node["conductivity"])
+        throw std::runtime_error("fluid.heat requires specific_heat and conductivity");
+    heat.specific_heat=node["specific_heat"].as<double>();
+    heat.conductivity=node["conductivity"].as<double>();
+    if(node["source"])heat.source=node["source"].as<double>();
+    if(node["initial_temperature"])heat.initial_temperature=node["initial_temperature"].as<double>();
+    if(node["supg"])heat.supg=node["supg"].as<bool>();
+    if(node["lump_capacity"])heat.lump_capacity=node["lump_capacity"].as<bool>();
+    if(const auto boundaries=node["boundaries"]) {
+        if(!boundaries.IsMap())throw std::runtime_error("fluid.heat.boundaries must map physical tags to conditions");
+        for(const auto& entry:boundaries) {
+            const auto tag=entry.first.as<int>();
+            const auto& wall=entry.second;
+            keys(wall,{"temperature","heat_flux","coefficient","ambient_temperature"},"fluid.heat.boundaries");
+            FluidHeatBoundary b;
+            if(wall.size()==1&&wall["temperature"]) {
+                b.value=wall["temperature"].as<double>();
+            } else if(wall.size()==1&&wall["heat_flux"]) {
+                b.type=FluidHeatBoundary::Type::heat_flux;
+                b.value=wall["heat_flux"].as<double>();
+            } else if(wall.size()==2&&wall["coefficient"]&&wall["ambient_temperature"]) {
+                b.type=FluidHeatBoundary::Type::convection;
+                b.coefficient=wall["coefficient"].as<double>();
+                b.ambient_temperature=wall["ambient_temperature"].as<double>();
+            } else throw std::runtime_error("Expected temperature, heat_flux, or coefficient and ambient_temperature on a fluid.heat boundary");
+            if(!heat.boundaries.emplace(tag,b).second)
+                throw std::runtime_error("Invalid or duplicate fluid.heat boundary tag");
+        }
+    }
+    return heat;
+}
+
+void validate_fluid_heat(const Config& config)
+{
+    const auto& f=config.fluid;
+    const auto& heat=*f.heat;
+    if(!config.is(PhysicsModel::fluid))throw std::runtime_error("fluid.heat requires standalone 3D fluid");
+    if(heat.lump_capacity&&f.mode!=FluidConfig::Mode::transient)
+        throw std::runtime_error("fluid.heat.lump_capacity requires transient fluid");
+    if(!(heat.specific_heat>0)||!std::isfinite(heat.specific_heat))
+        throw std::runtime_error("fluid.heat.specific_heat must be finite and positive");
+    if(!(heat.conductivity>0)||!std::isfinite(heat.conductivity))
+        throw std::runtime_error("fluid.heat.conductivity must be finite and positive");
+    if(!std::isfinite(heat.source)||!std::isfinite(heat.initial_temperature))
+        throw std::runtime_error("fluid.heat source and initial_temperature must be finite");
+    const auto check_capacity=[&](double density) {
+        const double capacity=density*heat.specific_heat;
+        if(!(capacity>0)||!std::isfinite(capacity))
+            throw std::runtime_error("fluid.heat volumetric heat capacity must be finite and positive");
+    };
+    if(f.regions.empty())check_capacity(f.density);
+    for(const auto& region:f.regions)check_capacity(region.second.density);
+
+    bool anchored=false;
+    for(const auto& [tag,b]:heat.boundaries) {
+        if(tag<=0)throw std::runtime_error("Invalid or duplicate fluid.heat boundary tag");
+        using Type=FluidHeatBoundary::Type;
+        switch(b.type) {
+        case Type::temperature: case Type::heat_flux:
+            if(!std::isfinite(b.value))throw std::runtime_error("Nonfinite fluid.heat boundary value");
+            if(b.type==Type::temperature)anchored=true;
+            break;
+        case Type::convection:
+            if(!(b.coefficient>0)||!std::isfinite(b.coefficient)||!std::isfinite(b.ambient_temperature))
+                throw std::runtime_error("fluid.heat requires finite positive coefficient and finite ambient_temperature");
+            anchored=true;
+            break;
+        default:throw std::runtime_error("Unknown fluid.heat boundary type");
+        }
+    }
+    if(!anchored&&f.mode!=FluidConfig::Mode::transient)
+        throw std::runtime_error("Steady fluid.heat requires a temperature or convection boundary");
+}
+
 void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
 {
     const auto boundaries=f["boundaries"];
@@ -490,6 +568,7 @@ void validate_fluid_coupling(const Config& config)
 {
     using Coupling=FluidConfig::Coupling;
     const auto& f=config.fluid;
+    if(f.heat)validate_fluid_heat(config);
     const FluidConfig defaults;
     check_coupling_options(f.coupling,f.piso_correctors!=defaults.piso_correctors,
                            f.pressure_relaxation!=defaults.pressure_relaxation,!config.solver.pc_recipe.empty());
@@ -603,7 +682,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         const auto f=root["fluid"];
         keys(f,{"mode","coupling","piso_correctors","pressure_relaxation","density","viscosity","pressure_drop",
                 "dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions",
-                "stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval"},"fluid");
+                "stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval","heat"},"fluid");
         const auto mode=f["mode"].as<std::string>();
         if(mode=="stokes") config.fluid.mode=FluidConfig::Mode::stokes;
         else if(mode=="steady") config.fluid.mode=FluidConfig::Mode::steady;
@@ -644,6 +723,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         }
         if(f["checkpoint_interval"]) v.checkpoint_interval=f["checkpoint_interval"].as<int>();
         if(v.checkpoint_interval<=0) throw std::runtime_error("fluid.checkpoint_interval must be positive");
+        if(f["heat"])v.heat=read_fluid_heat(f["heat"]);
         if(f["boundaries"]) fluid_boundaries(f,v);
         else if(f["pressure_gauge"]||f["pressure_normalization"]) throw std::runtime_error("Pressure normalization requires tagged boundaries");
         if(f["outlet"]) {

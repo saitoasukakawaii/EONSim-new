@@ -305,6 +305,11 @@ void flow_summary(const eonsim::FluidResult& flow) {
         }
         summary("Flow",{{"Net outward",net},{"Divergence L2",flow.divergence}});
     }
+    if(flow.heat) {
+        const auto& b=*flow.heat;
+        summary("Heat W",{{"Storage",b.storage},{"Advection",b.advection},{"Source",b.source}});
+        summary("Heat W",{{"Natural in",b.natural},{"Fixed-T in",b.dirichlet},{"Balance error",b.defect()}});
+    }
 }
 
 // Publish the ordered equilibrium curve after all steps and field pieces

@@ -34,8 +34,9 @@ void agree_session(MPI_Comm comm,const SolverConfig& config,const std::string& o
 }
 } // namespace
 
-LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout)
-    : communicator_(communicator), layout_(layout)
+LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout,
+                           Operator kind, std::string prefix)
+    : communicator_(communicator), layout_(layout), kind_(kind), prefix_(std::move(prefix))
 {
     reset_storage();
 }
@@ -192,7 +193,7 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
         if (flags[1] && flags[2]) throw std::runtime_error("Linear diagnostics differ across ranks");
         if (flags[0]) agree_session(communicator_,config,options_);
     }
-    if (full_diagnostics) {
+    if (full_diagnostics && kind_==Operator::spd) {
         PetscBool symmetric = PETSC_FALSE;
         EONSIM_PETSC(MatIsSymmetric(matrix_.get(), 1e-12, &symmetric));
         if (!symmetric) throw std::runtime_error("Constrained Poisson operator is not symmetric");
@@ -201,7 +202,8 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     if (!solver.get()) {
         EONSIM_PETSC(KSPCreate(communicator_, solver.put()));
         EONSIM_PETSC(KSPSetOperators(solver.get(), matrix_.get(), matrix_.get()));
-        EONSIM_PETSC(KSPSetType(solver.get(), KSPCG));
+        if (!prefix_.empty()) EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(), prefix_.c_str()));
+        EONSIM_PETSC(KSPSetType(solver.get(), kind_==Operator::spd ? KSPCG : KSPGMRES));
         EONSIM_PETSC(KSPSetNormType(solver.get(), KSP_NORM_UNPRECONDITIONED));
         EONSIM_PETSC(KSPGetPC(solver.get(), &preconditioner));
         EONSIM_PETSC(PCSetType(preconditioner, PCJACOBI));

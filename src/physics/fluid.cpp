@@ -1,4 +1,5 @@
 #include "eonsim/fluid.hpp"
+#include "flow_heat.hpp"
 #include "eonsim/fluid_pressure_correction.hpp"
 #include "eonsim/fluid_projection.hpp"
 #include "eonsim/solve_progress.hpp"
@@ -411,7 +412,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     const bool transient=f.mode==FluidConfig::Mode::transient;
     // Library calls bypass CLI agreement. A rank-local exception here or
     // a divergent inspect/report path would strand peers in later collectives.
-    const std::array<int,16> execution{static_cast<int>(f.coupling),f.piso_correctors,static_cast<int>(depth),domain_report,boundary_history,config.inspect,tagged,mesh.general3d,
+    const std::array<int,17> execution{f.heat.has_value(),static_cast<int>(f.coupling),f.piso_correctors,static_cast<int>(depth),domain_report,boundary_history,config.inspect,tagged,mesh.general3d,
         static_cast<int>(f.mode),f.mean_pressure,f.pressure_gauge.has_value(),config.restart.empty(),
         config.checkpoint.empty(),config.stop_after,f.steps,static_cast<int>(config.time_integration.scheme)};
     auto minimum=execution,maximum=execution;
@@ -590,15 +591,25 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         signature_parameters.insert(signature_parameters.end(),{20504.,double(config.time_control.step_sizes.size())});
         signature_parameters.insert(signature_parameters.end(),config.time_control.step_sizes.begin(),config.time_control.step_sizes.end());
     }
+    std::optional<fluid_detail::FlowHeat> heat;
+    if(f.heat)heat.emplace(comm,mesh,config,domains,signature_parameters);
     const auto signature=state_signature(mesh,tagged?"fluid_tagged":"fluid",signature_parameters);
     TimeStepper clock(f.dt,steps,config.time_control);
     if(!config.restart.empty()) {
         std::map<std::string,std::size_t> sizes{{"fluid",accepted.size()}};
+        if(heat) {
+            sizes["temperature"]=heat->temperature.size();
+            if(bdf2||alpha)sizes["temperature_history"]=heat->history.size();
+        }
         if(bdf2) { sizes["time_previous"]=accepted.size(); sizes["time_metadata"]=1; }
         if(alpha) { sizes["time_rate"]=accepted.size(); sizes["time_metadata"]=1; }
         const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,false,[&] {
             return read_checkpoint(config.restart,mesh,signature,sizes);
         });
+        if(heat) {
+            heat->temperature=saved.fields.at("temperature");
+            if(bdf2||alpha)heat->history=saved.fields.at("temperature_history");
+        }
         accepted=saved.fields.at("fluid"); clock.restore(saved.step,saved.time,saved.next_dt,config.inspect,saved.time_correction);
         if(bdf2) {
             history.previous=saved.fields.at("time_previous"); history.previous_dt=saved.fields.at("time_metadata")[0];
@@ -702,6 +713,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         plan.closed_fluid_domains=tagged?std::count(domains.open.begin(),domains.open.end(),0):!f.traction_outlet;
         plan.preconditioner=!monolithic?std::string(method)+" momentum/pressure block solves":
             config.solver.pc_recipe.empty()?"LU default, PETSc options apply at solve":config.solver.pc_recipe;
+        if(heat)heat->describe(plan);
         if(transient) {
             plan.time_scheme=alpha?"generalized_alpha":bdf2?"bdf2":"be";
             plan.restart_supported=true;
@@ -996,6 +1008,14 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 tile.ids.size()*sizeof(PetscInt)+(tile.residual.size()+tile.tangent.size())*sizeof(double)));
             EONSIM_PETSC(PetscSynchronizedFlush(comm,PETSC_STDOUT));
         }
+        // The momentum solve does not depend on T. Use its converged velocity
+        // (including corrected ghosts) and reject both trials on a heat failure.
+        fluid_detail::FlowHeat::Trial thermal;
+        if(heat) {
+            if(progress)progress->stage("temperature");
+            thermal=heat->solve(cells,materials,result.nonlinear.values,config,derivative,alpha_map,alpha_step);
+            if(progress)progress->stage("observe");
+        }
         if(bdf2) history.commit(accepted,dt);
         if(alpha) {
             auto next_rate=accepted_rate;
@@ -1043,12 +1063,20 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             EONSIM_PETSC(VecRestoreArrayRead(local_reaction,&raw)); EONSIM_PETSC(VecGhostRestoreLocalForm(reaction.get(),&local_reaction));
             result.nonlinear.values=accepted;
         }
+        if(heat) {
+            heat->commit(thermal,config.time_integration.scheme);
+            result.heat=thermal.power;
+        }
         clock.accept();
         if(bdf2&&clock.at_event()) history.previous_dt=0;
         if(alpha&&clock.at_event()) alpha_ready=false;
         if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after))) {
             if(progress) progress->stage("checkpoint");
             Checkpoint saved{step,{{"fluid",accepted}},clock.time,clock.next_dt,clock.correction()};
+            if(heat) {
+                saved.fields["temperature"]=heat->temperature;
+                if(bdf2||alpha)saved.fields["temperature_history"]=heat->history;
+            }
             if(bdf2) { saved.fields["time_previous"]=history.previous; saved.fields["time_metadata"]={history.previous_dt}; }
             if(alpha) { saved.fields["time_rate"]=accepted_rate; saved.fields["time_metadata"]={alpha_ready?1.:0.}; }
             write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
@@ -1075,7 +1103,15 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         const auto write_step=[&](std::ostream& out) {
             out << std::setprecision(16) << "fluid_step=" << step << " time=" << (transient?time:0)
                 << (monolithic?" snes_iterations=":" block_iterations=") << result.nonlinear.iterations << " residual=" << result.nonlinear.residual_norm
-                << " time_order=" << (alpha_step?2:derivative.order) << " evaluation_time=" << evaluation_time << '\n';
+                << " time_order=" << (alpha_step?2:derivative.order) << " evaluation_time=" << evaluation_time;
+            if(heat) {
+                const auto& b=thermal.power;
+                out << " heat_iterations=" << thermal.stage.iterations << " heat_true_residual=" << thermal.stage.true_residual
+                    << " heat_storage=" << b.storage << " heat_advection=" << b.advection << " heat_source=" << b.source
+                    << " heat_natural_in=" << b.natural << " heat_dirichlet_in=" << b.dirichlet
+                    << " heat_balance_error=" << b.defect();
+            }
+            out << '\n';
         };
         if(!table.enabled()&&mesh.rank==0) write_step(std::cout);
         if(progress) {
@@ -1100,6 +1136,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         }
         result.fields[1].values.push_back(accepted[FlowNode::dof(n,FlowNode::pressure)]);
     }
+    if(heat)result.fields.push_back({"temperature",1,std::move(heat->temperature)});
     if(tagged&&!boundary_history)observe_boundaries();
     if(!boundary_history||!domain_report)observe_volume();
     return result;

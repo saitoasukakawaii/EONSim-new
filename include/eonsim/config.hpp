@@ -72,6 +72,24 @@ struct FluidBoundary {
 struct PressureGauge { std::int64_t node; double value; }; // 原始网格 ID，非 PETSc 编号
 
 struct FluidMaterial { double density=1,viscosity=1; };
+
+/// 外法向 n。heat_flux 以流入为正，k ∇T·n = value。对流换热时 k ∇T·n = h (T∞ - T)。
+struct FluidHeatBoundary {
+    enum class Type { temperature, heat_flux, convection };
+    Type type=Type::temperature;
+    double value=0; ///< 定温 [K] 或向内热流密度 [W/m²]。
+    double coefficient=0,ambient_temperature=0; ///< h [W/(m² K)]，T∞ [K]。
+};
+
+/// 固定网格单向传热。密度沿用各流体单元材料，热物性全域一致。
+struct FluidHeatConfig {
+    double specific_heat=0,conductivity=0; ///< 比热容 [J/(kg K)]，导热系数 [W/(m K)]。
+    double source=0,initial_temperature=0; ///< 体热源 [W/m³]，初温 [K]。
+    bool supg=true;
+    bool lump_capacity=false; ///< 瞬态时对 Galerkin 热容矩阵做行和集中，保留 SUPG 时间项。
+    std::map<int,FluidHeatBoundary> boundaries; ///< 按物理面标签指定，省略的面为零导热通量。
+};
+
 struct SolidMaterial {
     double young=100,poisson=.3,density=1;
     SolidLaw law=SolidLaw::linear;
@@ -98,6 +116,7 @@ struct FluidConfig {
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
     double density=1, viscosity=1, pressure_drop=1, dt=.05, ramp_time=.1;
     int steps=10;
+    std::optional<FluidHeatConfig> heat; ///< 仅启用时跟随收敛速度场求解温度。
 };
 
 /// Optional continuation of the initial static equilibrium, including unload preload.
@@ -376,7 +395,7 @@ Config read_config(const std::filesystem::path& path);
 std::string read_case_yaml(const std::filesystem::path& path);
 /// Parse one immutable case snapshot. The origin still anchors relative paths.
 Config parse_config(const std::filesystem::path& origin,const std::string& yaml);
-/// Shared by the YAML reader and direct calls to the standalone flow driver.
+/// Validate flow coupling and optional heat transport for both YAML and direct driver calls.
 void validate_fluid_coupling(const Config& config);
 
 } // namespace eonsim
