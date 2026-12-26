@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-26 | 三维传热传质联立求解
+
+单元核 `1a893c3`、原生驱动 `362a969` 和方程缩放 `51d1b7a` 支持三维稳态及定步长后向欧拉。已运行混合网格 1、2 进程解析解、守恒、非零 Dirichlet 消元列复用和 FieldSplit 对照。见[运行说明](HEAT_MASS_3D.md)及[验证日志](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

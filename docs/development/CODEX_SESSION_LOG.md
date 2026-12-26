@@ -1,5 +1,26 @@
 # EONSim Codex Session Log
 
+## 2026-12-26 | 温度与单溶质的三维联立输运
+
+基线 `0afe92d`，计算源码 `51d1b7a`。GCC 14.2、C++17、Release `-O2 -DNDEBUG`、PETSc 3.22.5、Open MPI 5.0.7、每进程一个 OpenMP 线程。复用本地开发依赖，未在本地运行仓库锁定的 PETSc 3.23.7。
+
+初次链接恰逢线性系统接口和 CMake 目标更新，旧对象缺少新构造函数。重新生成并编译依赖后通过。UCX 的 VFS socket 报错混入了 schema 标准输出，关闭本地 VFS 后 JSON 检查通过。系统 mpiexec 处理多程序参数时崩溃，两个 echo 进程也能复现。改用同一 Open MPI 环境的 prterun，通过原始 Poisson 多程序测试。项目默认配置和测试断言保持不变。
+
+在 `362a969` 上使用有量纲系数和相对容差 1e-12，出现 GMRES 递推残差与重新计算残差不一致。单独按行缩放后浓度最大节点误差为 2.35e-9，继续按场缩放后温度误差为 4.80e-9，均未通过 2e-9 门槛。有量纲算例收紧相对容差至 1e-13 后通过。其余算例保留 1e-12。矩阵复用时只缩放新右端，并同时检查两种残差。两进程有量纲算例温度误差 7.53e-11 K，浓度误差 8.07e-13 mol/m³，4 步复用 3 次。FieldSplit 同样通过。
+
+以下为分批执行的 10 个不同 Release CTest 及 59 个 Python 检查，全部通过。算例证据位于构建目录的 `heat-mass3d-verification/run-*/`。
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 UCX_VFS_ENABLE=n HWLOC_COMPONENTS=-linux
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG" -DBUILD_TESTING=ON -DMPIEXEC_EXECUTABLE=/usr/bin/prterun
+cmake --build build --target eonsim verify_heat_mass3d_element verify_scalar3d_element verify_linear_lifetime
+ctest --test-dir build --output-on-failure -R '^(heat_mass3d_element|heat_mass3d_verification|linear_lifetime(_mpi)?|scalar3d_element|case_schema|scalar3d_verification|poisson_parallel|poisson_verification|scalar_assembly)$'
+python3 -B tests/test_case_schema.py
+python3 -B tests/test_ci_selection.py
+```
+
+命令假定已提供本机的 PETSc、MPI、HDF5、METIS 和 yaml-cpp 搜索路径。详见[算例](HEAT_MASS_3D.md)与[守恒分析](../../website/drafts/heat-mass-balance.md)。
+
 ## 2026-12-23 | 独立压力更新与完整消元核验
 
 计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

@@ -1,5 +1,9 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## 2026-12-26 | 固定网格传热传质
+
+`51d1b7a` 新增 [heat_mass3d](HEAT_MASS_3D.md)，支持给定均匀速度、单溶质、线性反应热、双场独立边界与 VTU/PVTU。四类一阶体单元通过局部检验，Hex8/Prism6 混合网格通过 1、2 进程验算。可选 PETSc FieldSplit。尚未验证高 Péclet 数或多节点扩展性。
+
 ## 2026-12-22 | 三维独立流体可选压力校正
 
 `5154235` 保留全耦合默认路径。SIMPLE 支持 Stokes、稳态及瞬态，PISO、Chorin、IPCS、RIPCS 用于瞬态。五法瞬态均可选 BE 或变步 BDF2。投影法报告分步收敛和最终原方程残量。牵引出口、压力驱动、混合网格和双进程重启的验证范围见[会话日志](CODEX_SESSION_LOG.md)及[示例](../../cases/fluid/piso.yaml)。
