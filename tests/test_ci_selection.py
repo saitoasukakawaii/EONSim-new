@@ -34,6 +34,12 @@ def summary(mode, names=('poisson_verification',)):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_topology_optimization_coverage(self):
+        self.assertEqual(s.classify(['src/topopt/halo.cpp'], POLICY)['tests'],
+                         ['topopt_halo_mpi1', 'topopt_halo_mpi2', 'topopt_verification'])
+        for path in ('src/physics/solid.cpp', 'include/eonsim/config.hpp', 'cases/topopt/cantilever.yaml'):
+            self.assertIn('topopt_verification', s.classify([path], POLICY)['tests'])
+
     def test_isolated_grad_div_verification(self):
         for path in ('tests/data/svfsi_grad_div_lumen.tet','tests/verify_svfsi_grad_div.cpp',
                      'src/physics/fsi_element.cpp','src/physics/fsi/state.cpp'):
@@ -380,7 +386,7 @@ class SelectionTests(unittest.TestCase):
         # reaction material values; retain both pre-existing consumer sets.
         existing=s.classify(['include/eonsim/config.hpp','include/eonsim/scalar_material.hpp'],POLICY)
         shared=s.classify(['include/eonsim/scalar_time_series.hpp'],POLICY)
-        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','stokes2d_layout','scalar3d_verification','scalar_hex_verification','reference_interface','nonmatching_output','meshopt_fsi_tensor','meshopt_fsi_nonlinear'})
+        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'topopt_verification','stokes2d_verification','stokes2d_layout','scalar3d_verification','scalar_hex_verification','reference_interface','nonmatching_output','meshopt_fsi_tensor','meshopt_fsi_nonlinear'})
         self.assertIn('scalar_time_series_oracles',shared['tests'])
         self.assertEqual(s.classify(['tests/verify_scalar_time_reaction.py'],POLICY)['tests'],
                          ['scalar_time_reaction', 'scalar_time_robin'])

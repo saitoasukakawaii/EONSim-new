@@ -14,6 +14,7 @@
 #include "eonsim/scalar_p2_space.hpp"
 #include "eonsim/fluid.hpp"
 #include "eonsim/solid.hpp"
+#include "eonsim/topopt/optimizer.hpp"
 #include "eonsim/ale.hpp"
 #include "eonsim/motion.hpp"
 #include "eonsim/fsi.hpp"
@@ -330,6 +331,22 @@ void write_solid_arc(const std::filesystem::path& output,const eonsim::SolidResu
     std::filesystem::rename(temporary,path);
 }
 
+void write_topology_history(const std::filesystem::path& output,
+                            const std::vector<eonsim::topopt::Iteration>& history) {
+    const auto path=output.parent_path()/(output.stem().string()+"_topopt.csv");
+    const auto temporary=path.string()+".tmp";
+    std::ofstream out;
+    out.exceptions(std::ios::badbit|std::ios::failbit);
+    out.imbue(std::locale::classic());
+    out.open(temporary);
+    out<<std::setprecision(17)<<"iteration,compliance,volume_fraction,max_change,converged\n";
+    for(const auto& row:history)
+        out<<row.iteration<<','<<row.compliance<<','<<row.volume_fraction<<','
+           <<row.max_change<<','<<int(row.converged)<<'\n';
+    out.close();
+    std::filesystem::rename(temporary,path);
+}
+
 void solid_summary(const eonsim::SolidResult& solid,const eonsim::SolidConfig& config) {
     using eonsim::console::summary;
     if(config.boundaries.empty()) {
@@ -459,6 +476,8 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("-vtu_format must be ascii, binary or hdf5");
             vtu_options.binary=vtu_format=="binary";
             vtu_options.hdf5=vtu_format=="hdf5";
+            if(vtu_options.hdf5&&config.solid.topology_optimization)
+                throw std::runtime_error("Topology optimization requires ASCII or binary VTU output");
             if(vtu_options.hdf5&&config.is(PhysicsModel::solid)&&config.solid.cell_fields)
                 throw std::runtime_error("solid.cell_fields requires ASCII or binary VTU output");
             if(vtu_options.hdf5&&config.is(PhysicsModel::scalar2d)&&config.scalar2d.degree!=1)
@@ -686,7 +705,11 @@ int main(int argc, char* argv[])
                     if(rank==0) eonsim::write_field_index(config.output,size,ale.fields);
                 }
             } else if(config.is(PhysicsModel::solid)) {
-                const auto solid=eonsim::solve_solid(PETSC_COMM_WORLD,mesh,config);
+                eonsim::topopt::Result run;
+                if(config.solid.topology_optimization)
+                    run=eonsim::topopt::optimize(PETSC_COMM_WORLD,mesh,config);
+                else run.solid=eonsim::solve_solid(PETSC_COMM_WORLD,mesh,config);
+                const auto& solid=run.solid;
                 if(vtu_options.hdf5) eonsim::write_fields(config.output,mesh,solid.fields);
                 else {
                     local_stage(PETSC_COMM_WORLD,"Solid VTU piece write",[&] {
@@ -696,6 +719,12 @@ int main(int argc, char* argv[])
                         if(rank==0) eonsim::write_field_index(config.output,size,solid.fields,solid.cell_fields);
                     });
                 }
+                if(config.solid.topology_optimization) local_stage(PETSC_COMM_WORLD,"Topology history",[&] {
+                    if(rank==0) {
+                        write_topology_history(config.output,run.history);
+                        std::cout<<"topopt_stop="<<(run.history.back().converged?"change_tolerance":"iteration_limit")<<'\n';
+                    }
+                });
                 if(config.solid.arc_length) local_stage(PETSC_COMM_WORLD,"Solid arc-length history",[&] {
                     if(rank==0) write_solid_arc(config.output,solid);
                 });

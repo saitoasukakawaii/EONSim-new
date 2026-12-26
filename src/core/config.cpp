@@ -328,6 +328,38 @@ PressureTime read_pressure_time(const YAML::Node& node,const std::string& locati
         profile.offset_samples=read_periodic_samples(node["offset_samples"],profile.period,location+".offset_samples","pressure");
     return profile;
 }
+TopologyOptimization read_topology_optimization(const YAML::Node& node) {
+    keys(node,{"volume_fraction","filter_radius","penalty","minimum_stiffness","move_limit",
+        "change_tolerance","max_iterations","solid_tags","void_tags"},"solid.topology_optimization");
+    TopologyOptimization o;
+    if(!node["volume_fraction"]||!node["filter_radius"])
+        throw std::runtime_error("solid.topology_optimization requires volume_fraction and filter_radius");
+    o.volume_fraction=node["volume_fraction"].as<double>();
+    o.filter_radius=node["filter_radius"].as<double>();
+    if(node["penalty"]) o.penalty=node["penalty"].as<double>();
+    if(node["minimum_stiffness"]) o.minimum_stiffness=node["minimum_stiffness"].as<double>();
+    if(node["move_limit"]) o.move_limit=node["move_limit"].as<double>();
+    if(node["change_tolerance"]) o.change_tolerance=node["change_tolerance"].as<double>();
+    if(node["max_iterations"]) o.max_iterations=node["max_iterations"].as<int>();
+    if(!(o.volume_fraction>0&&o.volume_fraction<=1&&o.filter_radius>=0&&std::isfinite(o.filter_radius)))
+        throw std::runtime_error("Invalid topology volume_fraction or filter_radius");
+    if(!(o.penalty>=1&&std::isfinite(o.penalty)&&o.minimum_stiffness>0&&o.minimum_stiffness<1))
+        throw std::runtime_error("Invalid SIMP penalty or minimum_stiffness");
+    if(!(o.max_iterations>0&&o.move_limit>0&&o.move_limit<=1&&
+         o.change_tolerance>0&&o.change_tolerance<o.move_limit))
+        throw std::runtime_error("Expected positive max_iterations and 0 < change_tolerance < move_limit <= 1");
+    std::set<int> seen;
+    auto tags=[&](const char* key,std::vector<int>& dest) {
+        if(!node[key]) return;
+        dest=node[key].as<std::vector<int>>();
+        for(int tag:dest) if(tag<=0||!seen.insert(tag).second)
+            throw std::runtime_error("Topology solid_tags and void_tags must be positive, unique and disjoint");
+    };
+    tags("solid_tags",o.solid_tags);
+    tags("void_tags",o.void_tags);
+    return o;
+}
+
 SolidLoadControl read_solid_load_control(const YAML::Node& c)
 {
     keys(c,{"initial_increment","minimum_increment","maximum_increment","growth","reduction",
@@ -673,7 +705,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     if(config.is(PhysicsModel::solid)) {
         const auto s=root["solid"];
         keys(s,{"mode","young","poisson","density","traction","dt","steps","material","material_parameters","boundaries","regions",
-                "load_control","arc_length","matrix_free","cell_fields"},"solid");
+                "load_control","arc_length","matrix_free","cell_fields","topology_optimization"},"solid");
         auto& v=config.solid;
         const auto mode=s["mode"].as<std::string>();
         if(mode!="static" && mode!="unload") throw std::runtime_error("Solid mode must be static or unload");
@@ -685,6 +717,11 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             v.arc_length=read_solid_arc_length(arc);
         }
         if(s["load_control"]) v.load_control=read_solid_load_control(s["load_control"]);
+        if(const auto opt=s["topology_optimization"]) {
+            if(v.transient||v.arc_length||v.load_control||!s["boundaries"]||s["traction"])
+                throw std::runtime_error("Topology optimization requires static solid with explicit boundaries and no continuation");
+            v.topology_optimization=read_topology_optimization(opt);
+        }
         if(s["matrix_free"]) v.matrix_free=s["matrix_free"].as<bool>();
         if(s["cell_fields"]) v.cell_fields=s["cell_fields"].as<bool>();
         if(s["boundaries"]) {

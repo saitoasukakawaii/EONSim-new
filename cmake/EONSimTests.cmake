@@ -7,6 +7,17 @@
             ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_runtime> ${MPIEXEC_POSTFLAGS})
         set_tests_properties(runtime_mpi PROPERTIES TIMEOUT 30 PROCESSORS 2 LABELS "core;mpi-failure")
     endif()
+    add_executable(topopt_density tests/topopt_density.cpp)
+    target_link_libraries(topopt_density PRIVATE EONSim::topopt_filter)
+    add_test(NAME topopt_density COMMAND topopt_density)
+    set_tests_properties(topopt_density PROPERTIES LABELS "core;rank-1")
+    add_executable(topopt_halo tests/topopt_halo.cpp)
+    target_link_libraries(topopt_halo PRIVATE EONSim::topopt_filter)
+    foreach(ranks IN ITEMS 1 2)
+        add_test(NAME topopt_halo_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:topopt_halo> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(topopt_halo_mpi${ranks} PROPERTIES PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
     add_executable(verify_schur_vector tests/verify_schur_vector.cpp)
     target_link_libraries(verify_schur_vector PRIVATE EONSim::algebra)
     foreach(ranks IN ITEMS 1 2 4)
@@ -40,6 +51,10 @@
     add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
     target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME topopt_verification COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_topopt.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(topopt_verification PROPERTIES TIMEOUT 180 PROCESSORS 2
+        LABELS "core;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_executable(verify_frozen_owner_exchange tests/verify_frozen_owner_exchange.cpp)
     target_link_libraries(verify_frozen_owner_exchange PRIVATE MPI::MPI_CXX PETSc::PETSc EONSimBLAS::BLASLAPACK)
     foreach(ranks IN ITEMS 1 2 4)

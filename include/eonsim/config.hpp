@@ -113,6 +113,15 @@ struct SolidArcLength {
     int steps=20,max_retries=8;
 };
 
+/// SIMP compliance minimization. Radii use reference mesh coordinates. Tags
+/// identify volume regions held at unit or zero density, including in the budget.
+struct TopologyOptimization {
+    double volume_fraction=.5, filter_radius=0, penalty=3, minimum_stiffness=1.e-6;
+    double move_limit=.2, change_tolerance=.001;
+    int max_iterations=100;
+    std::vector<int> solid_tags, void_tags;
+};
+
 struct SolidConfig {
     std::vector<FluidBoundary> boundaries; // velocity 类型在此表示位移 Dirichlet
     std::map<int,SolidMaterial> regions;
@@ -124,6 +133,7 @@ struct SolidConfig {
     bool cell_fields=false,matrix_free=false;
     std::optional<SolidLoadControl> load_control;
     std::optional<SolidArcLength> arc_length;
+    std::optional<TopologyOptimization> topology_optimization;
 };
 
 struct MotionConfig {
