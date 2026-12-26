@@ -1,0 +1,19 @@
+# A uniform 5 K rise with all faces clamped gives sigma = -2.4 I Pa.
+mesh: ../poisson/cube.msh
+output: ../../results/thermoelastic/restrained.vtu
+thermoelastic:
+  mode: steady
+  reference_temperature: 300
+  young: 120
+  poisson: 0.25
+  expansion: 0.002
+  conductivity: 2.5
+  boundaries:
+    - {tag: 1, type: displacement, value: [0, 0, 0]}
+    - {tag: 2, type: displacement, value: [0, 0, 0]}
+    - {tag: 3, type: displacement, value: [0, 0, 0]}
+    - {tag: 4, type: displacement, value: [0, 0, 0]}
+    - {tag: 5, type: displacement, value: [0, 0, 0]}
+    - {tag: 6, type: displacement, value: [0, 0, 0]}
+  thermal_boundaries:
+    - {tag: 1, type: temperature, value: 305}

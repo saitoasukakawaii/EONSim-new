@@ -1,5 +1,26 @@
 # EONSim Codex Session Log
 
+## 2026-12-26 | 三维热弹性与绝热反馈
+
+基线 `0afe92d`。单元核 `ef149c7`，求解与输入输出 `089f298`，非均匀场回归和量纲算例 `59bba32`。用同一网格的四个自由度装配热与力，保留节点反力和定温边界功率。四分量布局原先会进入流体压力基准检查，现显式选择热弹性位移边界路径，只复用分域与刚体约束检查。首编缺少控制台摘要的命名空间，修正后重新链接。增量选测最初发现目标和测试文件名不一致、CMake 触发范围不全，已改为同名验证源文件并补齐映射。
+
+本地 GCC 14.2.0、PETSc 3.22.5 实数双精度 32 位索引、Open MPI 5.0.7、yaml-cpp 0.8.0，Release `-O2 -DNDEBUG`，每进程单线程。以下为从仓库根目录复现的相对路径，构建目录为 `../build`。
+
+```bash
+cmake --build ../build --target eonsim verify_thermoelastic_element verify_thermoelastic_config verify_fsi_diagnostics verify_solid_element verify_hyperelastic_element verify_scalar3d_element -j 5
+ctest --test-dir ../build -R '^(thermoelastic_.*|solid_verification|generic_solid_verification|fluid_verification|generic_fluid_verification|case_schema|fsi_diagnostics(_mpi)?|solid_element_jacobian|hyperelastic_element_jacobian|scalar3d_element|console_output)$' --output-on-failure -j 3
+cmake -S . -B ../build -DEONSIM_VERIFY_LOCKED_RUNTIME=ON
+cmake --build ../build --target verify_runtime
+ctest --test-dir ../build -R '^runtime_mpi$' -V
+ctest --test-dir ../build -R '^thermoelastic_' --output-on-failure
+```
+
+- `089f298` 的 14 项选测全过。另开运行时检查后 2 进程 ABI 测试通过，233 项 CTest 清单与增量选测目录一致。扩展到 `59bba32` 后重跑 3 项热弹性测试全过，原有回归未重复执行。增量规则选中的 8 个 Python 脚本用 `python3 tests/test_*.py` 对应的各自文件逐个执行，共 105 项通过。本地未执行锁定的 PETSc 3.23.7、旧版 3.19.6、Debug 或全量数值测试。
+- 测试生成的 `thermoelastic_verification/run-*/slab*.vtu` 含非均匀瞬态板的单、双进程结果。独立一维消元、三维直接法和两进程分块 FGMRES 对照通过。另按[算例说明](../../cases/thermoelastic/README.md)运行 4 进程自由升温，末态温度误差不超过 1.3e−12 K，最大位移分量误差小于 3e−13 m。
+- 附加试算将自由升温材料改为 E=210 GPa、ν=0.3、α=1.25e−5/K、k=55 W/(m·K)、定应变体积热容 3.8e6 J/(m³·K)、热源 2e6 W/m³。默认未缩放的初始力残量为零，线搜索因力场绝对容差低于舍入量级而失败。以 1e6 N、1e4 W 分别缩放两个场的残量后，1 s 温度 300.5162851668852 K 与解析值一致。全局求解器默认值未改。项目所附 `heated_block.yaml` 显式给出另一套匹配其量级的分场尺度，Hex8 平均轴向应力与 −131.25 MPa 的最大绝对差为 1.69e−6 Pa 以内。
+
+[推导草稿](../../website/drafts/thermoelastic-feedback.md)未发布。未测多节点扩展性。
+
 ## 2026-12-23 | 独立压力更新与完整消元核验
 
 计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

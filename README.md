@@ -1,5 +1,7 @@
 # EONSim
 
+[三维热弹性](cases/thermoelastic/README.md)支持稳态热应力和瞬态双向耦合。位移与温度共同求解，可用 `-block_pc` 分块预条件。随仓库提供自由升温、完全约束和非均匀换热三个可直接运行的算例。
+
 独立流体、固体、给定运动的 ALE、Poisson 和一阶三维标量可直接读取 Tet4、Pyramid5、Prism6、Hex8 纯网格或共形混合网格。方程和边界条件由算例指定，单元类型从 Gmsh 文件自动识别。见[同一混合网格的四个算例](docs/development/VOLUME_FE.md)和[六面体直管与受拉直杆](docs/development/HEX8_MECHANICS.md)。单体 FSI 仍要求 Tet4。
 
 长算例可用 [Slurm 批量运行与 Agent 交接](docs/development/ASYNC_01_12.md)规划计算、分段恢复和核验。首次接入可先回放历史 CSV。

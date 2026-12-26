@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-26 | 热弹性位移与温度交叉导数
+
+[算法草稿](../../website/drafts/thermoelastic-feedback.md)由熵关系推导交叉块，说明如何以自由升温、压力保持和一维离散消元检验 `59bba32` 的温度反馈。[本地验证](../development/CODEX_SESSION_LOG.md)包括单元差分和 MPI 对照。未作性能评估。复核重点为体积热容定义和热流符号。
+
 ## 2026-12-23 | 压力近似的数值漂移和全耦合误差
 
 257 万 128 秩 200 步每 48 次局部刷新使真实载荷方向矩阵 RMS 从 1.605% 降至 0.356%，4 个完整消元探针却从 9.958% 升至 11.634%。小样本随取样时刻变化。速度节点逆、冻结误差与最终场误差应分别报告。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
