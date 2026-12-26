@@ -256,7 +256,7 @@ void solve_heat_mass3d(MPI_Comm comm,const MeshPartition& mesh,const HeatMass3DC
         std::cout<<std::setprecision(17)<<"heat_mass3d steps="<<steps<<" time="<<(config.transient?config.dt*steps:0)
                  <<" volume="<<totals[0]<<" temperature_integral="<<totals[1]<<" concentration_integral="<<totals[2]
                  <<" reaction_integral="<<reaction<<" true_residual="<<accepted.true_residual
-                 <<" operator_reuses="<<reuses<<" ksp="<<accepted.ksp_type<<" pc="<<accepted.pc_type<<'\n';
+                 <<" rhs_norm="<<accepted.rhs_norm<<" operator_reuses="<<reuses<<" ksp="<<accepted.ksp_type<<" pc="<<accepted.pc_type<<'\n';
     }
 }
 } // namespace eonsim

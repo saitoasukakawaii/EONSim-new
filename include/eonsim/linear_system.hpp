@@ -89,8 +89,8 @@ struct AlgebraLayout {
  */
 class LinearSystem {
 public:
-    /// Fixed for the session. General systems default to GMRES and skip
-    /// Poisson symmetry diagnostics. Both policies verify the true residual.
+    /// Fixed for the session. General systems use row equilibration and
+    /// default to GMRES. Both the scaled and original residual must pass.
     enum class OperatorKind { symmetric, general };
     LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout,
                  OperatorKind kind=OperatorKind::symmetric);
@@ -121,6 +121,8 @@ private:
     OperatorKind kind_;
     PetscOwner<Mat, MatDestroy> matrix_;
     PetscOwner<Vec, VecDestroy> rhs_, solution_, work_;
+    PetscOwner<Vec, VecDestroy> row_scale_;
+    void equilibrate();
     // Only the original constrained columns are needed for a new lifting.
     PetscOwner<Mat, MatDestroy> lifting_;
     PetscOwner<Vec, VecDestroy> boundary_;

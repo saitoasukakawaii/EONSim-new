@@ -1,4 +1,4 @@
-"""Check the native coupled solver against two closed-form solutions on 1 and 2 ranks."""
+"""Check the native coupled solver against closed-form solutions on 1 and 2 ranks."""
 import argparse
 import json
 import math
@@ -30,6 +30,24 @@ def closed(x, y, z):
     return 11 - 2*concentration, concentration
 
 
+def dimensional(x, y, z):
+    # Uniform state on a closed domain. Solve the BE recurrence analytically
+    # after eliminating temperature with the conserved energy.
+    q = 200000/4180000
+    slope = 0.0025
+    equilibrium = (0.5 + slope*(300 + 4*q))/(1 + q*slope)
+    c = equilibrium + (4 - equilibrium)/(1 + 0.125*2*(1 + q*slope))**4
+    return 300 + q*(4 - c), c
+
+
+def reaction(reference, t, c):
+    if reference is dimensional:
+        return 2*(c - 0.5 - 0.0025*t)
+    if reference is closed:
+        return 2*(c - 0.5 - 0.25*t)
+    return 0.5*(c - 1 - 0.25*t)
+
+
 def check_diagnostics(text, reference, steps):
     lines = [s for s in text.splitlines() if s.startswith("heat_mass3d ")]
     require(lines, "no native heat_mass3d diagnostics")
@@ -39,14 +57,16 @@ def check_diagnostics(text, reference, steps):
     expected = dict(volume=2, temperature_integral=2*t, concentration_integral=2*c)
     if steps:
         expected.update(steps=steps, time=0.125*steps, operator_reuses=steps-1)
-    if reference is closed:
-        expected.update(reaction_integral=4*(c - 0.5 - 0.25*t))
-    else:
-        expected.update(reaction_integral=1.125)
+    expected.update(reaction_integral=2*reaction(reference, t, c))
     for name, target in expected.items():
         actual = float(metrics[name])
         require(abs(actual - target) <= 5*TOL, f"{name}: {actual} vs {target}")
-    require(0 <= float(metrics["true_residual"]) < TOL, "invalid final true residual")
+    norm = float(metrics["rhs_norm"])
+    rtol = 1.e-13 if reference is dimensional else 1.e-12
+    require(math.isfinite(norm) and 0 <= float(metrics["true_residual"]) <= max(1.e-13, rtol*norm),
+            "invalid final physical residual")
+    if reference is not dimensional:
+        require(float(metrics["true_residual"]) < TOL, "large residual in analytic case")
 
 
 def read_fields(output, ranks, reference):
@@ -73,12 +93,15 @@ def read_fields(output, ranks, reference):
             require(tuple(xyz[3*i:3*i+3]) == points[key], f"incorrect coordinates for {key}")
             values = tuple(float(arrays[f][i]) for f in FIELDS)
             require(all(math.isfinite(v) for v in values), f"nonfinite field at {key}")
+            rate = float(arrays["reaction_rate"][i])
+            require(abs(rate - reaction(reference, *values)) < TOL, f"incorrect reaction rate at {key}")
             if key in data:
                 require(data[key] == values, f"inconsistent ghost values at {key}")
             data[key] = values
     require(data.keys() == points.keys(), f"missing samples in {output}")
     for j, name in enumerate(FIELDS):
         error = max(abs(data[k][j] - reference(*x)[j]) for k, x in points.items())
+        print(f"{output.stem} {name} maximum nodal error {error:.3g}", flush=True)
         require(error <= TOL, f"{output} {name} maximum nodal error {error}")
     if reference is closed:
         drift = max(abs(temperature + 2*concentration - 11) for temperature, concentration in data.values())
@@ -122,7 +145,8 @@ def main():
     run("partition", [exe, "-case", steady, "-prepare", parts, "-parts", 2])
     parallel = [args.mpiexec, "-n", 2, exe, "-partition", parts]
     for case, reference, constraints, steps in ((steady, patch, 30, 0), (stationary, patch, 30, 2),
-                                                 (CASES / "closed_reaction.yaml", closed, 0, 4)):
+                                                 (CASES / "closed_reaction.yaml", closed, 0, 4),
+                                                 (CASES / "dimensional_reaction.yaml", dimensional, 0, 4)):
         name = case.stem
         target = work / (name + "-inspect.vtu")
         text = run(name + "-inspect", parallel + ["-case", case, "-inspect", "-output", target])
@@ -146,6 +170,16 @@ def main():
         diff = max(abs(serial[k][j] - distributed[k][j]) for k in serial for j in range(2))
         require(diff <= TOL, f"{name} rank-dependent fields {diff}")
         print(f"{name} passed, maximum MPI discrepancy {diff:.3g}", flush=True)
+
+    # The same coupled matrix can use the native PETSc field index sets.
+    output = work / "fieldsplit.vtu"
+    text = run("fieldsplit", parallel + ["-case", CASES / "dimensional_reaction.yaml", "-output", output,
+               "-log_format", "kv", "-pc_type", "fieldsplit", "-pc_fieldsplit_type", "multiplicative",
+               "-fieldsplit_temperature_pc_type", "jacobi", "-fieldsplit_concentration_pc_type", "jacobi",
+               "-fieldsplit_temperature_ksp_type", "preonly", "-fieldsplit_concentration_ksp_type", "preonly"])
+    require("pc=fieldsplit" in text and "Option left:" not in text, "unexpected PC or unused field options")
+    check_diagnostics(text, dimensional, 4)
+    read_fields(output, 2, dimensional)
 
     source = (CASES / "closed_reaction.yaml").read_text()
     transient = source[source.index("  mode:"):source.index("  heat_capacity:")]
