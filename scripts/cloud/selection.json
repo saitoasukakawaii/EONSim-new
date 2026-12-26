@@ -43,6 +43,8 @@
     "scalar3d_element": {"targets": ["verify_scalar3d_element"], "ranks": [1]},
     "scalar3d_mesh": {"targets": ["verify_scalar3d_mesh"], "ranks": [1]},
     "scalar3d_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
+    "heat_mass3d_element": {"targets": ["verify_heat_mass3d_element"], "ranks": [1]},
+    "heat_mass3d_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "sampled_output_ascii_mpi1": {"targets": ["verify_sampled_output"], "ranks": [1]},
     "sampled_output_binary_mpi1": {"targets": ["verify_sampled_output"], "ranks": [1]},
     "sampled_output_ascii_mpi2": {"targets": ["verify_sampled_output"], "ranks": [2]},
@@ -233,6 +235,10 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["CMakeLists.txt", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "include/eonsim/heat_mass3d_config.hpp", "include/eonsim/heat_mass3d_element.hpp", "src/physics/heat_mass3d_element.cpp", "include/eonsim/scalar3d_config.hpp", "include/eonsim/scalar3d_element.hpp", "src/fem/scalar3d_element.cpp", "include/eonsim/mesh.hpp", "include/eonsim/discretization.hpp"], "tests": ["heat_mass3d_element", "heat_mass3d_verification"], "python": []},
+    {"paths": ["tests/verify_heat_mass3d_element.cpp"], "tests": ["heat_mass3d_element"], "python": []},
+    {"paths": ["include/eonsim/heat_mass3d.hpp", "src/physics/heat_mass3d.cpp", "src/main.cpp", "src/core/config.cpp", "include/eonsim/config.hpp", "docs/schema/eonsim-case-v1.schema.json", "src/mesh/gmsh3d.cpp", "src/mesh/partition.cpp", "src/fem/field_layout.cpp", "include/eonsim/field_layout.hpp", "src/fem/problem_plan.cpp", "include/eonsim/problem_plan.hpp", "src/core/petsc_runtime.cpp", "src/algebra/linear_system.cpp", "include/eonsim/linear_system.hpp", "src/io/sampled_output.cpp", "include/eonsim/sampled_output.hpp", "src/io/vtu_arrays.hpp", "cases/scalar3d/hex_prism.msh", "cases/heat_mass3d/*", "tests/verify_heat_mass3d.py", "tests/verification_workdir.py"], "tests": ["heat_mass3d_verification"], "python": []},
+    {"paths": ["src/physics/scalar3d_boundary.hpp"], "tests": ["heat_mass3d_verification", "scalar3d_verification", "case_schema"], "python": []},
     {"paths": ["docs/research/reproductions/balanced_projection.py", "src/algebra/pc_plan.cpp", "tests/verify_pc_plan.cpp"], "tests": [], "python": ["docs/research/reproductions/balanced_projection.py", "docs/research/reproductions/trace_schur.py"]},
     {"paths": ["docs/research/reproductions/trace_schur.py"], "tests": [], "python": ["docs/research/reproductions/trace_schur.py"]},
     {"paths": ["src/main.cpp", "src/physics/poisson.cpp", "src/fem/problem_plan.cpp", "include/eonsim/volume_fe.hpp", "include/eonsim/mechanics_cells.hpp", "tests/verify_generic_poisson.py", "cases/mechanics/*", "cmake/EONSimTests.cmake", "cmake/EONSimModules.cmake", "CMakeLists.txt"], "tests": ["generic_poisson_verification"], "python": []},

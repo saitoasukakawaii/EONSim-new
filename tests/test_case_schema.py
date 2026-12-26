@@ -14,7 +14,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = ROOT
 SCHEMA = ROOT / 'docs/schema/eonsim-case-v1.schema.json'
-PHYSICS = {'poisson', 'fluid', 'solid', 'motion', 'fsi', 'scalar2d', 'stokes2d', 'scalar3d', 'fixed_interface'}
+PHYSICS = {'poisson', 'fluid', 'solid', 'motion', 'fsi', 'scalar2d', 'stokes2d', 'scalar3d', 'fixed_interface', 'heat_mass3d'}
 
 
 def walk(value, path=()):
@@ -99,6 +99,7 @@ class SchemaStructure(unittest.TestCase):
             ('motion', 'motion'), ('fsi', 'fsi'), ('fsi.domains', 'fsiDomains'),
             ('fsi.inlet', 'fsiInlet'), ('fsi.inlet.flow_rate', 'flowRate'),
             ('fixed_interface', 'fixedInterface'), ('stokes2d', 'stokes2d'), ('scalar3d', 'scalar3d'), ('scalar2d', 'scalar2d'),
+            ('heat_mass3d', 'heat_mass3d'),
             ('solver', 'solver'), ('time', 'time'), ('time_control', 'timeControl'), ('layout', 'layout')):
             scope = self.schema if schema_name is None else self.schema['$defs'][schema_name]
             self.assertEqual(set(scope['properties']), inventory['"' + source_name + '"'], source_name)
@@ -113,6 +114,24 @@ class SchemaStructure(unittest.TestCase):
         self.assertEqual(props['assembly']['enum'], ['assembled', 'partial_assembly'])
         self.assertNotIn('basis', props)
         self.assertEqual(definitions['stokes2d']['properties']['velocity_basis']['enum'], ['nodal', 'hierarchical'])
+
+    def test_heat_mass3d_fields_and_steps(self):
+        definitions = self.schema['$defs']
+        model = definitions['heat_mass3d']
+        props = model['properties']
+        self.assertEqual(set(model['required']), {'heat_capacity', 'conductivity', 'diffusivity',
+                                                 'temperature_boundaries', 'concentration_boundaries'})
+        self.assertEqual(props['mode']['default'], 'steady')
+        self.assertEqual(model['if']['properties']['mode']['const'], 'transient')
+        transient = {'dt', 'steps', 'initial_temperature', 'initial_concentration'}
+        self.assertEqual(set(model['then']['required']), transient)
+        self.assertEqual({key['required'][0] for key in model['else']['not']['anyOf']}, transient)
+        self.assertEqual((props['velocity']['minItems'], props['velocity']['maxItems']), (3, 3))
+        for key in ('heat_capacity', 'conductivity', 'diffusivity', 'dt'):
+            self.assertEqual(props[key]['exclusiveMinimum'], 0)
+        for key in ('temperature_boundaries', 'concentration_boundaries'):
+            self.assertEqual(props[key]['$ref'], '#/$defs/heatMassBoundaries')
+        self.assertEqual(definitions['heatMassBoundaries']['items']['required'], ['value'])
 
     def test_standalone_fluid_coupling_defaults(self):
         definitions = self.schema['$defs']

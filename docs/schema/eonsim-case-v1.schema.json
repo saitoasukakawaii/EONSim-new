@@ -42,6 +42,9 @@
     "scalar3d": {
       "$ref": "#/$defs/scalar3d"
     },
+    "heat_mass3d": {
+      "$ref": "#/$defs/heat_mass3d"
+    },
     "solver": {
       "$ref": "#/$defs/solver"
     },
@@ -106,6 +109,11 @@
     },
     {
       "required": [
+        "heat_mass3d"
+      ]
+    },
+    {
+      "required": [
         "fixed_interface"
       ]
     }
@@ -122,6 +130,11 @@
           {
             "required": [
               "scalar3d"
+            ]
+          },
+          {
+            "required": [
+              "heat_mass3d"
             ]
           },
           {
@@ -169,6 +182,11 @@
           {
             "required": [
               "scalar3d"
+            ]
+          },
+          {
+            "required": [
+              "heat_mass3d"
             ]
           },
           {
@@ -301,6 +319,10 @@
           }
         }
       }
+    },
+    {
+      "if": {"required": ["heat_mass3d"]},
+      "then": {"properties": {"solver": {"not": {"required": ["pc_recipe"]}}}}
     },
     {
       "if": {
@@ -1285,6 +1307,61 @@
         }
       ],
       "description": "Steady Tri3 Taylor-Hood P2 velocity / P1 pressure. Both velocity coefficient bases use the same physical sampled output."
+    },
+    "heatMassBoundaries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/scalarBoundary3d",
+        "required": ["value"]
+      },
+      "description": "Neumann values prescribe inward diffusive flux. Robin values prescribe the ambient field, with a positive transfer coefficient."
+    },
+    "heat_mass3d": {
+      "type": "object",
+      "description": "Temperature and concentration on a fixed mesh. The reaction rate R = rate*(C - equilibrium_offset - equilibrium_slope*T) contributes +heat_release*R to heat and -R to mass.",
+      "properties": {
+        "mode": {"enum": ["steady", "transient"], "default": "steady"},
+        "heat_capacity": {"type": "number", "exclusiveMinimum": 0, "description": "Volumetric heat capacity"},
+        "conductivity": {"type": "number", "exclusiveMinimum": 0},
+        "diffusivity": {"type": "number", "exclusiveMinimum": 0},
+        "velocity": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "default": [0, 0, 0]
+        },
+        "rate": {"type": "number", "minimum": 0, "default": 0},
+        "heat_release": {"type": "number", "minimum": 0, "default": 0},
+        "equilibrium_slope": {"type": "number", "minimum": 0, "default": 0},
+        "equilibrium_offset": {"type": "number", "default": 0},
+        "heat_source": {"$ref": "#/$defs/polynomial10"},
+        "mass_source": {"$ref": "#/$defs/polynomial10"},
+        "dt": {"type": "number", "exclusiveMinimum": 0, "description": "Fixed backward Euler time step"},
+        "steps": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "initial_temperature": {"$ref": "#/$defs/polynomial10"},
+        "initial_concentration": {"$ref": "#/$defs/polynomial10"},
+        "temperature_boundaries": {"$ref": "#/$defs/heatMassBoundaries"},
+        "concentration_boundaries": {"$ref": "#/$defs/heatMassBoundaries"}
+      },
+      "additionalProperties": false,
+      "required": ["heat_capacity", "conductivity", "diffusivity", "temperature_boundaries", "concentration_boundaries"],
+      "if": {
+        "required": ["mode"],
+        "properties": {"mode": {"const": "transient"}}
+      },
+      "then": {"required": ["dt", "steps", "initial_temperature", "initial_concentration"]},
+      "else": {
+        "not": {
+          "anyOf": [
+            {"required": ["dt"]},
+            {"required": ["steps"]},
+            {"required": ["initial_temperature"]},
+            {"required": ["initial_concentration"]}
+          ]
+        }
+      }
     },
     "scalar3d": {
       "type": "object",

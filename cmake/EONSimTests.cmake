@@ -28,6 +28,10 @@
     target_link_libraries(verify_stokes2d_element PRIVATE EONSim::kernels)
     add_test(NAME stokes2d_element COMMAND verify_stokes2d_element)
     set_tests_properties(stokes2d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_heat_mass3d_element tests/verify_heat_mass3d_element.cpp)
+    target_link_libraries(verify_heat_mass3d_element PRIVATE EONSim::kernels)
+    add_test(NAME heat_mass3d_element COMMAND verify_heat_mass3d_element)
+    set_tests_properties(heat_mass3d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     add_executable(verify_scalar3d_element tests/verify_scalar3d_element.cpp)
     target_link_libraries(verify_scalar3d_element PRIVATE EONSim::geometry)
     add_test(NAME scalar3d_element COMMAND verify_scalar3d_element)
@@ -112,6 +116,11 @@
         --checks edge-cases --exe $<TARGET_FILE:eonsim> --layout-executable $<TARGET_FILE:verify_stokes2d_layout>
         --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/stokes2d-layout")
     set_tests_properties(stokes2d_layout PROPERTIES TIMEOUT 90 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME heat_mass3d_verification COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_heat_mass3d.py" --executable $<TARGET_FILE:eonsim>
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/heat-mass3d-verification")
+    set_tests_properties(heat_mass3d_verification PROPERTIES TIMEOUT 240 PROCESSORS 2
+        LABELS "core;rank-1;rank-2;mpi-failure" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     foreach(model IN ITEMS stokes2d scalar3d)
         add_test(NAME ${model}_verification COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${model}.py"

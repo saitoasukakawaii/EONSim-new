@@ -35,6 +35,8 @@ C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体
 
 ## 新增能力与说明
 
+- [三维传热传质](docs/development/HEAT_MASS_3D.md) 支持给定速度下的稳态或瞬态温度、浓度联立求解，含线性反应热、两场独立边界和 MPI 分区。[稳态算例](cases/heat_mass3d/steady_patch.yaml)和[封闭反应算例](cases/heat_mass3d/closed_reaction.yaml)可直接运行。
+
 - [FEM-GEN-13：规定时程的非负反应](docs/development/FEM_GEN_13_TIME_REACTION.md)：既有 P1/Q1/mixed/P2 支持共同 stage 反应矩阵、区域时程、自动事件与完整恢复身份；[PR #108](https://github.com/saitoasukakawaii/EONSim-new/pull/108) 跟踪最终交付。
 
 - 20 mm 弹性直管提供两套可直接运行的网格、80 Pa 升压输入、PETSc 场分块选项和各步真实线性残量。[输入、运行命令与对照结果](docs/research/data/fsi-linear-transient-2026-11-24/arterial-solvers.md)

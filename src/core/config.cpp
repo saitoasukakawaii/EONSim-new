@@ -125,6 +125,82 @@ template<std::size_t N> std::array<double,N> static_polynomial(const YAML::Node&
     for(double value:values)if(!std::isfinite(value))throw std::runtime_error(location+" coefficients must be finite");
     return values;
 }
+std::vector<ScalarBoundary3D> read_boundaries3d(const YAML::Node& data,const std::string& location,
+                                               bool manufactured=false) {
+    if(!data||!data.IsSequence()||!data.size())throw std::runtime_error(location+" must be nonempty");
+    std::vector<ScalarBoundary3D> result;
+    std::set<std::string> seen;
+    for(const auto& b:data) {
+        keys(b,{"region","type","value","coefficient"},location);
+        if(!b["region"]||!b["region"].IsScalar()||!b["type"]||!b["type"].IsScalar())
+            throw std::runtime_error(location+" requires a region and a type");
+        ScalarBoundary3D bc;
+        bc.region=b["region"].as<std::string>();
+        if(bc.region.empty()||!seen.insert(bc.region).second)
+            throw std::runtime_error("Duplicate or empty scalar3d boundary region in "+location);
+        const auto type=b["type"].as<std::string>();
+        if(type=="neumann")bc.type=ScalarBoundary3D::Type::neumann;
+        else if(type=="robin")bc.type=ScalarBoundary3D::Type::robin;
+        else if(type!="dirichlet")throw std::runtime_error("Unknown scalar3d boundary type in "+location);
+        if(bc.type==ScalarBoundary3D::Type::robin) {
+            if(b["coefficient"])bc.coefficient=b["coefficient"].as<double>();
+            if(!(bc.coefficient>0)||!std::isfinite(bc.coefficient))
+                throw std::runtime_error("scalar3d Robin coefficient must be positive and finite in "+location);
+        } else if(b["coefficient"])throw std::runtime_error("scalar3d coefficient requires Robin boundary in "+location);
+        if(!manufactured) {
+            if(!b["value"])throw std::runtime_error(location+" requires a value");
+            bc.value.polynomial=static_polynomial<10>(b["value"],location+".value");
+        } else if(b["value"])throw std::runtime_error("Manufactured scalar3d supplies boundary values");
+        result.push_back(bc);
+    }
+    return result;
+}
+HeatMass3DConfig read_heat_mass3d(const YAML::Node& f) {
+    keys(f,{"mode","heat_capacity","conductivity","diffusivity","velocity","rate","heat_release",
+            "equilibrium_slope","equilibrium_offset","heat_source","mass_source","dt","steps",
+            "initial_temperature","initial_concentration","temperature_boundaries","concentration_boundaries"},
+         "heat_mass3d");
+    HeatMass3DConfig c;
+    const auto positive=[&](const char* key) {
+        const auto field=f[key];
+        if(!field||!field.IsScalar())throw std::runtime_error(std::string("heat_mass3d requires ")+key);
+        const double value=field.as<double>();
+        if(!(value>0)||!std::isfinite(value))
+            throw std::runtime_error(std::string("heat_mass3d.")+key+" must be positive and finite");
+        return value;
+    };
+    c.heat_capacity=positive("heat_capacity");
+    c.conductivity=positive("conductivity");
+    c.diffusivity=positive("diffusivity");
+    if(f["velocity"])c.velocity=vector3(f["velocity"],"heat_mass3d.velocity");
+    if(f["rate"])c.rate=f["rate"].as<double>();
+    if(f["heat_release"])c.heat_release=f["heat_release"].as<double>();
+    if(f["equilibrium_slope"])c.equilibrium_slope=f["equilibrium_slope"].as<double>();
+    if(f["equilibrium_offset"])c.equilibrium_offset=f["equilibrium_offset"].as<double>();
+    if(!std::isfinite(c.rate)||c.rate<0||!std::isfinite(c.heat_release)||c.heat_release<0||
+       !std::isfinite(c.equilibrium_slope)||c.equilibrium_slope<0||!std::isfinite(c.equilibrium_offset))
+        throw std::runtime_error("heat_mass3d requires finite reaction parameters and nonnegative rate, heat_release and equilibrium_slope");
+    if(f["heat_source"])c.heat_source.polynomial=static_polynomial<10>(f["heat_source"],"heat_mass3d.heat_source");
+    if(f["mass_source"])c.mass_source.polynomial=static_polynomial<10>(f["mass_source"],"heat_mass3d.mass_source");
+    const auto mode=f["mode"]?f["mode"].as<std::string>():"steady";
+    if(mode!="steady"&&mode!="transient")throw std::runtime_error("heat_mass3d.mode must be steady or transient");
+    c.transient=mode=="transient";
+    if(c.transient) {
+        c.dt=positive("dt");
+        if(!f["steps"]||!f["initial_temperature"]||!f["initial_concentration"])
+            throw std::runtime_error("Transient heat_mass3d requires steps, initial_temperature and initial_concentration");
+        c.steps=f["steps"].as<int>();
+        if(c.steps<=0||!std::isfinite(c.steps*c.dt)||!std::isfinite(1/c.dt))
+            throw std::runtime_error("Invalid heat_mass3d steps or time range");
+        c.initial_temperature.polynomial=static_polynomial<10>(f["initial_temperature"],"heat_mass3d.initial_temperature");
+        c.initial_concentration.polynomial=static_polynomial<10>(f["initial_concentration"],"heat_mass3d.initial_concentration");
+    } else if(f["dt"]||f["steps"]||f["initial_temperature"]||f["initial_concentration"]) {
+        throw std::runtime_error("heat_mass3d time steps and initial fields require transient mode");
+    }
+    c.temperature_boundaries=read_boundaries3d(f["temperature_boundaries"],"heat_mass3d.temperature_boundaries");
+    c.concentration_boundaries=read_boundaries3d(f["concentration_boundaries"],"heat_mass3d.concentration_boundaries");
+    return c;
+}
 std::shared_ptr<const ScalarTimeSeries> read_scalar_time_series(const YAML::Node& samples,
                                                               const std::string& location,bool nonnegative=false) {
     if(!samples.IsSequence()||samples.size()<2)
@@ -455,7 +531,7 @@ PhysicsModel select_model(const YAML::Node& root) {
         {"solid",PhysicsModel::solid},{"motion",PhysicsModel::motion},
         {"fsi",PhysicsModel::fsi},{"fixed_interface",PhysicsModel::fixed_interface},
         {"scalar2d",PhysicsModel::scalar2d},{"stokes2d",PhysicsModel::stokes2d},
-        {"scalar3d",PhysicsModel::scalar3d}};
+        {"scalar3d",PhysicsModel::scalar3d},{"heat_mass3d",PhysicsModel::heat_mass3d}};
     static const std::set<std::string> common{"schema_version","mesh","output","solver","time_control","time","layout"};
     if(!root.IsMap()) throw std::runtime_error("case must be a YAML mapping");
     std::set<std::string> seen;
@@ -1134,24 +1210,12 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             throw std::runtime_error("Unknown or unsupported scalar3d manufactured solution for the selected degree");
         if(!c.manufactured.empty()&&f["source"])throw std::runtime_error("Manufactured scalar3d supplies its own source");
         if(f["source"])c.source.polynomial=static_polynomial<10>(f["source"],"scalar3d.source");
-        if(!f["boundaries"].IsSequence()||!f["boundaries"].size())throw std::runtime_error("scalar3d.boundaries must be nonempty");
-        std::set<std::string> seen;
-        for(const auto& b:f["boundaries"]) {
-            keys(b,{"region","type","value","coefficient"},"scalar3d.boundaries");
-            ScalarBoundary3D bc;bc.region=b["region"].as<std::string>();
-            if(bc.region.empty()||!seen.insert(bc.region).second)throw std::runtime_error("Duplicate or empty scalar3d boundary region");
-            const auto type=b["type"].as<std::string>();
-            if(type=="neumann")bc.type=ScalarBoundary3D::Type::neumann;
-            else if(type=="robin")bc.type=ScalarBoundary3D::Type::robin;
-            else if(type!="dirichlet")throw std::runtime_error("Unknown scalar3d boundary type");
-            if(bc.type==ScalarBoundary3D::Type::robin) {
-                bc.coefficient=b["coefficient"].as<double>();
-                if(!(bc.coefficient>0)||!std::isfinite(bc.coefficient))throw std::runtime_error("scalar3d Robin coefficient must be positive and finite");
-            } else if(b["coefficient"])throw std::runtime_error("scalar3d coefficient requires Robin boundary");
-            if(c.manufactured.empty())bc.value.polynomial=static_polynomial<10>(b["value"],"scalar3d.boundaries.value");
-            else if(b["value"])throw std::runtime_error("Manufactured scalar3d supplies boundary values");
-            c.boundaries.push_back(bc);
-        }
+        c.boundaries=read_boundaries3d(f["boundaries"],"scalar3d.boundaries",!c.manufactured.empty());
+    }
+    if(const auto f=root["heat_mass3d"]) {
+        if(root["time"]||root["time_control"])
+            throw std::runtime_error("heat_mass3d uses fixed backward Euler steps without time/time_control");
+        config.heat_mass3d=read_heat_mass3d(f);
     }
     if(const auto f=root["scalar2d"]) {
         keys(f,{"degree","mode","diffusivity","capacity","reaction","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions","capacity_regions","reaction_regions","source_regions"},"scalar2d");
@@ -1253,6 +1317,8 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if (const auto solver = root["solver"]) {
         keys(solver, {"relative_tolerance", "absolute_tolerance", "maximum_iterations", "fields", "pc_recipe"}, "solver");
+        if(config.is(PhysicsModel::heat_mass3d)&&solver["pc_recipe"])
+            throw std::runtime_error("heat_mass3d does not support solver.pc_recipe");
         if (solver["pc_recipe"]) config.solver.pc_recipe = solver["pc_recipe"].as<std::string>();
         if(!config.solver.pc_recipe.empty()) {
             const auto& recipe=config.solver.pc_recipe;

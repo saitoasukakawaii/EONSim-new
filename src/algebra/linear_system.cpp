@@ -34,8 +34,8 @@ void agree_session(MPI_Comm comm,const SolverConfig& config,const std::string& o
 }
 } // namespace
 
-LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout)
-    : communicator_(communicator), layout_(layout)
+LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout,OperatorKind kind)
+    : communicator_(communicator), layout_(layout),kind_(kind)
 {
     reset_storage();
 }
@@ -43,7 +43,7 @@ LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout)
 void LinearSystem::reset_storage()
 {
     const auto& layout=layout_;
-    matrix_={}; rhs_={}; solution_={}; work_={};
+    matrix_={}; rhs_={}; solution_={}; work_={}; row_scale_={};
     EONSIM_PETSC(MatCreateAIJ(communicator_, layout.owned, layout.owned, layout.global, layout.global,
                             0, layout.diagonal.data(), 0, layout.off_diagonal.data(), matrix_.put()));
     EONSIM_PETSC(MatSetOption(matrix_.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_TRUE));
@@ -94,6 +94,53 @@ void LinearSystem::add(PetscInt count, const PetscInt* dofs, const double* stiff
     EONSIM_PETSC(VecSetValues(rhs_.get(), count, dofs, load, ADD_VALUES));
 }
 
+void LinearSystem::equilibrate()
+{
+    if(kind_!=OperatorKind::general)return;
+    // Equilibrate after Dirichlet lifting so the saved columns remain in
+    // physical units. A cached operator is already scaled, each new RHS is not.
+    if(!reuse_) {
+        if(!row_scale_.get())EONSIM_PETSC(VecDuplicate(rhs_.get(),row_scale_.put()));
+        EONSIM_PETSC(MatGetRowMaxAbs(matrix_.get(),row_scale_.get(),nullptr));
+        PetscReal smallest=0,largest=0;
+        EONSIM_PETSC(VecMin(row_scale_.get(),nullptr,&smallest));
+        EONSIM_PETSC(VecMax(row_scale_.get(),nullptr,&largest));
+        if(!(smallest>0)||!std::isfinite(1/smallest)||!std::isfinite(largest))
+            throw LinearSolveFailure("Cannot equilibrate a zero or non-finite matrix row");
+        EONSIM_PETSC(VecReciprocal(row_scale_.get()));
+        // Even after row equilibration, e.g. a 300 K background can dominate
+        // small concentration changes. Normalize large field loads once per
+        // operator. The unit floor avoids amplifying nearly homogeneous data.
+        if(layout_.fields.size()>1) {
+            std::vector<double> peak(layout_.fields.size(),1.);
+            EONSIM_PETSC(VecPointwiseMult(work_.get(),rhs_.get(),row_scale_.get()));
+            const PetscScalar* load=nullptr;
+            EONSIM_PETSC(VecGetArrayRead(work_.get(),&load));
+            std::size_t field=0;
+            for(const auto& group:layout_.fields) {
+                for(const auto id:group.second)peak[field]=std::max(peak[field],std::abs(load[id-layout_.begin]));
+                ++field;
+            }
+            EONSIM_PETSC(VecRestoreArrayRead(work_.get(),&load));
+            collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE,peak.data(),static_cast<int>(peak.size()),
+                                                        MPI_DOUBLE,MPI_MAX,communicator_));
+            PetscScalar* scale=nullptr;
+            EONSIM_PETSC(VecGetArray(row_scale_.get(),&scale));
+            field=0;
+            for(const auto& group:layout_.fields) {
+                for(const auto id:group.second)scale[id-layout_.begin]/=peak[field];
+                ++field;
+            }
+            EONSIM_PETSC(VecRestoreArray(row_scale_.get(),&scale));
+            EONSIM_PETSC(VecMin(row_scale_.get(),nullptr,&smallest));
+            if(!(smallest>0)||!std::isfinite(1/smallest))
+                throw LinearSolveFailure("Non-invertible field scaling");
+        }
+        EONSIM_PETSC(MatDiagonalScale(matrix_.get(),row_scale_.get(),nullptr));
+    }
+    EONSIM_PETSC(VecPointwiseMult(rhs_.get(),rhs_.get(),row_scale_.get()));
+}
+
 void LinearSystem::constrain(const std::vector<PetscInt>& dofs, const std::vector<double>& values)
 {
     int invalid = dofs.size() != values.size() || (persistent_ && dofs != fixed_);
@@ -128,6 +175,7 @@ void LinearSystem::constrain(const std::vector<PetscInt>& dofs, const std::vecto
             EONSIM_PETSC(VecAssemblyBegin(rhs_.get()));
             EONSIM_PETSC(VecAssemblyEnd(rhs_.get()));
         }
+        equilibrate();
         phase_=Phase::assembled;
         return;
     }
@@ -137,11 +185,13 @@ void LinearSystem::constrain(const std::vector<PetscInt>& dofs, const std::vecto
     EONSIM_PETSC(VecAssemblyEnd(work_.get()));
     // Symmetric row/column elimination: b_free -= A_free,boundary * g.
     EONSIM_PETSC(MatZeroRowsColumns(matrix_.get(), n, dofs.data(), 1.0, work_.get(), rhs_.get()));
+    equilibrate();
     phase_=Phase::assembled;
 }
 
 void LinearSystem::constant_nullspace(double tolerance)
 {
+    if(kind_!=OperatorKind::symmetric)throw std::runtime_error("Constant nullspace requires a symmetric linear system");
     if(!(tolerance>0)||!std::isfinite(tolerance)) throw std::runtime_error("Invalid nullspace compatibility tolerance");
     PetscScalar sum=0; PetscReal norm=0;
     EONSIM_PETSC(VecSum(rhs_.get(),&sum));
@@ -192,7 +242,7 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
         if (flags[1] && flags[2]) throw std::runtime_error("Linear diagnostics differ across ranks");
         if (flags[0]) agree_session(communicator_,config,options_);
     }
-    if (full_diagnostics) {
+    if (full_diagnostics && kind_==OperatorKind::symmetric) {
         PetscBool symmetric = PETSC_FALSE;
         EONSIM_PETSC(MatIsSymmetric(matrix_.get(), 1e-12, &symmetric));
         if (!symmetric) throw std::runtime_error("Constrained Poisson operator is not symmetric");
@@ -201,7 +251,7 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     if (!solver.get()) {
         EONSIM_PETSC(KSPCreate(communicator_, solver.put()));
         EONSIM_PETSC(KSPSetOperators(solver.get(), matrix_.get(), matrix_.get()));
-        EONSIM_PETSC(KSPSetType(solver.get(), KSPCG));
+        EONSIM_PETSC(KSPSetType(solver.get(), kind_==OperatorKind::general ? KSPGMRES : KSPCG));
         EONSIM_PETSC(KSPSetNormType(solver.get(), KSP_NORM_UNPRECONDITIONED));
         EONSIM_PETSC(KSPGetPC(solver.get(), &preconditioner));
         EONSIM_PETSC(PCSetType(preconditioner, PCJACOBI));
@@ -244,11 +294,23 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     EONSIM_PETSC(KSPGetTolerances(solver.get(), &result.relative_tolerance, &result.absolute_tolerance, nullptr, nullptr));
     EONSIM_PETSC(MatMult(matrix_.get(), solution_.get(), work_.get()));
     EONSIM_PETSC(VecAXPY(work_.get(), -1.0, rhs_.get()));
+    auto verify=[&](const char* message) {
+        const double tolerance=std::max(result.absolute_tolerance,result.relative_tolerance*result.rhs_norm);
+        if(!std::isfinite(result.true_residual)||!std::isfinite(result.rhs_norm)||result.true_residual>tolerance)
+            throw LinearSolveFailure(message);
+    };
     EONSIM_PETSC(VecNorm(work_.get(), NORM_2, &result.true_residual));
     EONSIM_PETSC(VecNorm(rhs_.get(), NORM_2, &result.rhs_norm));
-    const double tolerance = std::max(result.absolute_tolerance, result.relative_tolerance * result.rhs_norm);
-    if (!std::isfinite(result.true_residual) || !std::isfinite(result.rhs_norm) || result.true_residual > tolerance)
-        throw LinearSolveFailure("True residual does not satisfy the configured linear solve tolerance");
+    if(row_scale_.get()) {
+        verify("Equilibrated true residual does not satisfy the configured linear solve tolerance");
+        // D^{-1}(DAx-Db) and D^{-1}Db give the physical norms. Reuse work_
+        // so that the cached operator, RHS and solution are not perturbed.
+        EONSIM_PETSC(VecPointwiseDivide(work_.get(),work_.get(),row_scale_.get()));
+        EONSIM_PETSC(VecNorm(work_.get(),NORM_2,&result.true_residual));
+        EONSIM_PETSC(VecPointwiseDivide(work_.get(),rhs_.get(),row_scale_.get()));
+        EONSIM_PETSC(VecNorm(work_.get(),NORM_2,&result.rhs_norm));
+    }
+    verify("True residual does not satisfy the configured linear solve tolerance");
     const char *ksp = nullptr, *pc = nullptr;
     EONSIM_PETSC(KSPGetType(solver.get(), &ksp));
     EONSIM_PETSC(PCGetType(preconditioner, &pc));
