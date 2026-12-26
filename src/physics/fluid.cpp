@@ -597,13 +597,19 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     TimeStepper clock(f.dt,steps,config.time_control);
     if(!config.restart.empty()) {
         std::map<std::string,std::size_t> sizes{{"fluid",accepted.size()}};
-        if(heat)sizes["temperature"]=heat->temperature.size();
+        if(heat) {
+            sizes["temperature"]=heat->temperature.size();
+            if(bdf2||alpha)sizes["temperature_history"]=heat->history.size();
+        }
         if(bdf2) { sizes["time_previous"]=accepted.size(); sizes["time_metadata"]=1; }
         if(alpha) { sizes["time_rate"]=accepted.size(); sizes["time_metadata"]=1; }
         const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,false,[&] {
             return read_checkpoint(config.restart,mesh,signature,sizes);
         });
-        if(heat)heat->temperature=saved.fields.at("temperature");
+        if(heat) {
+            heat->temperature=saved.fields.at("temperature");
+            if(bdf2||alpha)heat->history=saved.fields.at("temperature_history");
+        }
         accepted=saved.fields.at("fluid"); clock.restore(saved.step,saved.time,saved.next_dt,config.inspect,saved.time_correction);
         if(bdf2) {
             history.previous=saved.fields.at("time_previous"); history.previous_dt=saved.fields.at("time_metadata")[0];
@@ -1004,10 +1010,10 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         }
         // The momentum solve does not depend on T. Use its converged velocity
         // (including corrected ghosts) and reject both trials on a heat failure.
-        LinearResult thermal;
+        fluid_detail::FlowHeat::Trial thermal;
         if(heat) {
             if(progress)progress->stage("temperature");
-            thermal=heat->solve(cells,materials,result.nonlinear.values,transient?dt:0.,config.solver);
+            thermal=heat->solve(cells,materials,result.nonlinear.values,config,derivative,alpha_map,alpha_step);
             if(progress)progress->stage("observe");
         }
         if(bdf2) history.commit(accepted,dt);
@@ -1057,14 +1063,17 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             EONSIM_PETSC(VecRestoreArrayRead(local_reaction,&raw)); EONSIM_PETSC(VecGhostRestoreLocalForm(reaction.get(),&local_reaction));
             result.nonlinear.values=accepted;
         }
-        if(heat)heat->temperature=std::move(thermal.values);
+        if(heat)heat->commit(thermal,config.time_integration.scheme);
         clock.accept();
         if(bdf2&&clock.at_event()) history.previous_dt=0;
         if(alpha&&clock.at_event()) alpha_ready=false;
         if(!config.checkpoint.empty()&&(step%f.checkpoint_interval==0||!clock.active(config.stop_after))) {
             if(progress) progress->stage("checkpoint");
             Checkpoint saved{step,{{"fluid",accepted}},clock.time,clock.next_dt,clock.correction()};
-            if(heat)saved.fields["temperature"]=heat->temperature;
+            if(heat) {
+                saved.fields["temperature"]=heat->temperature;
+                if(bdf2||alpha)saved.fields["temperature_history"]=heat->history;
+            }
             if(bdf2) { saved.fields["time_previous"]=history.previous; saved.fields["time_metadata"]={history.previous_dt}; }
             if(alpha) { saved.fields["time_rate"]=accepted_rate; saved.fields["time_metadata"]={alpha_ready?1.:0.}; }
             write_checkpoint(comm,config.checkpoint,mesh,signature,saved);
@@ -1092,7 +1101,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             out << std::setprecision(16) << "fluid_step=" << step << " time=" << (transient?time:0)
                 << (monolithic?" snes_iterations=":" block_iterations=") << result.nonlinear.iterations << " residual=" << result.nonlinear.residual_norm
                 << " time_order=" << (alpha_step?2:derivative.order) << " evaluation_time=" << evaluation_time;
-            if(heat)out << " heat_iterations=" << thermal.iterations << " heat_true_residual=" << thermal.true_residual;
+            if(heat)out << " heat_iterations=" << thermal.stage.iterations << " heat_true_residual=" << thermal.stage.true_residual;
             out << '\n';
         };
         if(!table.enabled()&&mesh.rank==0) write_step(std::cout);

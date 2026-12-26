@@ -412,8 +412,6 @@ void validate_fluid_heat(const Config& config)
     const auto& f=config.fluid;
     const auto& heat=*f.heat;
     if(!config.is(PhysicsModel::fluid))throw std::runtime_error("fluid.heat requires standalone 3D fluid");
-    if(config.time_integration.scheme!=TimeScheme::backward_euler)
-        throw std::runtime_error("fluid.heat requires time scheme be");
     if(!(heat.specific_heat>0)||!std::isfinite(heat.specific_heat))
         throw std::runtime_error("fluid.heat.specific_heat must be finite and positive");
     if(!(heat.conductivity>0)||!std::isfinite(heat.conductivity))

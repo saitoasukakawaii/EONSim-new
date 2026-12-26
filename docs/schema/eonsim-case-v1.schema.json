@@ -305,13 +305,6 @@
     {
       "if": {
         "required": ["fluid"],
-        "properties": {"fluid": {"required": ["heat"]}}
-      },
-      "then": {"properties": {"time": {"properties": {"scheme": {"const": "be"}}}}}
-    },
-    {
-      "if": {
-        "required": ["fluid"],
         "properties": {
           "fluid": {
             "required": ["coupling"],

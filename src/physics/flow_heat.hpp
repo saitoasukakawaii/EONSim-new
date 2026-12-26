@@ -6,6 +6,7 @@
 #include "eonsim/mechanics_faces.hpp"
 #include "eonsim/problem_plan.hpp"
 #include "eonsim/time_step.hpp"
+#include "eonsim/time_integration.hpp"
 #include "../core/collective_stage.hpp"
 #include <limits>
 #include <optional>
@@ -28,6 +29,11 @@ class FlowHeat {
 
 public:
     std::vector<double> temperature; ///< Accepted state in fluid node order, including ghosts.
+    std::vector<double> history; ///< BDF2 previous temperature or generalized-alpha endpoint rate.
+    struct Trial {
+        LinearResult stage;
+        std::vector<double> next_rate;
+    };
 
     /// Collective. Check identical heat definitions before reducing variable-length
     /// arrays. Each steady connected component needs to remove its constant mode.
@@ -60,6 +66,7 @@ public:
             for(std::size_t i=0;i<mesh.owned_nodes;++i)entries_+=layout.diagonal[i]+layout.off_diagonal[i];
             const auto& ids=layout.local_to_global;
             temperature.assign(mesh.nodes.size(),heat_.initial_temperature);
+            if(config.time_integration.scheme!=TimeScheme::backward_euler)history.resize(temperature.size());
             // Initialize the trace on ghosts too. Only owners submit lifting rows.
             for(std::size_t n=0;n<mesh.nodes.size();++n) {
                 std::optional<double> value;
@@ -128,8 +135,11 @@ public:
     /// Collective trial. Refresh the nonsymmetric operator with the new flow
     /// and actual step size, even on a retry. Never change accepted history here.
     template<class Cells>
-    LinearResult solve(const Cells& cells,const std::vector<FluidMaterial>& materials,
-                       const std::vector<double>& flow,double dt,const SolverConfig& solver) {
+    Trial solve(const Cells& cells,const std::vector<FluidMaterial>& materials,
+                const std::vector<double>& flow,const Config& config,const TimeDerivative& derivative,
+                const AlphaStep& alpha_map,bool alpha_step) {
+        const bool transient=config.fluid.mode==FluidConfig::Mode::transient;
+        const double dt=!transient?0.:alpha_step?alpha_map.effective_dt():derivative.effective_dt;
         auto& system=system_.value();
         system.begin_assembly(LinearSystem::Assembly::refresh,fixed_);
         collective::local_stage(comm_,"Heat assembly",[&] {
@@ -141,7 +151,10 @@ public:
                 for(int a=0;a<T::nodes;++a) {
                     const auto n=nodes[a];
                     for(int c=0;c<3;++c)velocity[a][c]=flow[FlowNode::dof(n,c)];
-                    previous[a]=temperature[n];
+                    // The same stage velocity and derivative map must enter
+                    // both Galerkin and SUPG. Events reset the shared startup flag.
+                    previous[a]=alpha_step?alpha_map.reference(temperature[n],history[n]):
+                        derivative.order==2?derivative.reference(temperature[n],history[n]):temperature[n];
                     ids[a]=ids_[n];
                 }
                 const auto local=flow_heat_element<T>(geometry,velocity,previous,
@@ -151,11 +164,31 @@ public:
             for(const auto& term:faces_)system.add(term.count,term.ids.data(),term.matrix.data(),term.load.data());
         });
         system.constrain(fixed_,prescribed_);
+        Trial trial;
         try {
-            return system.solve(solver,false);
+            trial.stage=system.solve(config.solver,false);
         } catch(const LinearSolveFailure& failure) {
             throw StepRejected(std::string("Temperature solve failed: ")+failure.what());
         }
+        if(config.time_integration.scheme==TimeScheme::generalized_alpha)
+            collective::local_stage(comm_,"Temperature endpoint",[&] {
+                trial.next_rate.resize(temperature.size());
+                for(std::size_t i=0;i<temperature.size();++i) {
+                    double& value=trial.stage.values[i];
+                    trial.next_rate[i]=alpha_step?alpha_map.endpoint_rate(temperature[i],history[i],value):
+                        (value-temperature[i])/alpha_map.h;
+                    if(alpha_step)value=alpha_map.endpoint(temperature[i],value);
+                    if(!std::isfinite(value)||!std::isfinite(trial.next_rate[i]))
+                        throw std::runtime_error("Nonfinite temperature endpoint or rate");
+                }
+            });
+        return trial;
+    }
+
+    void commit(Trial& trial,TimeScheme scheme) {
+        if(scheme==TimeScheme::bdf2)history=std::move(temperature);
+        if(scheme==TimeScheme::generalized_alpha)history=std::move(trial.next_rate);
+        temperature=std::move(trial.stage.values);
     }
 };
 } // namespace eonsim::fluid_detail
