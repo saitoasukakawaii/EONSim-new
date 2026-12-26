@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "tests": {
+    "flow_heat_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "flow_heat_element": {"targets": ["verify_flow_heat_element"], "ranks": [1]},
     "generic_poisson_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_fluid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
@@ -234,6 +235,7 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["src/physics/flow_heat.hpp", "src/physics/fluid.cpp", "include/eonsim/fluid.hpp", "include/eonsim/flow_heat_element.hpp", "src/algebra/linear_system.cpp", "include/eonsim/linear_system.hpp", "tests/verify_flow_heat.py", "cases/fluid/flow_heat.yaml", "cases/mechanics/generate.py", "cmake/EONSimTests.cmake"], "tests": ["flow_heat_verification"], "python": []},
     {"paths": ["include/eonsim/flow_heat_element.hpp", "include/eonsim/volume_fe.hpp", "src/fem/scalar3d_element.cpp", "src/fem/tet4.cpp", "tests/verify_flow_heat_element.cpp", "cmake/EONSimTests.cmake"], "tests": ["flow_heat_element"], "python": []},
     {"paths": ["docs/research/reproductions/balanced_projection.py", "src/algebra/pc_plan.cpp", "tests/verify_pc_plan.cpp"], "tests": [], "python": ["docs/research/reproductions/balanced_projection.py", "docs/research/reproductions/trace_schur.py"]},
     {"paths": ["docs/research/reproductions/trace_schur.py"], "tests": [], "python": ["docs/research/reproductions/trace_schur.py"]},

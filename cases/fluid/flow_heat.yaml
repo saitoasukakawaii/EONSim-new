@@ -1,0 +1,28 @@
+# Unit cube. Plug velocity (0.5, 0, 0) m/s, T = 300 + 4 x K.
+# rho cp u dT/dx = 12 W/m^3. At x=1, h (T_ambient - T) = k dT/dx = 1 W/m^2.
+mesh: ../poisson/cube.msh
+output: ../../results/fluid/flow_heat.vtu
+fluid:
+  mode: steady
+  density: 2
+  viscosity: 1
+  pressure_normalization: mean
+  boundaries:
+    - {tag: 1, type: velocity, value: [0.5, 0, 0]}
+    - {tag: 2, type: velocity, value: [0.5, 0, 0]}
+    - {tag: 3, type: velocity, value: [0.5, 0, 0]}
+    - {tag: 4, type: velocity, value: [0.5, 0, 0]}
+    - {tag: 5, type: velocity, value: [0.5, 0, 0]}
+    - {tag: 6, type: velocity, value: [0.5, 0, 0]}
+  heat:
+    specific_heat: 3
+    conductivity: 0.25
+    source: 12
+    supg: true
+    boundaries:
+      1: {temperature: 300}
+      2: {coefficient: 2, ambient_temperature: 304.5}
+solver:
+  relative_tolerance: 1.e-12
+  absolute_tolerance: 1.e-12
+  maximum_iterations: 100

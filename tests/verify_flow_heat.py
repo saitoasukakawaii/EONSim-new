@@ -1,0 +1,135 @@
+"""Manufactured forced convection, MPI field exchange and accepted heat history."""
+import argparse
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+from verification_workdir import parse_work_args
+
+CASES = Path(__file__).resolve().parents[1] / "cases"
+sys.path.insert(0, str(CASES / "mechanics"))
+from generate import write_mesh
+
+
+def check_output(output, ranks, count, exact, velocity):
+    """Check all copies, including ghosts, against the analytic field."""
+    owned = {}
+    error = 0.
+    for rank in range(ranks):
+        piece = output if ranks == 1 else output.with_name(f"{output.stem}_rank{rank}.vtu")
+        tree = ET.parse(piece)
+        xyz = list(map(float, tree.find(".//Points/DataArray").text.split()))
+        data = {a.get("Name"): a.text.split() for a in tree.findall(".//PointData/DataArray")}
+        nodes = list(map(int, data["mesh_node_id"]))
+        if len(data["temperature"]) != len(nodes) or len(xyz) != 3*len(nodes):
+            raise AssertionError(f"Missing nodal values in {piece}")
+        for i, node in enumerate(nodes):
+            temperature = float(data["temperature"][i])
+            u = tuple(map(float, data["velocity"][3*i:3*i+3]))
+            target = exact(*xyz[3*i:3*i+3])
+            if not abs(temperature-target) < 2e-7 or not math.dist(u, velocity) < 2e-9:
+                raise AssertionError((piece, node, temperature, target, u, velocity))
+            error = max(error, abs(temperature-target))
+            if int(data["owner"][i]) == rank:
+                if node in owned:
+                    raise AssertionError(f"Duplicate owner for node {node}")
+                owned[node] = temperature
+    if len(owned) != count:
+        raise AssertionError((output, len(owned), count))
+    print(output.stem, "max temperature error", error, flush=True)
+    return owned
+
+
+def compare(serial, parallel):
+    if serial.keys() != parallel.keys() or max(abs(t-parallel[n]) for n, t in serial.items()) > 2e-8:
+        raise AssertionError("Serial and distributed temperatures differ")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--executable", required=True)
+    parser.add_argument("--mpiexec", required=True)
+    args = parse_work_args(parser)
+    root = args.work.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    partition = root / "hybrid-partition"
+    mesh = root / "hybrid.msh"
+    counts = write_mesh(mesh, "hybrid", 3)
+    count = 4**3 + counts[7]//6  # one extra central node per pyramidal subdivision
+    velocity = (0., -.25, 0.)
+
+    def run(label, command, reject=None):
+        p = subprocess.run(list(map(str, command)), text=True, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, timeout=60)
+        (root / f"{label}.log").write_text(p.stdout)
+        if reject is None:
+            if p.returncode or "status=success" not in p.stdout:
+                raise RuntimeError(p.stdout)
+        elif not p.returncode or reject.lower() not in p.stdout.lower() or "status=success" in p.stdout:
+            raise AssertionError(f"Expected {reject}\n{p.stdout}")
+
+    def case(label, heat, transient=False, scheme="be"):
+        fluid = dict(mode="steady", regions=[dict(tag=10, density=2, viscosity=1)],
+                     pressure_normalization="mean", heat=heat,
+                     boundaries=[dict(tag=i, type="velocity", value=velocity) for i in range(1, 7)])
+        inputs = dict(mesh=str(mesh), output=str(root / "default.vtu"), fluid=fluid,
+                      solver=dict(relative_tolerance=1e-12, absolute_tolerance=1e-12, maximum_iterations=100))
+        if transient:
+            fluid.update(mode="transient", dt=.125, steps=3)
+            inputs.update(time=dict(scheme=scheme), time_control=dict(events=[.0625]))
+        path = root / f"{label}.json"
+        path.write_text(json.dumps(inputs, indent=2))
+        return path
+
+    def solve(label, path, ranks=1, extra=(), reject=None):
+        output = root / f"{label}.vtu"
+        command = [args.executable, "-case", path, "-output", output, *extra]
+        if ranks == 2:
+            command = [args.mpiexec, "-n", 2, *command, "-partition", partition]
+        run(label, command, reject)
+        if reject and (output.exists() or output.with_suffix(".pvtu").exists()):
+            raise AssertionError("Failed solve published output")
+        return output
+
+    # Exercise the shipped Tet4 case, including SUPG and Robin data.
+    example = CASES / "fluid/flow_heat.yaml"
+    check_output(solve("example", example), 1, 125, lambda x, y, z: 300+4*x, (.5, 0., 0.))
+    solve("bad-solve", example, extra=("-heat_ksp_type", "preonly", "-heat_pc_type", "none"),
+          reject="true residual")
+
+    # Reverse and rotate the flow. rho cp u.grad(T) = 6 and k dT/dn = +1 at y=0.
+    heat = dict(specific_heat=3, conductivity=.25, source=6, supg=False,
+                boundaries={4: dict(temperature=20), 3: dict(heat_flux=1)})
+    steady = case("steady", heat)
+    run("prepare", [args.executable, "-case", steady, "-prepare", partition, "-parts", 2])
+    def patch(ranks):
+        return check_output(solve(f"steady-{ranks}", steady, ranks), ranks, count,
+                            lambda x, y, z: 20+4*(1-y), velocity)
+    compare(patch(1), patch(2))
+
+    # T = 20 + 2t. An event clips step one and the endpoint clips the last step.
+    source = dict(specific_heat=3, conductivity=.25, source=12, initial_temperature=20)
+    transient = case("transient", source, True)
+    checkpoint = root / "checkpoint"
+    full = solve("full", transient)
+    part = solve("part", transient, 2, ("-checkpoint", checkpoint, "-stop_after", 1))
+    check_output(part, 2, count, lambda x, y, z: 20.125, velocity)
+    resumed = solve("resumed", transient, 2, ("-restart", checkpoint))
+    compare(check_output(full, 1, count, lambda x, y, z: 20.75, velocity),
+            check_output(resumed, 2, count, lambda x, y, z: 20.75, velocity))
+    changed = case("changed", dict(source, conductivity=.5), True)
+    solve("changed", changed, 2, ("-restart", checkpoint), "Checkpoint mesh/partition/physics mismatch")
+    solve("bad-k", case("bad-k", dict(heat, conductivity=0)), reject="fluid.heat.conductivity")
+    solve("unanchored", case("unanchored", source), reject="Steady fluid.heat requires")
+    solve("scheme", case("scheme", source, True, "bdf2"), reject="fluid.heat requires time scheme be")
+    for tag, reason in [(99, "Heat boundary tag not found"), (1, "Conflicting temperatures")]:
+        invalid = dict(heat, boundaries={**heat["boundaries"], tag: dict(temperature=19)})
+        label = f"bad-tag-{tag}"
+        solve(label, case(label, invalid), 2, reject=reason)
+
+
+if __name__ == "__main__":
+    main()

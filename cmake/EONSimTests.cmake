@@ -410,7 +410,7 @@
         add_test(NAME hex_${model}_element_jacobian COMMAND verify_hex_${model}_element)
         set_tests_properties(hex_${model}_element_jacobian PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     endforeach()
-    foreach(suite IN ITEMS hex_mechanics hex_boundary hex_pipe generic_fluid generic_solid generic_ale generic_poisson)
+    foreach(suite IN ITEMS hex_mechanics hex_boundary hex_pipe generic_fluid generic_solid generic_ale generic_poisson flow_heat)
         add_test(NAME ${suite}_verification
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${suite}.py"
             --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"

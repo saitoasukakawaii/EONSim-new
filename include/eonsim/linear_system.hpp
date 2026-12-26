@@ -89,7 +89,11 @@ struct AlgebraLayout {
  */
 class LinearSystem {
 public:
-    LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout);
+    /// The operator selects a default KSP. Prefixes isolate secondary solves
+    /// from the primary solver options. Both choices must agree across ranks.
+    enum class Operator { spd, nonsymmetric };
+    LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout,
+                 Operator kind=Operator::spd, std::string prefix={});
     /** Collective opt-in for successive nonsingular systems on this layout.
      * refresh updates the same AIJ storage without caching numerical data.
      * save retains the operator for later RHS updates. reuse requests the
@@ -114,6 +118,8 @@ public:
 private:
     MPI_Comm communicator_;
     AlgebraLayout layout_;
+    Operator kind_;
+    std::string prefix_;
     PetscOwner<Mat, MatDestroy> matrix_;
     PetscOwner<Vec, VecDestroy> rhs_, solution_, work_;
     // Only the original constrained columns are needed for a new lifting.

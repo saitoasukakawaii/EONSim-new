@@ -305,6 +305,13 @@
     {
       "if": {
         "required": ["fluid"],
+        "properties": {"fluid": {"required": ["heat"]}}
+      },
+      "then": {"properties": {"time": {"properties": {"scheme": {"const": "be"}}}}}
+    },
+    {
+      "if": {
+        "required": ["fluid"],
         "properties": {
           "fluid": {
             "required": ["coupling"],
@@ -1804,9 +1811,43 @@
         "viscosity"
       ]
     },
+    "fluidHeatBoundary": {
+      "type": "object",
+      "properties": {
+        "temperature": {"type": "number", "description": "Prescribed temperature in K."},
+        "heat_flux": {"type": "number", "description": "Heat flux into the fluid in W/m²."},
+        "coefficient": {"type": "number", "exclusiveMinimum": 0},
+        "ambient_temperature": {"type": "number"}
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {"required": ["temperature"], "not": {"anyOf": [{"required": ["coefficient"]}, {"required": ["ambient_temperature"]}]}},
+        {"required": ["heat_flux"], "not": {"anyOf": [{"required": ["coefficient"]}, {"required": ["ambient_temperature"]}]}},
+        {"required": ["coefficient", "ambient_temperature"], "not": {"anyOf": [{"required": ["temperature"]}, {"required": ["heat_flux"]}]}}
+      ]
+    },
+    "fluidHeat": {
+      "type": "object",
+      "description": "One-way forced convection with fluid density. Each steady component needs a temperature or Robin boundary.",
+      "properties": {
+        "specific_heat": {"type": "number", "exclusiveMinimum": 0, "description": "J/(kg K)"},
+        "conductivity": {"type": "number", "exclusiveMinimum": 0, "description": "W/(m K)"},
+        "source": {"type": "number", "default": 0, "description": "Volumetric heating in W/m³."},
+        "initial_temperature": {"type": "number", "default": 0, "description": "Initial temperature in K away from fixed temperature traces."},
+        "supg": {"type": "boolean", "default": true},
+        "boundaries": {
+          "type": "object",
+          "description": "Positive physical tag to thermal condition. Unspecified faces have zero conductive flux.",
+          "additionalProperties": {"$ref": "#/$defs/fluidHeatBoundary"}
+        }
+      },
+      "required": ["specific_heat", "conductivity"],
+      "additionalProperties": false
+    },
     "fluid": {
       "type": "object",
       "properties": {
+        "heat": {"$ref": "#/$defs/fluidHeat"},
         "coupling": {
           "enum": ["monolithic", "piso", "simple", "chorin", "ipcs", "ripcs"],
           "default": "monolithic"
