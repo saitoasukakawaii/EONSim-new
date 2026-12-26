@@ -8,6 +8,7 @@
 #include "eonsim/scalar2d.hpp"
 #include "eonsim/stokes2d.hpp"
 #include "eonsim/scalar3d.hpp"
+#include "eonsim/heat_mass3d.hpp"
 #include "eonsim/scalar_hex.hpp"
 #include "eonsim/scalar_hex_space.hpp"
 #include "eonsim_case_schema.hpp"
@@ -287,6 +288,7 @@ std::string_view model_name(const eonsim::Config& config) {
     case PhysicsModel::scalar2d: return "2D scalar";
     case PhysicsModel::stokes2d: return "2D Stokes";
     case PhysicsModel::scalar3d: return "3D scalar";
+    case PhysicsModel::heat_mass3d: return "3D heat and mass transfer";
     case PhysicsModel::fixed_interface: return "Fixed interface";
     }
     throw std::logic_error("Unknown physics model");
@@ -452,7 +454,7 @@ int main(int argc, char* argv[])
             config.inspect=inspect||dry_run;
             if(config.inspect&&prepare)throw std::runtime_error("inspect/dry_run does not create partitions; run -prepare separately");
             if(config.inspect&&(config.is(PhysicsModel::solid)||config.is(PhysicsModel::motion)))
-                throw std::runtime_error("Native inspect currently supports Poisson, fluid, scalar2d, stokes2d, scalar3d, fixed_interface and FSI");
+                throw std::runtime_error("Native inspect currently supports Poisson, fluid, scalar2d, stokes2d, scalar3d, heat_mass3d, fixed_interface and FSI");
             eonsim::VtuOptions vtu_options;
             const auto vtu_format=option("-vtu_format").value_or("ascii");
             if(vtu_format!="ascii" && vtu_format!="binary" && vtu_format!="hdf5")
@@ -463,8 +465,9 @@ int main(int argc, char* argv[])
                 throw std::runtime_error("solid.cell_fields requires ASCII or binary VTU output");
             if(vtu_options.hdf5&&config.is(PhysicsModel::scalar2d)&&config.scalar2d.degree!=1)
                 throw std::runtime_error("Parallel HDF5 output currently requires a P1 scalar space");
-            if(vtu_options.hdf5&&(config.is(PhysicsModel::stokes2d)||config.is(PhysicsModel::scalar3d)||config.fixed_interface))
-                throw std::runtime_error("stokes2d, scalar3d and fixed_interface sampled fields require ASCII or binary VTU output");
+            const bool general_transport=config.is(PhysicsModel::scalar3d)||config.is(PhysicsModel::heat_mass3d);
+            if(vtu_options.hdf5&&(config.is(PhysicsModel::stokes2d)||general_transport||config.fixed_interface))
+                throw std::runtime_error("stokes2d, scalar3d, heat_mass3d and fixed_interface sampled fields require ASCII or binary VTU output");
             PetscBool vtu_boundary=PETSC_TRUE,vtu_compact=PETSC_TRUE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-vtu_boundary",&vtu_boundary,nullptr));
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-vtu_compact_boundary",&vtu_compact,nullptr));
@@ -532,6 +535,8 @@ int main(int argc, char* argv[])
             EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-stop_after",&stop,nullptr));
             if(stop<0 || stop>1000000000) throw std::runtime_error("Invalid -stop_after");
             config.stop_after=static_cast<int>(stop);
+            if(config.is(PhysicsModel::heat_mass3d)&&(!config.checkpoint.empty()||!config.restart.empty()||stop))
+                throw std::runtime_error("heat_mass3d does not support checkpoint/restart/stop_after");
             if((!config.checkpoint.empty()||!config.restart.empty()||stop) &&
                !config.transient())
                 throw std::runtime_error("Checkpoint/restart/stop_after require transient fluid/solid, ALE or FSI");
@@ -562,7 +567,7 @@ int main(int argc, char* argv[])
             const bool tagged_fluid=config.is(PhysicsModel::fluid)&&!config.fluid.boundaries.empty();
             const auto read_mesh=[&] {
                 if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
-                if(config.is(PhysicsModel::scalar3d))return eonsim::read_gmsh3d(config.mesh);
+                if(general_transport)return eonsim::read_gmsh3d(config.mesh);
                 if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
                 if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh,tagged_fluid,config.is(PhysicsModel::fluid));
                 return config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
@@ -610,7 +615,7 @@ int main(int argc, char* argv[])
                 if(mesh.disjoint_volumes&&!tagged_fluid)
                     throw std::runtime_error("Disjoint volume partitions require tagged standalone fluid");
                 if(mesh.topological_dimension!=config.dimension() ||
-                   (!volume_problem && mesh.general3d!=config.is(PhysicsModel::scalar3d)))
+                   (!volume_problem && mesh.general3d!=general_transport))
                     throw std::runtime_error("Partition topology does not match selected physics");
                 if(volume_problem && mesh.general3d && vtu_options.hdf5)
                     throw std::runtime_error("General 3D volume fields require ASCII or binary VTU output");
@@ -623,7 +628,7 @@ int main(int argc, char* argv[])
                     throw std::runtime_error("Partition interface method does not match the FSI configuration");
             });
             verify_partition(PETSC_COMM_WORLD,mesh,rank,size,
-                !table&&!config.inspect&&(volume_problem||config.is(PhysicsModel::scalar3d)));
+                !table&&!config.inspect&&(volume_problem||general_transport));
             const double input_seconds = std::chrono::duration<double>(Clock::now()-begin).count();
             if(progress) {
                 progress->input_complete(input_seconds);
@@ -639,6 +644,8 @@ int main(int argc, char* argv[])
             } else if(config.is(PhysicsModel::stokes2d)) {
                 const auto space=partition?eonsim::read_scalar_p2_space(*partition,mesh):eonsim::prepare_scalar_p2_space(mesh,std::vector<int>(mesh.cells2.size(),0),mesh);
                 eonsim::solve_stokes2d(PETSC_COMM_WORLD,mesh,space,config);
+            } else if(config.is(PhysicsModel::heat_mass3d)) {
+                eonsim::solve_heat_mass3d(PETSC_COMM_WORLD,mesh,config.heat_mass3d,config.solver,config.output,config.inspect);
             } else if(config.is(PhysicsModel::scalar3d)) {
                 if(config.scalar3d.degree>1) {
                     const auto space=partition?eonsim::read_scalar_hex_space(*partition,mesh,config.scalar3d.degree):

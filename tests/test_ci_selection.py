@@ -34,6 +34,26 @@ def summary(mode, names=('poisson_verification',)):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_heat_mass3d_element_and_native_driver(self):
+        element, driver = 'heat_mass3d_element', 'heat_mass3d_verification'
+        self.assertEqual(POLICY['tests'][element], dict(targets=['verify_heat_mass3d_element'], ranks=[1]))
+        self.assertEqual(POLICY['tests'][driver], dict(targets=['eonsim'], ranks=[1, 2]))
+        for path in ('src/physics/heat_mass3d_element.cpp', 'include/eonsim/heat_mass3d_element.hpp',
+                     'include/eonsim/heat_mass3d_config.hpp', 'src/fem/scalar3d_element.cpp',
+                     'cmake/EONSimModules.cmake', 'cmake/EONSimTests.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue({element, driver} <= set(s.classify([path], POLICY)['tests']))
+        for path in ('src/physics/heat_mass3d.cpp', 'include/eonsim/heat_mass3d.hpp', 'src/main.cpp',
+                     'src/core/config.cpp', 'include/eonsim/config.hpp', 'src/algebra/linear_system.cpp',
+                     'include/eonsim/linear_system.hpp', 'cases/scalar3d/hex_prism.msh',
+                     'cases/heat_mass3d/steady_patch.yaml', 'cases/heat_mass3d/closed_reaction.yaml'):
+            with self.subTest(path=path):
+                self.assertIn(driver, s.classify([path], POLICY)['tests'])
+        boundary = s.classify(['src/physics/scalar3d_boundary.hpp'], POLICY)['tests']
+        self.assertTrue({driver, 'scalar3d_verification', 'case_schema'} <= set(boundary))
+        self.assertEqual(s.classify(['tests/verify_heat_mass3d_element.cpp'], POLICY)['tests'], [element])
+        self.assertEqual(s.classify(['tests/verify_heat_mass3d.py'], POLICY)['tests'], [driver])
+
     def test_isolated_grad_div_verification(self):
         for path in ('tests/data/svfsi_grad_div_lumen.tet','tests/verify_svfsi_grad_div.cpp',
                      'src/physics/fsi_element.cpp','src/physics/fsi/state.cpp'):
@@ -380,7 +400,7 @@ class SelectionTests(unittest.TestCase):
         # reaction material values; retain both pre-existing consumer sets.
         existing=s.classify(['include/eonsim/config.hpp','include/eonsim/scalar_material.hpp'],POLICY)
         shared=s.classify(['include/eonsim/scalar_time_series.hpp'],POLICY)
-        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','stokes2d_layout','scalar3d_verification','scalar_hex_verification','reference_interface','nonmatching_output','meshopt_fsi_tensor','meshopt_fsi_nonlinear'})
+        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','stokes2d_layout','scalar3d_verification','heat_mass3d_verification','scalar_hex_verification','reference_interface','nonmatching_output','meshopt_fsi_tensor','meshopt_fsi_nonlinear'})
         self.assertIn('scalar_time_series_oracles',shared['tests'])
         self.assertEqual(s.classify(['tests/verify_scalar_time_reaction.py'],POLICY)['tests'],
                          ['scalar_time_reaction', 'scalar_time_robin'])

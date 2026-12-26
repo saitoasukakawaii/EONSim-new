@@ -1,0 +1,32 @@
+# An insulated, impermeable box with uniform initial data and no advection.
+# T + 2*C = 11. Backward Euler gives C_n = 13/6 + (11/6)*(8/11)^n.
+mesh: ../scalar3d/hex_prism.msh
+output: closed_reaction.vtu
+solver: {relative_tolerance: 1.0e-12, absolute_tolerance: 1.0e-13}
+heat_mass3d:
+  mode: transient
+  dt: 0.125
+  steps: 4
+  initial_temperature: 3
+  initial_concentration: 4
+  heat_capacity: 2
+  conductivity: 1.5
+  diffusivity: 0.75
+  rate: 2
+  heat_release: 4
+  equilibrium_offset: 0.5
+  equilibrium_slope: 0.25
+  temperature_boundaries:
+    - {region: x_min, type: neumann, value: 0}
+    - {region: x_max, type: neumann, value: 0}
+    - {region: y_min, type: neumann, value: 0}
+    - {region: y_max, type: neumann, value: 0}
+    - {region: z_min, type: neumann, value: 0}
+    - {region: z_max, type: neumann, value: 0}
+  concentration_boundaries:
+    - {region: x_min, type: neumann, value: 0}
+    - {region: x_max, type: neumann, value: 0}
+    - {region: y_min, type: neumann, value: 0}
+    - {region: y_max, type: neumann, value: 0}
+    - {region: z_min, type: neumann, value: 0}
+    - {region: z_max, type: neumann, value: 0}

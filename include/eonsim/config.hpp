@@ -6,6 +6,7 @@
 #include "eonsim/hyperelastic.hpp"
 #include "eonsim/scalar_material.hpp"
 #include "eonsim/stokes2d_config.hpp"
+#include "eonsim/heat_mass3d_config.hpp"
 #include "eonsim/scalar3d_config.hpp"
 #include <algorithm>
 #include <array>
@@ -317,7 +318,7 @@ struct Scalar2DConfig {
 
 /// A case has one entry model. Coupled FSI may still contain both sets of
 /// material parameters, without enabling the standalone fluid/solid drivers.
-enum class PhysicsModel { poisson, fluid, solid, motion, fsi, scalar2d, stokes2d, scalar3d, fixed_interface };
+enum class PhysicsModel { poisson, fluid, solid, motion, fsi, scalar2d, stokes2d, scalar3d, fixed_interface, heat_mass3d };
 
 struct Config {
     PhysicsModel model=PhysicsModel::poisson;
@@ -325,6 +326,7 @@ struct Config {
     bool transient() const noexcept {
         switch(model) {
         case PhysicsModel::scalar2d: return scalar2d.transient;
+        case PhysicsModel::heat_mass3d: return heat_mass3d.transient;
         case PhysicsModel::fluid: return fluid.mode==FluidConfig::Mode::transient;
         case PhysicsModel::solid: return solid.transient;
         case PhysicsModel::fsi: return true;
@@ -350,6 +352,7 @@ struct Config {
     Scalar2DConfig scalar2d;
     Stokes2DConfig stokes2d;
     Scalar3DConfig scalar3d;
+    HeatMass3DConfig heat_mass3d;
     TimeIntegration time_integration;
     TimeControl time_control;
     std::filesystem::path checkpoint, restart;

@@ -116,6 +116,11 @@
         --checks edge-cases --exe $<TARGET_FILE:eonsim> --layout-executable $<TARGET_FILE:verify_stokes2d_layout>
         --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/stokes2d-layout")
     set_tests_properties(stokes2d_layout PROPERTIES TIMEOUT 90 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME heat_mass3d_verification COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_heat_mass3d.py" --executable $<TARGET_FILE:eonsim>
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/heat-mass3d-verification")
+    set_tests_properties(heat_mass3d_verification PROPERTIES TIMEOUT 240 PROCESSORS 2
+        LABELS "core;rank-1;rank-2;mpi-failure" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     foreach(model IN ITEMS stokes2d scalar3d)
         add_test(NAME ${model}_verification COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${model}.py"
