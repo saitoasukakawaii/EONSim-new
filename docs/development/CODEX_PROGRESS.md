@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-26 | 三维热弹性
+
+单元核 `ef149c7`、分布式求解入口 `089f298` 和非均匀热载荷验证 `59bba32` 已完成。本地 PETSc 3.22.5 Release 的单元、配置与端到端测试均通过。见[三个算例](../../cases/thermoelastic/README.md)和[验证记录](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
