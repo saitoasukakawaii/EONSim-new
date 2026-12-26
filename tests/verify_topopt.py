@@ -3,6 +3,7 @@ import csv
 import json
 import math
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -72,6 +73,54 @@ def read_output(output, ranks, count, target):
     return history, cells, displacement
 
 
+def check_derivatives(work, exe, cfg, cells):
+    """Perturb the final design and solve two ordinary solids with explicit E_e."""
+    path = work / "independent.msh"
+    xyz, mesh, boundary, ids = write_mesh(path, "hex", 3, "2.2")
+    lines = path.read_text().splitlines()
+    start = lines.index("$Elements") + 2 + len(boundary)
+    centers, design, direction, gradients = [], [], [], []
+    for i, (_, _, nodes) in enumerate(mesh):
+        row = lines[start+i].split()
+        c = cells[int(row[0])]
+        row[3:5] = [str(100+i)] * 2
+        lines[start+i] = " ".join(row)
+        centers.append(tuple(sum(xyz[a][d] for a in nodes)/8 for d in range(3)))
+        x = c["design_density"]
+        design.append(x)
+        direction.append(x*(1-x)*(.5 + math.sin(1.7*i)))
+        gradients.append((c["compliance_gradient"], c["volume_gradient"]))
+    path.write_text("\n".join(lines)+"\n")
+    # Independent dense conical stencil on these equal-volume bricks.
+    solid = cfg["solid"].copy()
+    radius = solid.pop("topology_optimization")["filter_radius"]
+    weights = [[max(0, radius-math.dist(a, b)) for b in centers] for a in centers]
+    loaded = [nodes for _, tag, nodes, _ in boundary if tag == 2]
+
+    def evaluate(h):
+        x = [a+h*b for a, b in zip(design, direction)]
+        rho = [sum(a*b for a, b in zip(w, x))/sum(w) for w in weights]
+        solid["regions"] = [dict(tag=100+i, density=1, poisson=solid["poisson"],
+                                 young=solid["young"]*(MINIMUM+(1-MINIMUM)*r**3))
+                            for i, r in enumerate(rho)]
+        case = work / "independent.yaml"
+        case.write_text(json.dumps(dict(cfg, solid=solid, mesh=path.name, output="independent.vtu")))
+        run(exe, "-case", case)
+        data = {a.attrib["Name"]: a.text.split() for a in
+                ET.parse(work / "independent.vtu").findall(".//PointData/DataArray")}
+        uy = dict(zip(map(int, data["mesh_node_id"]), map(float, data["displacement"][1::3])))
+        return -sum(uy[ids[a]] for face in loaded for a in face)/(4*len(loaded)), sum(rho)/len(rho)
+
+    h = 1.e-5
+    plus, minus = evaluate(h), evaluate(-h)
+    for i, name in enumerate(("compliance", "volume fraction")):
+        exact = sum(d*g[i] for d, g in zip(direction, gradients))
+        fd = (plus[i]-minus[i])/(2*h)
+        print(f"{name} directional derivative {exact:.12g}, central difference {fd:.12g}")
+        if not math.isclose(exact, fd, rel_tol=2.e-6, abs_tol=1.e-9):
+            raise AssertionError(f"{name} sensitivity mismatch")
+
+
 def verify(work, exe, mpi):
     xyz, mesh, boundary, ids = write_mesh(work / "bar.msh", "hex", 3, "4.1")
     options = dict(volume_fraction=.5, filter_radius=.52, penalty=3, minimum_stiffness=MINIMUM,
@@ -121,6 +170,7 @@ def verify(work, exe, mpi):
     work_done = -sum(u[ids[a]][1] for face in loaded for a in face)/(4*len(loaded))
     check(final, work_done, "final compliance vs external work")
 
+    check_derivatives(work, exe, cfg, reference)
     run(*cmd, "-prepare", work / "parts", "-parts", 2)
     output = work / "parallel.vtu"
     run(mpi, "-n", 2, *cmd, "-partition", work / "parts", "-output", output)
@@ -139,6 +189,26 @@ def verify(work, exe, mpi):
             check(displacement[node][i], u[node][i], "MPI displacement")
     print(f"Cantilever compliance {serial[0]['compliance']} -> {final}, 1 and 2 ranks")
 
+    # Exercise all four cell types and the solid tangent action at nonuniform E.
+    generator = runpy.run_path(str(ROOT / "cases/mechanics/generate.py"))
+    counts = generator["write_mesh"](work / "hybrid.msh", "hybrid", n=3)
+    if set(counts) != {4, 5, 6, 7}:
+        raise AssertionError(counts)
+    cfg.update(mesh="hybrid.msh")
+    hybrid = []
+    for mf in (False, True):
+        cfg["output"] = f"hybrid-{mf}.vtu"
+        solid.update(matrix_free=mf, cell_fields=True)
+        case.write_text(json.dumps(cfg))
+        run(*cmd)
+        hybrid.append(read_output(work / cfg["output"], 1, sum(counts.values()), .5))
+    for e, a in hybrid[0][1].items():
+        for field in FIELDS:
+            check(a[field], hybrid[1][1][e][field], "hybrid tangent " + field)
+    check(float(hybrid[0][0][-1]["compliance"]), float(hybrid[1][0][-1]["compliance"]),
+          "hybrid compliance")
+    solid.update(matrix_free=False, cell_fields=False)
+
     # The two material tags have equal total volume, but tag 12 has twice
     # as many cells. A simple average of the element densities would be wrong.
     _, mixed, _, _ = write_mesh(work / "mixed.msh", "mixed", 2)
@@ -155,10 +225,29 @@ def verify(work, exe, mpi):
                 check(c[name], 0, "fixed " + name)
     check(sum(c["physical_density"] * (2 if c["tag"] == 11 else 1)
               for c in passive.values())/32, .75, "mixed physical volume")
-    options["void_tags"] = [11]
+    options.update(volume_fraction=.25, void_tags=options.pop("solid_tags"))
+    case.write_text(json.dumps(cfg))
+    run(*cmd)
+    _, voids, _ = read_output(work / "passive.vtu", 1, len(mixed), .25)
+    for c in voids.values():
+        if c["tag"] == 11:
+            for name in ("design_density", "physical_density", "compliance_gradient", "volume_gradient"):
+                check(c[name], 0, "void " + name)
+    options["volume_fraction"] = .75
+    case.write_text(json.dumps(cfg))
+    run(*cmd, reject="infeasible")
+    options["solid_tags"] = [11]
     case.write_text(json.dumps(cfg))
     run(*cmd, reject="unique and disjoint")
     del options["void_tags"]
+    options["solid_tags"] = [500]
+    case.write_text(json.dumps(cfg))
+    run(*cmd, reject="Unknown passive volume tag")
+    del options["solid_tags"]
+    solid["material"] = "neo_hookean"
+    case.write_text(json.dumps(cfg))
+    run(*cmd, reject="linear elasticity")
+    del solid["material"]
     faces[0]["value"] = [.1, 0, 0]
     case.write_text(json.dumps(cfg))
     run(*cmd, reject="zero prescribed displacements")
