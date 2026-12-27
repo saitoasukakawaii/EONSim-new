@@ -4147,6 +4147,8 @@ static void nest_parity(MPI_Comm comm) {
     plan.children[0].name="fluid"; plan.children[1].name="solid"; plan.children[2].name="mesh";
     auto& fluid=plan.children[0];
     fluid.children.resize(2);
+    fluid.children[0].name="velocity";
+    fluid.children[1].name="pressure";
     const int local=(rank==0?5:0)+(rank==size-1?3:0);
     FsiNest::Matrix j;
     EONSIM_PETSC(MatCreateAIJ(comm,local,local,8,8,0,nullptr,0,nullptr,j.put()));
@@ -4216,6 +4218,10 @@ static void nest_parity(MPI_Comm comm) {
     reference();
     FsiNest native;
     native.mode=3; native.check=PETSC_TRUE;
+    // Native and flat paths must follow the same semantic layout as the
+    // unpermuted reference, including on ranks with no owned entries.
+    std::swap(fluid.children[0],fluid.children[1]);
+    std::swap(plan.children[0],plan.children[2]);
     native.init_native(j.get(),plan,rows,cols,values,fixed);
     auto* cache=native.native.get();
     if(cache->mask!=4095) throw std::runtime_error("Incomplete native COO graph");

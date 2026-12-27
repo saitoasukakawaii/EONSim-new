@@ -1,3 +1,4 @@
+#include "../../core/kernel_threads.hpp"
 #include "assembly.hpp"
 #include "../fsi_output_stage.hpp"
 #include <cstdint>
@@ -67,7 +68,8 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
                 throw std::runtime_error("FSI weak-form export requires conforming dual-domain svFSI alpha, nHK/M94, "
                     "regular Tet, elastic ALE and pressure loading without inlet velocity, RCR or wall supports");
         }
-        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&o.threads,nullptr));
+        EONSIM_PETSC(kernel_threads("-eon_threads_assembly","-fsi_threads",&o.threads));
+        EONSIM_PETSC(kernel_threads("-eon_threads_write","-eon_p0_write_threads",&o.writers,o.threads,true));
         char approximation[32]{},mode[32]{};
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",approximation,sizeof(approximation),nullptr));
         o.pcd=std::string(approximation)=="pcd";
@@ -93,7 +95,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         !f.initial_field_file.empty(),static_cast<int>(f.solid_law),
         o.finite_difference,o.coo,o.coo_runs,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
         o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
-        o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,static_cast<int>(o.batch_failure),
+        o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,o.writers,static_cast<int>(o.batch_failure),
         o.pcd,snes_mf,snes_mf_operator,mesh.reference_projection,f.elastic,config.inspect,
         static_cast<int>(config.time_integration.scheme),!config.restart.empty(),!config.checkpoint.empty(),
         config.stop_after,f.steps,config.time_control.max_retries,f.output_interval,f.checkpoint_interval,f.pressure_face_history,
@@ -157,6 +159,8 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
       workers(options.threads>1?options.threads:0),
       verify_worker_failure(options.batch_failure==FsiBatchFailure::worker||options.batch_failure==FsiBatchFailure::worker_fatal),
       verify_insert_failure(options.batch_failure==FsiBatchFailure::insert||options.batch_failure==FsiBatchFailure::insert_fatal) {
+    if(options.writers&&!assembly_plan.run_scatter)
+        EONSIM_PETSC(PetscPrintf(comm,"optimization_fallback kernel=write effective=standard reason=no contiguous COO runs\n"));
     const int nc=reduced.components,dofs=Tet4Topology::nodes*nc;
     const auto& layout=reduced.algebra;
     if(options.matrix_free) {

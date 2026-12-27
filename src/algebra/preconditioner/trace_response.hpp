@@ -62,7 +62,7 @@ struct TraceResponse {
         if(choice==2||config.enabled||interval||policy.enabled()||share) ok&=!PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&projection,nullptr);
         if(share) {
             const bool compact=compact_trace_requested(comm);
-            common_check(comm,plan.nodal_trace&&plan.children.size()==3&&plan.children[1].solid_modes==7&&
+            common_check(comm,plan.nodal_trace&&plan.children.size()==3&&plan.child("solid").solid_modes==7&&
                          compact&&!projection&&choice!=2&&!config.keep&&!policy.enabled(),
                          "shared trace requires compact coarse solid without another pressure correction or local refresh");
         }
@@ -104,13 +104,13 @@ struct TraceResponse {
         if(config.enabled) {
             s->model=std::make_unique<TraceModel>();
             s->model->opt=config;
-            s->model->setup(comm,plan.children.at(0),factor,report);
+            s->model->setup(comm,plan.child("fluid"),factor,report);
         }
         if(!s->coarse&&!s->report&&!s->model&&!interval&&!share) return s;
-        const auto& rows=plan.children.at(1).root_rows;
+        const auto& rows=plan.child("solid").root_rows;
         bool valid=std::is_sorted(rows.begin(),rows.end())&&
             std::adjacent_find(rows.begin(),rows.end())==rows.end();
-        if(valid) for(const auto row:plan.children.at(0).trace_rows) {
+        if(valid) for(const auto row:plan.child("fluid").trace_rows) {
             const auto pos=std::lower_bound(rows.begin(),rows.end(),row);
             valid=valid&&pos!=rows.end()&&*pos==row;
             s->offsets.push_back(static_cast<PetscInt>(pos-rows.begin()));

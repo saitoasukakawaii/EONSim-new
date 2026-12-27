@@ -9,6 +9,35 @@
 
 namespace eonsim::pc_detail {
 inline constexpr char trace_fields_key[]="EONSimTraceFields";
+// PETSc hands out a caller-owned array of borrowed handles. Resolve the
+// actual field prefixes, including nested RCR prefixes, before retaining any
+// handle. Do not reorder PETSc's own splits or infer roles from block sizes.
+template<std::size_t N>
+inline PetscErrorCode order_fields(MPI_Comm comm,KSP* values,PetscInt count,
+                                   const char* const (&suffix)[N]) {
+    PetscFunctionBeginUser;
+    PetscCheck(count==PetscInt(N),comm,PETSC_ERR_ARG_SIZ,"Incompatible FieldSplit arity");
+    KSP resolved[N]{};
+    for(PetscInt i=0;i<count;++i) {
+        const char* raw=nullptr;
+        PetscCall(KSPGetOptionsPrefix(values[i],&raw));
+        const std::string_view prefix=raw?raw:"";
+        for(std::size_t j=0;j<N;++j) {
+            const std::string_view tail=suffix[j];
+            if(prefix.size()>=tail.size()&&prefix.substr(prefix.size()-tail.size())==tail) {
+                PetscCheck(!resolved[j],comm,PETSC_ERR_ARG_INCOMP,"Ambiguous FieldSplit role %s",suffix[j]);
+                resolved[j]=values[i];
+            }
+        }
+    }
+    for(std::size_t j=0;j<N;++j) {
+        PetscCheck(resolved[j],comm,PETSC_ERR_ARG_INCOMP,"Missing FieldSplit role %s",suffix[j]);
+        values[j]=resolved[j];
+    }
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+inline constexpr const char* physics_roles[]={"fieldsplit_fluid_","fieldsplit_solid_","fieldsplit_mesh_"};
+inline constexpr const char* fluid_roles[]={"fieldsplit_velocity_","fieldsplit_pressure_"};
 void bind_pressure_projection(MPI_Comm comm,KSP sub,PcSchurUpdates& updates);
 inline void common_check(MPI_Comm comm,bool good,const std::string& message) {
     int bad=!good,any=0;

@@ -25,7 +25,7 @@ struct FsiNest {
             n=count;
             std::vector<PetscInt> cover;
             for(int i=0;i<n;++i) {
-                const auto& ids=plan.children.at(i).parent_rows;
+                const auto& ids=plan.split(i).parent_rows;
                 cover.insert(cover.end(),ids.begin(),ids.end());
                 EONSIM_PETSC(ISCreateGeneral(comm,ids.size(),ids.data(),PETSC_COPY_VALUES,index[i].put()));
                 sets[i]=index[i].get();
@@ -123,10 +123,10 @@ struct FsiNest {
     void init_split(Mat layout,const PcBlock& plan,const std::vector<PetscInt>& rows,
                     const std::vector<PetscInt>& cols,std::vector<PetscScalar>& values,
                     const std::vector<PetscInt>& constraints,std::vector<std::uint32_t>& permutation) {
-        if(!plan.nodal_trace||plan.children.size()!=3||plan.children[0].children.size()!=2)
+        if(!plan.nodal_trace||plan.children.size()!=3||plan.child("fluid").children.size()!=2)
             throw std::runtime_error("M5 requires the four physical nodal_trace fields");
-        const auto& f=plan.children[0];
-        const PcBlock* fields[]={&f.children[0],&f.children[1],&plan.children[1],&plan.children[2]};
+        const auto& f=plan.child("fluid");
+        const PcBlock* fields[]={&f.child("velocity"),&f.child("pressure"),&plan.child("solid"),&plan.child("mesh")};
         const auto comm=PetscObjectComm((PetscObject)layout);
         top.n=frozen.n=4;
         for(int i=0;i<4;++i) {
@@ -281,12 +281,11 @@ struct FsiNest {
     }
     const PcBlock* fluid_plan=nullptr; // owned by the same retained workspace
     void bind(Mat j,const PcBlock& plan) {
-        if(plan.children.size()!=3||plan.children[0].name!="fluid"||plan.children[1].name!="solid"||
-           plan.children[2].name!="mesh"||plan.children[0].children.size()!=2)
+        if(plan.children.size()!=3||plan.child("fluid").children.size()!=2)
             throw std::runtime_error("FSI MatNest needs the physical three-way trace plan");
         source=j;
         top.init(j,plan,3);
-        fluid_plan=&plan.children[0];
+        fluid_plan=&plan.child("fluid");
     }
     void init_native(Mat j,const PcBlock& plan,const std::vector<PetscInt>& rows,
                      const std::vector<PetscInt>& cols,const std::vector<PetscScalar>& values,

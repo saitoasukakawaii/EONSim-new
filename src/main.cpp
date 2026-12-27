@@ -425,6 +425,8 @@ int main(int argc, char* argv[])
                          "       [-log_phases] [-log_convergence] [-log_heartbeat seconds] [-log_file new.log] (fluid/FSI)\n"
                          "       [-log_physics] (FSI)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
+                         "       [-eon_threads_assembly N] [-eon_threads_write N] [-eon_threads_icc N]\n"
+                         "       [-eon_threads_spmv N] [-eon_threads_halo N] [-eon_threads_arnoldi N] [-eon_cost_report]\n"
                          "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_aij_slots] [-fluid_element_report]\n"
                          "       [-fluid_domain_report] [-fluid_boundary_history] (tagged flow)\n"
                          "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict [-nonlinear_krylov_history 1..6]]\n"
@@ -820,6 +822,15 @@ int main(int argc, char* argv[])
             if(progress) {
                 if(auto* out=progress->file()) *out<<"output="<<eonsim::output_dataset_path(config.output,size)<<'\n';
                 progress->finish(PETSC_COMM_WORLD,std::chrono::duration<double>(Clock::now()-begin).count());
+            }
+            if(!config.inspect&&!table) {
+                PetscBool costs=PETSC_FALSE;
+                EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_cost_report",&costs,nullptr));
+                if(costs) {
+                    double elapsed=std::chrono::duration<double>(Clock::now()-begin).count(),maximum=0;
+                    check(PETSC_COMM_WORLD,MPI_Reduce(&elapsed,&maximum,1,MPI_DOUBLE,MPI_MAX,0,PETSC_COMM_WORLD));
+                    if(rank==0) std::cout<<"run_cost wall_s="<<std::setprecision(17)<<maximum<<'\n';
+                }
             }
             if(table&&rank==0) {
                 if(!config.is(PhysicsModel::scalar2d)&&

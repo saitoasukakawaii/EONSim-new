@@ -1,4 +1,5 @@
 #pragma once
+#include "../../core/kernel_threads.hpp"
 #include <cstdio>
 #include <string>
 #include <petscmat.h>
@@ -174,6 +175,7 @@ struct Levels {
 #endif
 
 struct Context {
+    bool reported_fallback=false;
     Symbolic symbolic=nullptr;
     Numeric numeric=nullptr;
     Solve original=nullptr;
@@ -685,6 +687,10 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
         try { PetscCall(verify(f,*ctx,ok,relative)); } catch(...) { ok=false; }
     }
     if(ok) PetscCall(MatSetOperation(f,MATOP_SOLVE,reinterpret_cast<Operation>(solve)));
+    else if(!ctx->reported_fallback) {
+        PetscCall(PetscPrintf(PETSC_COMM_SELF,"optimization_fallback kernel=icc effective=PETSc reason=packing or probe failed\n"));
+        ctx->reported_fallback=true;
+    }
     if(ctx->report) {
         int rank=0,team=1;
         std::size_t depth=0,original=0;
@@ -731,7 +737,7 @@ inline PetscErrorCode symbolic(Mat f,Mat a,IS p,const MatFactorInfo* info) {
 
 inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
     PetscInt threads=1;
-    PetscCall(PetscOptionsGetInt(nullptr,nullptr,"-eon_icc_threads",&threads,nullptr));
+    PetscCall(kernel_threads("-eon_threads_icc","-eon_icc_threads",&threads));
     PetscCheck(threads>=1&&threads<=256,PETSC_COMM_SELF,PETSC_ERR_ARG_OUTOFRANGE,
                "-eon_icc_threads must be in 1..256");
 #ifndef _OPENMP

@@ -24,7 +24,7 @@ using namespace pc_detail;
 void bind_solid_audit(MPI_Comm comm,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates) {
     common_check(comm,plan.nodal_trace&&plan.children.size()==3&&updates,
                  "-pc_trace_solid_audit requires nodal_trace and numeric updates");
-    auto audit=[comm,indices=plan.children[1].root_rows,first=true](Mat p) mutable {
+    auto audit=[comm,indices=plan.child("solid").root_rows,first=true](Mat p) mutable {
         PetscOwner<IS,ISDestroy> solid;
         PetscOwner<Mat,MatDestroy> s,skew;
         EONSIM_PETSC(ISCreateGeneral(comm,indices.size(),indices.data(),PETSC_COPY_VALUES,solid.put()));
@@ -838,7 +838,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
         // The child uses its own compact root numbering, not original J rows.
         // Its refreshers live in the shell and run before new port responses.
         configure_rcr_port_pc(comm,ksp,root_matrix,node.rcr_port_rows,
-            [comm,report,bulk_plan=node.children.at(0)](KSP bulk,Mat matrix,PcSchurUpdates* bulk_updates) {
+            [comm,report,bulk_plan=node.split(0)](KSP bulk,Mat matrix,PcSchurUpdates* bulk_updates) {
                 SchurCache bulk_cache;
                 if(bulk_plan.monolithic_mg) {
                     // The RCR shell creates this KSP itself. Read its scoped
@@ -857,7 +857,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
     }
     if(node.interface_patch) {
         configure_interface_patch_pc(comm,ksp,root_matrix,node.patch_semantics,node.patch_interface,
-            patch_options(node),[comm,report,bulk_plan=node.children.at(0)](KSP bulk,Mat matrix,PcSchurUpdates* bulk_updates) {
+            patch_options(node),[comm,report,bulk_plan=node.split(0)](KSP bulk,Mat matrix,PcSchurUpdates* bulk_updates) {
                 SchurCache bulk_cache;
                 configure(comm,bulk,bulk_plan,matrix,bulk_updates,bulk_cache,report,true);
             },updates);
@@ -924,7 +924,8 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             PC_FIELDSPLIT_SCHUR_FACT_LOWER:PC_FIELDSPLIT_SCHUR_FACT_FULL));
         schur_cache.set_preconditioner(comm,pc,node,root_matrix,updates);
     }
-    for(const auto& child:node.children) {
+    for(std::size_t index=0;index<node.children.size();++index) {
+        const auto& child=node.split(index);
         PetscOwner<IS,ISDestroy> is;
         EONSIM_PETSC(ISCreateGeneral(comm,child.parent_rows.size(),child.parent_rows.data(),PETSC_COPY_VALUES,is.put()));
         EONSIM_PETSC(PCFieldSplitSetIS(pc,child.name.c_str(),is.get()));
@@ -947,11 +948,11 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
             [&](KSP sub){
                 if(node.apply_nodal_velocity_inverse)
                     configure_nodal_velocity(comm,sub,schur_cache.nodal_inverse(node));
-                else configure(comm,sub,node.children.at(0),root_matrix,updates,schur_cache,report,false,true);
+                else configure(comm,sub,node.split(0),root_matrix,updates,schur_cache,report,false,true);
             },
             [&](KSP sub){
                 if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
-                else configure(comm,sub,node.children.at(1),root_matrix,updates,schur_cache,report,false,true);
+                else configure(comm,sub,node.split(1),root_matrix,updates,schur_cache,report,false,true);
                 if(node.nodal_trace) {
                     PC pressure=nullptr;
                     PetscBool single=PETSC_FALSE,use_a=PETSC_FALSE;
@@ -970,8 +971,8 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
     EONSIM_PETSC(PCFieldSplitGetSubKSP(pc,&count,&sub.values));
     common_check(comm,count==static_cast<PetscInt>(node.children.size()),"subsolver count changed at "+node.name);
     for(PetscInt i=0;i<count;++i) {
-        configure(comm,sub.values[i],node.children[i],root_matrix,updates,schur_cache,report,false,node.schur);
-        if(node.children[i].solid_modes==7) solid_coarse::observe(ksp,sub.values[i],node,schur_cache);
+        configure(comm,sub.values[i],node.split(i),root_matrix,updates,schur_cache,report,false,node.schur);
+        if(node.split(i).solid_modes==7) solid_coarse::observe(ksp,sub.values[i],node,schur_cache);
     }
 }
 }
@@ -1004,7 +1005,7 @@ void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,P
     configure(comm,solver,plan,matrix,updates,schur_cache,report_requested(comm),true);
     if(plan.nodal_trace&&rev::requested(comm)!=rev::Mode::off)
         rev::bind(comm,solver,matrix,plan,*updates,rev::requested(comm),schur_cache);
-    else if(plan.nodal_trace) trace_load::bind(comm,solver,matrix,plan,schur_cache.trace_load(plan.children.at(0)),
+    else if(plan.nodal_trace) trace_load::bind(comm,solver,matrix,plan,schur_cache.trace_load(plan.child("fluid")),
                                          schur_cache.response);
     measure_outer_orthogonalization(solver);
 }

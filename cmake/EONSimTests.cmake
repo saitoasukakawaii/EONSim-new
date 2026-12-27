@@ -15,6 +15,10 @@
         set_tests_properties(schur_vector_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
             LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
+    add_executable(verify_portable_solver tests/verify_portable_solver.cpp)
+    target_link_libraries(verify_portable_solver PRIVATE EONSim::algebra)
+    add_test(NAME portable_solver COMMAND verify_portable_solver)
+    set_tests_properties(portable_solver PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     add_executable(verify_pc_plan tests/verify_pc_plan.cpp)
     target_link_libraries(verify_pc_plan PRIVATE EONSim::algebra)
     add_executable(verify_form_graph tests/verify_form_graph.cpp)
@@ -244,6 +248,9 @@
     target_link_libraries(verify_boundary_geometry PRIVATE EONSim::geometry)
     add_test(NAME boundary_geometry COMMAND verify_boundary_geometry)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME portable_profiles COMMAND "${Python3_EXECUTABLE}" -B
+             "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/portable/test_profiles.py")
+    set_tests_properties(portable_profiles PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     add_test(NAME scalar_p2_verification COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_scalar_p2.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/scalar-p2")
     set_tests_properties(scalar_p2_verification PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-2"

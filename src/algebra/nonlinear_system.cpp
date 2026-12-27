@@ -600,7 +600,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     // after its final KSPSetFromOptions, otherwise it would undo our method.
     if(!workspace.outer_configured&&(!(schur||semantic)||workspace.pc_configured)) {
         configure_outer_fgmres(ksp,workspace.verify_true_residual&&!workspace.matrix_free&&
-            !diagnostics.postsolve_gate&&!workspace.linear_policy.deflation_capacity);
+            !diagnostics.postsolve_gate&&!workspace.linear_policy.deflation_capacity,
+            workspace.linear_policy.base_rtol);
         workspace.outer_configured=true;
     }
     if(workspace.matrix_free||(workspace.verify_true_residual&&!diagnostics.postsolve_gate)) {

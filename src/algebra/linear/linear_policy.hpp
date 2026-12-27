@@ -2,11 +2,19 @@
 // Inexact forcing and bounded correction recycling use the current operator; no physical history is retained.
 #include "eonsim/nonlinear_system.hpp"
 #include "history_product.hpp"
+#include "eonsim/krylov_space.hpp"
 #include <memory>
 
 namespace eonsim::nonlinear_detail {
-struct LinearPolicy {
+struct LinearPolicy : KrylovSpace {
     PetscInt accel=0;
+    // Dimensionless residual ratios, independent of mesh and physical units.
+    PetscBool early=PETSC_FALSE;
+    double early_low=.075,early_high=.35,stagnation=.9,terminal_ratio=.02;
+    double stage_close=.002,stage_slow=.25,stage_target=2.e-7,stage_cap=1.e-4;
+    double history_good=.35,history_poor=.8,history_reject=.97,safeguard_floor=.1;
+    double budget_min=1.e-4,budget_max=1.e-2,budget_fraction=.25,history_tighten=.25;
+    double budget_low=8,budget_high=12;
     std::array<PetscInt,6> history_calls{};
     bool inexact=false;
     PetscBool guarded=PETSC_FALSE,staged=PETSC_FALSE;
@@ -28,11 +36,7 @@ struct LinearPolicy {
     PetscInt maximum_iterations=0;
     double seconds=0;
     std::vector<PetscOwner<Vec,VecDestroy>> basis;
-    // Current-operator QR scratch lives with the solver layout, never with the physical state.
-    std::vector<PetscOwner<Vec,VecDestroy>> directions,images;
     PetscOwner<Vec,VecDestroy> residual,candidate;
-    PetscInt dot_batches=0,dot_products=0,vector_creations=0;
-    void subtract_projection(Vec v,Vec* orthogonal,PetscInt count,Vec paired=nullptr,Vec* partners=nullptr);
     // One retained correction. Operator images are rebuilt in residual at use.
     PetscInt predict_newton=0,writing_step=0,stored_step=0;
     PetscReal prediction_rhs=-1,prediction_residual=-1; // -1 means unevaluated.
@@ -47,11 +51,7 @@ struct LinearPolicy {
     bool batched_prediction=false,gram_prediction=false;
     PetscInt gram_batches=0,gram_fallbacks=0,spmm_calls=0,spmm_fallbacks=0;
     std::unique_ptr<HistoryProduct> spmm_prediction;
-    struct Recent {
-        std::array<PetscOwner<Vec,VecDestroy>,max_history> corrections;
-        int count=0;
-        bool updated=false;
-    };
+    using Recent=CorrectionHistory<max_history>;
     void project(KSP ksp,Vec b,Vec x,PetscReal rhs,const PetscOwner<Vec,VecDestroy>* history,
                  PetscInt count,double rank_tolerance);
     void project_batched(KSP ksp,Vec b,Vec x,const Recent& slot);

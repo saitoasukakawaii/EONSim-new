@@ -59,12 +59,12 @@ struct CompactSweep {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_trace_pack",&pack,nullptr));
         for(int i=0;i<3;++i) {
             child[i]=solvers[i];
-            const auto& indices=root.children.at(i).root_rows;
+            const auto& indices=root.split(i).root_rows;
             EONSIM_PETSC(ISCreateGeneral(comm,indices.size(),indices.data(),PETSC_COPY_VALUES,rows[i].put()));
         }
         // Preserve interleaved local numbering and the original product order.
-        const auto& f=root.children[0].root_rows;
-        const auto& s=root.children[1].root_rows;
+        const auto& f=root.child("fluid").root_rows;
+        const auto& s=root.child("solid").root_rows;
         std::vector<PetscInt> columns(f.size()+s.size());
         std::merge(f.begin(),f.end(),s.begin(),s.end(),columns.begin());
         EONSIM_PETSC(ISCreateGeneral(comm,columns.size(),columns.data(),PETSC_COPY_VALUES,previous.put()));
@@ -73,7 +73,7 @@ struct CompactSweep {
             // bind() verifies a disjoint owned partition. Precompute both
             // destinations, keeping the exact column order of the ALE matrix.
             for(int i=0;i<3;++i) {
-                local_rows[i]=root.children[i].root_rows;
+                local_rows[i]=root.split(i).root_rows;
                 for(auto& row:local_rows[i]) row-=begin;
                 if(spans) plan_transfer(local_rows[i],transfer[i]);
             }
@@ -356,16 +356,24 @@ inline PetscErrorCode setup(PC pc) {
     const double fields_ready=report?MPI_Wtime():0.;
     const bool refresh=s->compact&&(!reuse||!s->compact->sf.get());
     if(refresh) PetscCall(s->compact->refresh(p,nest));
+    if(refresh&&nest&&(s->trip.wanted||s->low.enabled)) {
+        if(s->trip.wanted) PetscCall(s->trip.disable("requires assembled AIJ"));
+        if(s->low.enabled) {
+            PetscCall(PetscPrintf(PetscObjectComm((PetscObject)p),
+                "optimization_fallback kernel=pressure_mode effective=base reason=MatNest\n"));
+            s->low.enabled=PETSC_FALSE;
+        }
+    }
     if(refresh&&(s->trip.wanted||s->low.enabled)) {
         PC lower=nullptr;
-        KSP* sub=nullptr;
+        struct Handles { KSP* ptr=nullptr; ~Handles(){ PetscFree(ptr); } } sub;
         PetscInt n;
         PetscCall(KSPSetUp(s->compact->child[0]));
         PetscCall(KSPGetPC(s->compact->child[0],&lower));
-        PetscCall(PCFieldSplitGetSubKSP(lower,&n,&sub));
-        KSP velocity=n==2?sub[0]:nullptr;
-        if(n==2&&s->low.enabled) PetscCall(KSPSetPostSolve(sub[1],PressureMode::correct,&s->low));
-        PetscCall(PetscFree(sub));
+        PetscCall(PCFieldSplitGetSubKSP(lower,&n,&sub.ptr));
+        PetscCall(order_fields(PetscObjectComm((PetscObject)p),sub.ptr,n,fluid_roles));
+        KSP velocity=sub.ptr[0];
+        if(s->low.enabled) PetscCall(KSPSetPostSolve(sub.ptr[1],PressureMode::correct,&s->low));
         PetscCheck(velocity&&!nest,PetscObjectComm((PetscObject)p),PETSC_ERR_SUP,"trip requires M0 LOWER");
         PetscCall(s->trip.refresh(p,velocity,s->compact->child[1],s->compact->child[2],pc,apply_base));
     }
@@ -486,7 +494,7 @@ inline PetscErrorCode view(PC pc,PetscViewer viewer) {
 
 inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat load,
                  const TraceResponse::Handle& response) {
-    const auto& fluid=root.children.at(0);
+    const auto& fluid=root.child("fluid");
     PC split=nullptr;
     EONSIM_PETSC(KSPGetPC(solver,&split));
     auto state=std::make_unique<State>();
@@ -497,8 +505,15 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     EONSIM_PETSC(MatGetLocalSize(load,&rows,&columns));
     EONSIM_PETSC(MatGetOwnershipRange(matrix,&begin,&end));
     const bool compact=compact_trace_requested(comm);
+    if(!compact&&(state->trip.wanted||state->low.enabled)) {
+        if(state->trip.wanted) EONSIM_PETSC(state->trip.disable("Compact required"));
+        if(state->low.enabled) {
+            EONSIM_PETSC(PetscPrintf(comm,"optimization_fallback kernel=pressure_mode effective=base reason=Compact required\n"));
+            state->low.enabled=PETSC_FALSE;
+        }
+    }
     bool valid=columns==static_cast<PetscInt>(fluid.trace_rows.size())&&
-        rows==static_cast<PetscInt>(fluid.children.at(1).root_rows.size());
+        rows==static_cast<PetscInt>(fluid.child("pressure").root_rows.size());
     if(compact) {
         // Direct gathers rely on owned-only offsets. A plan passed by a
         // caller must also match the actual split ordering and cover x once.
@@ -528,6 +543,7 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     PetscInt count=0;
     EONSIM_PETSC(PCFieldSplitGetSubKSP(split,&count,&children.values));
     common_check(comm,count==3&&fluid.nodal_correction,"trace reduction requires a leading LOWER fluid split");
+    EONSIM_PETSC(order_fields(comm,children.values,count,physics_roles));
     frozen_space::bind(comm,solver,children.values,compact);
     if(compact) {
         state->compact=std::make_unique<CompactSweep>();
@@ -552,6 +568,7 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
                 EONSIM_PETSC(KSPGetPC(sweep->child[0],&fluid_pc));
                 EONSIM_PETSC(PCFieldSplitGetSubKSP(fluid_pc,&count,&sub.values));
                 common_check(comm,count==2,"expected velocity and pressure subsolvers");
+                EONSIM_PETSC(order_fields(comm,sub.values,count,fluid_roles));
                 work->velocity=sub.values[0];
             }
             response->refresh_children=[comm,work,sweep,policy,source=response->native_block](Mat j,bool full) {
@@ -597,6 +614,7 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
         EONSIM_PETSC(PCFieldSplitGetSubKSP(lower,&count,&sub.values));
         common_check(comm,count==2&&compact&&response->restricted_L.get(),"missing LOWER blocks for predictor");
         EONSIM_PETSC(VecDuplicate(state->wall.get(),state->predicted_velocity_load.put()));
+        EONSIM_PETSC(order_fields(comm,sub.values,count,fluid_roles));
         EONSIM_PETSC(KSPSetPostSolve(sub.values[0],after_velocity,state.get()));
         EONSIM_PETSC(KSPSetPreSolve(sub.values[1],before_pressure,state.get()));
     } else EONSIM_PETSC(KSPSetPreSolve(children.values[0],reduce_fluid_load,state->pressure.get()));

@@ -1,6 +1,8 @@
 {
   "schema": 1,
   "tests": {
+    "portable_solver": {"targets": ["verify_portable_solver"], "ranks": [1]},
+    "portable_profiles": {"targets": ["verify_portable_solver"], "ranks": [1]},
     "generic_poisson_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_fluid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_solid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
@@ -235,6 +237,8 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["benchmarks/portable/*", "tests/verify_portable_solver.cpp", "include/eonsim/krylov_space.hpp", "include/eonsim/woodbury.hpp", "include/eonsim/pc_plan.hpp", "include/eonsim/discretization.hpp", "src/core/kernel_threads.hpp", "src/algebra/nonlinear_system.cpp", "src/algebra/nonlinear/*", "src/algebra/linear/*", "src/algebra/preconditioner/*", "cmake/EONSimTests.cmake"], "tests": ["portable_solver", "portable_profiles"], "python": []},
+    {"paths": ["src/core/kernel_threads.hpp", "include/eonsim/krylov_space.hpp", "include/eonsim/woodbury.hpp"], "tests": ["adaptive_pc_mpi2", "pc_plan_mpi2", "fsi_flow"], "python": []},
     {"paths": ["tests/verify_arnoldi_simd.cpp"], "tests": ["arnoldi_simd"], "python": []},
     {"paths": ["tests/verify_nest_simd.cpp"], "tests": ["nest_simd"], "python": []},
     {"paths": ["cmake/EONSimSIMD.cmake", "src/algebra/nonlinear_system.cpp", "src/algebra/linear/*", "src/algebra/nonlinear/*", "src/algebra/preconditioner/*"], "tests": ["arnoldi_simd", "nest_simd"], "python": []},

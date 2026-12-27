@@ -300,10 +300,10 @@ struct SplitSweep {
         auto* graph=nonlinear_detail::NestProduct::find(exact);
         if(!graph) accel&=~(16|64);
         policy();
-        const auto& fluid=plan.children[0];
-        const auto& solid=plan.children[1];
-        const auto& pressure_field=fluid.children[1];
-        const PcBlock* fields[]={&fluid.children[0],&pressure_field,&solid,&plan.children[2]};
+        const auto& fluid=plan.child("fluid");
+        const auto& solid=plan.child("solid");
+        const auto& pressure_field=fluid.child("pressure");
+        const PcBlock* fields[]={&fluid.child("velocity"),&pressure_field,&solid,&plan.child("mesh")};
         const char* prefix[]={"fieldsplit_fluid_fieldsplit_velocity_","fieldsplit_fluid_fieldsplit_pressure_",
                               "fieldsplit_solid_","fieldsplit_mesh_"};
         response=TraceResponse::create(comm,plan);

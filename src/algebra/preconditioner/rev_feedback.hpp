@@ -196,11 +196,14 @@ inline PetscErrorCode setup(PC pc) {
     auto comm=PetscObjectComm((PetscObject)pc);
     PetscCall(PCFieldSplitGetSubKSP(split,&n,&a.handles));
     PetscCheck(n==3,comm,PETSC_ERR_ARG_WRONGSTATE,"REV needs three physics blocks");
+    PetscCall(order_fields(comm,a.handles,n,physics_roles));
     PetscCall(KSPSetUp(a.handles[0]));
     PC fluid=nullptr;
     PetscCall(KSPGetPC(a.handles[0],&fluid));
     PetscCall(PCFieldSplitSchurGetSubKSP(fluid,&n,&f.handles));
     PetscCheck(n==2||n==3,comm,PETSC_ERR_ARG_WRONGSTATE,"REV expects fluid Schur");
+    // The optional third Schur handle is PETSc's upper solve.
+    PetscCall(order_fields(comm,f.handles,2,fluid_roles));
     s->leaf[U]=f.handles[0]; s->leaf[P]=f.handles[1];
     s->leaf[S]=a.handles[1]; s->leaf[M]=a.handles[2];
     for(auto k:s->leaf) {
@@ -238,12 +241,13 @@ inline void bind(MPI_Comm comm,KSP ksp,Mat j,const PcBlock& root,PcSchurUpdates&
     auto s=std::make_unique<State>();
     s->mode=mode;
     s->trip.configure(comm,j,root);
-    common_check(comm,!s->trip.wanted||mode==Mode::weak,"Woodbury replaces the returns of two weak sweeps");
+    if(s->trip.wanted&&(mode!=Mode::weak||s->trip.paired))
+        EONSIM_PETSC(s->trip.disable("requires weak sweep without pressure condensation"));
     EONSIM_PETSC(PetscLogEventRegister("RevForward",PC_CLASSID,&s->forward));
     EONSIM_PETSC(PetscLogEventRegister("RevPressure",PC_CLASSID,&s->pressure));
     EONSIM_PETSC(PetscLogEventRegister("RevBack",PC_CLASSID,&s->backward));
-    const auto& f=root.children.at(0);
-    const PcBlock* nodes[N]={&f.children.at(0),&root.children.at(1),&root.children.at(2),&f.children.at(1)};
+    const auto& f=root.child("fluid");
+    const PcBlock* nodes[N]={&f.child("velocity"),&root.child("solid"),&root.child("mesh"),&f.child("pressure")};
     auto blocks=std::make_shared<Blocks>();
     PetscInt start=0,end=0;
     EONSIM_PETSC(MatGetOwnershipRange(j,&start,&end));

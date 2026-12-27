@@ -207,9 +207,7 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
     const bool coo_jacobian=options.coo&&j;
     auto* coo_values=j?system.jacobian_coo_values():nullptr;
     auto* residual_values=system.residual_coo_values();
-    PetscInt writers=0;
-    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_p0_write_threads",&writers,nullptr));
-    if(writers<0||writers>options.threads) throw std::runtime_error("Invalid COO writers");
+    const auto writers=assembly_plan.run_scatter?options.writers:0;
     const bool vector_write=writers&&assembly_plan.run_scatter&&coo_jacobian;
     const auto simd_write=[&](const FsiCellAssembly& cell,const double* tangent,int id,int team) {
         if(cell.has_mesh_trace) add_tangent_runs<true,true,true>(assembly_plan,cell,tangent,coo_values,mesh_dt,id,team);

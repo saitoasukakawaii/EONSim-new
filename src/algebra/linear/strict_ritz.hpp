@@ -9,6 +9,7 @@ struct StrictRitz {
     pc_detail::frozen_space::Basis samples,live;
     Vector keep[2],trial,check;
     int used=0,age=0;
+    PetscInt interval=12;
     bool enabled=false;
     void project(Mat a,Vec x,Vec b,Vec r,double& beta) {
         if(!used||beta<=0) return;
@@ -36,7 +37,7 @@ struct StrictRitz {
         }
     }
     void learn(Mat a,int count,Vec* z) {
-        if(count<2||(used&&++age<12)) return;
+        if(count<2||(used&&++age<interval)) return;
         age=0;
         if(!trial.get()) {
             EONSIM_PETSC(samples.allocate(z[0],6));

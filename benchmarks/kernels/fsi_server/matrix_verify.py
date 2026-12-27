@@ -30,6 +30,13 @@ def affinity(info,ranks,threads):
 
 def verify(lines,grid,code,n,opts,ranks,threads,local=False):
     m,k=int(code[1]),int(code[3])
+    rtol=float(opts.get('-ksp_rtol',1e-9))
+    atol=float(opts.get('-ksp_atol',1e-12))
+    require(0<rtol<1 and math.isfinite(atol) and atol>=0,'invalid linear tolerances')
+    def param(key,default):
+        return float(opts.get('-eon_'+key,default))
+    gamma=float(opts.get('-nonlinear_forcing_gamma',.9))
+    alpha=float(opts.get('-nonlinear_forcing_alpha',1.5))
     gates=list(rows(lines,'linear_residual'))
     phases=list(rows(lines,'phase_step'))
     reports=list(rows(lines,'solver_report'))
@@ -120,7 +127,7 @@ def verify(lines,grid,code,n,opts,ranks,threads,local=False):
         require({f['name'] for f in part}=={'velocity','pressure','mesh','structure'} and
                 all(f['accepted']=='1' and 0<=float(f['rms'])<=float(f['limit']) and
                     0<=float(f['constraint_max'])<=float(f['constraint_limit']) for f in part),'field or constraints')
-        previous=0
+        previous=prior_eta=0
         strict=False
         its=0
         for j in range(1,count+1):
@@ -134,32 +141,38 @@ def verify(lines,grid,code,n,opts,ranks,threads,local=False):
             pos+=1
             b,norm=float(d['rhs_norm']),float(d['norm'])
             require(math.isfinite(b) and b>=0 and 0<=float(d['predicted_norm'])<=max(1e-30,b*1.000001),'rhs or predictor')
-            eta=1e-9
+            eta=rtol
             if j==1:
                 first=b
             if k>=2:
-                strict=strict or (j==2 and opts.get('-eon_p0_ew')=='true' and
-                                  (b<=.075*first or b>=.35*previous)) or j>=3 or (previous>0 and b>=.9*previous) or (
-                    j>1 and ((k<6 and b<=.02*first) or (k>=7 and (b<=.002*first or b>=.25*previous or k==8))))
+                strict=strict or (k<6 and j==2 and opts.get('-eon_p0_ew')=='true' and
+                                  (b<=param('early_low',.075)*first or b>=param('early_high',.35)*previous)) or j>=3 or (previous>0 and b>=param('stagnation',.9)*previous) or (
+                    j>1 and ((k<6 and b<=param('terminal_ratio',.02)*first) or (k>=7 and (b<=param('stage_close',.002)*first or b>=param('stage_slow',.25)*previous or k==8))))
                 if not strict and b>0:
-                    eta=max(1e-9,min(N[k][2],.9*(b/previous)**1.5 if previous else N[k][1]))
+                    initial=float(opts.get('-nonlinear_forcing_initial',N[k][1]))
+                    cap=float(opts.get('-nonlinear_forcing_max',N[k][2]))
+                    proposal=gamma*(b/previous)**alpha if previous else initial
+                    if previous and gamma*prior_eta**alpha>param('safeguard_floor',.1):
+                        proposal=max(proposal,gamma*prior_eta**alpha)
+                    eta=max(rtol,min(cap,proposal))
                     if k==8:
                         eta=float(d['cost_budget'])
-                        require(1e-4<=eta<=.01,'cost range')
-                    if k==9 and j==1 and (int(d['pc_changed']) or float(d['prediction_ratio'])>.8):
-                        eta*=.25
+                        require(max(rtol,param('budget_min',1e-4))<=eta<=min(cap,param('budget_max',.01)),'cost range')
+                    if k==9 and j==1 and (int(d['pc_changed']) or float(d['prediction_ratio'])>param('history_poor',.8)):
+                        eta=max(rtol,eta*param('history_tighten',.25))
                     if j==2 and k==6:
-                        eta=min(eta,1e-4)
+                        eta=min(eta,max(rtol,param('stage_cap',1e-4)))
                     if j==2 and k>=7:
-                        eta=max(1e-9,min(eta,2e-7*previous/b))
+                        eta=max(rtol,min(eta,param('stage_target',2e-7)*previous/b))
             previous=b
-            fixed=max(1e-12,b*1e-9)
-            dynamic=max(1e-12,b*eta)
+            prior_eta=eta
+            fixed=max(atol,b*rtol)
+            dynamic=max(atol,b*eta)
             require(math.isclose(eta,float(d['requested_rtol']),rel_tol=1e-12) and
-                    float(d['requested_atol'])==1e-12 and 0<=norm<=dynamic and
+                    float(d['requested_atol'])==atol and 0<=norm<=dynamic and
                     math.isclose(float(d['ratio']),norm/dynamic) and math.isclose(float(d['fixed_ratio']),norm/fixed)
                     and math.isclose(float(d['limit']),dynamic),'EW replay or true residual at %d/%d'%(step,j))
-            if j==count and (eta>1e-9 or norm>fixed):
+            if j==count and (eta>rtol or norm>fixed):
                 relaxed+=1
             its+=int(d['ksp_iterations'])
         require(its==int(s['ksp']),'iteration total')

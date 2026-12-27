@@ -88,11 +88,11 @@ void decorate(MPI_Comm comm,const AlgebraLayout& layout,PcBlock& node,const Plan
     const bool nodal=pressure_approx==2;
     // The pressure approximation uses velocity groups. The structural
     // approximation below has its own mixed fluid groups and separate option.
-    node.nodal_schur=node.schur&&nodal&&node.children.at(1).name=="pressure";
-    if(node.schur&&pressure_approx>=3&&node.children.at(1).name=="pressure") node.pressure_schur=pressure_approx;
+    node.nodal_schur=node.schur&&nodal&&node.split(1).name=="pressure";
+    if(node.schur&&pressure_approx>=3&&node.split(1).name=="pressure") node.pressure_schur=pressure_approx;
     if(node.pressure_schur==6) {
         std::map<DofKey,std::vector<PetscInt>> groups;
-        for(const auto row:node.children.at(0).root_rows) {
+        for(const auto row:node.split(0).root_rows) {
             auto key=layout.owned_semantics.at(row-layout.begin); key.component=0;
             groups[key].push_back(row);
         }
@@ -295,12 +295,12 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     decorate(comm,layout,plan,options);
     if(options.solid_modes==6) {
         common_check(comm,coupled&&!options.patch&&!options.ports,"HPDDM requires the physics structure block");
-        plan.children.at(1).solid_modes=6;
-        plan.requires_unscaled_parent=plan.children.at(1).requires_unscaled_parent=true;
+        plan.child("solid").solid_modes=6;
+        plan.requires_unscaled_parent=plan.child("solid").requires_unscaled_parent=true;
     } else if(options.solid_modes) {
         common_check(comm,coupled&&!options.patch&&!options.ports,
                      "solid modes require an unwrapped physics split");
-        auto& leaf=plan.children.at(1);
+        auto& leaf=plan.child("solid");
         // Reuse the field hierarchy on the solid principal block only.
         // Its aggregate QR retains ragged nodal components without assuming
         // packed triples. Keep native GAMG and the diagnostic path separate.
@@ -337,7 +337,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
         common_check(comm,valid,"solid modes require finite P1 vertex reference geometry");
     }
     if(options.local_velocity||options.nodal_upper||options.nodal_correction) {
-        auto& fluid=plan.children.at(0);
+        auto& fluid=plan.child("fluid");
         plan.requires_unscaled_parent=true;
         fluid.requires_unscaled_parent=true;
         fluid.apply_nodal_velocity_inverse=options.local_velocity;
@@ -350,7 +350,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
             bool valid=layout.owned_interface.size()==layout.owned_semantics.size();
             const bool geometry=layout.owned_reference_coordinates.size()==layout.owned_semantics.size();
             if(geometry) {
-                const auto& pressure=fluid.children.at(1).root_rows;
+                const auto& pressure=fluid.child("pressure").root_rows;
                 fluid.trace_pressure_coordinates.reserve(pressure.size());
                 fluid.trace_pressure_vertex.reserve(pressure.size());
                 for(auto row:pressure) {
@@ -361,7 +361,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
                 }
             }
             std::map<DofKey,std::vector<PetscInt>> groups;
-            if(valid) for(const auto row:plan.children.at(1).root_rows) {
+            if(valid) for(const auto row:plan.child("solid").root_rows) {
                 const auto local=row-layout.begin;
                 if(!layout.owned_interface[local]) continue;
                 auto key=layout.owned_semantics[local];
@@ -388,14 +388,14 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
         }
     }
     if(choice==4) {
-        auto& dynamics=plan.children.at(0);
+        auto& dynamics=plan.child("dynamics");
         dynamics.added_mass_schur=true;
         dynamics.nodal_structure_schur=options.nodal_structure;
-        dynamics.children.at(0).fluid_response=true;
+        dynamics.child("fluid").fluid_response=true;
         // The explicit nodal P defaults to one PC application, avoiding another
         // Krylov loop whose every Schur matvec would invoke a full fluid solve.
         // Explicit structural KSP options can still request that implicit action.
-        dynamics.children.at(1).structure_response=!options.nodal_structure;
+        dynamics.child("structure").structure_response=!options.nodal_structure;
     }
     return plan;
 }

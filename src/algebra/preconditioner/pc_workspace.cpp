@@ -126,7 +126,7 @@ struct NodalSchur {
     NodalSchur(MPI_Comm communicator,const PcBlock& node,TraceResponse::Handle correction,bool wall=false):
         comm(communicator),mixed_fluid(node.nodal_structure_schur),trace_only(wall),
         response(std::move(correction)) {
-        const auto& child=node.children.at(0);
+        const auto& child=node.split(0);
         const auto& compact=wall?node.trace_groups:(mixed_fluid?child.fluid_groups:child.velocity_groups);
         groups.reserve(compact.size());
         for(const auto& indices:compact) {
@@ -140,7 +140,7 @@ struct NodalSchur {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_nodal_events",&profile,nullptr));
         if(profile) events.enable(mixed_fluid);
         const auto& first=wall?node.trace_rows:child.root_rows;
-        const auto& second=node.children.at(1).root_rows;
+        const auto& second=node.split(1).root_rows;
         EONSIM_PETSC(ISCreateGeneral(comm,first.size(),first.data(),PETSC_COPY_VALUES,first_block.put()));
         EONSIM_PETSC(ISCreateGeneral(comm,second.size(),second.data(),PETSC_COPY_VALUES,second_block.put()));
         // A flag on the plan makes this collective even on empty trace owners.
@@ -482,8 +482,8 @@ void SchurCache::set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat 
             PressureComplianceLayout compliance;
             compliance.fluid_groups=node.pressure_fluid_groups;
             compliance.structure_groups=node.pressure_structure_groups;
-            state=make_pressure_schur_state(comm,root_matrix,node.children.at(0).root_rows,
-                node.children.at(1).root_rows,kind,compliance);
+            state=make_pressure_schur_state(comm,root_matrix,node.split(0).root_rows,
+                node.split(1).root_rows,kind,compliance);
             updates->refreshers.push_back([state](Mat matrix){refresh_pressure_schur(state,matrix);});
         }
         EONSIM_PETSC(PCFieldSplitSetSchurPre(pc,PC_FIELDSPLIT_SCHUR_PRE_USER,pressure_schur_matrix(state)));

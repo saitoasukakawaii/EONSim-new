@@ -1,5 +1,7 @@
 #pragma once
 #include "pc_internal.hpp"
+#include "eonsim/woodbury.hpp"
+#include "../../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
 #include <array>
@@ -24,13 +26,23 @@ struct RoundTrip {
     MPI_Comm comm=MPI_COMM_NULL;
     int wanted=0,dim=0,generation=0;
     bool used=false;
-    double inverse[cap][cap]{};
+    WoodburyCore<cap> core;
+    PetscInt sample_every=4,refresh_interval=8,freeze=48,check_after=12;
+    double energy=.98,min_overlap=.5,pivot_floor=1.e-11,error_limit=1.e-9,gain_limit=1.e7;
     std::vector<PetscInt> map[4];
     PetscOwner<IS,ISDestroy> ids[4];
     Matrix e,f,l,w,b,t;
     Vector bu,bs,bm,p;
     // bits: 1 load POD, 2 actual post-H4 residual, 4 Ritz compression, 8 freeze
     PetscInt policy=0;
+    double feedback_floor=1.e-15;
+    PetscErrorCode disable(const char* reason) {
+        PetscFunctionBeginUser;
+        wanted=dim=policy=0;
+        trained=pending=false;
+        PetscCall(PetscPrintf(comm,"optimization_fallback kernel=woodbury effective=base reason=%s\n",reason));
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
     int observed=0,age=0,snapshots=0,next=0;
     bool pending=false,trained=false;
     KSP velocity=nullptr,structure=nullptr,ale=nullptr; // borrowed from Compact
@@ -38,7 +50,7 @@ struct RoundTrip {
     int modes=0;
     PetscErrorCode observe_residual(Vec residual) {
         PetscFunctionBeginUser;
-        if((policy&2)&&(!trained||age%4==0)) {
+        if((policy&2)&&(!trained||age%sample_every==0)) {
             if(!residual_snapshot.get()) PetscCall(VecDuplicate(residual,residual_snapshot.put()));
             PetscCall(VecCopy(residual,residual_snapshot.get()));
         }
@@ -48,7 +60,7 @@ struct RoundTrip {
         PetscFunctionBeginUser;
         if(!policy||!generation) PetscFunctionReturn(PETSC_SUCCESS);
         ++observed; ++age;
-        if((policy&1)&&(snapshots<6||observed%4==0)) {
+        if((policy&1)&&(snapshots<6||observed%sample_every==0)) {
             // The pressure load entering the structural equation is
             // (T - L A_pc^{-1} B) delta_p, including the velocity path.
             PetscCall(VecISCopy(x,ids[3].get(),SCATTER_REVERSE,p.get()));
@@ -75,12 +87,12 @@ struct RoundTrip {
                         PetscCall(VecDot(load,pod[i].get(),&c));
                         mass+=c*c;
                     }
-                    if(age>=12&&mass<.5) pending=true;
+                    if(age>=check_after&&mass<min_overlap) pending=true;
                 }
             }
         }
         if((policy&3)&&(!(policy&1)||snapshots>=3)&&
-            (!trained||age>=((policy&8)?48:8))) pending=true;
+            (!trained||age>=((policy&8)?freeze:refresh_interval))) pending=true;
         PetscFunctionReturn(PETSC_SUCCESS);
     }
     PetscErrorCode build_pod() {
@@ -150,7 +162,7 @@ struct RoundTrip {
                 ++used;
             }
             sum+=width*mag(j)*mag(j);
-            if(used>=2&&sum>=.98*total) break;
+            if(used>=2&&sum>=energy*total) break;
         }
         PetscCall(PetscPrintf(comm,"feedback_spectrum generation=%d projected=%d rho=%.10g gap=%.10g retained=%d age=%d\n",
                     generation+1,int(n),rho,gap,reduce?used:int(n),age));
@@ -182,10 +194,35 @@ struct RoundTrip {
         common_check(c,bounds[0]==-bounds[1]&&(r==0||r==2||r==4),"roundtrip rank must be 0, 2 or 4");
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-pc_trip_history",&policy,nullptr));
         common_check(c,policy>=0&&policy<=15&&(!policy||paired),"history needs paired Compact");
+        const auto integer=[&](const char* key,PetscInt& v) {
+            EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,key,&v,nullptr));
+        };
+        const auto real=[&](const char* key,double& v) {
+            EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,key,&v,nullptr));
+        };
+        integer("-pc_trip_sample_every",sample_every);
+        integer("-pc_trip_refresh",refresh_interval);
+        integer("-pc_trip_freeze",freeze);
+        integer("-pc_trip_check_after",check_after);
+        real("-pc_trip_energy",energy);
+        real("-pc_trip_feedback_floor",feedback_floor);
+        real("-pc_trip_min_overlap",min_overlap);
+        real("-pc_trip_pivot_floor",pivot_floor);
+        real("-pc_trip_error_limit",error_limit);
+        real("-pc_trip_gain_limit",gain_limit);
+        double parameters[]={double(policy),double(sample_every),double(refresh_interval),double(freeze),double(check_after),
+                             energy,min_overlap,pivot_floor,error_limit,gain_limit,feedback_floor};
+        constexpr auto size=std::size(parameters);
+        double lo[size],hi[size];
+        collective::check(c,MPI_Allreduce(parameters,lo,size,MPI_DOUBLE,MPI_MIN,c));
+        collective::check(c,MPI_Allreduce(parameters,hi,size,MPI_DOUBLE,MPI_MAX,c));
+        common_check(c,std::equal(lo,lo+size,hi)&&energy<=1&&min_overlap<=1&&
+                     std::all_of(parameters+1,parameters+size,[](double v){return std::isfinite(v)&&v>0;}),
+                     "invalid or rank-inconsistent Woodbury parameters");
         wanted=int(r);
         if(!wanted) return;
-        const auto& fluid=root.children.at(0);
-        const PcBlock* fields[4]={&fluid.children.at(0),&root.children.at(1),&root.children.at(2),&fluid.children.at(1)};
+        const auto& fluid=root.child("fluid");
+        const PcBlock* fields[4]={&fluid.child("velocity"),&root.child("solid"),&root.child("mesh"),&fluid.child("pressure")};
         PetscInt start,end;
         EONSIM_PETSC(MatGetOwnershipRange(a,&start,&end));
         bool valid=true;
@@ -270,7 +307,8 @@ struct RoundTrip {
                 shift=std::max(shift,std::abs(g-prior[k]));
             }
         }
-        PetscCheck(lp>0.&&bp>0.&&shift>0.&&std::isfinite(shift),comm,PETSC_ERR_CONV_FAILED,"inactive pressure condensation");
+        PetscCheck(std::isfinite(shift),comm,PETSC_ERR_FP,"nonfinite pressure condensation");
+        if(!(lp>0.&&bp>0.&&shift>0.)) PetscFunctionReturn(disable("inactive pressure condensation"));
         PetscCall(PetscPrintf(comm,"trip_condense generation=%d rank=%d pressure_load=%.10g pressure_image=%.10g schur_shift=%.10g\n",
                               generation+1,dim,lp,bp,shift));
         PetscFunctionReturn(PETSC_SUCCESS);
@@ -281,7 +319,7 @@ struct RoundTrip {
         const double begin=MPI_Wtime();
         velocity=vel; structure=solid; ale=mesh;
         const bool first=!generation;
-        if(!first&&(policy&8)&&trained&&!pending&&age<48) {
+        if(!first&&(policy&8)&&trained&&!pending&&age<freeze) {
             PetscCall(PetscPrintf(comm,"trip_reuse generation=%d age=%d\n",generation,age));
             PetscFunctionReturn(PETSC_SUCCESS);
         }
@@ -291,7 +329,7 @@ struct RoundTrip {
             PetscBool fixed=PETSC_FALSE,nz=PETSC_FALSE;
             PetscCall(PetscObjectTypeCompare((PetscObject)k,KSPPREONLY,&fixed));
             PetscCall(KSPGetInitialGuessNonzero(k,&nz));
-            PetscCheck(fixed&&!nz,comm,PETSC_ERR_SUP,"roundtrip needs fixed PREONLY leaves");
+            if(!fixed||nz) PetscFunctionReturn(disable("nonstationary subsolver"));
             PetscCall(KSPSetUp(k));
         }
         const auto reuse=first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX;
@@ -390,47 +428,26 @@ struct RoundTrip {
             if(j<start) ++taken;
             ++dim;
         }
-        PetscCheck(dim==wanted&&peak>1.e-15,comm,PETSC_ERR_CONV_FAILED,"missing roundtrip basis or null feedback");
+        if(dim!=wanted||peak<=feedback_floor) PetscFunctionReturn(disable("insufficient basis"));
         if(policy) PetscCall(spectrum(false));
         if(paired) PetscCall(pressure_columns(a,outer,base));
+        if(!wanted) PetscFunctionReturn(PETSC_SUCCESS);
         if(policy&4) PetscCall(spectrum(true));
         trained=taken>0;
         if(policy) PetscCall(PetscPrintf(comm,"trip_history generation=%d samples=%d residual=%d taken=%d age=%d policy=%d\n",
             generation+1,snapshots,int(have_residual),taken,age,int(policy)));
         pending=false; age=0;
-        double orig[cap][cap]{},mat[cap][cap]{};
+        double gram[cap][cap]{};
         double coupling=0.;
         for(int i=0;i<dim;++i) for(int j=0;j<dim;++j) {
             double g=0.;
             PetscCall(dot(col[i].v[0].get(),col[i].v[1].get(),col[j].image[1].get(),col[j].image[2].get(),g));
             coupling=std::max(coupling,std::abs(g));
-            inverse[i][j]=double(i==j);
-            orig[i][j]=mat[i][j]=inverse[i][j]-g;
+            gram[i][j]=g;
         }
-        for(int i=0;i<dim;++i) {
-            int pivot=i;
-            for(int j=i+1;j<dim;++j) if(std::abs(mat[j][i])>std::abs(mat[pivot][i])) pivot=j;
-            PetscCheck(std::abs(mat[pivot][i])>1.e-11,comm,PETSC_ERR_CONV_FAILED,"singular feedback core");
-            for(int j=0;j<dim;++j) {
-                std::swap(mat[pivot][j],mat[i][j]);
-                std::swap(inverse[pivot][j],inverse[i][j]);
-            }
-            const double d=mat[i][i];
-            for(int j=0;j<dim;++j) { mat[i][j]/=d; inverse[i][j]/=d; }
-            for(int k=0;k<dim;++k) if(i!=k) {
-                const double c=mat[k][i];
-                for(int j=0;j<dim;++j) { mat[k][j]-=c*mat[i][j]; inverse[k][j]-=c*inverse[i][j]; }
-            }
-        }
-        double err=0.,gain=0.;
-        for(int i=0;i<dim;++i) for(int j=0;j<dim;++j) {
-            double v=-double(i==j);
-            for(int k=0;k<dim;++k) v+=orig[i][k]*inverse[k][j];
-            PetscCheck(std::isfinite(v)&&std::isfinite(inverse[i][j]),comm,PETSC_ERR_FP,"invalid Woodbury inverse");
-            err=std::max(err,std::abs(v));
-            gain=std::max(gain,std::abs(inverse[i][j]));
-        }
-        PetscCheck(err<1.e-9&&gain<1.e7&&coupling>1.e-15,comm,PETSC_ERR_CONV_FAILED,"ill-conditioned or inactive Woodbury core");
+        if(coupling<=feedback_floor||!core.factor(dim,gram,pivot_floor,error_limit,gain_limit))
+            PetscFunctionReturn(disable("unstable core"));
+        const double err=core.error,gain=core.gain;
         ++generation;
         PetscCall(PetscPrintf(comm,"trip_setup generation=%d rank=%d peak=%.10g closure=%.10g inverse_error=%.10g gain=%.10g seconds=%.10g\n",
               generation,dim,peak,coupling,err,gain,MPI_Wtime()-begin));
@@ -461,9 +478,9 @@ struct RoundTrip {
             PetscCall(VecRestoreArrayRead(v,&x));
         }
         PetscCallMPI(MPI_Allreduce(local,global,dim,MPI_DOUBLE,MPI_SUM,comm));
+        PetscCheck(core.solve(global,c),comm,PETSC_ERR_FP,"invalid Woodbury coefficients");
         double higher=0.;
         for(int i=0;i<dim;++i) {
-            for(int j=0;j<dim;++j) c[i]+=inverse[i][j]*global[j];
             PetscCheck(std::isfinite(c[i]),comm,PETSC_ERR_FP,"invalid Woodbury coefficient");
             higher=std::max(higher,std::abs(c[i]-global[i]));
         }
