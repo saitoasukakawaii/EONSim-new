@@ -68,7 +68,12 @@ private:
 
 template<int width> inline bool ColumnProduct<width>::apply(Mat a,const Vec* directions,const Vec* images) {
     if(auto* split=NestProduct::find(a)) {
-        split->apply<width>(directions,images,true);
+        // M5 packs at most six scalars per row. Preserve the vectorized
+        // four-column panel and its checked exchange for both halves of H4+P4.
+        if constexpr(width==8) {
+            split->apply<4>(directions,images,true);
+            split->apply<4>(directions+4,images+4,true);
+        } else split->apply<width>(directions,images,true);
         return true;
     }
     const auto object=reinterpret_cast<PetscObject>(a);
@@ -164,6 +169,7 @@ class HistoryProduct {
     ColumnProduct<4> h4;
     ColumnProduct<5> h5;
     ColumnProduct<6> h6;
+    ColumnProduct<8> h8;
 public:
     static constexpr int width=4;
     bool apply(Mat a,const Vec* x,const Vec* y,int n=width) {
@@ -174,6 +180,7 @@ public:
             case 4: return h4.apply(a,x,y);
             case 5: return h5.apply(a,x,y);
             case 6: return h6.apply(a,x,y);
+            case 8: return h8.apply(a,x,y);
             default: return false;
         }
     }

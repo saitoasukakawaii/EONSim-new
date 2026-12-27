@@ -1,5 +1,25 @@
 # EONSim Knowledge Log
 
+## 2026-12-19 | FSI 一维初场映射
+
+[初始化算法草稿](../../website/drafts/fsi-one-dimensional-initial-fields.md) 记录双路径网络的环流自由度、几何切面与有限元弱通量之间的区别。见 [模块和验证边界](../development/FSI_INITIALIZATION_1D.md)。基线 00a6d87 加本地预处理模块，未发布。
+
+## 2026-12-26 | FSI Schur P0
+
+[固定稀疏图上的 FSI 速度逆修正](../../website/drafts/fsi-schur-adaptive-velocity.md) 记录公式、行和启发式、内核边界与选测。大规模成本仍待核验。
+
+## 2026-12-26 | CUDA-01
+
+[在 CPU 端复核 CUDA 有限元求解](../../website/drafts/cuda-krylov-fsi-hex.md)为待审草稿。基于 `00a6d87` 的本地工作树。记录 AIJ 远列加法的最小复现、FGMRES 监视器候选解、Hex 收缩及 ALE 方向导数，区分了代数推导、实际代码、独立验证与硬件计时。构建和复现入口见 [CUDA 计算说明](../development/CUDA_COMPUTE.md)。单卡实测，多卡和生产窗口未验证，未发布。
+
+## 2026-12-26 | FSI-PackSolo
+
+[速度逆、结构三角求解与 ALE 层次](../../website/drafts/fsi-packsolo-schur-ale.md)记录保图缺陷修正的两跳工作区、节点因子预消元、层次副本和线程划分。显式删零可能没有实际压缩，行和集总也可能被完全截断，需报告命中率。仅保留文章草稿。 两种大网格结论待单次 Slurm 批次 fsi-pack-00a6d87-1226 的最终归档。
+
+## 2026-12-25 | FSI-BIPN
+
+[算法说明草稿](../../website/drafts/fsi-bipn-flexible-arnoldi.md)记录整列优先、独立配权、归约批量化及退化回退。算子像必须用当前切线重算。计时需同时记录实际保留列数和预条件器调用次数。 大网格结论待单次 Slurm 批次 fsi-bipn-00a6d87-1225 汇总。
+
 ## 2026-12-25 | 装配与 ICC 的并行粒度
 
 [分线程试验](../../benchmarks/kernels/fsi_server/P0.md)中，257 万单元双线程 ICC 经窄层合并和双线程同步，三角求解从 57.195 降到 54.549 秒。保留两核绑定，双线程装配配合单线程 ICC 的 PackSolo 用时 34.477 秒完成三角求解，整体用时 339.856 秒。分配核数与各内核的线程数应分开测量。分配两核的效果受网格、分区与 CPU 影响，需用实际场景复核。向量融合把部分范数计时移至更新及归约，比较应同时检查完整求解时间和真实残差。

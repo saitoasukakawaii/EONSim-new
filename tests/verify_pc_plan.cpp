@@ -998,6 +998,46 @@ void set_test_fields(AlgebraLayout& layout) {
         layout.fields[field].push_back(layout.begin+k);
     }
 }
+// Hand-ordered two-owner velocity block, independent of the pressure PC graph.
+// The test matrix is dense, so the restricted defect keeps every column.
+double corrected_pressure_entry(PetscInt i,PetscInt j,const VelocityOracle& oracle,
+                                bool diagonal,const std::string& mode) {
+    const auto& rows=oracle.roots;
+    const auto& groups=oracle.groups;
+    std::array<double,5> hb{},result{};
+    for(int k=0;k<5;++k) for(int l=0;l<5;++l)
+        hb[k]+=oracle.inverse(k,l,diagonal)*entry(rows[l],j);
+    const bool lump=mode!="-eon_schur_velocity_defect";
+    const int steps=mode=="joint2"?2:mode=="joint1"||!lump?1:0;
+    std::array<double,5> scale{{1,1,1,1,1}};
+    if(lump) for(const auto& group:groups) {
+        double mass=0.,diag=0.;
+        for(auto row:group) {
+            diag+=entry(row,row);
+            for(auto col:rows) if(std::find(group.begin(),group.end(),col)==group.end())
+                mass+=entry(row,col);
+        }
+        for(int k=0;k<5;++k) if(std::find(group.begin(),group.end(),rows[k])!=group.end())
+            scale[k]=1./(1.+.5*std::clamp(mass/diag,0.,1.5));
+    }
+    for(int k=0;k<5;++k) result[k]=scale[k]*hb[k];
+    for(int sweep=0;sweep<steps;++sweep) {
+        const auto prev=result;
+        for(int k=0;k<5;++k) {
+            result[k]+=.5*scale[k]*hb[k];
+            for(int l=0;l<5;++l) for(int m=0;m<5;++m) {
+                double value=entry(rows[l],rows[m]);
+                if(diagonal&&l!=m) for(const auto& group:groups)
+                    if(std::find(group.begin(),group.end(),rows[l])!=group.end()&&
+                       std::find(group.begin(),group.end(),rows[m])!=group.end()) value=0.;
+                result[k]-=.5*scale[k]*oracle.inverse(k,l,diagonal)*value*prev[m];
+            }
+        }
+    }
+    double schur=entry(i,j);
+    for(int k=0;k<5;++k) schur-=entry(i,rows[k])*result[k];
+    return schur;
+}
 void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
     using D=DofDomain; using Q=DofQuantity; using E=DofEntity;
     // Each row is a root equation. Node 10 has two nonconsecutive velocity
@@ -1017,9 +1057,12 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
     const std::vector<PetscInt> pressure{1,7};
     int size=0;
     MPI_Comm_size(comm,&size);
-    struct Case { std::string recipe,approximation; bool separate; };
-    for(const auto& [recipe,approximation,separate]:std::array<Case,6>{{
+    struct Case { std::string recipe,approximation; bool separate; const char* correction=nullptr; };
+    for(const auto& [recipe,approximation,separate,correction]:std::array<Case,10>{{
             {"physics","nodal_correction",false},{"physics","nodal_upper",true},{"physics","nodal",false},{"physics","nodal_local_velocity",false},
+            {"physics","nodal",false,"-eon_schur_velocity_lump"},
+            {"physics","nodal",false,"-eon_schur_velocity_defect"},
+            {"physics","nodal",false,"joint1"},{"physics","nodal",false,"joint2"},
             {"physics","nodal_local_velocity",true},{"hybrid","nodal",false}}}) {
         const bool upper_only=approximation=="nodal_upper";
         const bool local_velocity=approximation=="nodal_local_velocity";
@@ -1050,6 +1093,11 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
         EONSIM_PETSC(KSPSetType(outer.get(),KSPFGMRES));
         EONSIM_PETSC(KSPSetTolerances(outer.get(),1e-12,1e-13,PETSC_DEFAULT,200));
         ScopedOptions options;
+        if(correction&&correction[0]=='j') {
+            options.set("-eon_schur_velocity_lump","0.5");
+            options.set("-eon_schur_velocity_defect","0.5");
+            options.set("-eon_schur_velocity_order",correction[5]=='2'?"2":"1");
+        } else if(correction) options.set(correction,"0.5");
         if(upper_only) {
             verify_nodal_parent_scaling(comm,plan,matrix,true);
             EONSIM_PETSC(KSPSetOptionsPrefix(outer.get(),"three_h_"));
@@ -1164,7 +1212,9 @@ void verify_nodal_schur(MPI_Comm comm,AlgebraLayout layout,Mat matrix) {
             for(PetscInt i=first;i<last;++i) for(PetscInt j=0;j<2;++j) {
                 double v=0;
                 EONSIM_PETSC(MatGetValues(approx,1,&i,1,&j,&v));
-                const double expected=factor*schur_entry(pressure.at(i),pressure.at(j),groups,diagonal);
+                const double expected=factor*(correction?corrected_pressure_entry(pressure.at(i),pressure.at(j),
+                    oracle,diagonal,correction):
+                    schur_entry(pressure.at(i),pressure.at(j),groups,diagonal));
                 correct=correct&&std::abs(v-expected)<1e-11*(1+std::abs(expected));
             }
             check(comm,correct,"Nodal Schur cofactor oracle or numeric refresh failed");
@@ -2317,16 +2367,21 @@ void verify_icc_levels(MPI_Comm comm,bool nodes) {
 #ifdef _OPENMP
     check(comm,MPI_Query_thread(&provided)==MPI_SUCCESS,"Cannot query MPI thread support for ICC");
 #endif
-    struct Mode { int threads; bool tiles,stream; };
+    struct Mode { int threads; bool tiles,stream; bool fold=false,solid=true; };
     // The last panel targets only column n-1. The first spans both an
     // internal gap and a partial tail. Check both against the native solve.
-    for(const auto& [threads,tiles,stream]:{Mode{1,false,false},Mode{1,true,false},Mode{1,true,true},
-                                            Mode{1,false,true},Mode{2,true,true},Mode{4,false,false}}) {
+    for(const auto& [threads,tiles,stream,fold,solid]:{
+            Mode{1,false,false},Mode{1,true,false},Mode{1,true,true},Mode{1,false,true},
+            Mode{2,true,true},Mode{4,false,false},Mode{1,true,false,true},
+            Mode{1,true,false,true,false},Mode{2,true,true,true}}) {
         ScopedOptions options;
         options.set("-eon_icc_threads",std::to_string(threads));
         options.set("-eon_icc_tiles",tiles?"true":"false");
         options.set("-eon_icc_stream",stream?"true":"false");
         options.set("-eon_icc_compact","true");
+        options.set("-eon_icc_fold",fold?"true":"false");
+        if(fold) options.set("-eon_fsi_accel","256");
+        EONSIM_PETSC(MatSetOptionsPrefix(a.get(),solid?"fieldsplit_solid_sub_":"fieldsplit_mesh_sub_"));
         PetscOwner<Mat,MatDestroy> factor;
         if(threads>1&&provided<MPI_THREAD_FUNNELED) {
             EONSIM_PETSC(PetscPushErrorHandler(PetscReturnErrorHandler,nullptr));
@@ -2348,6 +2403,8 @@ void verify_icc_levels(MPI_Comm comm,bool nodes) {
                   "Packed ICC failed the native factor probe");
             const bool compact=nodes&&threads==1;
             const bool padded=(compact||stream)&&threads==1;
+            check(comm,ctx->folded==(compact&&solid&&fold),
+                  "ICC node folding must be limited to requested compact solid factors");
             check(comm,ctx->nodal==compact&&ctx->tile_count==(padded?18u:(tiles&&threads==1)?3u:0u)&&
                   ctx->padded_columns==(compact?2u:padded?19u:0u),
                   "ICC consecutive tiles missing or applied to a level-scheduled factor");
@@ -2415,6 +2472,51 @@ void verify_packed_icc(MPI_Comm comm) {
     }
     verify_icc_levels(comm,false);
     verify_icc_levels(comm,true);
+}
+#endif
+#if PETSC_VERSION_GE(3,23,0) && defined(PETSC_HAVE_HYPRE)
+void verify_ale_compact(MPI_Comm comm,int size) {
+    ScopedOptions options;
+    options.set("-eon_ale_compact","true");
+    options.set("-eon_ale_verify","true");
+    PetscOwner<Mat,MatDestroy> a;
+    PetscOwner<KSP,KSPDestroy> mesh;
+    const PetscInt n=6*size;
+    EONSIM_PETSC(MatCreateAIJ(comm,6,6,n,n,3,nullptr,size>1?1:0,nullptr,a.put()));
+    EONSIM_PETSC(MatSetOption(a.get(),MAT_IGNORE_ZERO_ENTRIES,PETSC_FALSE));
+    PetscInt first,last;
+    EONSIM_PETSC(MatGetOwnershipRange(a.get(),&first,&last));
+    for(int pass=0;pass<3;++pass) {
+        for(PetscInt i=first;i<last;++i) {
+            EONSIM_PETSC(MatSetValue(a.get(),i,i,4.,INSERT_VALUES));
+            EONSIM_PETSC(MatSetValue(a.get(),i,(i+n-1)%n,pass==1?-1.:0.,INSERT_VALUES));
+            EONSIM_PETSC(MatSetValue(a.get(),i,(i+1)%n,pass==1?-1.:0.,INSERT_VALUES));
+        }
+        EONSIM_PETSC(MatAssemblyBegin(a.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(a.get(),MAT_FINAL_ASSEMBLY));
+        if(!pass) {
+            EONSIM_PETSC(KSPCreate(comm,mesh.put()));
+            EONSIM_PETSC(KSPSetType(mesh.get(),KSPPREONLY));
+            EONSIM_PETSC(KSPSetOperators(mesh.get(),a.get(),a.get()));
+            PC base=nullptr;
+            EONSIM_PETSC(KSPGetPC(mesh.get(),&base));
+            EONSIM_PETSC(PCSetType(base,PCHYPRE));
+            EONSIM_PETSC(PCHYPRESetType(base,"boomeramg"));
+            eonsim::pc_detail::ale_compact::bind(comm,mesh.get(),true);
+        }
+        PC shell=nullptr;
+        EONSIM_PETSC(KSPGetPC(mesh.get(),&shell));
+        EONSIM_PETSC(PCSetUp(shell));
+        eonsim::pc_detail::ale_compact::State* state=nullptr;
+        EONSIM_PETSC(PCShellGetContext(shell,&state));
+        Mat compact=nullptr;
+        EONSIM_PETSC(PCGetOperators(state->base.get(),nullptr,&compact));
+        MatInfo full{},pruned{};
+        EONSIM_PETSC(MatGetInfo(a.get(),MAT_GLOBAL_SUM,&full));
+        EONSIM_PETSC(MatGetInfo(compact,MAT_GLOBAL_SUM,&pruned));
+        check(comm,state->generation==pass+1&&full.nz_used==3*n&&pruned.nz_used==(pass==1?3*n:n),
+              "stale ALE graph after a zero edge became active");
+    }
 }
 #endif
 // Row 8 is the sole trace component. Row 11 is a solid interior row on
@@ -3522,6 +3624,9 @@ void run(MPI_Comm comm) {
     eonsim::verify_trace_history(comm);
     eonsim::verify_trace_woodbury(comm);
     verify_trace_response(comm,rank,size);
+#if PETSC_VERSION_GE(3,23,0) && defined(PETSC_HAVE_HYPRE)
+    verify_ale_compact(comm,size);
+#endif
     verify_local_refresh(comm,rank,size);
 #if PETSC_VERSION_GE(3,23,0) && defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
     verify_frozen_ritz(comm,rank,size,false);

@@ -1,5 +1,6 @@
 #include "../linear/nest_product.hpp"
 #include "pc_internal.hpp"
+#include "schur_velocity.hpp"
 #include "trace_response.hpp"
 #include "../../core/collective_stage.hpp"
 #include <algorithm>
@@ -108,6 +109,7 @@ struct NodalSchur {
     bool mixed_fluid;
     PetscOwner<IS,ISDestroy> first_block,second_block;
     PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p,ch;
+    SchurVelocity velocity;
     bool trace_only=false,split_trace=false;
     PetscInt revision=0;
     TraceResponse::Handle response;
@@ -123,6 +125,7 @@ struct NodalSchur {
     NodalSchur(MPI_Comm communicator,const PcBlock& node,TraceResponse::Handle correction,bool wall=false):
         comm(communicator),mixed_fluid(node.nodal_structure_schur),trace_only(wall),
         response(std::move(correction)) {
+        if(!wall&&!mixed_fluid) velocity.read(comm);
         const auto& child=node.children.at(0);
         const auto& compact=wall?node.trace_groups:(mixed_fluid?child.fluid_groups:child.velocity_groups);
         groups.reserve(compact.size());
@@ -245,6 +248,15 @@ struct NodalSchur {
         if(first) events.measure(events.pattern,[&]{prepare_inverse_pattern(root);});
         if(!keep_inverse) events.measure(events.invert,[&]{update_inverse(root,source);});
     }
+    void update_backsolve() {
+        const auto reuse=hb.get()?MAT_REUSE_MATRIX:MAT_INITIAL_MATRIX;
+        EONSIM_PETSC(MatMatMult(h.get(),b.get(),reuse,PETSC_DEFAULT,hb.put()));
+        if(velocity.defect) {
+            velocity.correct(h.get(),hb.get());
+            EONSIM_PETSC(PetscPrintf(comm,"schur_sweep order=%d omega=%.17g sweeps=%d\n",
+                int(velocity.order),double(velocity.omega),velocity.omega?int(velocity.order):0));
+        }
+    }
     void update_matrix(Mat root,bool first,bool keep_trace=false,bool keep_inverse=false) {
         const MatReuse reuse=first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX;
         extract_inverse(root,first,keep_inverse);
@@ -256,28 +268,76 @@ struct NodalSchur {
             return;
         }
         if(trace&&!keep_trace) trace->update_matrix(root,first);
-        events.measure(events.hb,[&]{
-            EONSIM_PETSC(MatMatMult(h.get(),b.get(),reuse,PETSC_DEFAULT,hb.put()));
-        });
+        events.measure(events.hb,[&]{update_backsolve();});
         events.measure(events.chb,[&]{
             EONSIM_PETSC(MatMatMult(c.get(),hb.get(),reuse,PETSC_DEFAULT,chb.put()));
         });
         events.measure(events.compose,[&]{compose(first);});
         if(trace&&response&&!keep_trace) response->refresh(root,trace->b.get(),trace->c.get(),trace->h.get(),p.get());
+        if(first&&(velocity.lump||velocity.defect))
+            EONSIM_PETSC(PetscPrintf(comm,"schur_velocity lump=%.12g defect=%.12g\n",
+                                     double(velocity.lump),double(velocity.defect)));
     }
     void update_inverse(Mat root,Mat source=nullptr) {
         bool valid=true;
+        const PetscScalar* sums=nullptr;
+        PetscInt begin=0;
+        PetscInt adjusted=0;
+        if(velocity.defect) velocity.snapshot(root,first_block.get(),bool(native));
+        if(velocity.lump) {
+            if(velocity.adaptive) velocity.off_node.clear();
+            velocity.row_sums(root,first_block.get(),bool(native));
+            EONSIM_PETSC(VecGetOwnershipRange(velocity.sum.get(),&begin,nullptr));
+            EONSIM_PETSC(VecGetArrayRead(velocity.sum.get(),&sums));
+        }
         std::size_t offset=0;
         for(const auto& group:groups) {
             const auto& rows=group.rows;
             const PetscInt n=group.count;
             SmallBlock values{},inverse{};
             EONSIM_PETSC(MatGetValues(root,n,rows.data(),n,rows.data(),values.data()));
+            if(velocity.lump) {
+                // Scale the whole local block, preserving directional ratios.
+                // The consistent P1 tetrahedral mass row sums to 2.5 times
+                // its diagonal. Bound the blend by that ratio and suppress
+                // negative off-node sums (e.g. diffusion-dominated rows).
+                double extra=0.,diag=0.;
+                for(PetscInt i=0;i<n;++i) {
+                    extra+=sums[rows[i]-begin];
+                    diag+=std::abs(values[i*n+i]);
+                    for(PetscInt j=0;j<n;++j) extra-=values[i*n+j];
+                }
+                valid&=std::isfinite(extra)&&std::isfinite(diag);
+                const double ratio=diag>0.?std::clamp(extra/diag,0.,1.5):0.;
+                const double weight=1.+velocity.lump*ratio;
+                adjusted+=weight>1.;
+                if(velocity.adaptive) velocity.off_node.push_back(ratio);
+                else for(PetscInt k=0;k<n*n;++k) values[k]*=weight;
+            }
             if(!invert_small(n,values,inverse,mixed_fluid)) valid=false;
             std::copy_n(inverse.data(),n*n,inverse_values.data()+offset);
             offset+=static_cast<std::size_t>(n*n);
         }
-        common_check(comm,valid,trace_only?"singular, nonfinite or incomplete interface node block":
+        if(velocity.lump) {
+            EONSIM_PETSC(VecRestoreArrayRead(velocity.sum.get(),&sums));
+            // Piggyback coverage on the existing validity vote. A diffusion
+            // dominated mesh can legitimately clip every weight back to one.
+            PetscInt sums_global[3]={!valid,adjusted,static_cast<PetscInt>(groups.size())};
+            EONSIM_PETSC(MPI_Allreduce(MPI_IN_PLACE,sums_global,3,MPIU_INT,MPI_SUM,comm));
+            if(sums_global[0]) throw std::runtime_error("invalid lumped nodal velocity block");
+            if(velocity.adaptive) {
+                const double theta=velocity.blend(sums_global[1],sums_global[2]);
+                std::size_t pos=0,i=0;
+                for(const auto& group:groups) {
+                    const double scale=1./(1.+theta*velocity.off_node[i++]);
+                    for(PetscInt k=0;k<group.count*group.count;++k) inverse_values[pos++]*=scale;
+                }
+                EONSIM_PETSC(PetscPrintf(comm,"schur_adaptive theta=%.17g omega=%.17g\n",
+                                         theta,double(velocity.omega)));
+            }
+            EONSIM_PETSC(PetscPrintf(comm,"schur_lump adjusted=%" PetscInt_FMT " total=%" PetscInt_FMT "\n",
+                                     sums_global[1],sums_global[2]));
+        } else common_check(comm,valid,trace_only?"singular, nonfinite or incomplete interface node block":
                                mixed_fluid?"singular, nonfinite or incomplete nodal fluid block":
                                           "singular, nonfinite or incomplete nodal velocity block");
         // INSERT_VALUES overwrites every prepared slot, so a newly zero
@@ -299,7 +359,7 @@ struct NodalSchur {
         }
         if(trace) EONSIM_PETSC(MatAXPY(p.get(),-1.,trace->chb.get(),
             first?DIFFERENT_NONZERO_PATTERN:SUBSET_NONZERO_PATTERN));
-        if(mixed_fluid||trace) {
+        if(mixed_fluid||trace||velocity.lump||velocity.defect) {
             bool finite=true;
             PetscInt begin,end;
             EONSIM_PETSC(MatGetOwnershipRange(p.get(),&begin,&end));

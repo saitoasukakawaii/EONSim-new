@@ -883,6 +883,15 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
             data[e].mesh_dt=mesh_dt;
             data[e].inlet_pressure=pressure;
         }
+        if(execution.direct_vms&&execution.assembly_report&&!workspace.direct_reported) {
+            unsigned long long cells=0;
+            for(std::size_t e=0;e<data.size();++e)
+                cells+=fluid_cell[e]&&data[e].residual_vms&&data[e].regular_metric_dt>0&&
+                    data[e].inlet_faces.empty()&&data[e].rcr_backflow_faces.empty();
+            EONSIM_PETSC(MPI_Allreduce(MPI_IN_PLACE,&cells,1,MPI_UNSIGNED_LONG_LONG,MPI_SUM,comm));
+            EONSIM_PETSC(PetscPrintf(comm,"vms_packets interior=%llu lanes=4\n",cells));
+            workspace.direct_reported=true;
+        }
         // 相同局部残量同时用于 SNES 装配和收敛后界面力检查。
         const auto assemble=[&](const std::vector<double>& x,Vec r,Mat j) {
             assembly.assemble_phase(x,r,j,nullptr,false);

@@ -10,6 +10,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 #if defined(__AVX2__)
 #include <immintrin.h>
 #endif
@@ -29,10 +32,11 @@ public:
             bool uniform=false;
         };
         std::vector<Panel> panels,graph;
-        bool compressed=false,streamed=false;
+        bool compressed=false,streamed=false,full_rows=false,paired=false;
         std::vector<std::uint16_t> narrow;
         std::vector<PetscInt> wide;
         std::vector<double> values;
+        std::size_t cut=0;
         PetscObjectId id=0;
         PetscObjectState pattern=0;
 
@@ -51,12 +55,14 @@ public:
         void build(PetscInt n,const PetscInt* ia,const PetscInt* ja,std::vector<Index>& columns,bool skip,bool stream) {
             auto& plan=(skip||stream)?graph:panels;
             plan.clear();
+            // A trimmed panel can disappear at any subsequent refresh.
+            full_rows=!skip;
             columns.clear();
             values.resize(ia[n]);
             PetscInt total=0;
             for(PetscInt i=0;i<n;) {
                 const auto start=ia[i],len=ia[i+1]-start;
-                if(!len) { ++i; continue; }
+                if(!len) { full_rows=false; ++i; continue; }
                 // The graph itself must prove each shared or shifted lane,
                 // including at constraints, ghost boundaries and port rows.
                 int width=1;
@@ -159,6 +165,7 @@ public:
         }
 
         void refresh(Mat block,PetscInt rows,PetscInt cols,bool skip,bool stream) {
+            cut=0;
             PetscObjectId current=0;
             PetscObjectState nz=0;
             EONSIM_PETSC(PetscObjectGetId(reinterpret_cast<PetscObject>(block),&current));
@@ -257,10 +264,51 @@ public:
             std::copy_n(sum,Width,y);
         }
 
+        // Interleave two independent length-variable row panels. Each dot
+        // still accumulates left-to-right, including its original halo prefix.
+        static bool pairable(const Panel& a,const Panel& b) noexcept {
+            return a.width==4&&b.width==4&&a.run==b.run;
+        }
+#if defined(__AVX2__)
+        template<bool Add,int Run,class Index,class Consume>
+        void pair_product(const Panel& p,const Panel& q,const Index* col,
+                          const double* x,double* y,Consume& consume) const noexcept {
+            const auto* a=values.data()+p.offset;
+            const auto* b=values.data()+q.offset;
+            const auto* u=col+p.index;
+            const auto* v=col+q.index;
+            auto left=Add?_mm256_loadu_pd(y+p.row):_mm256_setzero_pd();
+            auto right=Add?_mm256_loadu_pd(y+q.row):_mm256_setzero_pd();
+            const PetscInt n=std::min(p.n,q.n);
+            for(PetscInt j=0;j<n;j+=Run) {
+                const auto* l=x+*u++;
+                const auto* r=x+*v++;
+                for(int k=0;k<Run;++k) {
+                    left=_mm256_add_pd(left,_mm256_mul_pd(_mm256_broadcast_sd(l+k),_mm256_loadu_pd(a+4*(j+k))));
+                    right=_mm256_add_pd(right,_mm256_mul_pd(_mm256_broadcast_sd(r+k),_mm256_loadu_pd(b+4*(j+k))));
+                }
+            }
+            _mm256_storeu_pd(y+p.row,left);
+            if(p.n>n) product<4,false,true,Run>(u,a+4*n,p.n-n,x,y+p.row);
+            consume(q.row,y);
+            _mm256_storeu_pd(y+q.row,right);
+            if(q.n>n) product<4,false,true,Run>(v,b+4*n,q.n-n,x,y+q.row);
+        }
+#endif
         template<bool Add,bool Stream,class Index,class Consume>
-        void multiply(const Index* col,const double* x,double* y,Consume& consume) const noexcept {
-            for(const auto& p:panels) {
+        void multiply(const Index* col,const double* x,double* y,Consume& consume,
+                      std::size_t first,std::size_t last) const noexcept {
+            for(auto i=first;i<last;++i) {
+                const auto& p=panels[i];
                 consume(p.row,y);
+#if defined(__AVX2__)
+                if constexpr(Stream) if(paired&&i+1<last&&pairable(p,panels[i+1])) {
+                    const auto& q=panels[++i];
+                    if(p.run==7) pair_product<Add,7>(p,q,col,x,y,consume);
+                    else pair_product<Add,1>(p,q,col,x,y,consume);
+                    continue;
+                }
+#endif
                 const auto* c=col+p.index;
                 const auto* a=values.data()+p.offset;
                 auto* dst=y+p.row;
@@ -284,14 +332,44 @@ public:
         }
         template<bool Add,class Consume>
         void multiply(const double* x,double* y,Consume consume) const noexcept {
+            range<Add>(x,y,consume,0,panels.size());
+        }
+        template<bool Add,class Consume>
+        void range(const double* x,double* y,Consume consume,std::size_t first,std::size_t last) const noexcept {
             if(streamed) {
-                if(wide.empty()) multiply<Add,true>(narrow.data(),x,y,consume);
-                else multiply<Add,true>(wide.data(),x,y,consume);
+                if(wide.empty()) multiply<Add,true>(narrow.data(),x,y,consume,first,last);
+                else multiply<Add,true>(wide.data(),x,y,consume,first,last);
             } else {
-                if(wide.empty()) multiply<Add,false>(narrow.data(),x,y,consume);
-                else multiply<Add,false>(wide.data(),x,y,consume);
+                if(wide.empty()) multiply<Add,false>(narrow.data(),x,y,consume,first,last);
+                else multiply<Add,false>(wide.data(),x,y,consume,first,last);
             }
         }
+#ifdef _OPENMP
+        // The output ranges are disjoint. Partition by bytes of live
+        // coefficients, not AIJ capacity: trim and uniform panels can
+        // change this cut at every numerical refresh of a fixed graph.
+        template<bool Add>
+        int parallel(const double* x,double* y) noexcept {
+            if(!cut&&panels.size()>1) {
+                const auto& p=panels.back();
+                const auto half=(p.offset+p.n*(p.uniform?1:std::abs(int(p.width))))/2;
+                const auto mid=std::lower_bound(panels.begin()+1,panels.end()-1,half,
+                    [](const Panel& item,PetscInt v){return item.offset<v;});
+                cut=static_cast<std::size_t>(mid-panels.begin());
+            }
+            int actual=1;
+#pragma omp parallel num_threads(2)
+            {
+                const int tid=omp_get_thread_num(),team=omp_get_num_threads();
+                if(!tid) actual=team;
+                // A runtime may provide a single worker. Always cover all
+                // panels and leave all PETSc and MPI calls on the caller.
+                range<Add>(x,y,[](PetscInt,const double*) noexcept {},
+                           tid?cut:0,tid||team==1?panels.size():cut);
+            }
+            return actual;
+        }
+#endif
     };
 
 private:
@@ -319,6 +397,19 @@ private:
     bool valid=false,trimmed=false,hit=false;
 
 public:
+    PetscInt pair_count=0;
+    void set_pairs(bool enabled) {
+        owned.paired=external.paired=enabled;
+        if(!enabled) {pair_count=0;return;}
+        pair_count=0;
+        for(const auto* block:{&owned,&external}) {
+            const auto& plan=block->panels;
+            for(std::size_t i=1;i<plan.size();++i) if(Block::pairable(plan[i-1],plan[i])) {
+                ++pair_count;
+                ++i;
+            }
+        }
+    }
     bool cache_hit() const noexcept { return hit; }
     bool persistent() const noexcept { return bool(fixed); }
     bool prepare(Mat a,Vec prototype,bool skip_zeros=false,bool reuse=false,bool stream=false,bool pin=false) {
@@ -410,28 +501,51 @@ public:
     void apply(Mat,Vec x,Vec y) {
         apply_completed(x,y,[](PetscInt,const double*) noexcept {});
     }
-    template<class Consume>
-    void apply_completed(Vec x,Vec y,Consume consume) {
+    template<bool Parallel=false,class Consume>
+    int apply_completed(Vec x,Vec y,Consume consume) {
+        int team=1;
+#ifndef _OPENMP
+        static_assert(!Parallel,"Threaded SpMV needs OpenMP");
+#endif
         const double* src=nullptr;
         double* dst=nullptr;
         EONSIM_PETSC(VecGetArrayRead(x,&src));
         EONSIM_PETSC(VecGetArrayWrite(y,&dst));
         if(fixed) fixed->start(src);
         else if(halo.get()) EONSIM_PETSC(PetscSFBcastBegin(halo.get(),MPIU_SCALAR,src,remote.data(),MPI_REPLACE));
-        if(rows) std::fill_n(dst,rows,0.);
+        // A full owned graph writes every output lane before the additive
+        // halo. Avoid pre-touching the worker's cache lines on the caller.
+        if(rows&&(!Parallel||!owned.full_rows)) std::fill_n(dst,rows,0.);
+#ifdef _OPENMP
+        if constexpr(Parallel) team=owned.parallel<false>(src,dst);
+        else
+#endif
         if(fixed||halo.get()) owned.multiply<false>(src,dst,[](PetscInt,const double*) noexcept {});
         else owned.multiply<false>(src,dst,consume);
+        const auto add_remote=[&](const double* far) {
+#ifdef _OPENMP
+            if constexpr(Parallel) {
+                // Avoid spawning another team for short halo tails.
+                if(external.values.size()>=8192&&external.panels.size()>1)
+                    team=std::min(team,external.parallel<true>(far,dst));
+                else external.multiply<true>(far,dst);
+                return;
+            }
+#endif
+            external.multiply<true>(far,dst,consume);
+        };
         if(fixed) {
             fixed->finish();
             for(std::size_t i=0;i<receive_order.size();++i) remote[i]=fixed->recv[receive_order[i]];
-            external.multiply<true>(receive_order.empty()?fixed->recv.data():remote.data(),dst,consume);
+            add_remote(receive_order.empty()?fixed->recv.data():remote.data());
         } else if(halo.get()) {
             EONSIM_PETSC(PetscSFBcastEnd(halo.get(),MPIU_SCALAR,src,remote.data(),MPI_REPLACE));
-            external.multiply<true>(remote.data(),dst,consume);
+            add_remote(remote.data());
         }
         consume(rows,dst);
         EONSIM_PETSC(VecRestoreArrayWrite(y,&dst));
         EONSIM_PETSC(VecRestoreArrayRead(x,&src));
+        return team;
     }
 };
 }

@@ -331,7 +331,7 @@ PetscErrorCode linear_end(KSP ksp,Vec b,Vec x,void* pointer)
                        <<" limit="<<target<<" fixed_limit="<<fixed<<" ratio="<<(target?norm/target:0)
                        <<" fixed_ratio="<<(fixed?norm/fixed:0)<<" tightening="<<d.policy->tightening
                        <<" A="<<at<<" P="<<pt<<" staged="<<int(d.policy->staged)<<" guard="<<int(d.policy->guarded)
-                       <<" strategy="<<d.policy->strategy<<" basis_used="<<d.policy->depth_used
+                       <<" active_history="<<d.policy->active_depth()<<" strategy="<<d.policy->strategy<<" basis_used="<<d.policy->depth_used
                        <<" predicted_norm="<<(d.policy->used_guess?d.policy->prediction_residual:rhs)
                        <<" prediction_ratio="<<d.policy->prediction_ratio<<" pc_changed="<<d.policy->pc_changed
                        <<" cost_budget="<<d.policy->loose_budget<<" previous_assembly="<<d.policy->assembly_cost

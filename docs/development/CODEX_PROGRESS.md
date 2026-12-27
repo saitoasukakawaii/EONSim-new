@@ -1,5 +1,27 @@
 # EONSim Codex Development Progress
 
+## 2026-12-19 | FSI 一维初场映射
+
+已实现 [1D 截面到 Tet4 FSI 的离线初场](FSI_INITIALIZATION_1D.md)，提供流固网格导出、入口权重、RCR 电容初压、弱守恒投影与独立截面积分。7 项小测试及两套匹配网格初场复核通过。保留现有求解器启动约束。
+
+## 2026-12-26 | FSI Schur P0
+
+完成 [FSI Schur P0](../../benchmarks/kernels/fsi_server/SCHUR_P0.md) 的固定及自适应联合速度逆、稀疏两阶修正、严格历史深度、VMS 与 SpMV 独立内核。保留 PackSolo 默认行为。
+
+## 2026-12-26 | CUDA-01 双精度求解和单元计算
+
+基于 `00a6d87` 的本地工作树新增 [CUDA 计算路径](CUDA_COMPUTE.md)。可在 CPU PETSc 下显式启用 AIJ CG/FGMRES、Hex Q2/Q3 部分装配和单体 FSI 的 Tet4 流体残差及 16×28 体积分切线。设备路径保留独立原方程验收。CPU 与 CUDA 的 Release 分目录构建，未更改默认后端。
+
+CUDA 实卡验证含 1/2/4 进程弹性 FSI、双进程 CPU 与 GPU 交叉续算、空分区和单进程故障传播。CPU 相关选测 16/16 通过。在单张 RTX 4060 Ti 上，三组配对的整次运行中位时间由 14.98 秒降至 11.56 秒（Tet4 泊松），由 3.74 秒降至 1.96 秒（Q3 Hex）。106,886 自由度 VMS 管道两步统一正交化后，四轮整次运行中位时间分别为 41.57 秒（CPU）、48.88 秒（仅 GPU 装配）、28.81 秒（仅 GPU 求解）和 25.40 秒（两者）。实际运行顺序、峰值和误差见[原始读数](../research/data/cuda-2026-12-26/fsi.csv)。小算例和主机 PC 的开销不可忽略，单卡结果不作为多节点扩展性证明。
+
+## 2026-12-26 | FSI-PackSolo
+
+新增 [PackSolo 对照](../../benchmarks/kernels/fsi_server/PACKSOLO.md)。节点速度逆的有界行和集总及图内残差修正、结构紧凑 ICC 节点折叠、独立 ALE 矩阵去零及双线程整体切线乘法均为显式选项。保留原有 H4、N4 和默认求解路径。 两种大网格结论待单次 Slurm 批次 fsi-pack-00a6d87-1226 的最终归档。
+
+## 2026-12-25 | FSI-BIPN
+
+新增[分块 H4 与柔性 Arnoldi](../../benchmarks/kernels/fsi_server/BIPN.md)，含分块局部配权、二分和三分多方向、按收敛效率选宽、AIJ 与 MatNest 融合乘法、批量重正交化。选项默认关闭。 大网格结论待单次 Slurm 批次 fsi-bipn-00a6d87-1225 汇总。
+
 ## 2026-12-25 | FSI 装配与 ICC 分线程实测
 
 新增 [P0 分线程对照](../../benchmarks/kernels/fsi_server/P0.md)，分开设置每进程装配和 ICC 的线程数，提供双线程 ICC 窄层合并及 Arnoldi 实测范数融合。Slurm 2574–2577 通过全部 104 组。三轮独立 200 步中位数以同批次的各网格最快 Opt 为基准。34 万单元 PackSoloVec 从 51.759 降到 46.580 秒，257 万单元 PackSolo 从 371.778 降到 339.856 秒。两者均以 64 个进程、每进程双线程装配和单线程 ICC 最快，通用配置建议 PackSolo。保留原压力、ALE 与结构分解设置及原默认选项。

@@ -331,6 +331,8 @@ struct SplitSweep {
         collective::check(comm,MPI_Allreduce(&bits,&nonempty,1,MPI_UNSIGNED,MPI_BOR,comm));
         EONSIM_PETSC(MatDuplicate(a[0],MAT_COPY_VALUES,inverse_source.put()));
         schur=std::make_unique<NodalSchur>(comm,fluid,response);
+        // The native sweep applies H and B separately and only snapshots H for drift.
+        common_check(comm,!schur->velocity.defect,"velocity defect requires the assembled HB path");
         schur->native=[this](PcSchurUpdates::Leaf leaf) {
             constexpr int location[]={0,1,4,5,10,15};
             return p[location[static_cast<int>(leaf)]];

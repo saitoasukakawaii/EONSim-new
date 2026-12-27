@@ -4,14 +4,19 @@
 #include "boundary.hpp"
 #include "state.hpp"
 #include "rcr_coupling.hpp"
+#include "../../core/gpu_device.hpp"
 #include "eonsim/fsi_element.hpp"
 #include "eonsim/motion.hpp"
 #include <memory>
 
 namespace eonsim::fsi_detail {
+class GpuVolumeBatch;
+struct VolumeResult;
 enum class FsiBatchFailure { none,worker,insert,worker_fatal,insert_fatal };
 /// One agreed execution protocol per communicator, fixed for all attempts.
 struct FsiExecutionOptions {
+    gpu::Options gpu;
+    PetscBool direct_vms=PETSC_FALSE;
     PetscBool finite_difference=PETSC_FALSE,coo=PETSC_FALSE,coo_runs=PETSC_TRUE,residual_coo=PETSC_TRUE;
     PetscBool matrix_free=PETSC_FALSE,reduced_pc=PETSC_FALSE,partial_assembly=PETSC_FALSE;
     PetscBool action_simd=PETSC_FALSE,action_overlap=PETSC_FALSE,overlap=PETSC_FALSE;
@@ -27,6 +32,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
 /// Scratch and frozen action data live for the complete nonlinear time session.
 /// Worker buffers are private; all PETSc insertion remains on the main thread.
 struct FsiAssemblyWorkspace {
+    std::shared_ptr<GpuVolumeBatch> gpu_volumes;
     static constexpr std::size_t batch_size=64;
     std::vector<double> assembly_state,element_residual,element_tangent,action_state,action_direction;
     // Fixed reduced rows and local direction slots; refresh numerical entries at every Newton freeze.
@@ -47,7 +53,7 @@ struct FsiAssemblyWorkspace {
     const FsiAssemblyEvents unmeasured;
     bool batch_failure_injected=false,batch_failure_reported=false;
     int actual_team=1;
-    bool team_reported=false;
+    bool team_reported=false,direct_reported=false;
     int batch_failure_thread=-1,batch_failure_team=0;
     std::size_t batch_failure_batch=0;
     bool verify_worker_failure,verify_insert_failure;
@@ -104,7 +110,8 @@ template<bool Elastic> struct FsiStepAssembly {
     std::vector<double> expand(const std::vector<double>& x) const;
     void local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
         FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,
-        bool exact_tangent=false,const FsiStageParameters* parameters=nullptr,double* batch_target=nullptr) const;
+        bool exact_tangent=false,const FsiStageParameters* parameters=nullptr,double* batch_target=nullptr,
+        const VolumeResult* volume=nullptr) const;
     void assemble_phase(const std::vector<double>& x,Vec r,Mat j,
         const std::vector<std::size_t>* cells,bool owned_phase);
     void prepare_action(const std::vector<double>& x);

@@ -1,5 +1,13 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## 2026-12-26 | FSI Schur P0
+
+[Schur P0](../../benchmarks/kernels/fsi_server/SCHUR_P0.md) 已有显式选项。CPU 快照验证完成，两网格的正式选优待三轮对照。未改变生产配置。
+
+## 2026-12-26 | 可选 CUDA 计算路径
+
+[构建、算例和实测](CUDA_COMPUTE.md)覆盖 AIJ 的 CG/FGMRES、高阶六面体部分装配及单体 FSI 流体体积分与切线。`-eon_gpu` 和 `-fsi_gpu_assembly` 可分别启用。CPU PETSc 负责原方程验收，复杂预条件器可在主机执行。已在一张 RTX 4060 Ti 上做 1/2/4 进程弹性 FSI 对照和双进程跨后端续算。多卡、多节点和生产 FSI 加速比未验证。
+
 ## 2026-12-22 | 三维独立流体可选压力校正
 
 `5154235` 保留全耦合默认路径。SIMPLE 支持 Stokes、稳态及瞬态，PISO、Chorin、IPCS、RIPCS 用于瞬态。五法瞬态均可选 BE 或变步 BDF2。投影法报告分步收敛和最终原方程残量。牵引出口、压力驱动、混合网格和双进程重启的验证范围见[会话日志](CODEX_SESSION_LOG.md)及[示例](../../cases/fluid/piso.yaml)。

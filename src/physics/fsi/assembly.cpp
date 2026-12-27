@@ -1,4 +1,8 @@
 #include "assembly.hpp"
+#ifdef EONSIM_HAVE_CUDA
+#include "gpu_volume.hpp"
+#include <cstdio>
+#endif
 #include "eonsim/action_lanes.hpp"
 #include "../../core/collective_stage.hpp"
 #include "eonsim/time_step.hpp"
@@ -67,7 +71,11 @@ Tet4Vector::State<double> FsiStepAssembly<Elastic>::gradient_reference(std::size
 
 template<bool Elastic>
 void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
-    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,bool exact_tangent,const FsiStageParameters* parameters,double* batch_target) const {
+    FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,
+    bool exact_tangent,const FsiStageParameters* parameters,double* batch_target,const VolumeResult* volume) const {
+#ifndef EONSIM_HAVE_CUDA
+    (void)volume;
+#endif
     Tet4Ale::State<double> state;
     Tet4Vector::State<double> vs,dn,vn;
     const int nd=active.dofs();
@@ -108,8 +116,18 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
             else for(int i=0;i<Tet4Ale::dofs;++i) for(int k=0;k<Tet4Ale::dofs;++k)
                 jac[active.index(Tet4Ale::node(i),Tet4Ale::component(i))*nd+active.index(Tet4Ale::node(k),Tet4Ale::component(k))]=fj[Tet4Ale::matrix(i,k)];
         };
+#ifdef EONSIM_HAVE_CUDA
+        if(volume) {
+            Tet4Ale::State<double> result;
+            Tet4Ale::Matrix<double> matrix;
+            finish_volume(fluid_data,state,*volume,result,tangent?&matrix:nullptr);
+            copy_residual(result);
+            if(tangent) copy_tangent(matrix);
+        } else
+#endif
         if(tangent&&!options.finite_difference) measured(log.fluid_ale_tangent,[&] {
-            const auto element=options.reduced_pc&&!exact_tangent?fsi_element_reduced_preconditioner(fluid_data,state):fsi_element(fluid_data,state);
+            const auto element=options.direct_vms?fsi_element_direct_vms(fluid_data,state):
+                options.reduced_pc&&!exact_tangent?fsi_element_reduced_preconditioner(fluid_data,state):fsi_element(fluid_data,state);
             copy_residual(element.residual); copy_tangent(element.tangent);
         });
         else {
@@ -291,16 +309,65 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
         }
     };
     if(options.threads==1) {
-        for(std::size_t item=0;item<count_cells;++item) {
-            const auto e=cell_index(item);
+        const auto assemble_cell=[&](std::size_t e,const FsiAssemblyEvents& events,const VolumeResult* volume) {
             const auto& cell=assembly_plan.cells[e];
-            local_residual(e,full,j!=nullptr,cell.active,workspace.element_residual,workspace.element_tangent,workspace.events);
-            measured(workspace.events.insert,[&] {
+            local_residual(e,full,j!=nullptr,cell.active,workspace.element_residual,workspace.element_tangent,
+                           events,false,nullptr,nullptr,volume);
+            measured(events.insert,[&] {
                 if(options.residual_coo) pack_residual(cell,workspace.element_residual.data());
                 if(coo_jacobian) pack_tangent(cell,workspace.element_tangent.data());
                 insert_cell(cell,workspace.element_residual.data(),workspace.element_tangent.data());
             });
-        }
+        };
+#ifdef EONSIM_HAVE_CUDA
+        if(workspace.gpu_volumes&&count_cells) measured(workspace.events.batch,[&] {
+            auto& gpu=*workspace.gpu_volumes;
+            const auto start=options.gpu.report?MPI_Wtime():0.;
+            constexpr auto batch=GpuVolumeBatch::batch_size;
+            std::size_t volumes=0,launches=0;
+            const auto submit=[&](std::size_t begin,int slot) {
+                gpu.begin(slot);
+                const auto end=std::min(begin+batch,count_cells);
+                for(auto item=begin;item<end;++item) {
+                    const auto e=cell_index(item);
+                    if(!fluid_cell[e]) continue;
+                    Tet4Ale::State<double> state;
+                    for(int a=0;a<4;++a) for(int c=0;c<Tet4Ale::components;++c)
+                        state[Tet4Ale::dof(a,c)]=full[Layout::dof(mesh.cells[e].nodes[a],c)];
+                    gpu.push(slot,data[e],state);
+                }
+                const auto n=gpu.submit(slot,j!=nullptr);
+                volumes+=n;
+                launches+=n!=0;
+            };
+            // While the device evaluates the next tile, consume the previous
+            // one in the original CPU cell order. Neither ghost exchange nor
+            // trial history is accessed by the CUDA streams.
+            submit(0,0);
+            int slot=0;
+            for(std::size_t begin=0;begin<count_cells;begin+=batch,slot=1-slot) {
+                const auto end=std::min(begin+batch,count_cells);
+                if(end<count_cells) submit(end,1-slot);
+                gpu.wait(slot);
+                std::size_t index=0;
+                for(auto item=begin;item<end;++item) {
+                    const auto e=cell_index(item);
+                    if(fluid_cell[e]) {
+                        const auto volume=gpu.result(slot,index++);
+                        assemble_cell(e,workspace.unmeasured,&volume);
+                    } else assemble_cell(e,workspace.unmeasured,nullptr);
+                }
+            }
+            // Rank-local only. A peer may have rejected this geometry.
+            if(options.gpu.report) std::fprintf(stdout,
+                "gpu_fsi_volume rank=%d device=%d tangent=%d cells=%zu launches=%zu buffer_bytes=%zu "
+                "h2d_bytes=%zu d2h_bytes=%zu batch_s=%.9g\n",mesh.rank,options.gpu.device,int(j!=nullptr),
+                volumes,launches,gpu.device_bytes(),volumes*sizeof(VolumeInput),
+                volumes*(sizeof(VolumeResidual)+(j?sizeof(VolumeTangent):0))+launches*sizeof(int),MPI_Wtime()-start);
+        });
+        else
+#endif
+        for(std::size_t item=0;item<count_cells;++item) assemble_cell(cell_index(item),workspace.events,nullptr);
     } else if(count_cells) measured(workspace.events.batch,[&] {
         std::exception_ptr error;
         int error_severity=0;

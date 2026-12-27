@@ -28,8 +28,11 @@ struct SelectiveRefresh {
     // Evaluate D-C H B at the current velocity nodes. Keep the old trace
     // contribution in both actions; C and B are extracted independently.
     void difference(Vec q,Vec diff) {
-        EONSIM_PETSC(MatMult(probe.b.get(),q,bq.get()));
-        EONSIM_PETSC(MatMult(probe.h.get(),bq.get(),hbq.get()));
+        if(probe.velocity.defect) EONSIM_PETSC(MatMult(probe.hb.get(),q,hbq.get()));
+        else {
+            EONSIM_PETSC(MatMult(probe.b.get(),q,bq.get()));
+            EONSIM_PETSC(MatMult(probe.h.get(),bq.get(),hbq.get()));
+        }
         EONSIM_PETSC(MatMult(probe.c.get(),hbq.get(),tmp.get()));
         EONSIM_PETSC(MatMult(probe.d.get(),q,current.get()));
         EONSIM_PETSC(VecAXPY(current.get(),-1.,tmp.get()));
@@ -91,6 +94,7 @@ struct SelectiveRefresh {
         const auto previous=age;
         if(!forced&&(opt.tolerance||opt.rank)) {
             probe.extract_inverse(j,!probe.b.get());
+            if(probe.velocity.defect) probe.update_backsolve();
             if(sample&&opt.tolerance) {
                 delta.used_monitor=true;
                 drift=monitored_drift(delta);

@@ -1,4 +1,5 @@
 #include "eonsim/config.hpp"
+#include "core/gpu_device.hpp"
 #include "core/collective_stage.hpp"
 #include "core/solve_log.hpp"
 #include "eonsim/solve_progress.hpp"
@@ -425,6 +426,9 @@ int main(int argc, char* argv[])
                          "       [-log_phases] [-log_convergence] [-log_heartbeat seconds] [-log_file new.log] (fluid/FSI)\n"
                          "       [-log_physics] (FSI)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
+                         "       [-eon_gpu] [-fsi_gpu_assembly] [-eon_gpu_device N] [-eon_gpu_report] (CUDA)\n"
+                         "       [-eon_gpu_schur [-eon_gpu_schur_check]] (with -eon_gpu -schur_pc [-schur_local_ilu])\n"
+                         "       [-eon_gpu_sell [-eon_gpu_sell_c 32] [-eon_gpu_sell_sigma 256]] (assembled AIJ)\n"
                          "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_aij_slots] [-fluid_element_report]\n"
                          "       [-fluid_domain_report] [-fluid_boundary_history] (tagged flow)\n"
                          "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict [-nonlinear_krylov_history 1..6]]\n"
@@ -450,6 +454,19 @@ int main(int argc, char* argv[])
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-inspect",&inspect,nullptr));
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-dry_run",&dry_run,nullptr));
             config.inspect=inspect||dry_run;
+            const auto gpu=eonsim::gpu::options(PETSC_COMM_WORLD);
+            if((gpu.enabled||gpu.fsi_assembly)&&(config.inspect||prepare))
+                throw std::runtime_error("GPU execution is incompatible with inspect or prepare");
+            if(gpu.fsi_assembly&&(!config.is(PhysicsModel::fsi)||config.fixed_interface))
+                throw std::runtime_error("-fsi_gpu_assembly requires monolithic FSI");
+            if(gpu.schur&&!config.is(PhysicsModel::fluid)&&(!config.is(PhysicsModel::fsi)||config.fixed_interface))
+                throw std::runtime_error("-eon_gpu_schur requires monolithic fluid or FSI");
+            if(gpu.enabled) {
+                if(config.is(PhysicsModel::motion)&&config.motion.mode==eonsim::MotionConfig::Mode::rigid)
+                    throw std::runtime_error("-eon_gpu requires an assembled linear system");
+                if(config.is(PhysicsModel::fluid)&&config.fluid.coupling!=eonsim::FluidConfig::Coupling::monolithic)
+                    throw std::runtime_error("-eon_gpu requires monolithic fluid coupling");
+            }
             if(config.inspect&&prepare)throw std::runtime_error("inspect/dry_run does not create partitions; run -prepare separately");
             if(config.inspect&&(config.is(PhysicsModel::solid)||config.is(PhysicsModel::motion)))
                 throw std::runtime_error("Native inspect currently supports Poisson, fluid, scalar2d, stokes2d, scalar3d, fixed_interface and FSI");

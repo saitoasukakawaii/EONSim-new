@@ -185,6 +185,8 @@ struct Context {
     PetscBool tiles=PETSC_FALSE;
     PetscBool stream=PETSC_FALSE;
     PetscBool compact=PETSC_FALSE;
+    PetscBool fold=PETSC_FALSE;
+    bool solid=false,folded=false;
     PetscBool balance=PETSC_FALSE;
     PetscBool pair_schedule=PETSC_FALSE;
     bool nodal=false,lookahead=false,interleave=false;
@@ -231,6 +233,30 @@ struct Context {
         if(nodal) p.first=(i/3)*4;
     }
 
+    // Let T be the unit lower 3x3 forward substitution on this node, D
+    // the diagonal of reciprocal pivots, B the signed upper tail. Scatter
+    // (T^t B)^t r directly from the unmodified node residual, store T^t D T r
+    // for the reverse sweep, then add (T^t B) x_tail. Thus neither sweep
+    // needs the within-node recurrence. Apply only to the packed copy of
+    // each freshly computed numeric factor, including any zero-padded gaps.
+    void fold_node(Panel& p) {
+        const double a=p.u01,b=p.u02,c=p.u12;
+        for(std::size_t j=p.value;j<values.size();j+=9) {
+            for(int k=0;k<3;++k) {
+                auto* v=values.data()+j+k;
+                v[3]=add_product(c,v[6],v[3]);
+                v[0]=add_product(a,v[3],add_product(b,v[6],v[0]));
+            }
+        }
+        // Reuse the six panel coefficients for the symmetric T^t D T.
+        const double r=add_product(a,c,b);
+        p.u02=r*p.d2;
+        p.u12=c*p.d2;
+        p.u01=add_product(c,p.u02,a*p.d1);
+        p.d0=add_product(r,p.u02,add_product(a,a*p.d1,p.d0));
+        p.d1=add_product(c,p.u12,p.d1);
+    }
+
     // F = U^T D U. In the scalar SeqSBAIJ ICC representation, each row
     // contains -U above the diagonal followed by the reciprocal pivot.
     // Consecutive rows of vector elements often have identical tails after
@@ -243,6 +269,7 @@ struct Context {
         tile_count=0;
         padded_columns=0;
         nodal=false;
+        folded=false;
         columns.clear();
         values.clear();
         if(n<=0||n>std::numeric_limits<std::uint16_t>::max()||
@@ -265,6 +292,7 @@ struct Context {
         // into the padded vector must still fit the uint16 column stream.
         nodal=compact&&threads==1&&n%3==0&&(n/3)*4-1<=std::numeric_limits<std::uint16_t>::max();
         for(PetscInt i=0;nodal&&i<n;i+=3) nodal=triple_at(i);
+        folded=nodal&&solid&&fold;
         if(nodal) work.assign((n/3)*4,0.);
         else if(stream&&threads==1) work.assign(n+3,0.); // Last window can start at n-1.
         else work.resize(n);
@@ -278,6 +306,7 @@ struct Context {
                 p.u01=a[b]; p.u02=a[b+1]; p.u12=a[row[i+1]];
                 if(nodal||(stream&&threads==1)) {
                     pack_stream(p,row,col,a);
+                    if(folded) fold_node(p);
                     tile_count+=p.tiles;
                     panels.push_back(p);
                     i+=3;
@@ -344,15 +373,16 @@ struct Context {
         return true;
     }
 
-    template<bool scale,bool nodes=false>
+    template<bool scale,bool nodes=false,bool Fold=false>
     void backward(const Panel& p,double* t) const {
+        static_assert(!Fold||(nodes&&!scale));
         constexpr int width=nodes?3:4;
         const auto i=p.first;
         const auto* c=columns.data()+p.column;
         const auto* a=values.data()+p.value;
         double z=t[i];
         if constexpr(scale) z*=p.d0;
-        if(p.triple) {
+        if(Fold||p.triple) {
             double y=t[i+1],w=t[i+2];
             if constexpr(scale) {y*=p.d1;w*=p.d2;}
             if(p.tiles) {
@@ -398,14 +428,16 @@ struct Context {
 #endif
                 c+=p.tiles;
             }
-            for(PetscInt j=0;j<p.count;++j,a+=3) {
-                const double v=t[c[j]];
-                z=add_product(a[0],v,z);
-                y=add_product(a[1],v,y);
-                w=add_product(a[2],v,w);
+            if constexpr(!Fold) {
+                for(PetscInt j=0;j<p.count;++j,a+=3) {
+                    const double v=t[c[j]];
+                    z=add_product(a[0],v,z);
+                    y=add_product(a[1],v,y);
+                    w=add_product(a[2],v,w);
+                }
+                y+=p.u12*w;
+                z+=p.u01*y+p.u02*w;
             }
-            y+=p.u12*w;
-            z+=p.u01*y+p.u02*w;
             t[i+1]=y; t[i+2]=w;
         } else {
             for(PetscInt j=0;j<p.count;++j) z=add_product(a[j],t[c[j]],z);
@@ -504,8 +536,9 @@ struct Context {
     }
 #endif
 
-    template<bool nodes,bool Prefetch=false>
+    template<bool nodes,bool Prefetch=false,bool Fold=false>
     void serial_solve(const double* rhs,double* x) {
+        static_assert(!Fold||nodes);
         constexpr int width=nodes?3:4;
         auto* t=work.data();
         if constexpr(nodes) {
@@ -518,11 +551,17 @@ struct Context {
             const auto* c=columns.data()+p.column;
             const auto* a=values.data()+p.value;
             const double z=t[i];
-            t[i]=z*p.d0;
-            if(p.triple) {
-                const double y=t[i+1]+p.u01*z;
-                const double w=t[i+2]+p.u02*z+p.u12*y;
-                t[i+1]=y*p.d1; t[i+2]=w*p.d2;
+            if constexpr(!Fold) t[i]=z*p.d0;
+            if(Fold||p.triple) {
+                const double y=Fold?t[i+1]:t[i+1]+p.u01*z;
+                const double w=Fold?t[i+2]:t[i+2]+p.u02*z+p.u12*y;
+                if constexpr(Fold) {
+                    t[i]=add_product(p.u02,w,add_product(p.u01,y,p.d0*z));
+                    t[i+1]=add_product(p.u12,w,add_product(p.u01,z,p.d1*y));
+                    t[i+2]=add_product(p.u12,y,add_product(p.u02,z,p.d2*w));
+                } else {
+                    t[i+1]=y*p.d1; t[i+2]=w*p.d2;
+                }
                 if(p.tiles) {
 #ifdef __AVX2__
                     const auto broadcast=[](double s) {
@@ -544,7 +583,7 @@ struct Context {
 #endif
                     c+=p.tiles;
                 }
-                for(PetscInt j=0;j<p.count;++j,a+=3)
+                if constexpr(!Fold) for(PetscInt j=0;j<p.count;++j,a+=3)
                     t[c[j]]=add_product(a[2],w,add_product(a[1],y,add_product(a[0],z,t[c[j]])));
             } else {
                 for(PetscInt j=0;j<p.count;++j) t[c[j]]=add_product(a[j],z,t[c[j]]);
@@ -553,7 +592,7 @@ struct Context {
         if(interleave) {
             // Finalize the permutation while a completed panel is still hot.
             for(auto it=panels.rbegin();it!=panels.rend();++it) {
-                backward<false,nodes>(*it,t);
+                backward<false,nodes,Fold>(*it,t);
                 const auto i=it->first;
                 const auto base=nodes?i/4*3:i;
                 x[order[base]]=t[i];
@@ -564,7 +603,7 @@ struct Context {
             }
             return;
         }
-        for(auto it=panels.rbegin();it!=panels.rend();++it) backward<false,nodes>(*it,t);
+        for(auto it=panels.rbegin();it!=panels.rend();++it) backward<false,nodes,Fold>(*it,t);
         if constexpr(nodes) {
             for(std::size_t i=0,j=0;i<order.size();i+=3,j+=4) {
                 x[order[i]]=t[j]; x[order[i+1]]=t[j+1]; x[order[i+2]]=t[j+2];
@@ -573,7 +612,9 @@ struct Context {
     }
 
     void serial_apply(const double* rhs,double* x) {
-        if(lookahead&&nodal) serial_solve<true,true>(rhs,x);
+        if(folded&&lookahead) serial_solve<true,true,true>(rhs,x);
+        else if(folded) serial_solve<true,false,true>(rhs,x);
+        else if(lookahead&&nodal) serial_solve<true,true>(rhs,x);
         else if(lookahead) serial_solve<false,true>(rhs,x);
         else if(nodal) serial_solve<true>(rhs,x);
         else serial_solve<false>(rhs,x);
@@ -638,10 +679,13 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
     if(ctx->timing) {
         ctx->factor_seconds+=MPI_Wtime()-start;
         ++ctx->factors;
+    }
+    if(ctx->timing||ctx->report||ctx->fold) {
         const char* prefix=nullptr;
         PetscCall(MatGetOptionsPrefix(a,&prefix));
         if(!prefix||!*prefix) PetscCall(MatGetOptionsPrefix(f,&prefix));
-        if(prefix) ctx->prefix=prefix;
+        ctx->prefix=prefix?prefix:"";
+        ctx->solid=ctx->prefix=="fieldsplit_solid_sub_";
     }
     Operation op=nullptr;
     PetscCall(MatGetOperation(f,MATOP_SOLVE,&op));
@@ -682,10 +726,10 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
         }
 #endif
         PetscCall(PetscPrintf(PETSC_COMM_SELF,"eon_icc rank=%d packed=%d rows=%zu panels=%zu "
-            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu stream=%d padded=%zu compact=%d interleave=%d paired=%d original_levels=%zu\n",
+            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu stream=%d padded=%zu compact=%d interleave=%d paired=%d original_levels=%zu solid=%d fold=%d\n",
             rank,int(ok),ctx->order.size(),ctx->panels.size(),ctx->threads,team,depth,relative,ctx->tile_count,
             int(ok&&!ctx->nodal&&ctx->stream&&ctx->threads==1&&ctx->tile_count),ctx->padded_columns,int(ok&&ctx->nodal),int(ok&&ctx->interleave),
-            int(ok&&ctx->pair_schedule&&team==2),original));
+            int(ok&&ctx->pair_schedule&&team==2),original,int(ctx->solid),int(ok&&ctx->folded)));
     }
     PetscCall(PetscInfo(f,"eon_icc: packed=%d rows=%zu panels=%zu\n",int(ok),ctx->order.size(),ctx->panels.size()));
     return PETSC_SUCCESS;
@@ -748,6 +792,7 @@ inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_tiles",&ctx->tiles,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_stream",&ctx->stream,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_compact",&ctx->compact,nullptr));
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_fold",&ctx->fold,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_report",&ctx->report,nullptr));
     ctx->symbolic=reinterpret_cast<Symbolic>(op);
     PetscCall(PetscObjectContainerCompose(reinterpret_cast<PetscObject>(*f),key,ctx.get(),[](void** p) {

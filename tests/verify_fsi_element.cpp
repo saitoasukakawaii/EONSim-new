@@ -1062,6 +1062,9 @@ int main(int argc,char** argv) {
         for(int i=0;i<Tet4Ale::dofs;++i) x[i]=.04*std::sin(.41*i);
         const auto verify_vms=[&](const Tet4Ale::State<double>& state) {
             const auto assembled=fsi_element(cell,state);
+            const auto direct=fsi_element_direct_vms(cell,state);
+            if(assembled.residual!=direct.residual||assembled.tangent!=direct.tangent)
+                throw std::runtime_error("Direct SIMD VMS differs from all-column seeding");
             const auto scalar=fsi_element_residual(cell,state);
             for(int i=0;i<Tet4Ale::dofs;++i)
                 if(!(std::abs(assembled.residual[i]-scalar[i])<1.e-12*(1+std::abs(scalar[i]))))

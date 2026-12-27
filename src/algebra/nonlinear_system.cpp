@@ -173,6 +173,7 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
     const BlockIteration& iteration)
 {
     if(split_only_) throw std::runtime_error("M5 requires the monolithic FSI Newton solve");
+    if(gpu::options(communicator_).enabled) throw std::runtime_error("-eon_gpu requires a monolithic Newton solve");
     if(solving_) throw std::runtime_error("NonlinearSystem is not reentrant");
     solving_=true; solve_started_=true;
     struct Scope { bool& active; ~Scope() { active=false; } } scope{solving_};
@@ -600,7 +601,9 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     // after its final KSPSetFromOptions, otherwise it would undo our method.
     if(!workspace.outer_configured&&(!(schur||semantic)||workspace.pc_configured)) {
         configure_outer_fgmres(ksp,workspace.verify_true_residual&&!workspace.matrix_free&&
-            !diagnostics.postsolve_gate&&!workspace.linear_policy.deflation_capacity);
+            !diagnostics.postsolve_gate&&!workspace.linear_policy.deflation_capacity,
+            workspace.linear_policy.bipn_fields);
+        gpu::configure(ksp,workspace.gpu_options);
         workspace.outer_configured=true;
     }
     if(workspace.matrix_free||(workspace.verify_true_residual&&!diagnostics.postsolve_gate)) {
@@ -701,9 +704,9 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(!diagnostics.policy_error.empty()&&context.error.empty()) {
         context.error=diagnostics.policy_error; context.recoverable=false;
     }
-    if((error||!context.action_error.empty())&&!context.error.empty()) {
+    if((error||!context.action_error.empty())&&(!context.error.empty()||workspace.gpu_options.enabled)) {
         // SNESComputeJacobian/Function can return from a failing callback before
-        // VecLockReadPop (PETSc 3.23.7). A MatShell error additionally returns
+        // VecLockReadPop (PETSc 3.23.7). A MatShell or CUDA error can return
         // from KSPSolve_Private before it pops the read lock on its RHS, which
         // is our persistent residual. Retire both affected Vecs rather than
         // editing PETSc's lock stack. Normally the deferred action error above
@@ -713,12 +716,14 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         // updates ghosts and prepares the replacement residual's COO plan.
         PetscOwner<Vec,VecDestroy> fresh_trial,fresh_residual;
         EONSIM_PETSC(VecDuplicate(x.get(),fresh_trial.put()));
-        const bool retire_rhs=context.matrix_free||!diagnostics.policy_error.empty();
+        const bool retire_rhs=context.matrix_free||workspace.gpu_options.enabled||!diagnostics.policy_error.empty();
         if(retire_rhs) EONSIM_PETSC(VecDuplicate(r.get(),fresh_residual.put()));
         std::swap(*x.put(),*fresh_trial.put());
         if(retire_rhs) std::swap(*r.put(),*fresh_residual.put());
-        if(context.recoverable) throw StepRejected(context.error);
-        throw std::runtime_error(context.error);
+        if(!context.error.empty()) {
+            if(context.recoverable) throw StepRejected(context.error);
+            throw std::runtime_error(context.error);
+        }
     }
     SNESConvergedReason reason; EONSIM_PETSC(SNESGetConvergedReason(snes.get(),&reason));
     KSPConvergedReason linear_reason; EONSIM_PETSC(KSPGetConvergedReason(ksp,&linear_reason));
@@ -874,6 +879,12 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             effective<<" fsi_accel="<<workspace.linear_policy.accel;
             for(int w=0;w<6;++w) effective<<" fused_h"<<w+1<<"="<<workspace.linear_policy.history_calls[w];
         }
+        if(workspace.linear_policy.bipn_history)
+            effective<<" bipn_history="<<workspace.linear_policy.bipn_history
+                     <<" bipn_extensions="<<workspace.linear_policy.bipn_extensions
+                     <<" bipn_columns="<<workspace.linear_policy.bipn_columns
+                     <<" fused_h7="<<workspace.linear_policy.history_calls[6]
+                     <<" fused_h8="<<workspace.linear_policy.history_calls[7];
         if(workspace.linear_policy.gram_prediction)
             effective<<" krylov_gram_batches="<<workspace.linear_policy.gram_batches
                      <<" krylov_gram_fallbacks="<<workspace.linear_policy.gram_fallbacks;

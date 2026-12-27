@@ -1,4 +1,5 @@
 #include "eonsim/linear_system.hpp"
+#include "linear/gpu_solver.hpp"
 #include "../core/collective_stage.hpp"
 
 #include <algorithm>
@@ -223,6 +224,7 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
                 EONSIM_PETSC(PCFieldSplitSetIS(preconditioner, field.first.c_str(), indices.get()));
             }
         }
+        gpu::configure(solver.get(),gpu::options(communicator_));
     } else {
         EONSIM_PETSC(KSPGetPC(solver.get(), &preconditioner));
     }

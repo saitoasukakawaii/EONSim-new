@@ -1,6 +1,7 @@
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/time_step.hpp"
 #include "../src/algebra/linear/linear_policy.hpp"
+#include "verify_bipn_history.hpp"
 #include "../src/algebra/preconditioner/adaptive_pc.hpp"
 #include "../src/algebra/linear/outer_fgmres.hpp"
 #include "../src/algebra/linear/arnoldi_panel.hpp"
@@ -132,6 +133,10 @@ void verify_outer_spmv(MPI_Comm comm) {
     EONSIM_PETSC(VecSetType(x.get(),size>1?VECMPI:VECSEQ));
     EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),ref.put()));
+#ifdef _OPENMP
+    PetscOwner<Vec,VecDestroy> threaded;
+    EONSIM_PETSC(VecDuplicate(x.get(),threaded.put()));
+#endif
     const auto compare=[&](Mat a,bool skip,bool stream=false,bool pin=false) {
         if(!product.prepare(a,x.get(),skip,true,stream,pin)||product.cache_hit()||product.persistent()!=pin)
             throw std::runtime_error("Packed SpMV reused a changed matrix or packing mode");
@@ -144,6 +149,13 @@ void verify_outer_spmv(MPI_Comm comm) {
             EONSIM_PETSC(VecRestoreArrayWrite(x.get(),&data));
             EONSIM_PETSC(VecSet(y.get(),123.));
             product.apply(a,x.get(),y.get());
+#ifdef _OPENMP
+            EONSIM_PETSC(VecSet(threaded.get(),-456.));
+            product.apply_completed<true>(x.get(),threaded.get(),[](PetscInt,const double*) noexcept {});
+            PetscBool identical=PETSC_FALSE;
+            EONSIM_PETSC(VecEqual(y.get(),threaded.get(),&identical));
+            if(!identical) throw std::runtime_error("Threaded packed SpMV changed a row sum");
+#endif
             EONSIM_PETSC(MatMult(a,x.get(),ref.get()));
             EONSIM_PETSC(VecAXPY(y.get(),-1.,ref.get()));
             double norm=0;
@@ -226,6 +238,37 @@ void verify_outer_spmv(MPI_Comm comm) {
     EONSIM_PETSC(MatCreateShell(comm,n,n,N,N,nullptr,unsupported.put()));
     if(product.prepare(unsupported.get(),x.get()))
         throw std::runtime_error("Packed SpMV accepted a matrix shell");
+#ifdef _OPENMP
+    if(size>1) {
+        // A full remote block exceeds the serial halo cutoff. Its panels
+        // are wider than the local diagonal, so the two cuts are unrelated.
+        constexpr PetscInt m=96;
+        PetscOwner<Mat,MatDestroy> dense;
+        EONSIM_PETSC(MatCreateAIJ(comm,m,m,m*size,m*size,1,nullptr,m,nullptr,dense.put()));
+        PetscInt columns[m];
+        PetscScalar values[m];
+        for(PetscInt j=0;j<m;++j) columns[j]=((rank+1)%size)*m+j;
+        for(PetscInt i=0;i<m;++i) {
+            const PetscInt row=rank*m+i;
+            for(PetscInt j=0;j<m;++j) values[j]=.001*(i-j+1);
+            EONSIM_PETSC(MatSetValue(dense.get(),row,row,1.,INSERT_VALUES));
+            EONSIM_PETSC(MatSetValues(dense.get(),1,&row,m,columns,values,INSERT_VALUES));
+        }
+        EONSIM_PETSC(MatAssemblyBegin(dense.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(dense.get(),MAT_FINAL_ASSEMBLY));
+        PetscOwner<Vec,VecDestroy> in,out,other;
+        EONSIM_PETSC(MatCreateVecs(dense.get(),in.put(),out.put()));
+        EONSIM_PETSC(VecDuplicate(out.get(),other.put()));
+        EONSIM_PETSC(VecSet(in.get(),.75+rank));
+        if(!product.prepare(dense.get(),in.get(),false,true,true,true))
+            throw std::runtime_error("Failed to pack large MPIAIJ halo");
+        product.apply(dense.get(),in.get(),out.get());
+        product.apply_completed<true>(in.get(),other.get(),[](PetscInt,const double*) noexcept {});
+        PetscBool identical=PETSC_FALSE;
+        EONSIM_PETSC(VecEqual(out.get(),other.get(),&identical));
+        if(!identical) throw std::runtime_error("Threaded halo changed a row sum");
+    }
+#endif
 }
 
 void verify_compact_transfer(MPI_Comm comm) {
@@ -340,6 +383,9 @@ void verify_outer_fgmres(MPI_Comm comm) {
         set("-eon_outer_spmv","true");
         set("-eon_outer_reuse",choice==2?"false":"true");
         set("-eon_outer_stream",choice==4?"true":"false");
+#ifdef _OPENMP
+        set("-eon_outer_spmv_threads",choice==4?"2":"1");
+#endif
         PetscOwner<KSP,KSPDestroy> solver;
         EONSIM_PETSC(KSPCreate(comm,solver.put()));
         KSP k=solver.get();
@@ -407,7 +453,8 @@ void verify_outer_fgmres(MPI_Comm comm) {
             throw std::runtime_error("Dependent Arnoldi panel lost a valid prefix or exceeded its budget");
     }
     for(const auto* name:{"-eon_outer","-eon_outer_batch","-eon_outer_spmv","-eon_outer_single",
-                          "-eon_outer_adaptive","-eon_outer_block_qr","-eon_outer_trim","-eon_outer_reuse","-eon_outer_stream"})
+                          "-eon_outer_adaptive","-eon_outer_block_qr","-eon_outer_trim","-eon_outer_reuse","-eon_outer_stream",
+                          "-eon_outer_spmv_threads"})
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,name));
 #endif
 }
@@ -1180,6 +1227,7 @@ int main(int argc,char** argv) {
     PetscInitialize(&argc,&argv,nullptr,nullptr);
     int result=0;
     try {
+        nonlinear_detail::verify_bipn_history(PETSC_COMM_WORLD);
         verify_arnoldi_panel(PETSC_COMM_WORLD);
         verify_lower_order(PETSC_COMM_WORLD);
         verify_outer_spmv(PETSC_COMM_WORLD);

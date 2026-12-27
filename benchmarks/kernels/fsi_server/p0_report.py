@@ -17,7 +17,7 @@ BLOCKS={'velocity_s':'fieldsplit_fluid_fieldsplit_velocity_.velocity_first',
         'pc_apply_s':'-.PCApply','pc_self_s':'-.PCApply.self',
         'spmv_s':'outer_spmv','dot_s':'outer_dot','update_s':'outer_update',
         'reduce_s':'outer_reduce','norm_s':'outer_norm','scale_s':'outer_scale'}
-def analyze(item):
+def analyze(item,block_metrics=BLOCKS):
     folder=ROOT/'trials'/item['trial']
     rec=dict(trial=item['trial'],status='missing')
     try:
@@ -39,7 +39,7 @@ def analyze(item):
         if rec['stage']!='smoke':
             timing(detail,path,rec)
             metrics={r['metric']:r for r in detail['blocks']+detail['krylov']}
-            for k,key in BLOCKS.items():
+            for k,key in block_metrics.items():
                 require(key in metrics and metrics[key]['sampled_ranks']==rec['ranks'],'incomplete '+key)
                 rec[k]=metrics[key]['max_s']
         return rec,detail['blocks']+detail['krylov'],errors

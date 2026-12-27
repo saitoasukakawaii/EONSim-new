@@ -69,8 +69,10 @@ def verify(lines,grid,code,n,opts,ranks,threads,local=False):
         costs=list(rows(lines,'nest_cost'))
         require(len(costs)==n and len(list(rows(lines,'nest_refresh')))==len(gates) and
                 all(int(r['single'])+int(r['batch'])==int(r['halos']) for r in costs),'M5 halo or refresh')
+        # A logical eight-column prediction is implemented as two H4 exchanges.
+        batches=sum(int(r.get('krylov_spmm_calls',0))+int(r.get('fused_h8',0)) for r in reports)
         require(bool(int(costs[-1]['single']))==(opts.get('-eon_outer_spmv')=='true') and
-                int(costs[-1]['batch'])==sum(int(r.get('krylov_spmm_calls',0)) for r in reports),'M5 dispatch')
+                int(costs[-1]['batch'])==batches,'M5 dispatch')
         if n>=5 and opts.get('-nonlinear_krylov_spmm')=='true' and opts.get('-nonlinear_krylov_history')=='4':
             require(int(costs[-1]['batch'])>0,'no fused H4')
     flags=int(opts.get('-eon_fsi_accel',0))
@@ -89,7 +91,8 @@ def verify(lines,grid,code,n,opts,ranks,threads,local=False):
         require(traced and all(v.get('interleave')=='1' and v.get('packed')=='1'
                                for v in traced),'ICC traversal fallback')
     reuse=sum(int(d.get('residual_reuse',0)) for d in gates)
-    calls=[sum(int(r.get('fused_h%d'%w,0)) for r in reports) for w in range(1,7)]
+    widths=8 if opts.get('-eon_bipn_history')=='3' else 6
+    calls=[sum(int(r.get('fused_h%d'%w,0)) for r in reports) for w in range(1,widths+1)]
     if flags:
         require(all(int(r['fsi_accel'])==flags for r in reports),'kernel selection changed')
         require(sum(calls)==sum(int(r.get('krylov_spmm_calls',0)) for r in reports),'history accounting')

@@ -1,5 +1,93 @@
 # EONSim Codex Session Log
 
+## 2026-12-19 | FSI 一维初场映射
+
+基线 00a6d87，新增 scripts/fsi_1d 与 tests/test_fsi_1d.py。现有工作树另有并行开发改动，本任务不修改求解内核。初次仅固定外部流量导致旁路方向失真，增加单张面约束后邻面偏差仍在，采用节点阶跃梯度积分控制环路。全 Dirichlet 边缘支撑无法调整散度，在端口归一化前延长零速过渡。针对舍入引起的入口法向误差，只在给定容差内投影副本并同步共享节点。原环境 PyAMG 5.1 与 NumPy 2 不兼容，改用局部 PyAMG 5.4.1。
+
+Python 3.11、NumPy 2.4.6、SciPy 1.16.1、VTK 9.2.6、PyAMG 5.4.1，单进程离线。执行 `python tests/test_fsi_1d.py -v` 7 项通过，Ruff 检查通过。以 scripts 为 PYTHONPATH，使用 `python -m fsi_1d <case.json> --reuse-mesh` 后加 `--reuse-projection` 复用已核查的第一轮结果。两套外部输入的文件回读均通过，净通量绝对值小于 1e-12 mL/s，最大节点弱残差小于 2e-11 mL/s。单元散度仍非零。病例与字段保存在仓库外。没有执行 PETSc、MPI、FSI 时间步、结构预应力或周期验证。
+
+## 2026-12-27 | CUDA-02 单体 Schur 和大网格 FSI
+
+基线 `00a6d8718490079c248eca85e2240fc59910ba73` 加本地 CUDA-01 和本次未提交改动。保留已有 BIPN、PackSolo、Schur P0 试验。使用 PETSc 3.23.7、Release、Open MPI 5.0.8、单线程 OpenBLAS、WSL2 和 RTX 4060 Ti 8 GiB。构建、基准命令和结果见 [CUDA Schur](CUDA_SCHUR.md)。未跑全量、PETSc 3.19.6、多卡或多节点。
+
+### 迁移和故障调查
+
+- PETSc 继续在主机设置 FULL / SELFP、ILU 和 GAMG。设备接管分场、块求解、压力 V 循环和整体选行残差。多进程结构扫掠保留一层限制型 ASM。刚体的全局标量用 Jacobi。CPU 和原 `-eon_gpu` 的默认 PC 路径不变。
+- 首次 ILU 读取报 `invalid ILU row`。GDB 的 `catch throw` 没有停到目标。改用 `break __cxa_throw` 和 `bt 14` 定位 `VectorBlock::prepare`，用小矩阵核对 L、逆序 U 和主元倒数。向后寻找行界时会把合法的相邻列误判为下一行主元。现改为按存储顺序读取 U，校验上下三角列序、有限性和非零数量。
+- 修复 CUDA 12 的图实例化签名。Nsight Systems 在本次 WSL 环境只提供了运行时调用记录。设备应用改用同流 CUDA 事件，完整进程通过外部驱动计时。
+- 全 GAMG 的第二次 `gpu_schur_check` 相对误差升到 `2.03e-4`。GDB 捕获主动抛出的不一致异常。逐层比较矩阵身份、值状态、谱界和 `-ksp_view`，发现复用插值时 Chebyshev 用 GMRES 重估谱界，GAMG 数组仍保留初值。现在读取该次已完成的 Ritz 估计，没有重估时读取 GAMG 对应层。`build/release-cuda/eonsim -case cases/fsi/elastic.yaml -fsi_coo -schur_pc -eon_gpu -eon_gpu_schur -eon_gpu_schur_check -eon_gpu_report -linear_report -nonlinear_true_residual -ksp_type fgmres -ksp_gmres_restart 100 -log_format kv -stop_after 3 -output build/gpu-1227/dev/allmg.vtu` 的六次整体相对误差均小于 `3.80e-16`。
+- CPU 构建曾缺少已注册目标，已补构建。无 CUDA 的 CTest 曾收到空字符串参数，改用显式列表。刚体算例用后向 Euler，测试改读 `fluid_force` 和 `body_balance`。隔离构建首次漏提取 `docs/schema`，已从同一基线补齐。
+- 百万自由度首系统第 500 次迭代未达到原方程判据。保持 `1e-9 / 1e-13` 的相对和绝对容差，计时各组共同上限设为 1100，求解器默认值不变。首步的两个系统在第 735 和 262 次迭代通过。
+
+### 回归和测量
+
+- `cmake --build build/release-cuda -j 8 --target eonsim verify_gpu_krylov verify_gpu_volume` 和 `ctest --test-dir build/release-cuda -V -R '^gpu_schur_contract$'` 通过。单体流体、全 GAMG、刚体、部分分量约束、单进程和双进程 VMS 的整体预条件相对误差最大 `1.01e-15`，分场相对误差最大 `1.41e-15`，物理解最大绝对差低于 `4.17e-16`。
+- `cmake --build build/gpu-1226/cpu -j 8 --target eonsim verify_schur_vector verify_nonlinear_acceptance` 和 `ctest --test-dir build/gpu-1226/cpu -V -R '^(gpu_schur_contract|gpu_solver_contract|nonlinear_acceptance(_mpi)?|schur_vector_mpi[124])$'` 共 7 项通过。
+- 首批局部 ILU 的 444,078 自由度试验使用 `--schur --steps 2 --wall-layers 2 --sectors 64 --radial 12 --axial 80 --max-it 1100 --restart 100 --rounds 3 --keep-fields`。9 次均为 541 和 478 次迭代。CPU、主机 Schur、设备 Schur 的整次中位秒数为 526.40、387.08、178.52。设备相对 CPU 的 22 组数组最大绝对差 `6.07e-14`，CPU 时间范围 489.47 到 1205.66 秒。此批早于后加的全 GAMG、刚体和应用期分方向计数，保留在 `build/gpu-1227/evidence-pilot`。装配时间差促使后续增加 CPU 装配配合设备 Schur 的对照。
+- 计时外的全场与历史检查器对相同文件给出零误差。截断、长度错、非有限坐标、偏移坐标、错误连接与 ID、错误压强和两种坏流量共九种异常均被拒绝。首个负例提前报偏移错误，已纠正测试对长度错误的预期。
+- CUDA 版 `gpu_solver_contract` 也已通过。`python3 tests/verify_gpu_schur.py --cuda --extended --executable build/release-cuda/eonsim --mpiexec mpiexec --work build/gpu-1227/dev/restart-fixed` 通过四进程两步 VMS 和双进程 VMS、块 Jacobi、全 GAMG、刚体。复测的四进程整体相对误差最大 `4.75e-15`。首次续算比较器遗漏文件名中的 `_restart1`，按 `history_stem` 规则修正。双进程 CPU→GPU 与 GPU→CPU 重启前后每步及终态的流体和固体分区均与连续 CPU 同解，最大绝对差分别为 `5.83e-16` 与 `6.81e-16`。
+- 无报告和无探针的刚体默认 Schur 通过。单体流体的 `-schur_velocity_block3` 三次对照整体相对误差小于 `5.38e-16`。本地 `build/gpu-1227/run-schur.ps1` 启动弹性示例两步通过。以上多进程使用一张卡。
+- 以 `00a6d87` 为底的独立合并补丁排除了既有 BIPN 等无关修改。干净源码用同一套锁定 Release 环境构建，`runtime_mpi` 与 `gpu_schur_contract` 通过。选测清单核对涉及 234 个测试名，未全量运行。原混合工作区另有 3 个 BIPN 测试名不在干净版清单内。
+- 弯管小算例 2,954 自由度两步的四种配置均通过。出口面标签、流量、功率、质量残差、电容压力及导数、壁耗散、出口压力共八个附加故障注入均被拒绝。
+- 本地 WSL 的 Compute Sanitizer 2025.2.1 改用 Linux 默认临时目录，指定挂载盘 `TMPDIR` 时初始化失败。VMS 和部分分量消元的双域用例 `memcheck` 各为零错误，VMS 的 `synccheck` 为零错误。第一次运行途中修改本地脚本影响了后续行的读取位置，已将未完成部分单独运行。
+- VMS 的未过滤 `racecheck` 返回非零，汇总为 308 个错误与 176 个警告，显示的 100 条均在 `cusparse::csrmv_v3_kernel`。此处的 `cusparseSpMV` 使用 `beta=0`。参见 [NVIDIA cuSPARSE 12.9.1 第 6.6.6 节 的工具说明](https://docs.nvidia.com/cuda/archive/12.9.1/cusparse/index.html#cusparsespmv)。独立 `build/gpu-1227/san/spmv-only.cpp` 不加载 PETSc 或 EONSim，11 个稀疏矩阵各 521 行，用整数值 FP64 核对全部输出。`beta=0` 时复现同名内核 21 个报告，零初值配 `beta=1` 为 0 个，22 组输出均逐项等于 CPU。此对照不改变求解器算法。另在 VMS 全步加 GPU 装配，用 `compute-sanitizer --tool racecheck --kernel-name-exclude kns=csrmv_v3_kernel --error-exitcode 86` 只排除该库核，0 错误、0 警告。三类日志分别为 `san/racecheck-vms.log`、`san/spmv-0.log` 与 `san/spmv-1.log`、`san/racecheck-except-csrmv.log`。
+- 单进程 `80 × 16 × 112`、两层壁的预条件对照使用 `-stop_after 2 -ksp_monitor -eon_gpu_schur_check` 和下述统一线性设置。`build/gpu-1227/study/million/verified.log` 中四次 Jacobian 的迭代数依次为 735、262、643、287，原方程二范数残差依次为 `3.77234e-12`、`9.60653e-14`、`1.31586e-11`、`9.93271e-14`。整体相对误差最大 `2.44e-15`，分场无穷范数相对误差最大 `4.20e-15`。单次求解的显式设备缓冲为 3,439,778,600 字节，其中预条件器 812,197,148 字节。早期使用通用 SpSV 的同网格 `capture.log` 为 4,458,171,992 字节，减少约 22.8%。首次导出探针表时压力算法名与压力误差同名，已将前者单列为 `pressure_scheme` 并复核全部 1,931 个监控样本。该次开启诊断，未参与性能统计。
+- 百万网格正式四轮完成，16 个进程均显式使用相同容差和两遍正交化，Newton 均为 2 + 2，FGMRES 为 997 + 930。四组整次中位时间依次为 1417.80、644.85、440.08、386.76 秒。保持设备装配不变，主机到设备 Schur 的整次比值为 1.4653，线性阶段为 1.6869。每次运行移除 31,699,674,144 字节完整向量往返，设备 PC 设置上传量仍有 2,437,921,656 字节。额外开启探针的设备解与第 1 轮关闭探针的设备解在全部输出中逐项相同。
+- 后续按要求接入 [SELL-C-σ](CUDA_SELL.md)。改变设备主矩阵、Schur 矩形耦合块、多重网格乘法及选行残差的存储方式。保持 CPU 参考矩阵、原分场、三角因子与粗层不变。之前已启动的计时使用固定副本，格式对照另用同一份新版二进制。
+- `verify_gpu_sell` 的 343 个布局组合均通过两次系数测试，另拒绝 7 个非法输入。Windows MinGW 与 WSL 锁定环境都通过。新增测试后，原隔离清单缺少 `gpu_sell_layout`，重新配置后核实 235 个名称。更新 `release-cuda` 的预设构建目标，加入 `verify_gpu_spmv` 和 `verify_gpu_sell`。
+- 新版 CPU 选测 8/8，CUDA 选测 3/3，独立补丁的 `runtime_mpi`、`gpu_sell_layout` 和 `gpu_schur_contract` 3/3。单卡双进程含零行进程的 CG/FGMRES 使用 `C=7, sigma=1`，图不变、仅系数更新和模式变化的上报正确。77 × 41 矩形乘法与选行残差分别比对 PETSc，最大相对无穷范数差 `3.26e-16` 和 `2.66e-16` 以内。CSR 与 SELL 并测的内存和同步检查通过，排除上述 cuSPARSE 库核的竞争检查通过。双进程 VMS 用 `C=16, sigma=57` 通过。
+- `--extended --sell` 在单卡 4 进程 VMS 上的预条件相对误差为 `2.64e-15`，解场最大差为 `2.62e-14`。双进程 CPU 到 GPU、GPU 到 CPU 重启、块 Jacobi、全 GAMG 和单轴刚体均通过。PowerShell 包装器成功完成带 SELL 和独立对照的两步演示。
+- 小网格 VMS 完整一步同时开启 CUDA 体积分、SELL 矩阵与 GPU Schur，Compute Sanitizer 的 `memcheck`、`synccheck`、`racecheck` 均未过滤任何核，零错误、零警告。CSR 的上述库核报告仍单独保留。
+- 从百万自由度网格以 `-ksp_view_mat` 导出两个实际 Jacobian，独立读取 PETSc 二进制行长，最短 9、最长 1,141。默认 SELL 主矩阵槽数 84,240,480，预条件稀疏块 28,425,056。首步稠密对照相对误差不超过 `1.35e-15`，对照 CPU 首步 22 组场和历程的最大绝对差分别为 `1.25e-16`、`1.03e-18`。
+- `64 × 12 × 80`、两层壁的 444,078 自由度直管正式四轮 16/16。主矩阵 33,145,983 项。各组两步均为 `541 + 478` 次线性迭代。CPU、主机 PC、设备 PC、CPU 体积分配设备 PC 的整次中位时间分别是 348.36、247.93、159.28、111.85 秒。固定 CUDA 积分后单独迁移预条件整次为 1.557 倍，线性部分为 1.885 倍。四轮主机 PC 均慢于设备 PC。迭代期 PC 完整向量传输从 7,240,247,712 字节变为零。所有场的最大绝对差 `6.07e-14`。
+- 实际百万自由度矩阵首轮设备事件试验中，七种切片配置均与 `MatMult` 一致。原实现 `C=32、σ=256` 中位 8.80 ms，同组 CSR 8.51 ms。不把填充减少直接当作加速。随后的算子调优独立进行。试验驱动直接用 PATH 中的 GCC 15 时被 nvcc 拒绝，改回项目的 `-ccbin /usr/bin/g++`（GCC 13），保留编译器版本检查。
+- 列偏移方案先离线读取百万矩阵的列跨度。默认布局 32,130 片中 1,918 片须保留完整列号。试验比较原始核、循环展开和每行多 lane 共 25 种，再对候选的列压缩做 18 轮交替。默认参数下一行一线程的压缩版与原版相同求和次序，16/18 轮更快。`C=16` 采用两个半 warp 分摊一行的完整乘法，保留相同的分场残差读取方式。实际应用依据切片跨度分配无损 16 位偏移和 32 位完整列号，并且只在整个块节省字节时启用。列编码和双精度系数分离。
+- Windows 与 WSL 各通过 343 组布局、每组两轮数值和 8 个非法输入，包含 65535 与 65536 的边界。新增 `531 × 131072` 矩形混合索引检查。最新版 CUDA 三项选测通过，独立补丁重新选测布局和 Schur 两项通过。双进程 `C=16、σ=57` VMS 的预条件相对差 `7.45e-16` 以内，解最大差 `4.86e-17` 以内。`gpu_solver_contract` 继续覆盖 `C=7、σ=1`。包装脚本两步四次对照均低于 `2.49e-16`。
+- 期间工作区又出现其他任务的 FSI 一维初场条目。打包时仅选取共享日志内本节，保留其他条目和原始源码。基线和接手时文件各自的独立副本均检验正向、逆向和最终内容。
+- 采用相同输入和 GPU 发布构建，`--extended --sell` 的四进程 VMS、双进程双向重启、块 Jacobi、全 GAMG 和刚体均通过。四进程的预条件相对误差 `5.51e-15`，解场最大差 `6.44e-16`。压缩版 `C=1、256` 与 `σ=1、INT_MAX` 的四组组合及 `C=64、σ=13` 覆盖两张矩形矩阵和数值刷新。
+- 压缩版 `C=16、32` 分别用完整 FSI 小网格跑一步，均未排除任何核。两组三类 Compute Sanitizer 检查均为零错误、零警告。额外的混合索引算子测试调用 CSR 参考，竞争检查仅排除此前单独复现的 `csrmv_v3_kernel`，其他检查无过滤。所有原始日志分开保留。
+- 压缩版百万自由度首步复核两次原方程和稠密对照。相同排序参数的压缩前后 22 组场逐项一致，CSV 内容逐字节一致。主矩阵列号含描述符 177,484,368 字节，11 个 PC 稀疏块列号 57,060,520 字节。显式设备求解缓冲含 PC 为 3,360,891,108 字节。
+
+## 2026-12-26 | FSI Schur P0
+
+基于 PackSolo CPU 试验快照完成 Schur P0。12 项 CTest、14 组小网格和 15 项批次脚本检查通过。修正计划生成入口并补命令行测试。服务器源码不含并行开发的 CUDA 实现，本地合入时保留已有 CUDA 支持，禁用 GPU 装配与 CPU 直接 VMS 同时启用。
+
+## 2026-12-26 | CUDA-01 可选 GPU 求解、体积分和误差验收
+
+在 `codex/fsi-newton-matnest` 的 `00a6d8718490079c248eca85e2240fc59910ba73` 工作树开发，开始时已有 42 个修改或新增路径，含 BIPN、PackSolo。保留原始副本，单独提取 CUDA 差异。结果未提交，未推送，未发布网站。实现与可复制命令见 [CUDA 计算说明](CUDA_COMPUTE.md)。以下 `b` 指仓库根目录下的 `build/gpu-1226`。
+
+### 关键排查
+
+1. 空 `CUDA_VISIBLE_DEVICES` 和 `-1` 在此 WSL 驱动触发初始化崩溃。独立 `count.cpp` 仅调用设备计数即可复现，用 `gdb --batch -ex run -ex bt` 定位到驱动初始化。两种掩码在进入运行时前集体拒绝。保留 `count.gdb.log`、`count-minus.gdb.log`。
+2. 521 行双进程 CG 出现非正曲率。检查本地/远列顺序与 memcheck 后，用 `one-entry.cpp` 隔离 cuSPARSE。在 260、261、521 行仅末行含 1 个非零元的试验中，`CSR_ALG2` 配合 `beta=1` 得到 2，预期 5，同环境 `ALG1` 得到 5。保留 `one-entry.log`。自有块改用 `beta=0`，远列单独在非空行累加。空分区的值刷新测试用 `MatScale`，因为 `MatShift` 可能重建空对角块。
+3. 查看 `build.ninja` 发现单文件 CUDA 宏覆盖已有的 AVX2 VMS 宏。改为 `APPEND PROPERTY COMPILE_DEFINITIONS`，确认两个宏同时保留。两个 Hex8 的小网格可能全部归给一个 rank，导致通信量断言测不到共享行。改用 3×2×1 的混合边界网格，另保留显式空分区探针。曲网格测试首次把直网格的坐标映射用于输出读取，传入对应几何模式后独立验证通过。
+4. 显式 Hex Jacobi 原先仍生成 Q1 预条件矩阵。先解析选项再决定是否装配，以日志和测试验证 Jacobi 的粗矩阵与插值非零元均为零。FSI 批次区分填入、传输和可读状态，提交异常先同步，失败批次不交还旧值。
+5. 主机 PC 返回状态必须在零空间投影前达成一致，否则单个 rank 的回调错误会让其他 rank 进入投影。分离 `PCApply` 和 `KSP_RemoveNullSpace`，增加奇异 Laplacian 的故障注入。双进程与四进程均通过错误设备、`PC_SUBPC_ERROR` 与 `PETSC_ERR_USER` 测试，探针内预期的错误输出后有 `gpu_rank_failures ... pc_error=ok`。
+6. 小规模基准首次用外部 `awk` 从 CRLF 算例抽取文件名，路径带回车，程序明确拒绝打开。改为直接传 `--mesh cases/poisson/cube.msh`，并在基准脚本启动前检查文件。高阶和 FSI 网格在各自新建的实验目录生成。
+
+### 实测
+
+WSL2 Ubuntu 24.04，RTX 4060 Ti 8 GiB 一张，CUDA 12.9.86，GCC 15.3 和 NVCC host GCC 13.3，Release，锁定 PETSc 3.23.7 实双精度与 Open MPI 5.0.8。OMP、OpenBLAS、MKL 每进程各限 1 线程。
+
+- `cmake --preset release-cuda`（前缀、编译器和架构见使用说明），`cmake --build --preset release-cuda --parallel 8`，`ctest --preset release-cuda -V`。实卡契约通过，见 `$b/gpu-final.test.log`。另编译 `verify_runtime` 后用 `ctest --test-dir build/release-cuda -V -R '^runtime_mpi$'` 验证双进程 ABI。PowerShell 经本地 WSL 启动器实跑泊松、Q3 与 3 步弹性 FSI，均写出结果。
+- `ctest --test-dir "$b/cpu" --output-on-failure -R '^(fsi_element_jacobian|fluid_element_jacobian|fsi_metric_stabilization|fsi_coo_verification|elastic_fsi_verification|poisson_parallel|scalar_time_series|stokes2d_verification|scalar_hex_verification|gpu_solver_contract|linear_lifetime(_mpi)?|nonlinear_acceptance(_mpi)?|bipn_product_mpi[12])$'` 选测 16/16，通过后只补选了受选项处理和 Hex 粗层修改影响的项目。见 `$b/cpu-final.log`、`$b/cpu-options.log` 和 `$b/hex/cpu-pc-check.log`。`ldd` 确认 CPU 可执行文件无 cuBLAS、cuSPARSE 和 cudart 依赖。
+- `mpiexec -n 4 build/release-cuda/verify_gpu_krylov -eon_gpu` 通过。`mpiexec -n 2 compute-sanitizer --tool memcheck --error-exitcode 86 build/release-cuda/verify_gpu_krylov -eon_gpu` 和单进程 `verify_gpu_volume` 内存检查为 0 错误。Q3 小算例另做 memcheck、racecheck、synccheck，0 错误、0 竞争。见 `$b/fault-probe4.log`、`$b/fault-mpi-memcheck.log`、`$b/final-volume-memcheck.log`、`$b/hex/guard-*.log`。
+- 对 `00a6d87` 提取不含原 BIPN/PackSolo 修改的副本，独立构建 GPU 并核对 233 个 CTest 名称与选测清单一致。混合工作树额外 3 个既有 `bipn_product_mpi1/2/4` 用例尚未登记在其原清单，未替其他任务改变映射。核对清单没有运行这些全部测试。
+- 泊松与 Q3 基准以独立 CPU 和 CUDA 程序进行 3 组交替比较。FSI 大管道初测发现 CPU 默认 FGMRES 和 CUDA 使用不同正交化。`-ksp_view` 验证 PETSc 默认一次，`-ksp_gmres_cgs_refinement_type refine_always` 改为两次。另用统一的两遍正交化运行同一 VMS 网格，保存各步迭代和真实残差检查数。原始摘要目录为 `$b/perf/final72`、`$b/perf/hex16`、`$b/perf/tube24`、`$b/perf/tube48`、`$b/perf/cgs2-mini`、`$b/perf/cgs2-large`。
+
+- 扩展后 `ctest --preset release-cuda -V` 通过双向续算。CPU 写出第 1 步后改用 GPU 到第 3 步最大差 2.48e-12，反向为 2.75e-14。见 `$b/gpu-restart.test.log`。另用 `mpiexec -n 4`、`cases/fsi/elastic.yaml`、同一四分区及 `-fsi_coo -stop_after 3` 比较 CPU 与 `-eon_gpu -fsi_gpu_assembly -fsi_overlap`，最大场差 2.47e-12。`$b/elastic4/compare.log` 记录四进程 24 条 GPU 求解事件。`$b/cli-final.log` 另确认 `-fsi_coo false`、显式设备 0、隐藏设备后的默认 CPU 路径和三个基准脚本模式。
+- `python3 benchmarks/solvers/benchmark_gpu_fsi.py --cpu "$b/cpu/eonsim" --gpu build/release-cuda/eonsim --work "$b/perf/cgs2-large" --sectors 48 --radial 8 --axial 40 --rounds 4`，每组均为 201+188 次线性迭代。四种配置的整次进程中位数为 41.57、48.88、28.81、25.40 秒，三种 GPU 配置相对 CPU 的最大场差为 1.67e-15。归档 [38 次 FSI](../research/data/cuda-2026-12-26/fsi.csv)与 [14 次标量](../research/data/cuda-2026-12-26/scalar.csv)进程级读数。
+
+未运行项目全量、旧 PETSc 兼容矩阵、多卡、多节点或临床模型长时间窗。保留[技术草稿](../../website/drafts/cuda-krylov-fsi-hex.md)供审阅。
+
+## 2026-12-26 | FSI-PackSolo
+
+基于 00a6d87 及保留的 BIPN 工作树。WSL Release、PETSc 3.23.7。批次目录执行 bash local.sh rebuild 的 12 项 CTest 通过，含 MPI 1/2/4 秩测试。bash smoke.sh smoke2 完成双进程小网格 40 组独立 9 步，末态各字段最大相对 L2 差 1.51e-7 以内。bash screen.sh screen1 选测 7 组 5 步通过。Python 单测 56 通过、1 跳过。目标机 11 项脚本测试通过。小算例中行和集总全部截断到原值，增加节点实际覆盖率。原生 MatNest 另行应用 H 与 B，拒绝不一致的缺陷修正。批次总步数替换误及预检摘要，首次预检在提交前停止。核对历史资产与现有清单相同，恢复摘要并新增按文件校验。 两种大网格结论待单次 Slurm 批次 fsi-pack-00a6d87-1226 的最终归档。
+
+## 2026-12-25 | FSI-BIPN
+
+基于 00a6d87 的开发工作区。WSL Release、PETSc 3.23.7、OpenMP，bash local.sh rebuild 的 CTest 12/12。bash smoke.sh smoke2 两套参数各 17 组，双进程小网格独立 9 步均通过。Python 53 项通过、1 项跳过。修复了测试双向标签恢复和零余弦重启，另加 5 组筛选路径复验。目标主机通过脚本测试 8 项。 大网格结论待单次 Slurm 批次 fsi-bipn-00a6d87-1225 汇总。
+
 ## 2026-12-25 | P0 装配与三角求解分线程
 
 独立目录 `fsi-p0-split-7951cd7-1225`。本地 Release 选测 6 项、Python 50 项（其中历史报表交互用 Windows Node 补测）与双进程 26 组小算例通过。一组小算例出现 MPI 诊断日志交错，逐秩分流后重跑通过。Slurm 2574–2577 一次提交，验收 15,730 步、40,937 次线性校正，未放宽末次检查。峰值 RSS 取三轮最大值，34 万最快组合 6.243 GiB，257 万最快组合 33.973 GiB。并行物理验算每组 15 进程。逐项复核了运行配置哈希和汇总统计。

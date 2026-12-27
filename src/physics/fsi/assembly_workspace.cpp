@@ -1,4 +1,7 @@
 #include "assembly.hpp"
+#ifdef EONSIM_HAVE_CUDA
+#include "gpu_volume.hpp"
+#endif
 #include "../fsi_output_stage.hpp"
 #include <cstdint>
 #include <iterator>
@@ -14,6 +17,7 @@ namespace eonsim::fsi_detail {
 
 FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,const Config& config) {
     FsiExecutionOptions o;
+    o.gpu=gpu::options(comm);
     PetscBool action_overlap_set=PETSC_FALSE,snes_mf=PETSC_FALSE,snes_mf_operator=PETSC_FALSE;
     const auto& f=config.fsi;
     // Parsing can fail on a single rank. No layout construction, PETSc setup or
@@ -30,6 +34,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         const auto flag=[](const char* name,PetscBool& value) {
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,name,&value,nullptr));
         };
+        flag("-fsi_direct_vms",o.direct_vms);
         flag("-fsi_fd_tangent",o.finite_difference);
         flag("-fsi_coo",o.coo);
         flag("-fsi_coo_runs",o.coo_runs);
@@ -91,7 +96,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     });
     const std::int64_t local[]{
         !f.initial_field_file.empty(),static_cast<int>(f.solid_law),
-        o.finite_difference,o.coo,o.coo_runs,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
+        o.direct_vms,o.finite_difference,o.coo,o.coo_runs,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
         o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
         o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,static_cast<int>(o.batch_failure),
         o.pcd,snes_mf,snes_mf_operator,mesh.reference_projection,f.elastic,config.inspect,
@@ -109,6 +114,8 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     MPI_Allreduce(local,low,count,MPI_INT64_T,MPI_MIN,comm);
     MPI_Allreduce(local,high,count,MPI_INT64_T,MPI_MAX,comm);
     if(!std::equal(low,low+count,high)) throw std::runtime_error("FSI execution options differ between ranks");
+    if(o.direct_vms&&(!f.residual_vms||!fsi_direct_vms_available()||o.finite_difference||o.matrix_free||o.reduced_pc))
+        throw std::runtime_error("-fsi_direct_vms requires assembled AVX2 residual VMS with exact Jacobian");
     if(o.weak_form_step) {
         // The normal linear evidence check runs inside solve(), after these shards are written.
         char root[PETSC_MAX_PATH_LEN]{};
@@ -147,6 +154,12 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         throw std::runtime_error("Use -fsi_matrix_free for exact mesh elasticity and pressure-face backflow actions");
     if(o.pcd&&mesh.reference_projection)
         throw std::runtime_error("Reference projection FSI does not yet support PCD pressure auxiliary operators");
+    if(o.gpu.fsi_assembly) {
+        if(o.direct_vms) throw std::runtime_error("Choose either GPU assembly or direct CPU VMS");
+        if(o.finite_difference||o.matrix_free||snes_mf||snes_mf_operator||o.threads!=1)
+            throw std::runtime_error("-fsi_gpu_assembly requires an assembled analytic Jacobian and -fsi_threads 1");
+        o.gpu.device=gpu::select_device(comm,o.gpu,"fsi_volume");
+    }
     return o;
 }
 
@@ -158,6 +171,12 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
       verify_worker_failure(options.batch_failure==FsiBatchFailure::worker||options.batch_failure==FsiBatchFailure::worker_fatal),
       verify_insert_failure(options.batch_failure==FsiBatchFailure::insert||options.batch_failure==FsiBatchFailure::insert_fatal) {
     const int nc=reduced.components,dofs=Tet4Topology::nodes*nc;
+#ifdef EONSIM_HAVE_CUDA
+    if(options.gpu.fsi_assembly)
+        fsi_output_detail::output_stage(comm,"CUDA FSI workspace",[&] {
+            gpu_volumes=std::make_shared<GpuVolumeBatch>(options.gpu.device,mesh.cells.size());
+        });
+#endif
     const auto& layout=reduced.algebra;
     if(options.matrix_free) {
         action_direction.resize(assembly_state.size());

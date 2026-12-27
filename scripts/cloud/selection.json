@@ -1,6 +1,12 @@
 {
   "schema": 1,
   "tests": {
+    "bipn_product_mpi1": {"targets": ["verify_bipn_product"], "ranks": [1]},
+    "bipn_product_mpi2": {"targets": ["verify_bipn_product"], "ranks": [2]},
+    "bipn_product_mpi4": {"targets": ["verify_bipn_product"], "ranks": [4]},
+    "gpu_solver_contract": {"targets": ["eonsim"], "ranks": [1, 2]},
+    "gpu_schur_contract": {"targets": ["eonsim"], "ranks": [1, 2]},
+    "gpu_sell_layout": {"targets": ["verify_gpu_sell"], "ranks": [1]},
     "generic_poisson_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_fluid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
     "generic_solid_verification": {"targets": ["eonsim"], "ranks": [1, 2]},
@@ -235,6 +241,12 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
+    {"paths": ["scripts/fsi_1d/*.py", "tests/test_fsi_1d.py"], "tests": [], "python": ["tests/test_fsi_1d.py"]},
+    {"paths": ["tests/verify_bipn_history.hpp", "tests/verify_bipn_product.cpp", "src/algebra/nonlinear_system.cpp", "src/algebra/nonlinear/*", "src/algebra/linear/*", "src/algebra/preconditioner/*", "cmake/EONSimTests.cmake"], "tests": ["bipn_product_mpi1", "bipn_product_mpi2", "bipn_product_mpi4"], "python": []},
+    {"paths": ["src/core/gpu_*", "src/algebra/schur_solver.cpp", "src/algebra/nonlinear_system.cpp", "src/algebra/nonlinear/*", "src/algebra/linear/*", "src/algebra/preconditioner/*", "tests/verify_gpu_spmv.cpp", "tests/verify_gpu_sell.cpp", "tests/verify_gpu_schur.py", "tests/verify_gpu_solver.py", "benchmarks/solvers/benchmark_gpu_fsi*.py", "src/physics/fsi.cpp", "src/physics/fsi/*", "cases/fsi/elastic.yaml", "cases/fsi/rigid.yaml", "cases/fsi/generate_tube.py", "cases/fsi/domains/*", "cases/fluid/transient.yaml", "src/main.cpp", "CMakeLists.txt", "CMakePresets.json", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake"], "tests": ["gpu_schur_contract"], "python": []},
+    {"paths": ["src/algebra/nonlinear_system.cpp", "src/algebra/nonlinear/*", "src/algebra/linear/*", "src/algebra/preconditioner/*", "tests/verify_gpu_sell.cpp", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake", "CMakeLists.txt"], "tests": ["gpu_sell_layout"], "python": []},
+    {"paths": ["src/core/gpu_*", "src/physics/fsi.cpp", "src/physics/fsi/*", "src/physics/fsi_element.cpp", "include/eonsim/dual.hpp", "include/eonsim/fluid_residual.hpp", "src/physics/scalar_hex_gpu*", "src/algebra/nonlinear_system.cpp", "src/algebra/nonlinear/*", "src/algebra/linear/*", "src/algebra/preconditioner/*", "src/algebra/linear_system.cpp", "src/core/petsc_runtime.cpp", "src/physics/stokes2d.cpp", "src/physics/scalar_hex.cpp", "tests/verify_gpu_*", "tests/verify_scalar_hex.py", "benchmarks/solvers/benchmark_gpu*.py", "cases/fsi/generate_tube.py", "cases/scalar2d/generate.py", "src/main.cpp", "CMakeLists.txt", "CMakePresets.json", "cmake/EONSimModules.cmake", "cmake/EONSimTests.cmake"], "tests": ["gpu_solver_contract"], "python": []},
+    {"paths": ["src/physics/fsi/volume_laws.hpp"], "tests": ["fsi_element_jacobian", "fsi_metric_stabilization"], "python": []},
     {"paths": ["tests/verify_arnoldi_simd.cpp"], "tests": ["arnoldi_simd"], "python": []},
     {"paths": ["tests/verify_nest_simd.cpp"], "tests": ["nest_simd"], "python": []},
     {"paths": ["cmake/EONSimSIMD.cmake", "src/algebra/nonlinear_system.cpp", "src/algebra/linear/*", "src/algebra/nonlinear/*", "src/algebra/preconditioner/*"], "tests": ["arnoldi_simd", "nest_simd"], "python": []},

@@ -7,7 +7,8 @@
 namespace eonsim::nonlinear_detail {
 struct LinearPolicy {
     PetscInt accel=0;
-    std::array<PetscInt,6> history_calls{};
+    static constexpr PetscInt max_columns=8;
+    std::array<PetscInt,max_columns> history_calls{};
     bool inexact=false;
     PetscBool guarded=PETSC_FALSE,staged=PETSC_FALSE;
     bool strict=false,used_guess=false;
@@ -43,7 +44,16 @@ struct LinearPolicy {
     // Only algebraic starting directions. Recompute images under the current
     // Jacobian and never mix Newton ordinals on later steps.
     static constexpr PetscInt max_history=6,max_ordinals=4;
-    PetscInt prediction_depth=2,prediction_ordinals=2;
+    PetscInt prediction_depth=2,prediction_ordinals=2,strict_depth=0;
+    PetscInt active_depth() const {
+        return strict_depth&&requested_rtol<=base_rtol?strict_depth:prediction_depth;
+    }
+    // Owned rows in unpermuted PETSc order. 0=u, 1=p (including RCR),
+    // 2=solid (including the common interface), 3=ALE interior.
+    std::vector<unsigned char> bipn_fields;
+    PetscInt bipn_history=0,bipn_extensions=0,bipn_columns=0;
+    std::vector<PetscInt> split_offsets;
+    std::array<PetscOwner<Vec,VecDestroy>,4> split_directions;
     bool batched_prediction=false,gram_prediction=false;
     PetscInt gram_batches=0,gram_fallbacks=0,spmm_calls=0,spmm_fallbacks=0;
     std::unique_ptr<HistoryProduct> spmm_prediction;
@@ -64,7 +74,8 @@ struct LinearPolicy {
     void invalidate_prediction();
     void accept_guess(KSP ksp,Mat a,Vec b,Vec x,PetscReal rhs,bool have_direction);
     bool active() const;
-    void initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible);
+    void initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible,
+                    const AlgebraLayout* layout=nullptr);
     void reset_forcing(KSP ksp);
     void begin_solve(KSP ksp);
     void before(KSP ksp,Vec b,Vec x);
