@@ -68,7 +68,13 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
                 throw std::runtime_error("FSI weak-form export requires conforming dual-domain svFSI alpha, nHK/M94, "
                     "regular Tet, elastic ALE and pressure loading without inlet velocity, RCR or wall supports");
         }
-        EONSIM_PETSC(kernel_threads("-eon_threads_assembly","-fsi_threads",&o.threads));
+        // Preserve the FSI diagnostic for an explicit legacy request. Portable
+        // settings still use the shared conflict and team fallback checks.
+        PetscBool portable_assembly=PETSC_FALSE;
+        EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-eon_threads_assembly",&portable_assembly));
+        if(portable_assembly) EONSIM_PETSC(kernel_threads("-eon_threads_assembly","-fsi_threads",&o.threads));
+        else EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&o.threads,nullptr));
+        if(o.threads<1||o.threads>256) throw std::runtime_error("-fsi_threads must be between 1 and 256");
         EONSIM_PETSC(kernel_threads("-eon_threads_write","-eon_p0_write_threads",&o.writers,o.threads,true));
         char approximation[32]{},mode[32]{};
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",approximation,sizeof(approximation),nullptr));
@@ -80,7 +86,6 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         else if(o.failure_name=="worker_fatal") o.batch_failure=FsiBatchFailure::worker_fatal;
         else if(o.failure_name=="insert_fatal") o.batch_failure=FsiBatchFailure::insert_fatal;
         else if(!o.failure_name.empty()) throw std::runtime_error("Unknown -verify_fsi_batch_failure mode");
-        if(o.threads<1||o.threads>256) throw std::runtime_error("-fsi_threads must be between 1 and 256");
         if(o.batch_failure!=FsiBatchFailure::none&&o.threads==1)
             throw std::runtime_error("-verify_fsi_batch_failure requires multiple FSI threads");
 #ifndef _OPENMP
