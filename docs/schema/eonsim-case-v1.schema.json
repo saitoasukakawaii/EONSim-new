@@ -323,6 +323,23 @@
       "if": {
         "required": ["fluid"],
         "properties": {
+          "fluid": {
+            "required": ["svfsi_time_integration"],
+            "properties": {"svfsi_time_integration": {"const": true}}
+          }
+        }
+      },
+      "then": {
+        "required": ["time"],
+        "properties": {
+          "time": {"required": ["scheme"], "properties": {"scheme": {"const": "generalized_alpha"}}}
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["fluid"],
+        "properties": {
           "fluid": {"properties": {"mode": {"enum": ["stokes", "steady"]}}}
         }
       },
@@ -1781,6 +1798,32 @@
         "dirichlet_tags"
       ]
     },
+    "fluidFlowRateBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {"type": "integer", "minimum": 1},
+        "type": {"const": "flow_rate"},
+        "flow_rate": {"$ref": "#/$defs/flowRate"},
+        "ramp_time": {"type": "number", "minimum": 0}
+      },
+      "additionalProperties": false,
+      "required": ["tag", "type", "flow_rate"]
+    },
+    "fluidRcrBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {"type": "integer", "minimum": 1},
+        "type": {"const": "rcr"},
+        "proximal_resistance": {"type": "number", "exclusiveMinimum": 0},
+        "distal_resistance": {"type": "number", "exclusiveMinimum": 0},
+        "compliance": {"type": "number", "exclusiveMinimum": 0},
+        "distal_pressure": {"type": "number"},
+        "distal_pressure_time": {"$ref": "#/$defs/pressureTime"},
+        "initial_capacitor_pressure": {"type": "number"}
+      },
+      "additionalProperties": false,
+      "required": ["tag", "type", "proximal_resistance", "distal_resistance", "compliance"]
+    },
     "fluidRegion": {
       "type": "object",
       "properties": {
@@ -1862,7 +1905,11 @@
         "boundaries": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/legacyBoundary"
+            "oneOf": [
+              {"$ref": "#/$defs/legacyBoundary"},
+              {"$ref": "#/$defs/fluidFlowRateBoundary"},
+              {"$ref": "#/$defs/fluidRcrBoundary"}
+            ]
           },
           "minItems": 1
         },
@@ -1897,6 +1944,13 @@
           "type": "integer",
           "minimum": 1
         },
+        "initial_field_file": {"type": "string", "minLength": 1},
+        "stabilization_model": {"enum": ["volume", "regular_tet", "svfsi_vms"], "default": "volume"},
+        "svfsi_grad_div": {"type": "boolean", "default": false},
+        "backflow_stabilization": {"type": "number", "minimum": 0, "default": 0},
+        "backflow_on_rcr": {"type": "boolean", "default": false},
+        "rcr_integration": {"enum": ["stage", "endpoint_linear"]},
+        "svfsi_time_integration": {"type": "boolean", "default": false},
         "stabilization_time_scale": {
           "type": "number",
           "exclusiveMinimum": 0
@@ -1926,6 +1980,66 @@
         {
           "if": {"required": ["pressure_relaxation"]},
           "then": {"required": ["coupling"], "properties": {"coupling": {"const": "simple"}}}
+        },
+        {
+          "if": {
+            "properties": {"mode": {"const": "transient"}, "coupling": {"const": "monolithic"}}
+          },
+          "else": {
+            "properties": {
+              "boundaries": {"items": {"$ref": "#/$defs/legacyBoundary"}},
+              "stabilization_model": {"const": "volume"},
+              "backflow_stabilization": {"const": 0},
+              "svfsi_time_integration": {"const": false}
+            }
+          }
+        },
+        {
+          "if": {"required": ["initial_field_file"]},
+          "then": {
+            "required": ["boundaries"],
+            "properties": {"boundaries": {"not": {"items": {"not": {"$ref": "#/$defs/fluidFlowRateBoundary"}}}}}
+          }
+        },
+        {
+          "if": {
+            "required": ["stabilization_model"],
+            "properties": {"stabilization_model": {"enum": ["regular_tet", "svfsi_vms"]}}
+          },
+          "then": {"not": {"anyOf": [{"required": ["stabilization_tau"]}, {"required": ["grad_div_viscosity"]}]}}
+        },
+        {
+          "if": {"required": ["svfsi_grad_div"], "properties": {"svfsi_grad_div": {"const": true}}},
+          "then": {"required": ["stabilization_model"], "properties": {"stabilization_model": {"const": "regular_tet"}}}
+        },
+        {
+          "if": {"required": ["backflow_on_rcr"], "properties": {"backflow_on_rcr": {"const": true}}},
+          "then": {
+            "required": ["backflow_stabilization"],
+            "properties": {"backflow_stabilization": {"exclusiveMinimum": 0}}
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {"required": ["rcr_integration"]},
+              {"required": ["backflow_on_rcr"], "properties": {"backflow_on_rcr": {"const": true}}}
+            ]
+          },
+          "then": {
+            "required": ["boundaries"],
+            "properties": {"boundaries": {"not": {"items": {"not": {"$ref": "#/$defs/fluidRcrBoundary"}}}}}
+          }
+        },
+        {
+          "if": {"required": ["rcr_integration"], "properties": {"rcr_integration": {"const": "endpoint_linear"}}},
+          "then": {
+            "required": ["svfsi_time_integration"],
+            "properties": {
+              "svfsi_time_integration": {"const": true},
+              "boundaries": {"items": {"not": {"required": ["distal_pressure_time"]}}}
+            }
+          }
         },
         {
           "if": {"required": ["stabilization_time_scale"]},
