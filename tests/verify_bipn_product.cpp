@@ -102,8 +102,13 @@ void verify(MPI_Comm comm) {
     check(a.get());
     swap_owner();
     check(a.get());
-    for(const auto* flags:{"0","12"}) {
+    for(bool borrow:{false,true}) for(bool block:{false,true}) for(const auto* flags:{"0","12"})
+    for(bool compact:{false,true}) {
+        if(compact&&!(block&&borrow)) continue;
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-eon_nest_compact",compact?"true":"false"));
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-eon_nest_borrow",borrow?"true":"false"));
         EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-eon_fsi_accel",flags));
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-eon_nest_block_spmv",block?"true":"false"));
         PetscOwner<IS,ISDestroy> sets[4];
         IS fields[4];
         const std::vector<PetscInt>* maps[4];
@@ -123,13 +128,39 @@ void verify(MPI_Comm comm) {
         EONSIM_PETSC(MatAssemblyBegin(nest.get(),MAT_FINAL_ASSEMBLY));
         EONSIM_PETSC(MatAssemblyEnd(nest.get(),MAT_FINAL_ASSEMBLY));
         nonlinear_detail::NestProduct::attach(nest.get(),maps);
+        auto* packed=nonlinear_detail::NestProduct::find(nest.get());
+        int mismatch=packed->blocks[0].active()!=(block&&local>0)||
+                     packed->blocks[1].active()!=(block&&!rank&&total>local);
+        if(borrow) {
+            for(const auto& p:packed->panels) mismatch|=!p.coefficients.empty();
+            for(const auto& s:packed->streams) mismatch|=s.active;
+        }
+        if(compact) for(int side=0;side<2;++side) if(packed->blocks[side].active())
+            for(int k=side*16;k<side*16+16;++k) mismatch|=!packed->panels[k].col.empty();
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&mismatch,1,MPI_INT,MPI_MAX,comm));
+        if(mismatch) throw std::runtime_error("M5 block plan does not match the local or remote graph");
+        auto check_actions=[&] {
+            Vec x=z.get(),y=w[0];
+            EONSIM_PETSC(MatMult(a.get(),x,ref.get()));
+            packed->apply<1>(&x,&y);
+            PetscBool equal;
+            EONSIM_PETSC(VecEqual(ref.get(),y,&equal));
+            if(!equal) throw std::runtime_error("M5 block product differs from AIJ MatMult");
+            Vec inputs[]={x,x,x,x},outputs[]={w[0],w[1],w[2],masked.get()};
+            packed->apply<4>(inputs,outputs);
+            for(auto out:outputs) {
+                EONSIM_PETSC(VecEqual(ref.get(),out,&equal));
+                if(!equal) throw std::runtime_error("M5 H4 product differs from AIJ MatMult");
+            }
+        };
         check(nest.get());
+        check_actions(); // Reuse coefficients refreshed by BIPN.
         EONSIM_PETSC(MatScale(a.get(),-2.));
         for(auto leaf:parts) EONSIM_PETSC(MatScale(leaf,-2.));
-        auto* packed=nonlinear_detail::NestProduct::find(nest.get());
-        packed->current=false;
+        packed->invalidate();
+        check_actions(); // Refresh first, then let BIPN reuse it.
         check(nest.get());
-        if(packed->exchanges!=8||packed->single!=8||packed->refreshes!=2)
+        if(packed->exchanges!=12||packed->single!=10||packed->batch!=2||packed->refreshes!=2)
             throw std::runtime_error("BIPN MatNest exchange or refresh count changed");
         swap_owner();
         product.begin_solve();
@@ -137,6 +168,9 @@ void verify(MPI_Comm comm) {
             throw std::runtime_error("M5 accepted inconsistent group metadata");
         swap_owner();
     }
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-eon_nest_block_spmv"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-eon_nest_borrow"));
+    EONSIM_PETSC(PetscOptionsClearValue(nullptr,"-eon_nest_compact"));
 }
 // An off-diagonal pivot gives zero first Givens cosine. Keep a healthy
 // Arnoldi direction even if the pressure-only candidate has rank zero.

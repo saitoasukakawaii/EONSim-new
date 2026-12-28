@@ -782,8 +782,23 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(workspace.pc_updates.split_statistics) {
         workspace.pc_updates.split_statistics();
         auto* op=NestProduct::find(workspace.nest.a());
-        double t[]={op->single_seconds,op->batch_seconds,op->refresh_seconds,op->wait_seconds,double(op->refreshes)};
-        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,t,5,MPI_DOUBLE,MPI_MAX,comm));
+        auto& traffic=op->traffic;
+        double t[]={op->single_seconds,op->batch_seconds,op->refresh_seconds,op->wait_seconds,double(op->refreshes),
+                    traffic.local,traffic.remote,traffic.wait};
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,t,8,MPI_DOUBLE,MPI_MAX,comm));
+        unsigned long long bytes[]={traffic.skipped*sizeof(PetscScalar),traffic.shared*sizeof(PetscScalar),0,0,0,0};
+        for(const auto& p:op->panels) bytes[5]+=p.col.size()*sizeof(PetscInt);
+        for(auto& block:op->blocks) {
+            bytes[2]+=block.compact_bytes();
+            bytes[3]+=block.nnz*sizeof(PetscInt);
+            if(block.compact_index_bits()==16) ++bytes[4];
+        }
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,bytes,6,MPI_UNSIGNED_LONG_LONG,MPI_SUM,comm));
+        EONSIM_PETSC(PetscPrintf(comm,
+            "nest_traffic compact=%d calls=%llu local_max=%.12g remote_max=%.12g wait_max=%.12g skipped_bytes=%llu shared_bytes=%llu compact_index_bytes=%llu scalar_index_bytes=%llu narrow_sides=%llu retained_index_bytes=%llu\n",
+            int(op->compact),static_cast<unsigned long long>(traffic.calls),t[5],t[6],t[7],
+            bytes[0],bytes[1],bytes[2],bytes[3],bytes[4],bytes[5]));
+        traffic={};
         EONSIM_PETSC(PetscPrintf(comm,
             "nest_cost aggregation=max_rank spmv=%.12g spmm=%.12g cache=%.12g wait=%.12g refreshes=%.0f single=%llu batch=%llu halos=%llu\n",
             t[0],t[1],t[2],t[3],t[4],static_cast<unsigned long long>(op->single),

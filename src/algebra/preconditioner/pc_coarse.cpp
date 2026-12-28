@@ -1,4 +1,5 @@
 #include "pc_internal.hpp"
+#include "../gamg_defaults.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -456,7 +457,7 @@ void pc_detail::configure_leaf_defaults(MPI_Comm comm,KSP ksp,bool structure_res
         MPI_Allreduce(&budget,&maximum,1,MPIU_INT,MPI_MAX,comm);
         common_check(comm,budget>=0&&minimum==maximum,"coarse workspace budget must be identical and nonnegative");
         char* all=nullptr;
-        EONSIM_PETSC(PetscOptionsGetAll(nullptr,&all));
+        EONSIM_PETSC(PetscOptionsGetAll(options,&all));
         std::istringstream tokens(all?all:"");
         EONSIM_PETSC(PetscFree(all));
         std::string token;
@@ -467,19 +468,8 @@ void pc_detail::configure_leaf_defaults(MPI_Comm comm,KSP ksp,bool structure_res
         MPI_Allreduce(&local,&all_explicit,1,MPI_INT,MPI_MAX,comm);
         common_check(comm,local==all_explicit,"coarse overrides differ across ranks");
     }
-    for(const auto& option:std::vector<std::pair<std::string,std::string>>{
-        {"mg_coarse_ksp_type","gmres"},{"mg_coarse_pc_type","jacobi"},
-        {"mg_coarse_ksp_rtol","1e-10"},{"mg_coarse_ksp_max_it","200"},
-        {"mg_coarse_ksp_norm_type","unpreconditioned"}}) {
-        const auto name=base+option.first;
-        PetscBool found=PETSC_FALSE;
-        EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name.c_str(),&found));
-        if(!found) {
-            EONSIM_PETSC(PetscOptionsSetValue(nullptr,name.c_str(),option.second.c_str()));
-            coarse_defaults_inserted.insert(name.substr(1));
-        }
-    }
     EONSIM_PETSC(KSPSetFromOptions(ksp));
+    if(!set_gamg_coarse_defaults(pc,&coarse_defaults_inserted)) return;
     if(measured&&!explicit_coarse) {
         EONSIM_PETSC(PetscObjectCompose(reinterpret_cast<PetscObject>(ksp),measured_leaf_key,reinterpret_cast<PetscObject>(pc)));
         EONSIM_PETSC(KSPSetPreSolve(ksp,measure_coarse,nullptr));

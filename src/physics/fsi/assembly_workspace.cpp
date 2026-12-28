@@ -35,6 +35,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,name,&value,nullptr));
         };
         flag("-fsi_direct_vms",o.direct_vms);
+        flag("-fsi_mapped_high_order",o.high_order);
         flag("-fsi_fd_tangent",o.finite_difference);
         flag("-fsi_coo",o.coo);
         flag("-fsi_coo_runs",o.coo_runs);
@@ -99,7 +100,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         o.direct_vms,o.finite_difference,o.coo,o.coo_runs,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
         o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
         o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,static_cast<int>(o.batch_failure),
-        o.pcd,snes_mf,snes_mf_operator,mesh.reference_projection,f.elastic,config.inspect,
+        o.pcd,snes_mf,snes_mf_operator,mesh.general3d,o.high_order,mesh.reference_projection,f.elastic,config.inspect,
         static_cast<int>(config.time_integration.scheme),!config.restart.empty(),!config.checkpoint.empty(),
         config.stop_after,f.steps,config.time_control.max_retries,f.output_interval,f.checkpoint_interval,f.pressure_face_history,
         static_cast<std::int64_t>(config.time_control.events.size()),static_cast<std::int64_t>(config.time_control.step_sizes.size()),
@@ -114,6 +115,10 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     MPI_Allreduce(local,low,count,MPI_INT64_T,MPI_MIN,comm);
     MPI_Allreduce(local,high,count,MPI_INT64_T,MPI_MAX,comm);
     if(!std::equal(low,low+count,high)) throw std::runtime_error("FSI execution options differ between ranks");
+    if(mesh.general3d&&o.weak_form_step)
+        throw std::runtime_error("Independent weak-form export currently requires a native Tet4 partition");
+    if(mesh.general3d&&f.mesh_hyperelastic)
+        throw std::runtime_error("The nonlinear ALE tetrahedral quality guard requires a native Tet4 partition");
     if(o.direct_vms&&(!f.residual_vms||!fsi_direct_vms_available()||o.finite_difference||o.matrix_free||o.reduced_pc))
         throw std::runtime_error("-fsi_direct_vms requires assembled AVX2 residual VMS with exact Jacobian");
     if(o.weak_form_step) {
@@ -170,17 +175,20 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
       workers(options.threads>1?options.threads:0),
       verify_worker_failure(options.batch_failure==FsiBatchFailure::worker||options.batch_failure==FsiBatchFailure::worker_fatal),
       verify_insert_failure(options.batch_failure==FsiBatchFailure::insert||options.batch_failure==FsiBatchFailure::insert_fatal) {
-    const int nc=reduced.components,dofs=Tet4Topology::nodes*nc;
+    const int dofs=FsiCellComponents::max_dofs;
 #ifdef EONSIM_HAVE_CUDA
     if(options.gpu.fsi_assembly)
         fsi_output_detail::output_stage(comm,"CUDA FSI workspace",[&] {
-            gpu_volumes=std::make_shared<GpuVolumeBatch>(options.gpu.device,mesh.cells.size());
+            std::array<std::size_t,9> counts{};
+            for(std::size_t e=0;e<fluid_cell.size();++e)
+                if(fluid_cell[e])++counts.at(assembly_plan.cells[e].active.nodes);
+            gpu_volumes=std::make_shared<GpuVolumeBatch>(options.gpu.device,counts[4],counts,options.high_order);
         });
 #endif
     const auto& layout=reduced.algebra;
     if(options.matrix_free) {
         action_direction.resize(assembly_state.size());
-        if(!options.partial_assembly) action_state.resize(assembly_state.size());
+        if(!options.partial_assembly||mesh.general3d) action_state.resize(assembly_state.size());
         for(const auto& port:reduced.outlets)
             outlet_jacobian_entries(reduced,port,nullptr,1.,0.,0.,mesh.rank==mesh.ranks-1,
                 [&](PetscInt row,PetscInt column,double) {
@@ -188,15 +196,30 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
                 });
     }
     if(options.partial_assembly) {
-        fluid_cache_slot.resize(mesh.cells.size());
-        solid_cache_slot.resize(mesh.cells.size());
-        std::size_t fluid_count=0, solid_count=0;
-        for(std::size_t e=0;e<mesh.cells.size();++e) {
+        fluid_cache_slot.resize(assembly_plan.cells.size());
+        solid_cache_slot.resize(assembly_plan.cells.size());
+        std::size_t fluid_count=0,solid_count=0;
+        std::array<std::size_t,9> mapped_fluid{};
+        for(std::size_t e=0;e<assembly_plan.cells.size();++e) {
+            const auto active=assembly_plan.cells[e].active;
+            if(active.nodes!=Tet4Topology::nodes) {
+                if(fluid_cell[e])++mapped_fluid[active.nodes];
+                continue;
+            }
             if(fluid_cell[e]) fluid_cache_slot[e]=fluid_count++;
             if(solid_cell[e]) solid_cache_slot[e]=solid_count++;
         }
         fluid_action_cache.resize(fluid_count);
         solid_action_cache.resize(solid_count);
+        for(int n:{5,6,8})if(mapped_fluid[n])on_mapped_volume(n,[&](auto tag) {
+            const auto allocate=[&](auto& v) {
+                using PointData=typename std::decay_t<decltype(v)>::value_type;
+                v.resize(mapped_fluid[n]*PointData::count(options.high_order));
+            };
+            using T=decltype(tag);
+            if(options.action_simd)allocate(std::get<std::vector<MappedActionPacket<T>>>(mapped_cache));
+            else allocate(std::get<std::vector<MappedActionPoint<T>>>(mapped_cache));
+        });
     }
     element_residual.reserve(dofs);
     if(workers.empty()) element_tangent.reserve(dofs*dofs);

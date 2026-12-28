@@ -1,5 +1,25 @@
 # EONSim Knowledge Log
 
+## 2026-12-28 | 原生 Tet4 + Prism6 薄层
+
+[技术草稿](../../website/drafts/fsi-prism6-layers.md)说明 Prism6 几何二阶导数、行向量化、自然序速度块和三列 ALE 代入。实现基于 `80e77a6` 加工作树，正式对照源码摘要 `96ec5b95`。[使用说明](../development/FSI_VOLUME_ELEMENTS.md)和[计时与精度证据](data/fsi-prism6/README.md)覆盖合成弓形及两种层厚的同节点圆管。待审核速度块收益的可重复性、弓形算例进入带分支真实几何的适用性和长周期表现。草稿未发布。
+
+## 2026-12-28 | 圆管 FSI 的全矩阵访存和耦合通信
+
+[技术草稿](../../website/drafts/fsi-compact-spmv.md)记录行块索引压缩条件、系数复用、耦合交换和剩余差距的估算。实现基于 `80e77a6` 加工作树 `341c38da`。参见[使用说明](../development/FSI_VOLUME_ELEMENTS.md)和[单机双精度算例、误差及计时](data/fsi-spmv/README.md)。审核重点是启动段零块的代表性、通信合并在多机的收益以及逻辑读量与硬件计数器的区别。草稿未发布。
+
+## 2026-12-28 | 首步矩阵自检与 Hex8 求解成本
+
+[圆管分块计算草稿](../../website/drafts/fsi-hex8-block-costs.md)解释首步矩阵乘法验证、节点块 ILU、标量 ALE 因子与 PETSc 只读数组寿命。[操作说明](../development/FSI_VOLUME_ELEMENTS.md)和[分项证据](data/fsi-hex8-blocks/README.md)对应 `80e77a6` 加工作树，主测与最终构建摘要前缀为 `fd02bfbb`、`06c69044`。单机约 21 万未知量结果仅覆盖启动段。审核需关注对照基线、网格加速度检查线和计时波动。草稿未发布。
+
+## 2026-12-28 | 等自由度下的单体 FSI 成本
+
+[等自由度圆管草稿](../../website/drafts/fsi-hex8-equal-dofs.md)说明邻接宽度、压力常量作用保持、Q1 混合导数和几何半粗化。实现基于 `80e77a6` 及本地改动。参见[求解选项](../development/FSI_VOLUME_ELEMENTS.md)与[原始计时及精度核验](data/fsi-hex8/README.md)。方向作用和压力层次通过验证，Hex8 尚未稳定追平 Tet4。待审问题为压力参数对其他工况的适用性、网格加速度的误差要求和完整周期负载代表性。未发布。
+
+## 2026-12-28 | 共形单体 FSI 的混合体积分与性能
+
+[混合网格圆管基准草稿](../../website/drafts/conforming-fsi-volume-benchmark.md)从映射 Hessian、ALE 几何导数和界面功率推导可核验量。实现基于 `80e77a6` 加本地工作树，[开发说明](../development/FSI_VOLUME_ELEMENTS.md)与[测量数据](data/fsi-volumes/README.md)区分单元、场、整步及归一化成本。审核时需区分积分敏感性与空间误差，评估目标管壁分辨率及长时间窗代表性。单机结果，待审，未发布。
+
 ## 2026-12-19 | FSI 一维初场映射
 
 [初始化算法草稿](../../website/drafts/fsi-one-dimensional-initial-fields.md) 记录双路径网络的环流自由度、几何切面与有限元弱通量之间的区别。见 [模块和验证边界](../development/FSI_INITIALIZATION_1D.md)。基线 00a6d87 加本地预处理模块，未发布。

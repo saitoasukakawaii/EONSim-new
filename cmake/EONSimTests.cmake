@@ -420,6 +420,12 @@
     add_executable(verify_fsi_element tests/verify_fsi_element.cpp)
     target_link_libraries(verify_fsi_element PRIVATE EONSim::physics)
     add_test(NAME fsi_element_jacobian COMMAND verify_fsi_element)
+    add_executable(verify_fsi_mapped tests/verify_fsi_mapped.cpp)
+    target_link_libraries(verify_fsi_mapped PRIVATE EONSim::physics)
+    add_executable(benchmark_fsi_mapped EXCLUDE_FROM_ALL benchmarks/kernels/benchmark_fsi_mapped.cpp)
+    target_link_libraries(benchmark_fsi_mapped PRIVATE EONSim::physics)
+    add_test(NAME fsi_mapped_jacobian COMMAND verify_fsi_mapped)
+    set_tests_properties(fsi_mapped_jacobian PROPERTIES TIMEOUT 60 LABELS "core;rank-1")
     add_executable(verify_arnoldi_simd tests/verify_arnoldi_simd.cpp)
     target_link_libraries(verify_arnoldi_simd PRIVATE eonsim_build_options)
     add_test(NAME arnoldi_simd COMMAND verify_arnoldi_simd)
@@ -428,6 +434,16 @@
     target_link_libraries(verify_nest_simd PRIVATE EONSim::algebra)
     add_test(NAME nest_simd COMMAND verify_nest_simd)
     set_tests_properties(nest_simd PROPERTIES LABELS "core;rank-1")
+    foreach(name IN ITEMS pressure_low_order pressure_gmg velocity_block_ilu ale_components)
+        add_executable(verify_${name} tests/verify_${name}.cpp)
+        target_link_libraries(verify_${name} PRIVATE EONSim::algebra)
+        foreach(ranks IN ITEMS 1 2 4)
+            add_test(NAME ${name}_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+                ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_${name}> ${MPIEXEC_POSTFLAGS})
+            set_tests_properties(${name}_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
+                LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+        endforeach()
+    endforeach()
     add_executable(verify_bipn_product tests/verify_bipn_product.cpp)
     target_link_libraries(verify_bipn_product PRIVATE EONSim::algebra)
     foreach(ranks IN ITEMS 1 2 4)
@@ -560,6 +576,12 @@
         set(EONSIM_FSI_TEST_THREADS 2)
         set(EONSIM_FSI_TEST_PROCESSORS 4)
     endif()
+    add_test(NAME fsi_volume_verification
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fsi_volumes.py"
+        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+        --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_volume_verification" --threads "${EONSIM_FSI_TEST_THREADS}")
+    set_tests_properties(fsi_volume_verification PROPERTIES TIMEOUT 360 PROCESSORS ${EONSIM_FSI_TEST_PROCESSORS}
+        LABELS "rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME fsi_coo_verification
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fsi_coo.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"

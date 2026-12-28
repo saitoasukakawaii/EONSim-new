@@ -6,6 +6,7 @@
 #include <map>
 #include "outer_spmv.hpp"
 #include "fsi_kernels.hpp"
+#include "nest_block_spmv.hpp"
 #include <numeric>
 #include <functional>
 #include <cstdint>
@@ -24,6 +25,7 @@ namespace eonsim::nonlinear_detail {
 struct NestProduct {
     struct Panel {
         Mat seq=nullptr;
+        bool borrow=false;
         std::vector<PetscInt> start,col,row;
         std::vector<PetscScalar> coefficients;
         void build(Mat block,PetscInt dst,PetscInt base,const std::vector<PetscInt>* remote) {
@@ -42,22 +44,32 @@ struct NestProduct {
                     start.push_back(ia[i]);
                 }
                 start.push_back(ia[n]);
-                coefficients.resize(ia[n]);
+                if(!borrow) coefficients.resize(ia[n]);
                 col.resize(ia[n]);
                 for(PetscInt j=0;j<ia[n];++j) col[j]=remote?remote->at(ja[j]):base+ja[j];
             }
             EONSIM_PETSC(MatRestoreRowIJ(block,0,PETSC_FALSE,PETSC_FALSE,&n,&ia,&ja,&done));
         }
         void refresh() {
-            if(!seq) return;
+            if(!seq||borrow) return;
             const PetscScalar* data=nullptr;
             EONSIM_PETSC(MatSeqAIJGetArrayRead(seq,&data));
             std::copy_n(data,coefficients.size(),coefficients.data());
             EONSIM_PETSC(MatSeqAIJRestoreArrayRead(seq,&data));
         }
         template<int W>
-        std::uint64_t add(const PetscScalar* x,PetscScalar* y) const noexcept {
-            const auto* v=coefficients.data();
+        std::uint64_t add(const PetscScalar* x,PetscScalar* y) const {
+            // Standalone use only. Overlapped products bind ReadViews before
+            // starting MPI and use add_values while requests are active.
+            if(!borrow||!seq) return add_values<W>(x,y,coefficients.data());
+            const PetscScalar* v=nullptr;
+            EONSIM_PETSC(MatSeqAIJGetArrayRead(seq,&v));
+            const auto paired=add_values<W>(x,y,v);
+            EONSIM_PETSC(MatSeqAIJRestoreArrayRead(seq,&v));
+            return paired;
+        }
+        template<int W>
+        std::uint64_t add_values(const PetscScalar* x,PetscScalar* y,const PetscScalar* v) const noexcept {
             std::uint64_t paired=0;
             for(std::size_t i=0;i<row.size();++i) {
                 auto j=start[i];
@@ -129,7 +141,46 @@ struct NestProduct {
             return paired;
         }
     };
+    // Bind all local and remote leaves before the halo starts. No PETSc
+    // pointers survive an application, even when a later acquire fails.
+    struct ReadViews {
+        const Panel* leaves=nullptr;
+        const PetscScalar* data[32];
+        int count=0;
+        ReadViews()=default;
+        ReadViews(const ReadViews&)=delete;
+        ReadViews& operator=(const ReadViews&)=delete;
+        template<int N=32>
+        PetscErrorCode acquire(const Panel* p) noexcept {
+            static_assert(N>0&&N<=32);
+            leaves=p;
+            for(;count<N;++count) if(p[count].seq) {
+                const auto error=MatSeqAIJGetArrayRead(p[count].seq,&data[count]);
+                if(error) return error;
+            }
+            return PETSC_SUCCESS;
+        }
+        void add(const Panel* p,int k,const PetscScalar* x,PetscScalar* y) const noexcept {
+            const auto& panel=p[k];
+            if(panel.seq) panel.add_values<1>(x,y,leaves?data[k]:panel.coefficients.data());
+        }
+        PetscErrorCode release() noexcept {
+            PetscErrorCode first=PETSC_SUCCESS;
+            while(count) {
+                --count;
+                if(leaves[count].seq) {
+                    const auto error=MatSeqAIJRestoreArrayRead(leaves[count].seq,&data[count]);
+                    if(!first) first=error;
+                }
+            }
+            leaves=nullptr;
+            return first;
+        }
+        ~ReadViews() { if(count) (void)release(); }
+    };
     std::array<Panel,32> panels;
+    PetscBool block_requested=PETSC_FALSE,borrow=PETSC_FALSE;
+    NestBlockSpMV blocks[2];
     PetscOwner<PetscSF,PetscSFDestroy> halo;
     PetscInt accel=0;
     std::array<MPI_Datatype,7> types;
@@ -283,7 +334,19 @@ struct NestProduct {
 #else
     static constexpr int spmv_lanes=1;
 #endif
-    bool current=false;
+    bool current=false,classified=false;
+    PetscBool compact=PETSC_FALSE;
+    struct Traffic {
+        double local=0,remote=0,wait=0;
+        std::uint64_t calls=0,skipped=0,shared=0;
+    } traffic;
+    void invalidate() noexcept { current=false; classified=false; }
+    void classify(const ReadViews& views) noexcept {
+        if(compact&&!classified) {
+            for(int side=0;side<2;++side) blocks[side].classify(views.data+16*side);
+            classified=true;
+        }
+    }
     std::function<void(NestProduct&)> after_publish;
     double refresh_seconds=0,wait_seconds=0,single_seconds=0,batch_seconds=0;
     std::uint64_t refreshes=0;
@@ -336,6 +399,12 @@ struct NestProduct {
         std::map<std::pair<int,PetscInt>,PetscInt> unique;
         std::vector<PetscSFNode> nodes;
         collective::local_stage(comm,"M5 fused leaf product",[&] {
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_nest_block_spmv",&block_requested,nullptr));
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_nest_borrow",&borrow,nullptr));
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_nest_compact",&compact,nullptr));
+            if(compact&&(!borrow||!block_requested))
+                throw std::runtime_error("-eon_nest_compact requires -eon_nest_borrow and -eon_nest_block_spmv");
+            if(borrow) for(auto& p:panels) p.borrow=true;
             for(int k=0;k<16;++k) {
                 Mat leaf,local,off=nullptr;
                 EONSIM_PETSC(MatNestGetSubMat(a,k/4,k%4,&leaf));
@@ -382,10 +451,33 @@ struct NestProduct {
             for(std::size_t i=0;i<perm.size();++i) nodes[perm[i]]=original[i];
             for(int k=16;k<32;++k) for(auto& c:panels[k].col) c=perm[c];
         }
-        if(accel&4) collective::local_stage(comm,"M5 SIMD packing",[&] {
-            streams[0].build(panels.data(),hi-lo,order.size(),accel&512);
-            streams[1].build(panels.data()+16,hi-lo,nodes.size(),accel&512);
+        int users[]={block_requested?1:0,borrow?1:0,compact?1:0};
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,users,3,MPI_INT,MPI_SUM,comm));
+        if(users[2]&&users[2]!=size) throw std::runtime_error("Inconsistent collective -eon_nest_compact");
+        if(users[0]&&users[0]!=size) throw std::runtime_error("Inconsistent collective -eon_nest_block_spmv");
+        if(users[1]&&users[1]!=size) throw std::runtime_error("Inconsistent collective -eon_nest_borrow");
+        // A repacked stream would duplicate the full coefficient array.
+        const bool stream=(accel&4)&&!borrow;
+        if(block_requested||stream) collective::local_stage(comm,"M5 SpMV plans",[&] {
+            // The fixed exchange may renumber ghost columns. Match only
+            // after that permutation and retain at most one plan per side.
+            for(int side=0;side<2;++side) {
+                auto* leaves=panels.data()+16*side;
+                if(block_requested) blocks[side].build(leaves,hi-lo,borrow,compact);
+                if(stream&&!blocks[side].active())
+                    streams[side].build(leaves,hi-lo,side?nodes.size():order.size(),accel&512);
+            }
         });
+        if(borrow) {
+            unsigned long long bytes=0;
+            for(const auto& p:panels) bytes+=p.col.size()*sizeof(PetscScalar);
+            EONSIM_PETSC(PetscPrintf(comm,"nest_borrow enabled=1 rank=0 avoided_cache_bytes=%llu\n",bytes));
+        }
+        // Only the lower sweep and load probes need direct scalar indices.
+        // Sides without a compressed plan still use the scalar fallback.
+        if(compact&&!(accel&(16|64)))
+            for(int side=0;side<2;++side) if(blocks[side].compact_bytes())
+                for(int k=16*side;k<16*(side+1);++k) std::vector<PetscInt>().swap(panels[k].col);
         EONSIM_PETSC(PetscSFReset(halo.get()));
         EONSIM_PETSC(PetscSFSetGraph(halo.get(),hi-lo,nodes.size(),nullptr,PETSC_COPY_VALUES,nodes.data(),PETSC_COPY_VALUES));
         EONSIM_PETSC(PetscSFSetUp(halo.get()));
@@ -394,9 +486,32 @@ struct NestProduct {
             collective::check(comm,MPI_Type_commit(&types[w]));
         }
     }
+    template<int W,int Side>
+    void apply_side(const PetscScalar* src,PetscScalar* dst,const ReadViews& views) {
+        constexpr int base=16*Side;
+        if constexpr(W==1) {
+            if(blocks[Side].active()) {
+                if(borrow) blocks[Side].multiply_add<true>(src,dst,views.data+base,Side?ghost.size()/6:order.size());
+                else blocks[Side].multiply_add(src,dst);
+                return;
+            }
+            if(streams[Side].active) {
+                streams[Side].multiply<Side!=0>(src,dst);
+                return;
+            }
+        } else if(blocks[Side].compact_bytes()) {
+            blocks[Side].batch<W>(src,dst,views.data+base);
+            return;
+        }
+        for(int k=base;k<base+16;++k) if(panels[k].seq)
+            h4_pairs+=panels[k].add_values<W>(src,dst,borrow?views.data[k]:panels[k].coefficients.data());
+    }
     template<int W> void apply(const Vec* x,const Vec* y,bool history=false) {
         static_assert(W>=1&&W<=6);
         const auto start=MPI_Wtime();
+        ReadViews views;
+        if(borrow) EONSIM_PETSC(views.acquire(panels.data()));
+        if constexpr(W==1) classify(views);
         if(!current) {
             for(auto& panel:panels) panel.refresh();
             for(int k=0;k<2;++k) streams[k].refresh(panels.data()+16*k);
@@ -419,16 +534,26 @@ struct NestProduct {
         const bool stable=W==1&&(accel&8);
         if(stable) fixed.start(src);
         else EONSIM_PETSC(PetscSFBcastBegin(halo.get(),type,src,ghost.data(),MPI_REPLACE));
+        const double local_start=W==1?MPI_Wtime():0.;
         std::fill_n(dst,W*order.size(),0.);
-        if(W==1&&streams[0].active) streams[0].multiply<false>(src,dst);
-        else for(int k=0;k<16;++k) if(panels[k].seq) h4_pairs+=panels[k].add<W>(src,dst);
+        apply_side<W,0>(src,dst,views);
         const auto wait=MPI_Wtime();
         if(stable) fixed.finish();
         else EONSIM_PETSC(PetscSFBcastEnd(halo.get(),type,src,ghost.data(),MPI_REPLACE));
-        wait_seconds+=MPI_Wtime()-wait;
+        const double remote_start=MPI_Wtime();
+        wait_seconds+=remote_start-wait;
         const auto* far=stable?fixed.recv.data():ghost.data();
-        if(W==1&&streams[1].active) streams[1].multiply<true>(far,dst);
-        else for(int k=16;k<32;++k) if(panels[k].seq) h4_pairs+=panels[k].add<W>(far,dst);
+        apply_side<W,1>(far,dst,views);
+        if constexpr(W==1) if(!history) {
+            traffic.local+=wait-local_start;
+            traffic.wait+=remote_start-wait;
+            traffic.remote+=MPI_Wtime()-remote_start;
+            ++traffic.calls;
+            for(auto& b:blocks) {
+                traffic.skipped+=b.zero_nnz;
+                traffic.shared+=b.same_nnz;
+            }
+        }
         if constexpr(W==1&&spmv_lanes>1) simd_packets+=streams[0].packets+streams[1].packets;
         ++exchanges;
         if constexpr(W==1) {
@@ -440,6 +565,7 @@ struct NestProduct {
             for(std::size_t i=0;i<order.size();++i) v[i]=output[W*i+w];
             EONSIM_PETSC(VecRestoreArrayWrite(y[w],&v));
         }
+        if(borrow) EONSIM_PETSC(views.release());
         ((history||W>1)?batch_seconds:single_seconds)+=MPI_Wtime()-start;
         ++((history||W>1)?batch:single);
     }

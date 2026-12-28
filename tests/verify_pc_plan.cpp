@@ -740,7 +740,7 @@ void verify_measured_options(MPI_Comm comm,int size) {
     leaf.root_rows.resize(local);
     std::iota(leaf.root_rows.begin(),leaf.root_rows.end(),begin);
     ScopedOptions options;
-    for(const char* method:{PCLU,PCASM}) {
+    for(const char* method:{PCLU,PCASM,PCBJACOBI,PCJACOBI,PCNONE}) {
         ScopedOptions direct;
         direct.set("-direct_leaf_pc_type",method);
         PetscOwner<KSP,KSPDestroy> k;
@@ -751,12 +751,12 @@ void verify_measured_options(MPI_Comm comm,int size) {
         PCType type=nullptr;
         EONSIM_PETSC(KSPGetPC(k.get(),&pc));
         EONSIM_PETSC(PCGetType(pc,&type));
-        check(comm,type&&std::string(type)==method,"Explicit LU/ASM was replaced");
+        check(comm,type&&std::string(type)==method,"Explicit leaf PC was replaced");
         for(const char* suffix:{"ksp_type","pc_type","ksp_rtol","ksp_max_it","ksp_norm_type"}) {
             PetscBool present=PETSC_FALSE;
             const std::string key=std::string("-direct_leaf_mg_coarse_")+suffix;
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,key.c_str(),&present));
-            check(comm,!present,"Injected an unused MG default on an explicit LU/ASM leaf");
+            check(comm,!present,"Injected an unused MG default on a non-GAMG leaf");
         }
     }
     if(size>1) {
@@ -791,6 +791,18 @@ void verify_measured_options(MPI_Comm comm,int size) {
         PC gamg;KSP coarse;
         EONSIM_PETSC(KSPGetPC(solver.get(),&gamg));
         EONSIM_PETSC(PCMGGetCoarseSolve(gamg,&coarse));
+        if(pass==0) {
+            KSPType method=nullptr;PC coarse_pc;PCType type=nullptr;
+            PetscReal rtol=0;PetscInt limit=0;KSPNormType norm;
+            EONSIM_PETSC(KSPGetType(coarse,&method));
+            EONSIM_PETSC(KSPGetPC(coarse,&coarse_pc));
+            EONSIM_PETSC(PCGetType(coarse_pc,&type));
+            EONSIM_PETSC(KSPGetTolerances(coarse,&rtol,nullptr,nullptr,&limit));
+            EONSIM_PETSC(KSPGetNormType(coarse,&norm));
+            check(comm,method&&std::string(method)==KSPGMRES&&type&&std::string(type)==PCJACOBI&&
+                  rtol==1e-10&&limit==200&&norm==KSP_NORM_UNPRECONDITIONED,
+                  "GAMG did not consume the five coarse defaults");
+        }
         PetscInt calls;
         EONSIM_PETSC(measured_coarse_calls(coarse,&calls));
         check(comm,pass==1?calls>0:calls==-1,"Explicit PETSc coarse option priority changed");

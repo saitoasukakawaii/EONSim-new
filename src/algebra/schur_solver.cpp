@@ -1,4 +1,5 @@
 #include "eonsim/schur_solver.hpp"
+#include "gamg_defaults.hpp"
 #include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <array>
@@ -104,12 +105,8 @@ void configure_block(KSP solver,bool local_ilu,bool vector_field,bool sweep_stru
     // that flag survives a user PC-type change (for example to BJacobi).
     // Reset the default before options, preserving explicit -pc_use_amat.
     EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
-    // 避免多个 SuperLU_DIST 子因子的 communicator 问题；粗层使用迭代解。
-    option_default(base+"mg_coarse_ksp_type","gmres"); option_default(base+"mg_coarse_pc_type","jacobi");
-    option_default(base+"mg_coarse_ksp_rtol","1e-10"); option_default(base+"mg_coarse_ksp_max_it","200");
-    // MG 默认粗层不算残差范数；迭代粗解必须启用真实收敛判断。
-    option_default(base+"mg_coarse_ksp_norm_type","unpreconditioned");
     EONSIM_PETSC(KSPSetFromOptions(solver));
+    pc_detail::set_gamg_coarse_defaults(pc);
 }
 void split_is(MPI_Comm comm,PC pc,const char* name,const std::vector<PetscInt>& rows) {
     PetscOwner<IS,ISDestroy> is; EONSIM_PETSC(ISCreateGeneral(comm,rows.size(),rows.data(),PETSC_COPY_VALUES,is.put()));

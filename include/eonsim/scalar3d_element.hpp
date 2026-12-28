@@ -1,6 +1,7 @@
 #pragma once
 /** @file First-order volume/trace geometry and scalar basis; no MPI, PETSc or I/O. */
 #include "eonsim/mesh.hpp"
+#include "eonsim/host_device.hpp"
 #include <cmath>
 #include <stdexcept>
 
@@ -29,17 +30,29 @@ struct Scalar3DPoint {
     std::array<Point,8> gradient{};
 };
 struct Scalar3DTracePoint : Scalar3DPoint { Point normal{}; };
-inline double volume_dot(const Point& a,const Point& b) {
+EONSIM_HOST_DEVICE inline double volume_dot(const Point& a,const Point& b) {
     return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 }
+namespace fe_detail {
+// CUDA kernels report a nonfinite map through their per-batch status flag.
+// The host validates the full cell before enqueue and retains diagnostics.
+EONSIM_HOST_DEVICE inline double invalid_map(const char* message) {
+#if defined(__CUDA_ARCH__)
+    (void)message;
+    return NAN;
+#else
+    throw std::runtime_error(message);
+#endif
+}
+} // namespace fe_detail
 /// Shared isoparametric map for scalar, vector and trace integration. The
 /// optional Jacobian and inverse are written only for callers that use them.
 template<std::size_t N>
-inline double map_volume_basis(const std::array<Point,N>& x,int vertices,const Scalar3DBasis& basis,
+EONSIM_HOST_DEVICE inline double map_volume_basis(const std::array<Point,N>& x,int vertices,const Scalar3DBasis& basis,
                                Scalar3DPoint& point,std::array<Point,3>* jacobian,
                                std::array<Point,3>* inverse) {
     if(vertices<1||vertices>static_cast<int>(N)||vertices!=basis.dofs)
-        throw std::runtime_error("Inconsistent volume basis size");
+        return fe_detail::invalid_map("Inconsistent volume basis size");
     const auto cross=[](const Point& a,const Point& b) -> Point {
         return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
     };
@@ -53,13 +66,13 @@ inline double map_volume_basis(const std::array<Point,N>& x,int vertices,const S
     const std::array<Point,3> cofactor{{cross(j[1],j[2]),cross(j[2],j[0]),cross(j[0],j[1])}};
     const double determinant=volume_dot(j[0],cofactor[0]);
     if(!(determinant>0)||!std::isfinite(determinant))
-        throw std::runtime_error("Scalar 3D Jacobian must be positive and finite");
+        return fe_detail::invalid_map("Scalar 3D Jacobian must be positive and finite");
     for(int a=0;a<vertices;++a)for(int i=0;i<3;++i) {
         point.gradient[a][i]=volume_dot(cofactor[i],basis.gradient[a])/determinant;
-        if(!std::isfinite(point.gradient[a][i]))throw std::runtime_error("Non-finite scalar 3D gradient");
+        if(!std::isfinite(point.gradient[a][i]))return fe_detail::invalid_map("Non-finite scalar 3D gradient");
     }
     for(double value:point.position)if(!std::isfinite(value))
-        throw std::runtime_error("Non-finite scalar 3D mapped point");
+        return fe_detail::invalid_map("Non-finite scalar 3D mapped point");
     if(jacobian)*jacobian=j;
     if(inverse)for(int r=0;r<3;++r)for(int i=0;i<3;++i)(*inverse)[r][i]=cofactor[i][r]/determinant;
     return determinant;
@@ -73,7 +86,8 @@ struct Scalar3DTraceQuadrature {
     std::array<Scalar3DTracePoint,16> points{};
 };
 /** Validate finite coordinates and certify positive Jacobian on the closed
- * reference cell using bounded interval subdivision. Unresolved near-singular
+ * reference cell using edge triple products with a roundoff bound, followed
+ * by bounded interval subdivision when needed. Unresolved near-singular
  * maps are rejected; finite quadrature samples alone are not a certificate.
  * Pyramid5 certifies det(J)/(1-t)^2 over the closed base, including the
  * directional limits at the apex, without inverting the singular top chart.

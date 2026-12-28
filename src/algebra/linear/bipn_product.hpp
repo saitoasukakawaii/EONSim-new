@@ -211,19 +211,31 @@ class BipnProduct {
             ++op.refreshes;
             op.refresh_seconds+=MPI_Wtime()-start;
         }
+        // A failed local read must still let peers complete this halo.
+        // No PETSc matrix access occurs between begin and end.
+        NestProduct::ReadViews views;
+        const auto read_error=op.borrow?views.acquire(op.panels.data()):PETSC_SUCCESS;
+        if(!read_error) op.classify(views);
+        auto multiply=[&](int side,const PetscScalar* in) {
+            auto output=[&](int column) { return dst[group(column,n)]; };
+            if(op.blocks[side].compact_bytes())
+                op.blocks[side].grouped(in,output,views.data+16*side);
+            else for(int k=16*side;k<16*(side+1);++k)
+                views.add(op.panels.data(),k,in,output(k%4));
+        };
         const bool fixed=op.accel&8;
         if(fixed) op.fixed.start(src);
         else EONSIM_PETSC(PetscSFBcastBegin(op.halo.get(),MPIU_SCALAR,src,op.ghost.data(),MPI_REPLACE));
         for(int g=0;g<n;++g) if(!op.order.empty()) std::fill_n(dst[g],op.order.size(),0.);
-        for(int k=0;k<16;++k)
-            if(op.panels[k].seq) op.panels[k].add<1>(src,dst[group(k%4,n)]);
+        if(!read_error) multiply(0,src);
         const auto wait=MPI_Wtime();
         if(fixed) op.fixed.finish();
         else EONSIM_PETSC(PetscSFBcastEnd(op.halo.get(),MPIU_SCALAR,src,op.ghost.data(),MPI_REPLACE));
         op.wait_seconds+=MPI_Wtime()-wait;
+        if(read_error) check_petsc(read_error,"MatSeqAIJGetArrayRead (BIPN)");
         const auto* far=fixed?op.fixed.recv.data():op.ghost.data();
-        for(int k=16;k<32;++k)
-            if(op.panels[k].seq) op.panels[k].add<1>(far,dst[group(k%4,n)]);
+        multiply(1,far);
+        if(op.borrow) EONSIM_PETSC(views.release());
         ++op.exchanges;
         ++op.single;
         op.single_seconds+=MPI_Wtime()-start;

@@ -1,5 +1,6 @@
 #include "../src/physics/fsi/gpu_volume.hpp"
 #include "eonsim/time_step.hpp"
+#include "../src/physics/fsi/mapped_element.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,6 +12,82 @@ using namespace eonsim;
 using namespace eonsim::fsi_detail;
 void require(bool ok,const char* reason) {
     if(!ok) throw std::runtime_error(reason);
+}
+
+void verify_mapped(bool high) {
+    const int kinds[]={8,5,6,8,6,5,6,5,8,6,5,8,8,5,6};
+    std::array<std::size_t,9> count{};
+    for(auto n:kinds)++count[n];
+    GpuVolumeBatch batch(0,0,count,high);
+    double worst=0.;
+    // Recreate deterministic warped cells for both packing and CPU comparison.
+    const auto visit=[&](auto work) {
+        int index=0;
+        for(int n:kinds)on_mapped_volume(n,[&](auto tag) {
+            using T=decltype(tag);
+            const auto& corners=cell_topology3d(n).reference;
+            std::array<Point,T::nodes> x;
+            for(int a=0;a<n;++a) {
+                const auto& p=corners[a];
+                x[a]={p[0]+.12*p[1]*p[2],.9*p[1]+.04*p[0]*p[2],1.1*p[2]+.06*p[0]*p[1]};
+            }
+            MappedFlow<T> flow(x,{1.,0.,0.,0.,1.,0.,0.,0.,1.},.7,.45,high);
+            flow.fluid={1.05,.04,.03,.008,true,.012};
+            flow.vms=index%3==2;
+            flow.metric_dt=index%3?.027:0.;
+            flow.grad_div_dt=index%3==1?.035:0.;
+            flow.pressure=.91;flow.pressure_faces=2;
+            flow.backflow=.45;flow.backflow_faces=1;
+            if(index%2)flow.prepare_elasticity({},.3);
+            typename MappedFlow<T>::State state;
+            for(int a=0;a<n;++a) {
+                flow.inverse_mesh_dt[a]=20.+a;
+                for(int i=0;i<7;++i)state[7*a+i]=(i>=4?.004:.15)*std::sin(.39*(7*a+i+index));
+                for(int i=0;i<3;++i) {
+                    flow.old_velocity[a][i]=.04*std::cos(a+i);
+                    flow.old_mesh[a][i]=.001*(a-i);
+                }
+            }
+            work(index++,flow,state);
+        });
+    };
+    for(int slot=0;slot<2;++slot) {
+        batch.begin(slot);
+        visit([&](int index,const auto& flow,const auto& state) {
+            if(!index) {
+                auto inverted=state;
+                for(std::size_t i=0;i<inverted.size()/7;++i)
+                    inverted[7*i+4]=-2.*flow.reference.coordinates[i][0];
+                bool rejected=false;
+                try {batch.push(slot,flow,inverted);}catch(const StepRejected&){rejected=true;}
+                require(rejected,"Inverted mapped geometry reached CUDA");
+            }
+            batch.push(slot,flow,state);
+        });
+        GpuVolumeCounters totals;
+        require(batch.submit(slot,slot==1,&totals)==std::size(kinds)&&totals.mapped==std::size(kinds)
+                &&totals.launches==1&&totals.upload&&totals.download,"Incomplete mapped CUDA submission");
+    }
+    batch.wait(1);batch.wait(0);
+    visit([&](int index,const auto& flow,const auto& state) {
+        const int stride=index%2?10:7;
+        const int d=stride*int(state.size()/7);
+        for(int slot=0;slot<2;++slot) {
+            auto result=batch.result(slot,index,true);
+            std::vector<double> ref(d),jac(d*d),r(d),j(d*d);
+            mapped_flow_element(flow,state,stride,ref.data(),slot?jac.data():nullptr);
+            finish_mapped_volume(flow,state,stride,r.data(),slot?j.data():nullptr,
+                                 result.mapped_residual,result.mapped_tangent);
+            const auto compare=[&](double a,double b) {
+                require(std::isfinite(a)&&std::isfinite(b),"Nonfinite mapped CUDA entry");
+                worst=std::max(worst,std::abs(a-b)/(1.+std::abs(b)));
+            };
+            for(int i=0;i<d;++i)compare(r[i],ref[i]);
+            for(int i=0;i<d*d;++i)compare(j[i],jac[i]);
+        }
+    });
+    std::printf("gpu_mapped_probe cells=%zu high=%d all_entries=%.9g\n",std::size(kinds),int(high),worst);
+    require(worst<5.e-12,"Mapped CUDA volume differs from CPU kernel");
 }
 
 void verify() {
@@ -122,7 +199,7 @@ void verify() {
 }
 
 int main() {
-    try { verify(); }
+    try { verify();verify_mapped(false);verify_mapped(true); }
     catch(const std::exception& error) {
         std::fprintf(stderr,"CUDA volume probe: %s\n",error.what());
         return 1;

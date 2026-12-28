@@ -41,6 +41,29 @@ def compare(left, right, tol):
     return worst
 
 
+def check_mapped_fsi(args, work, cases, run):
+    """Compare every endpoint field with native cells on both sides of a partition cut."""
+    tube = work / "mixed_tube"
+    run([sys.executable, cases / "fsi/generate_mixed_tube.py", "--output", tube,
+         "--kind", "hybrid", "--wall", "3", "--steps", "2"])
+    case, parts = tube / "case.json", tube / "part"
+    run([args.executable, "-case", case, "-prepare", parts, "-parts", "2"])
+    for label, extra in [("host", []), ("device", ["-fsi_gpu_assembly", "-eon_gpu_report"])]:
+        log = run([args.executable, "-case", case, "-partition", parts, "-output", tube / (label+".vtu"),
+                   "-fsi_overlap", "-fsi_coo", "-ksp_type", "preonly", "-pc_type", "lu",
+                   "-pc_factor_mat_solver_type", "mumps", *extra], 2)
+        require("status=success" in log and len(rows(log, "fsi_step=")) == 2, "Mixed FSI solve failed")
+        if label == "device":
+            events = rows(log, "gpu_fsi_volume ")
+            for mode in ("0", "1"):
+                data = [r for r in events if r["tangent"] == mode and int(r["cells"])]
+                require(sum(int(r["cells"]) for r in data) > sum(int(r["mapped_cells"]) for r in data) > 0,
+                        "CUDA did not assemble both native tetrahedra and mapped volumes")
+    worst = max(compare(tube / f"host{body}_rank{rank}.vtu", tube / f"device{body}_rank{rank}.vtu", 2.e-9)
+                for body in ("", "_solid") for rank in range(2))
+    print(f"mixed FSI CUDA ranks=2 max_abs={worst:.6g}")
+
+
 def check_hex(args, work, run, gpu):
     """Independent GL5 integration and dense elimination, including trace mass."""
     # Two cells can both land on the same METIS rank. Exercise real shared
@@ -162,6 +185,7 @@ def verify(args, work):
     volume = run([args.volume_probe.resolve()])
     require("gpu_volume_probe " in volume, "Missing GPU volume test")
     print(volume.strip())
+    check_mapped_fsi(args, work, cases, run)
     check_hex(args, work, run, gpu)
     # Include a non-power-of-two slice, no sorting, zero rows on one rank
     # and the same unchanged, numeric-only and rebuilt patterns as CSR.

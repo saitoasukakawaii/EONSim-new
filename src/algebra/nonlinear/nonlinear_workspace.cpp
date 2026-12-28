@@ -490,14 +490,32 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv",&packed,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_correction_report",&diagnostics.correction_report,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matnest_report",&nest.report,nullptr));
-    const bool invalid=nest.mode&&(!semantic||matrix_free||!compact||!verify_true_residual||
+    PetscReal pressure_scale=0.;
+    PetscInt gmg_levels=0;
+    PetscBool block_spmv=PETSC_FALSE,borrow=PETSC_FALSE,ale=PETSC_FALSE,velocity=PETSC_FALSE;
+    PetscBool compact_index=PETSC_FALSE,coupling_halo=PETSC_FALSE;
+    PetscBool fused_ilu=PETSC_FALSE,fused_ale=PETSC_FALSE;
+    const bool valid_options=!PetscOptionsGetReal(nullptr,nullptr,"-eon_pressure_low_order",&pressure_scale,nullptr)
+        &&!PetscOptionsGetInt(nullptr,nullptr,"-eon_pressure_gmg_levels",&gmg_levels,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_nest_block_spmv",&block_spmv,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_nest_borrow",&borrow,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_nest_compact",&compact_index,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_coupling_halo",&coupling_halo,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_velocity_fused_ilu",&fused_ilu,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_ale_fused_rhs",&fused_ale,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_ale_components",&ale,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_velocity_block_ilu",&velocity,nullptr);
+    const bool needs_m5=pressure_scale!=0.||gmg_levels||block_spmv||borrow||ale||velocity||
+                        compact_index||coupling_halo||fused_ilu||fused_ale;
+    const bool invalid_m5=!valid_options||(needs_m5&&nest.mode!=5);
+    const bool invalid=invalid_m5||(nest.mode&&(!semantic||matrix_free||!compact||!verify_true_residual||
         (nest.mode==5&&(!plan.nodal_trace||permutation||diagnostics.operator_step||diagnostics.componentwise))||
-        (nest.mode!=5&&nest.exact_nest()&&(packed||linear_policy.spmm_prediction)));
+        (nest.mode!=5&&nest.exact_nest()&&(packed||linear_policy.spmm_prediction))));
     int selected[]={int(nest.mode),int(nest.check)+2*int(nest.report),int(diagnostics.correction_report),int(invalid)},lo[4],hi[4];
     if(MPI_Allreduce(selected,lo,4,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS||
        MPI_Allreduce(selected,hi,4,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||
        lo[0]!=hi[0]||lo[1]!=hi[1]||lo[2]!=hi[2]||lo[0]<0||hi[0]>5||hi[3])
-        throw std::runtime_error("Invalid FSI MatNest mode, PC recipe or AIJ-only product");
+        throw std::runtime_error("Invalid FSI MatNest mode, PC recipe or AIJ-only product (native block products and velocity, ALE or pressure optimizations require M5)");
     if(linear_policy.active()) EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
     if(reusable) {
         SNESLineSearch line_search;

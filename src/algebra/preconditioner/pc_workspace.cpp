@@ -1,6 +1,8 @@
 #include "../linear/nest_product.hpp"
 #include "pc_internal.hpp"
 #include "schur_velocity.hpp"
+#include "pressure_low_order.hpp"
+#include "velocity_block_ilu.hpp"
 #include "trace_response.hpp"
 #include "../../core/collective_stage.hpp"
 #include <algorithm>
@@ -110,6 +112,7 @@ struct NodalSchur {
     PetscOwner<IS,ISDestroy> first_block,second_block;
     PetscOwner<Mat,MatDestroy> b,c,d,h,hb,chb,p,ch;
     SchurVelocity velocity;
+    LowOrderPressure low_order;
     bool trace_only=false,split_trace=false;
     PetscInt revision=0;
     TraceResponse::Handle response;
@@ -268,10 +271,13 @@ struct NodalSchur {
             return;
         }
         if(trace&&!keep_trace) trace->update_matrix(root,first);
-        events.measure(events.hb,[&]{update_backsolve();});
-        events.measure(events.chb,[&]{
-            EONSIM_PETSC(MatMatMult(c.get(),hb.get(),reuse,PETSC_DEFAULT,chb.put()));
-        });
+        if(first&&trace&&trace->split_trace) low_order.read(comm);
+        if(!low_order.scale) {
+            events.measure(events.hb,[&]{update_backsolve();});
+            events.measure(events.chb,[&]{
+                EONSIM_PETSC(MatMatMult(c.get(),hb.get(),reuse,PETSC_DEFAULT,chb.put()));
+            });
+        }
         events.measure(events.compose,[&]{compose(first);});
         if(trace&&response&&!keep_trace) response->refresh(root,trace->b.get(),trace->c.get(),trace->h.get(),p.get());
         if(first&&(velocity.lump||velocity.defect))
@@ -348,7 +354,9 @@ struct NodalSchur {
         if(trace_only&&response) response->scale(source?source:root,b.get(),c.get(),h.get());
     }
     void compose(bool first) {
-        if(first) {
+        if(low_order.scale) {
+            low_order.update(d.get(),c.get(),h.get(),b.get(),p,first);
+        } else if(first) {
             EONSIM_PETSC(MatDuplicate(chb.get(),MAT_COPY_VALUES,p.put()));
             EONSIM_PETSC(MatScale(p.get(),-1.));
             EONSIM_PETSC(MatAXPY(p.get(),1.,d.get(),DIFFERENT_NONZERO_PATTERN));
@@ -359,6 +367,12 @@ struct NodalSchur {
         }
         if(trace) EONSIM_PETSC(MatAXPY(p.get(),-1.,trace->chb.get(),
             first?DIFFERENT_NONZERO_PATTERN:SUBSET_NONZERO_PATTERN));
+        if(first&&trace&&trace->split_trace) {
+            MatInfo info{};
+            EONSIM_PETSC(MatGetInfo(p.get(),MAT_GLOBAL_SUM,&info));
+            EONSIM_PETSC(PetscPrintf(comm,"nest_pressure low_order=%.12g nnz=%.0f\n",
+                                     double(low_order.scale),double(info.nz_used)));
+        }
         if(mixed_fluid||trace||velocity.lump||velocity.defect) {
             bool finite=true;
             PetscInt begin,end;

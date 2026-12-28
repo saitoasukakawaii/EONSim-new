@@ -3,13 +3,7 @@
 #include <array>
 #include <cmath>
 
-// The same forward derivatives are used by the CPU and the optional Tet4
-// CUDA kernels. Ordinary C++ translation units need no device headers.
-#if defined(__CUDACC__)
-#define EONSIM_HOST_DEVICE __host__ __device__
-#else
-#define EONSIM_HOST_DEVICE
-#endif
+#include "eonsim/host_device.hpp"
 
 // Each derivative lane is independent: there are no reductions or cross-lane
 // writes. This directive changes neither accumulation order nor FP semantics.

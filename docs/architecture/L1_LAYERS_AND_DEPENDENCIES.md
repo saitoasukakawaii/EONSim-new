@@ -11,7 +11,7 @@
 | 平台 | Linux 为主验证平台；另有授权 WSL2 验证记录，原生 Windows 未验证 | 真实部署需求再补平台，日常只验证当前主工具链 |
 | 语言/构建 | C++17、CMake、Ninja，Debug/Release 独立构建 | 可选 `release-cuda` 使用 CUDA C++17 和独立目录 |
 | 数值后端 | PETSc 实数双精度 Vec/Mat/KSP；非线性求解直接接 SNES，时间推进保持薄驱动 | 第二个后端有明确收益时才建立后端抽象 |
-| 网格 | Gmsh 2.2/4.1 ASCII 子集。独立三维流体、固体、给定运动的 ALE 和一阶三维标量使用共形 Tet4、Pyramid5、Prism6、Hex8。二维标量可用相容 Tri3、Quad4 | 单体 FSI 仍要求 Tet4。相邻单元须共享完整的面，禁止隐式剖分 |
+| 网格 | Gmsh 2.2/4.1 ASCII 子集。独立三维流体、固体、给定运动的 ALE、单体 FSI 和一阶三维标量使用共形 Tet4、Pyramid5、Prism6、Hex8。二维标量可用相容 Tri3、Quad4 | FSI 参考投影限 Tet4。共形单元须共享完整的面，禁止隐式剖分 |
 | 分区 | METIS 离线分区；串行预处理输出各 rank 的 HDF5 分区包 | 全局预处理内存成为瓶颈，再引入并行读入/ParMETIS 或 DMPlex 路径 |
 | 离散 | [一阶体单元](../development/VOLUME_FE.md)按拓扑分批。离散层提供形函数、几何导数、积分权和度量。物理层使用同一弱式，可对仿射单元精确积分。材料和历史按原单元索引访问 | 高阶标量能力不能推及高阶流体和固体 |
 | FSI | monolithic 单轴刚体及弹性体；共形 ALE，BE/BDF2/共同 stage generalized-alpha | 分离式耦合、6-DoF、非匹配按需加入 |

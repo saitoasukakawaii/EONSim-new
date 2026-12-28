@@ -144,6 +144,7 @@ eonsim_module(kernels SOURCES
     src/physics/fluid_element.cpp
     src/physics/hex_fluid_element.cpp
     src/physics/fsi_element.cpp
+    src/physics/fsi/mapped_element.cpp
     src/physics/hyperelastic.cpp
     src/physics/solid_element.cpp
     src/physics/hex_solid_element.cpp
@@ -170,6 +171,7 @@ eonsim_module(physics SOURCES
     src/physics/fsi/boundary.cpp
     src/physics/fsi/state.cpp
     src/physics/fsi/assembly.cpp
+    src/physics/fsi/mapped_assembly.cpp
     src/physics/fsi/stage_sensitivity.cpp
     src/physics/fsi/history_sensitivity.cpp
     src/physics/motion.cpp

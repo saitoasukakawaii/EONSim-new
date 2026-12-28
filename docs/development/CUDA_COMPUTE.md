@@ -6,7 +6,7 @@
 |---|---|---|
 | 已装配的标量方程、结构、流体或单体 FSI | `-eon_gpu` | FP64 CG 或 FGMRES、AIJ 矩阵向量乘法、Krylov 向量运算 |
 | Q2/Q3 标量 Hex 部分装配 | `-eon_gpu`，算例保留 `assembly: partial_assembly` | 体积分的张量收缩、Robin 面项、按行求和与 Krylov 迭代 |
-| 单体 FSI 保留原求解器 | `-fsi_gpu_assembly` | Tet4 流体体积分残差和对 28 个局部自由度的导数 |
+| 单体 FSI 保留原求解器 | `-fsi_gpu_assembly` | 四类一阶体单元的流体残差和对每节点 7 个流体、压力、网格自由度的导数 |
 | 单体 FSI 同时使用两条路径 | `-fsi_gpu_assembly -eon_gpu` | 上述 FSI 体积分及已装配方程的 FGMRES |
 | 单体流体或 FSI 的 [Schur 预条件](CUDA_SCHUR.md) | `-eon_gpu -schur_pc -eon_gpu_schur` | FULL 速度与压力修正、SELFP 的 GAMG V 循环、FSI 的 ALE 和刚体或弹性结构修正 |
 | [SELL-C-σ 稀疏存储](CUDA_SELL.md) | `-eon_gpu -eon_gpu_sell` | 已装配主矩阵和设备 Schur 内各稀疏矩阵的切片乘法、选行残差 |
@@ -70,7 +70,7 @@ CG 使用左预条件，要求正定方程和正定预条件器。FGMRES 采用�
 - `pc_path=none` 和 `pc_path=jacobi` 在设备上应用预条件。Jacobi 先用 PETSc 对全一向量施加实际 PC，取得本次求解的乘子。显式 `-eon_gpu_schur` 对受支持的 FieldSplit 使用 `pc_path=schur`。其余复杂 PC 和需要左侧零空间投影的 CG 走 `pc_path=host`，每次调用都要取回向量、执行 PETSc PC 并传回结果。默认高阶 Hex 保留主机 Q1 粗解与高阶 Jacobi，显式选择 Jacobi 则跳过 Q1 和插值矩阵。
 - 显式开启 GPU 的单体非线性求解默认切换到 FGMRES(100) 和 Jacobi，线性默认相对容差 `1e-9`、绝对容差 `1e-13`、上限 500 次。可用现有 PC 配方，例如 `-block_pc`，或 `-schur_pc -schur_local_ilu -schur_fsi_sweep`。大型鞍点问题的预条件选择需单独验证。CPU 默认策略不变。
 - 非线性 GPU 求解保留真实残差检查、字段与约束验收、拒步和重试逻辑。`-eon_outer`、MatNest、显式 deflation、禁用真实残差检查、对角缩放、仅直接解、非线性矩阵自由模式、SNES 差分替换和指定的后验修正策略不与此求解器组合。分离式流体、无方程的刚体运动也不走此路径。
-- FSI 体积分使用两个不超过 2,048 个单元的流式批次，支持普通流体、regular Tet 和残差型 VMS。CPU 检查几何，处理固体、网格方程、面力、回流、接口与全局插入。要求解析装配和 `-fsi_threads 1`，不能配合 `-fsi_fd_tangent` 或 `-fsi_matrix_free`。部分装配的 Hex 是另一个独立的标量算子。
+- FSI 体积分使用两个不超过 2,048 个单元的流式批次，支持普通流体、regular Tet 和残差型 VMS。CPU 检查几何，处理固体、网格方程、面力、回流、接口与全局插入。要求解析装配和 `-fsi_threads 1`，不能配合 `-fsi_fd_tangent` 或 `-fsi_matrix_free`。[FSI 映射单元](FSI_VOLUME_ELEMENTS.md)每单元由两个 warp 处理，各批仅传节点数据和系数。参考积分表在设备端复用，局部切线按实际的 4n 行和 7n 列回传。日志中的 `mapped_cells` 为该批非 Tet4 的流体单元数，传输字节不含一次性积分表。部分装配的 Hex 是另一个独立的标量算子。
 
 标量线性解最终在主机原算子上检查 $\lVert b-Ax\rVert_2 \leq \max(a_{\rm tol}, r_{\rm tol}\lVert b\rVert_2)$。监视器和非线性真实残差检查可请求当前迭代解。单体非线性方程还需通过各自的物理验收，失败时不放宽原有门槛。
 

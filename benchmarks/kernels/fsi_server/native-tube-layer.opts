@@ -1,0 +1,3 @@
+# Append after native-tube-spmv.opts for either topology.
+-eon_velocity_fused_ilu true
+-eon_ale_fused_rhs true

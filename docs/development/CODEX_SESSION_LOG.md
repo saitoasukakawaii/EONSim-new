@@ -1,5 +1,82 @@
 # EONSim Codex Session Log
 
+## 2026-12-28 | 原生 Prism6 薄层的装配与两种三角代入
+
+在 `codex/fsi-newton-matnest` 的 `80e77a6d2bc3770876f7caa900aa88450aed1157` 与原有未提交工作树上实现。旧版程序另存 `build/fsi-vol/prism/prior`，摘要 `aec407c7`。首版构建输入 `9388087e`，双向显式 AVX2 为 `96ec5b95`，增加非 M5 选项检查后为 `8bcce783`。详见[输入、计时、核验与命令](../research/data/fsi-prism6/README.md)。
+
+- Prism6 试探状态复用几何曲率、节点增量与四路插值，物理 Hessian 按对称性计算，检验行成对累加。`verify_fsi_mapped` 的常规与高阶七槽对十槽最大差为 0。首轮微测误换了 physics 静态库，映射核实际在 kernels 中，弃用该计时。改用本轮补丁前的内核单独编译并在归档前显式链接，四轮对照热单元。第一次自动提取 Ninja 编译行失败，改用已核对的目标 Release 参数。
+- 速度与网格代入都保留原 PETSc 因子。初测速度路径 8/8 激活，ALE 0/8。小型独立 ICC 探针查明 SeqSBAIJ 在每行逆序回代，修正后 8/8 启用。首版混合薄层的速度块配对慢 15.9%。反汇编确认逆代非对角项为标量，改成显式 AVX2 后复核了两个方向的乘加指令。计时保留回退保护，正式组要求所有非空进程均走优化代入。另在构建目录临时复制 PC 工作区，在相同因子、右端和迭代位置交替比较 PETSc 和新代入，不用该程序测完整步。
+- WSL 混合薄层、常规组各四轮并复核旧程序。速度和 ALE 在 1、2、4 进程的 6 个专项 CTest 均通过，改为显式 AVX2 后重跑 3 个速度测试。`tests/verify_fsi_volumes.py --kinds arch tet-prism hybrid` 通过，合成弓、双单元直管、四单元直管最大场差分别为 `6.781e-13`、`6.23501e-13`、`4.46336e-12`。非 M5 误用两项开关均被拒绝。保留既有 PETSc 弃用警告。仅做 Release 的受影响测试，未运行全套、PETSc 3.19、Debug、GPU 或多机。
+- 薄层只切换速度块的四轮附加测试中，两条优化都开启时混合/纯 Tet4 整步比 0.963，仅 ALE 为 1.015。混合速度块本身用时增加 2.6%。最终同程序单开关与首版、主测合计 80 次正式四步计算，640 次真残量复核均通过。首轮末场也与新增 M5 选项检查前相同配置的两种拓扑分别核对，差异小于 4.89e-15。
+- 弓形测试使用无分支合成几何，未读取或发布患者数据。默认测试在有 SciPy 时生成三维散点网格，已有输入可在无 SciPy 环境复核。Windows 小网格检查了薄层坐标匹配和无效厚度拒绝，CI 选择器 50 项通过。
+
+## 2026-12-28 | 全矩阵 SpMV 和耦合块的等精度对照
+
+在 `codex/fsi-newton-matnest` 的 `80e77a6d2bc3770876f7caa900aa88450aed1157` 和既有未提交工作树开发，构建输入摘要 `341c38da`。上轮程序另存于 `build/fsi-vol/spmv/prior`。详见[环境、精度、分项计时及命令](../research/data/fsi-spmv/README.md)。
+
+- 从 8 个进程的本地行块截取真实面板做临时回放。首次 `mpicxx` 链接缺少 PETSc，补充 `-L"$PETSC_DIR/lib" -lpetsc` 后通过逐位比较。转置打包、刷新和手动预取未表现出稳定优势。移除截取代码后重新编译，以完整四步运行验收。
+- `NestBlockSpMV` 仅在图匹配后压缩列号。相同系数与严格零块分类随每次精确矩阵发布失效，保留四路归约及余项，非有限输入禁止跳零。保留下三角与探针需要的标量图。`CouplingHalo` 复用压力远程输入，在两组交换中执行原局部矩阵作用。
+- WSL Release 选跑 `nest_simd`、`bipn_product_mpi1/2/4` 共 4 项通过，覆盖索引边界、重复发布、极小非零、非有限输入和批宽 2–6。`tests/verify_fsi_volumes.py --kinds hybrid` 通过，612 单元，`parity=4.46336e-12`，覆盖掩码 5147 与 5131。Windows 的 `python tests/test_ci_selection.py` 50 项通过，驱动和混合检查脚本通过 `py_compile`。保留既有 `trace_response.hpp` 的 PETSc 弃用警告。未运行完整套件、Debug、PETSc 3.19、GPU 或多机测试。
+- 主对照、单项试验和同程序复测分别 16、8、16 次正式计算，逐轮核验两域终点输出和日志摘要。Hex8 主对照 SpMV 节时 19.1%，完整步节时 5.3%。Tet4 的跨版本完整步增加 7.1%，同程序复测节时 8.6%。Hex8 同程序四轮的完整步有两轮变慢。没有将短测推为全周期收益，两个选项保持独立且默认关闭。
+
+## 2026-12-28 | 速度块、ALE、MatNest 直接读取和原容差验收
+
+基于 `codex/fsi-newton-matnest` 的 `80e77a6d2bc3770876f7caa900aa88450aed1157` 及既有未提交的混合单元、周期 RCR 和 Schur 工作树。主测源码 `fd02bfbb`，最终源码 `06c69044`。构建、命令、原始数据和适用限制见[圆管记录](../research/data/fsi-hex8-blocks/README.md)。未改变缺省求解路径。
+
+- 逐项复核上轮四轮日志。装配均值从 0.580 增至 0.747 s，首步 0.732 增至 1.473 s，第 2–4 步从 0.514 降至 0.500 s。旧程序仅改扩展宽度开关时首步相差 0.719 s。`publish_split` 的自检与矩阵收尾一起计时。按同一代输入向量复用参考值，22 项对照需要 6 次 MatMult，标准 5 项只需 4 次。Hex8 完整切线提前组合逆映射与子尺度导数，七分量路径成对累加检验节点。
+- 在 M5 增加速度节点块 ILU(0) 和 ALE 三分量共享 RAS(1) / ICC(1)。首次速度测试失败，经 GDB 和 PETSc 错误栈定位到 `MatCreateSeqBAIJWithArrays` 不支持所用块大小，改成 CSR 预分配和可写 BAIJ 数组。8 进程 ALE 逐位相等的假设被真实网格推翻，打印三行归一化偏差后测得最大 `2.20e-16`，改为不超过 `32ε` 的同向检查，仍拒绝任意非零跨向系数。该容差仅用于共享预条件因子。原方程各向系数保持不变。
+- 直接从当前叶矩阵和冻结快照借用数值。BIPN 及下三角乘法在通信前取视图，局部读取失败时先完成本次交换。检查发现禁用首次切线复用时，首个回调可能与快照相同而未建因子，现首次修正强制构建。首个混合回归假设每次发布都有 Newton 修正日志，关闭复用后两步有 6 次发布和 4 次修正。改成逐项核对实际 Jacobian 发布、验证序号以及首次因子位图。
+- PETSc 3.23.7 Release 的 11 项 CTest 全通过，含速度、网格、BIPN 各 1/2/4 进程、`nest_simd` 和 `fsi_mapped_jacobian`。`verify_fsi_volumes.py --threads 2 --kinds hybrid hex tet-prism` 中 hex、tet-prism 通过，修正上述日志断言后以 `--kinds hybrid` 复测通过。三者最大对照指标分别为 `2.34e-10`、`6.24e-13` 和 `4.46e-12`。`python tests/test_ci_selection.py` 50 项通过。未运行全量 CTest、Debug、PETSc 3.19.6、GPU、多节点和完整周期。仍有原有 `trace_response.hpp` PETSc 弃用警告。
+- 单轮预测初筛中 Hex8 对前版四轮配对节时 14.9%，但网格加速度在常规线性容差下差 `2.07e-7`，收紧千倍才低于 `2e-9`。在同一最终程序和相同块选项下只把预测范围恢复到前三次修正，网格加速度差降至 `9.14e-15`。据此将三轮预测保留在推荐预设中，单轮预测只供复核。
+- 再次执行 `--kinds hybrid`，将掩码从 5131 改为 5147，覆盖冻结下三角块的合并通信与冲突的网格重叠选项，最大对照指标仍为 `4.46e-12`。63 次正式四步计算、504 次线性真残量检查全部通过。推荐组四轮新旧 Hex8 同网格全场最大差均为 `1.45e-14`，速度块和 ALE 配对节时 31.5% 和 43.7%，装配节时 31.7%。完整步比前版节时 10.3%，比原参数 Tet4 慢 7.0%，比同预设 Tet4 慢 37.5%。缓存刷新明显缩短，全矩阵单向量乘法的配对比为 1.003。负载波动和首步占比限制了外推。[技术草稿](../../website/drafts/fsi-hex8-block-costs.md)留待人工审核。
+
+## 2026-12-28 | 213,390 自由度圆管和 Hex8 求解优化
+
+在 `codex/fsi-newton-matnest` 的 `80e77a6d2bc3770876f7caa900aa88450aed1157` 与已有混合体单元、周期 RCR 和 Schur 本地改动上开发。编译输入、可执行文件、运行命令和逐步记录见[等自由度数据](../research/data/fsi-hex8/README.md)。未改变原生 Tet4 入口或默认选项。
+
+- 先检查直接 VMS、COO、四场 M5、合并 halo、Krylov 历史以及按漂移更新的预条件器。等自由度下 Hex8 物理矩阵存储项多 79.2%，原压力近似多 89.1%。增加真实列图匹配的分块乘法、常量作用保持的稀疏压力辅助矩阵、沿等距直列半粗化的 PCMG 以及矩阵自由 Hex8 的张量积作用。新增 `native-tube.opts`，未将 GMG 设成默认。
+- Release PETSc 3.23.7 选测通过。`nest_simd`、`bipn_product_mpi[124]`、`fsi_mapped_jacobian`、`pressure_low_order_mpi[124]`、`pressure_gmg_mpi[124]`、`fsi_volume_verification` 共 12 项。后者含 Tet4/Prism6 的两层 GMG、混合过渡区 M5、弯曲界面、重启及独立的矩阵自由对照。Hex8 全列张量作用最大归一化差 `6.35e-16`。CI 选择器最初对新增代数头文件和所属模块选择不一致，按模块通配规则补足覆盖后 `python tests/test_ci_selection.py` 50 项通过。
+- 四步圆管共 39 次正式运行，逐条复核 312 次原方程残量与各场接受。主计时四轮成对中位数显示，优化 Hex8 用时减少 18.5%，仍比原 Tet4 多 28.7%。原始逐场比较发现网格加速度差约 `2.57e-7`，内部网格由位移恢复速度并再次求速率。保留原记录和 `2e-9` 门槛，分离严格复算。相对和绝对线性容差各收紧千倍后 Hex8 最大场差 `5.79e-10`，矩阵自由分支最大场差 `1.37e-9` 以下。严格容差下另做四轮 Tet4 对照，耗时比中位数 1.171。
+- [知识草稿](../../website/drafts/fsi-hex8-equal-dofs.md)待审。单机时钟与负载波动，依赖单次测量的分项仅作诊断。未覆盖长周期、多节点、GPU、Debug、PETSc 3.19.6 或全量 CTest。后续优先测试减少速度、ALE 因子及全矩阵系数读取的成本。
+
+## 2026-12-28 | 共形一阶体单元单体 FSI
+
+在 `codex/fsi-newton-matnest` 的 `80e77a6d2bc3770876f7caa900aa88450aed1157` 上开发。开始时已有 Schur、周期 RCR 与一维初始化等本地改动。先将当时的编译输入和 Release 主程序单独存入 `build/fsi-vol/baseline`，保留原有代数层和 FSI 初始化。新版计时源码树标识 `8e5207a413e7cbb7312253814456e33b79a629d56d02496b6a9f69f40872c326`。见[开发与复现](FSI_VOLUME_ELEMENTS.md)和[分组原始计时](../research/data/fsi-volumes/README.md)。
+
+引入非拥有的体单元和面视图、变长物理槽位、按拓扑特化的 ALE 体切线和真实参考面。共形接口逐面匹配 Tri3 与 Quad4，支持两域异型以及原生 Tet4 快路径。接入 COO、AIJ、M5、线程与重叠、方向作用、部分装配、SIMD、可选 CUDA、PCD、RCR、结构壁、构形检查、重启及 HDF5/VTU。保留显式限制，参考投影、非线性网格四面体保护、独立弱式导出及灵敏度观察器仍限原生 Tet4。`-fsi_mapped_high_order` 参与并行选项一致性和检查点签名。
+
+### 定位与修正
+
+- 初版 `-inspect` 未填实际图大小，改读 PETSc 图后又出现两进程重复求和。改用局部 `MatGetInfo` 并只汇总一次。两种进程数的场、约束、图与面统计相同，`case_schema` 通过。
+- 短时混合管在早期 PCD 尝试中达到外层 400 次上限。集成对照改用 hybrid 分裂及压力子问题的 FGMRES，内层相对容差 0.01、上限 12，外层仍为 1e-10，末态与直接解核对。性能组始终用固定的 `physics / nodal_trace`，未混用这组 PCD 参数。
+- 初次 M5 计时检查把持久图当成逐步重建。检查器改为核对当前和冻结的两套 16 块图、非零元总数，以及每次 Jacobian 原生 COO 写入及无根 AIJ。开发中的 AIJ 和早期 M5 探测仅作排查，正式结果取固定程序和输入的 `cylinder` 目录。
+- WSL 隐藏 GPU 的失败路径出现 `free(): double free`。用 GDB 检查最小复现，栈经过 `PMPI_Init_thread`、UCX CUDA 插件及 `cuInit`，见 `build/fsi-vol/cuda/hidden-driver-backtrace.log`。该环境的 GPU 测试设置 `OMPI_MCA_pml=ob1 OMPI_MCA_osc=^ucx OMPI_MCA_btl=self,sm,tcp OMPI_MCA_accelerator=null`，保留真实 CUDA 体积分，主机通信。未声称修复第三方驱动或验证 GPU-aware MPI。
+
+### 分阶段 Release 选测
+
+WSL2 Ubuntu 24.04、GCC 15.3、Ninja、PETSc 3.23.7、Open MPI 5.0.8、AVX2、OpenMP，`B=build/fsi-vol`。使用 `ctest --test-dir "$B" --output-on-failure -R '<选择式>'`。以下各组在相应修改后执行，名称有重叠，未执行全量 CTest、其他 PETSc 版本或全量 Debug。详细列表及分阶段耗时见[验证摘录](../research/data/fsi-volumes/verification.json)。
+
+| 选择式 | 进程 | 结果 |
+|---|---|---|
+| `^(fsi_volume_verification\|fsi_coo_verification\|domains_verification\|rigid_fsi_verification\|elastic_fsi_verification\|nonmatching_fsi\|fsi_moving_plane_rcr)$` | 1/2 | 7/7 |
+| `^case_schema$` | 1/2 | 1/1 |
+| `^(fsi_element_jacobian\|fsi_mapped_jacobian\|fsi_pressure_operators(_mpi2)?\|fsi_diagnostics(_mpi)?\|parallel_hdf5(_mpi)?\|scalar3d_element\|fsi_volume_verification)$` | 1/2 | 10/10 |
+| `^(fsi_mapped_jacobian\|fsi_volume_verification\|fsi_coo_verification\|fsi_svfsi_grad_div\|fsi_metric_stabilization\|fsi_time_verification\|fsi_alpha_verification\|matrix_free_mpi2\|fsi_tube_rcr\|gpu_solver_contract)$` | 各项按需 1/2/4 | 10/10，CPU 构建检查 GPU 拒绝契约 |
+
+`-DEONSIM_ELEMENT_SIMD=0` 另编译 `mapped_element.cpp` 与 `verify_fsi_mapped.cpp` 局部探针，非 SIMD 结果通过。扭曲体几何矩最大有尺度误差 3.68e-16，逐列中心差分 6.21e-10，精确作用 1.82e-15，移动四边形 RCR 6.71e-11。2 rank 的四类混合管用 `-vtu_format hdf5 -vtu_boundary true` 对照 ASCII VTU。两步及终点的两域分别有 372 和 240 个体单元、各 72 个外边界面，按代数 ID 核对坐标、字段、连接、标签和编号，最大绝对差为 0。
+
+CUDA 12.9.86、主机 GCC 13.3、RTX 4060 Ti、SM 89，`ctest --test-dir "$B/cuda" --output-on-failure -R '^gpu_solver_contract$'` 通过。混合 2 rank 末态场最大绝对差 7.08e-16。`compute-sanitizer --tool TOOL --error-exitcode 79 "$B/cuda/verify_gpu_volume"` 分别使用 memcheck、synccheck、racecheck，零错误或风险报告。
+
+### 圆管实测与补充检查
+
+按[复现步骤](FSI_VOLUME_ELEMENTS.md)运行四轮八组、八对新旧 Tet4、三轮 64 点 Hex8 与 Tet4。使用 8 rank、每进程一线程、主组四步，54 次正式运行共 216 步和 12 次单步预热。核对源树、可执行文件、选项、分区、日志和历史 SHA-256、逐步验收和汇总。新旧 Tet4 逐对装配比中位数 1.0006，四轮末态所有场最大绝对差 1.03e-13。整步配对比中位数 0.9708，原始中位数之比 1.0077，跨次波动大。按体单元数、共同节点、每百万自由度分开报告。等自由度时 Hex8 非零元多 79.2%。同一份 20 万单元 Hex8 网格 8 点与 64 点的流速、压力、壁位移相对节点差为 1.55e-7、6.59e-8、2.44e-8，未测等精度速度或收敛阶。
+
+计时后扩展弯管生成器与集成脚本。执行 `python3 tests/verify_fsi_volumes.py --executable "$B/eonsim" --mpiexec mpiexec --work "$B/bend-check" --threads 2 --kinds bent-tet-prism bent-mixed-trace`，1/2 rank、原系 AIJ 对旋转平移后的 COO，两个算例通过。变换后场差最大 9.99e-16，外表面积分复核差最大 2.49e-14。四类混合管有 48 个三角形和 24 个非平面四边形界面单元。
+
+`compare_fsi_aligned_nodes.py` 发现同基础网格下各组壁位移相对纯 Tet4 有 7.10% 至 7.21% 差异，追加固定流体与固定实体的分离对照。补充实验首个分区已成功生成，准备程序没有采到非零 RSS，原计时包装提前结束。在不作性能统计的补充脚本中改为校验进程返回值与成功标志，复用已核验的分区，求解核验规则仍调用相同的 `check`。原 54 次正式计时的 RSS 检查和结果保持不变。`study_fsi_volume_wall.py` 新算五个组合均通过。固定三棱柱边界层流体后，2、4、8 层壁的两种离散在界面分别相差 5.24%、4.95%、4.84%。
+
+两层壁在入口后第一个截面集中了 77.7% 的界面位移差平方和。按[附加分辨率脚本](../research/data/fsi-volumes/README.md)新算四个组合，轴向从 80 段加至 160 段后两壁界面位移差为 3.44%，周向从 32 段改至 64 段后为 5.10%。只比较同一流体网格上的两种壁，未据此推断精度优劣。`python tests/test_ci_selection.py` 50 项通过。算法和实测写入[待审草稿](../../website/drafts/conforming-fsi-volume-benchmark.md)。
+
 ## 2026-12-19 | FSI 一维初场映射
 
 基线 00a6d87，新增 scripts/fsi_1d 与 tests/test_fsi_1d.py。现有工作树另有并行开发改动，本任务不修改求解内核。初次仅固定外部流量导致旁路方向失真，增加单张面约束后邻面偏差仍在，采用节点阶跃梯度积分控制环路。全 Dirichlet 边缘支撑无法调整散度，在端口归一化前延长零速过渡。针对舍入引起的入口法向误差，只在给定容差内投影副本并同步共享节点。原环境 PyAMG 5.1 与 NumPy 2 不兼容，改用局部 PyAMG 5.4.1。

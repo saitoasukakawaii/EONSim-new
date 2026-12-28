@@ -575,14 +575,16 @@ int main(int argc, char* argv[])
             if (diagnostics != "basic" && diagnostics != "full") throw std::runtime_error("diagnostics must be basic or full");
             const bool volume_problem=!config.fixed_interface &&
                 (config.is(PhysicsModel::poisson)||config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||
-                 config.is(PhysicsModel::motion));
+                 config.is(PhysicsModel::motion)||config.is(PhysicsModel::fsi));
             const bool tagged_fluid=config.is(PhysicsModel::fluid)&&!config.fluid.boundaries.empty();
             const auto read_mesh=[&] {
                 if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
                 if(config.is(PhysicsModel::scalar3d))return eonsim::read_gmsh3d(config.mesh);
                 if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
+                if(config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty())
+                    return eonsim::read_fsi_domains(config.mesh,config.fsi.domains);
                 if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh,tagged_fluid,config.is(PhysicsModel::fluid));
-                return config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
+                return eonsim::read_gmsh22(config.mesh);
             };
             if (prepare) {
                 PetscInt parts = 1;
@@ -629,7 +631,7 @@ int main(int argc, char* argv[])
                 if(mesh.topological_dimension!=config.dimension() ||
                    (!volume_problem && mesh.general3d!=config.is(PhysicsModel::scalar3d)))
                     throw std::runtime_error("Partition topology does not match selected physics");
-                if(volume_problem && mesh.general3d && vtu_options.hdf5)
+                if(volume_problem && mesh.general3d && vtu_options.hdf5 && !config.is(PhysicsModel::fsi))
                     throw std::runtime_error("General 3D volume fields require ASCII or binary VTU output");
                 if(mesh.general3d&&mesh.reference_projection)
                     throw std::runtime_error("Nonmatching interfaces currently require Tet4 domains");
