@@ -95,7 +95,10 @@ def piston(args, root, body):
     """One logical mixed mesh drives the fluid and its reflected solid."""
     directory = root/body
     run = Runner(args.executable, args.mpiexec, directory, timeout=90, singleton=True)
-    mesh = Path(__file__).resolve().parents[1]/"cases/mechanics/mixed.msh"
+    # mixed.msh is a generated example, absent in a fresh checkout.
+    mesh = directory/"mixed.msh"
+    generator = Path(__file__).resolve().parents[1]/"cases/mechanics/generate.py"
+    run.command([sys.executable, generator, "--kind", "hybrid", "--n", 4, "--output", mesh], "mesh")
     fsi = dict(body=body, dt=.02, steps=2, pressure=1., density=1., viscosity=1., output_interval=1)
     if body == "elastic":
         fsi.update(young=100., poisson=.3, solid_density=1., thickness=.25)
