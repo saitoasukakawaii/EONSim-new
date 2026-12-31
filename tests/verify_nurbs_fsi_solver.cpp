@@ -2,7 +2,7 @@
  * Manufacture a nonzero discrete solution, then solve from rest with MatShell.
  */
 #include "eonsim/nurbs_fsi_solver.hpp"
-#include "../src/physics/nurbs_rcr.hpp"
+#include "../src/physics/nurbs_impedance.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -181,12 +181,61 @@ void fixed_port(MPI_Comm comm,int rank,int ranks) {
     }
 }
 
+// Check the *action*, independently of Krylov convergence. Two overlapping
+// signed port vectors, nonsymmetric B and an eliminated third coefficient.
+void impedance_action(MPI_Comm comm,int rank,int ranks) {
+    using namespace eonsim::iga::detail;
+    const std::vector<PetscInt> global{0,1,2};
+    std::vector<LocalFsiRcr> ports;
+    if(rank==ranks-1) ports.push_back({{22,2.,3.,.2,0.,0.},.3,{{0,-.4},{1,1.},{2,.7}}});
+    if(rank==0) ports.push_back({{11,.5,1.5,.3,0.,0.},.1,{{0,1.},{1,.5},{2,1.}}});
+    PetscOwner<Vec,VecDestroy> y;
+    EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,3,y.put()));
+    PetscInt lo=0,hi=0;
+    EONSIM_PETSC(VecGetOwnershipRange(y.get(),&lo,&hi));
+    std::vector<unsigned char> mask(hi-lo);
+    for(auto i=lo;i<hi;++i) mask[i-lo]=i==2;
+    using Triple=std::array<double,3>;
+    const auto gather=[&](Vec v) {
+        Triple x{};
+        for(auto i=lo;i<hi;++i) EONSIM_PETSC(VecGetValues(v,1,&i,&x[i]));
+        MPI_Allreduce(MPI_IN_PLACE,x.data(),3,MPI_DOUBLE,MPI_SUM,comm);
+        return x;
+    };
+    const auto set=[&](Vec v,const Triple& x) {
+        for(auto i=lo;i<hi;++i) EONSIM_PETSC(VecSetValue(v,i,x[i],INSERT_VALUES));
+        EONSIM_PETSC(VecAssemblyBegin(v));
+        EONSIM_PETSC(VecAssemblyEnd(v));
+    };
+    const auto base=[](const Triple& x) {return Triple{2*x[0]+.3*x[1],x[1]-.2*x[0],x[2]};};
+    ImpedancePc pc;
+    option("-nurbs_rcr_pc","true");
+    for(double dt:{.1,.45}) {
+        std::vector<int> tags;
+        auto local=fixed_outlets(comm,global,ports,dt,&tags);
+        pc.begin_step(comm,y.get(),mask,tags,local);
+        require(pc.size()==2 && !pc.ready(),"Stale NURBS impedance update");
+        for(PetscInt i=0;i<2;++i) set(pc.response(i),base(gather(pc.column(i))));
+        pc.factor();
+        const Triple rhs{.6,-.4,1.3};
+        set(y.get(),rhs);
+        pc.correct(y.get());
+        const auto x=gather(y.get());
+        const double p=(.5+dt/(.3+dt/1.5))*(x[0]+.5*x[1]);
+        const double q=(2.+dt/(.2+dt/3.))*(-.4*x[0]+x[1]);
+        const auto ref=base({rhs[0]-p+.4*q,rhs[1]-.5*p-q,rhs[2]});
+        for(int j=0;j<3;++j)
+            require(std::abs(x[j]-ref[j])<1.e-12,"Coupled Woodbury port correction failed");
+    }
+}
+
 void verify(MPI_Comm comm) {
     int rank=0,ranks=0;
     MPI_Comm_rank(comm,&rank);
     MPI_Comm_size(comm,&ranks);
     require(ranks==1||ranks==2,"Use 1 or 2 ranks");
     fixed_port(comm,rank,ranks);
+    impedance_action(comm,rank,ranks);
     AlgebraLayout layout;
     layout.global=3*width;
     layout.owned=ranks==1?3*width:rank==0?2*width:width;

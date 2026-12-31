@@ -6,7 +6,7 @@
         add_test(NAME ${test} COMMAND verify_${test})
         set_tests_properties(${test} PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     endforeach()
-    foreach(test IN ITEMS nurbs_fsi nurbs_low_order nurbs_transfer nurbs_port)
+    foreach(test IN ITEMS nurbs_fsi nurbs_low_order nurbs_transfer nurbs_port nurbs_branched)
         add_executable(verify_${test} tests/verify_${test}.cpp)
         target_link_libraries(verify_${test} PRIVATE EONSim::kernels)
         add_test(NAME ${test} COMMAND verify_${test})
@@ -45,6 +45,19 @@
     eonsim_arch_test(nurbs_aorta_h3_mpi2 2 3)
     eonsim_arch_test(nurbs_aorta_full_h2_mpi2 2 2 -nurbs_q1_full_residual true)
     eonsim_arch_test(nurbs_aorta_h2_mpi4 4 2)
+    eonsim_arch_test(nurbs_aorta_joint_mpi2 2 1 -nurbs_aorta_cross_level 1 -nurbs_aorta_rcr true)
+    eonsim_arch_test(nurbs_aorta_joint_h2_mpi2 2 2 -nurbs_aorta_cross_level 1 -nurbs_aorta_rcr true)
+    add_executable(verify_nurbs_cycles tests/verify_nurbs_cycles.cpp)
+    target_link_libraries(verify_nurbs_cycles PRIVATE EONSim::physics)
+    function(eonsim_cycle_test ranks cycles phases)
+        add_test(NAME nurbs_cycles_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_nurbs_cycles> ${MPIEXEC_POSTFLAGS}
+            -nurbs_cycles ${cycles} -nurbs_steps_per_cycle ${phases} ${ARGN})
+        set_tests_properties(nurbs_cycles_mpi${ranks} PROPERTIES TIMEOUT 600 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endfunction()
+    eonsim_cycle_test(2 8 16 -nurbs_require_periodic true)
+    eonsim_cycle_test(4 2 16)
     if(EONSIM_VERIFY_LOCKED_RUNTIME)
         add_executable(verify_runtime tests/verify_runtime.cpp)
         target_link_libraries(verify_runtime PRIVATE PETSc::PETSc MPI::MPI_CXX)

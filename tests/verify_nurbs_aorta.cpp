@@ -2,7 +2,8 @@
  * solve uses a serial Q1 LU between tensor transfers. Both solves use the
  * same five fluid patches, exact moving-domain action and physical residual.
  * -nurbs_aorta_level 0..3 bisects each axial span the specified number
- * of times. The two terminal sections and both physical probes stay fixed.
+ * of times. -nurbs_aorta_cross_level 0..2 refines the transverse fluid and
+ * solid knot spans. Both terminal sections and physical probes stay fixed.
  * -nurbs_aorta_rcr switches the stationary terminal face to a Windkessel.
  */
 #include "eonsim/nurbs_fsi_solver.hpp"
@@ -36,23 +37,42 @@ constexpr std::array<Sample,2> windkessel{{
     {.03,.200222952435764,-7.897207697949e-6},
     {.06,.242401971240461,-1.424206720030e-5}
 }};
+// Compare the integrated inlet area and flux against the original nine-point
+// rational interpolant, not the parabolic function used to prescribe its data.
+void verify_inlet(const aorta::Arch& arch) {
+    Vector profile(arch.fields.size());
+    for(Index i=0;i<arch.constraints.size();++i) profile[arch.constraints[i]]=arch.profile[i];
+    double area=0.,flow=0.;
+    for(Index k=0;k<arch.patches.size();++k) {
+        const auto patch=aorta::volume(static_cast<int>(k)-1,false,arch.level,arch.cross_level);
+        for(const auto& [i,w]:fixed_flux_weights(patch,1,false)) {
+            if(i%4==2) area-=w;
+            flow-=w*profile.at(arch.rows[k].at(i));
+        }
+    }
+    require(std::abs(area-std::acos(-1.))<2.e-12 && std::abs(flow-1.57181298452205)<2.e-12,
+            "Arch inlet area or prolonged inflow changed after knot insertion");
+}
+
 Vector run(MPI_Comm comm,const aorta::Arch& arch,FsiPreconditioner mode,bool rcr) {
     int rank=0,ranks=0;
     MPI_Comm_size(comm,&ranks);
     MPI_Comm_rank(comm,&rank);
     const bool mg=mode==FsiPreconditioner::block_mg;
-    PetscBool full=PETSC_FALSE;
+    PetscBool full=PETSC_FALSE,rcr_pc=PETSC_TRUE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_q1_full_residual",&full,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_rcr_pc",&rcr_pc,nullptr));
     const Index n=arch.fields.size();
-    const Index nt=3*arch.stations,nf=3*nt;
-    require(n==arch.stations*aorta::stride && arch.patches.size()==5 && arch.constraints.size()==249,
+    const Index nt=arch.width*arch.stations,nf=arch.width*nt,ns=(arch.width-1)*nt;
+    const Index fixed=9*arch.inner+6*arch.ring*(arch.width-1);
+    require(n==arch.stations*arch.station_rows && arch.patches.size()==5 && arch.constraints.size()==fixed,
             "Unexpected arch layout or end constraints");
     AlgebraLayout layout;
     layout.global=static_cast<PetscInt>(n);
     // Partition complete axial layers among owners. Integrate whole patches
     // round-robin so both core and sector seams require off-rank assembly.
     const auto split=[&](int r) {
-        return static_cast<PetscInt>((arch.stations*r+ranks-1)/ranks*aorta::stride);
+        return static_cast<PetscInt>((arch.stations*r+ranks-1)/ranks*arch.station_rows);
     };
     layout.begin=split(rank);
     layout.owned=split(rank+1)-layout.begin;
@@ -92,7 +112,7 @@ Vector run(MPI_Comm comm,const aorta::Arch& arch,FsiPreconditioner mode,bool rcr
     if(rcr) {
         if(rank==0) ports.push_back({circuit,circuit.initial_capacitor_pressure,{}});
         for(Index k=0;k<arch.rows.size();++k) {
-            const Patch volume=aorta::volume(static_cast<int>(k)-1,false,arch.level);
+            const Patch volume=aorta::volume(static_cast<int>(k)-1,false,arch.level,arch.cross_level);
             for(const auto& [i,w]:fixed_flux_weights(volume,1,true)) {
                 const auto row=arch.rows[k].at(i);
                 flux[row]+=w;
@@ -125,9 +145,15 @@ Vector run(MPI_Comm comm,const aorta::Arch& arch,FsiPreconditioner mode,bool rcr
         const auto& solve=step.nonlinear;
         require(solve.matrix_free_actions>0 && solve.true_residual_checks>0 &&
                 step.tensor_pc_applications>0,"Missing Jv, true residual or inverse tensor transfer");
+        if(rcr && rcr_pc)
+            require(step.rcr_pc_updates>0 && step.rcr_pc_responses==step.rcr_pc_updates &&
+                    step.rcr_pc_applications==step.tensor_pc_applications,"Missing one-port RCR correction");
+        else
+            require(step.rcr_pc_updates==0 && step.rcr_pc_responses==0 && step.rcr_pc_applications==0,
+                    "Unexpected RCR correction");
         if(mg) {
             require(step.velocity_levels>=2,"Velocity multigrid hierarchy not exercised");
-            const auto products=5*step.tensor_pc_applications;
+            const auto products=5*(step.tensor_pc_applications+step.rcr_pc_responses);
             require(step.q1_full_products==(full?products:0) && step.q1_row_products==(full?0:products),
                     "Unexpected Q1 residual product counts");
         }
@@ -150,8 +176,8 @@ Vector run(MPI_Comm comm,const aorta::Arch& arch,FsiPreconditioner mode,bool rcr
                 r[rows[i]]+=raw.at(i);
             }
             if(k==0) continue; // Fluid-only core.
-            require(next.displacement.size()==2*nt,"Invalid wall history");
-            for(Index b=0;b<2*nt;++b) for(int d=0;d<3;++d) {
+            require(next.displacement.size()==ns,"Invalid wall history");
+            for(Index b=0;b<ns;++b) for(int d=0;d<3;++d) {
                 const auto vel=b<nt?4*(nf-nt+b):4*nf+3*(nf-nt)+3*(b-nt);
                 require(std::abs(next.displacement[b][d]-displacement[rows.at(vel+d)])<1.e-12,
                         "Wall velocity and accepted displacement disagree");
@@ -193,23 +219,17 @@ Vector run(MPI_Comm comm,const aorta::Arch& arch,FsiPreconditioner mode,bool rcr
         // Core center (u,v,w)=(.5,0,.5) at (3,0,-2). At the crown
         // (.5,2,1) of sector 0, the double knot selects the middle layer.
         // Rational angular interpolation gives the lumen point (0,0,4).
-        constexpr double basis[]={.25,.5,.25};
-        double pressure=0.,wall=0.,den=0.;
-        for(Index u=0;u<3;++u) {
-            for(Index w=0;w<3;++w)
-                pressure+=basis[u]*basis[w]*x[arch.rows[0].at(4*(nt*w+u)+3)];
-            const auto row=arch.rows[1].at(4*(nf-nt+3*(arch.stations/2)+u)+2);
+        double pressure=0.,wall=0.;
+        for(const auto& [row,basis]:arch.center_pressure) pressure+=basis*x[row];
+        for(const auto& [row,basis]:arch.crown_displacement) {
             require(std::find(arch.constraints.begin(),arch.constraints.end(),row)==arch.constraints.end(),
                     "Crown displacement probe must be free");
-            const double weighted=basis[u]*(u==1?std::sqrt(.5):1.);
-            wall+=weighted*displacement[row];
-            den+=weighted;
+            wall+=basis*displacement[row];
         }
-        wall/=den;
         const auto matches=[](double actual,double ref) {
             return std::abs(actual-ref)<1.e-10+5.e-7*std::abs(ref);
         };
-        if(arch.level==0)
+        if(arch.level==0 && arch.cross_level==0)
             require(matches(pressure,sample.pressure) && matches(wall,sample.dz),"Arch probe regression");
         double peak=0.;
         for(Index k=1;k<arch.rows.size();++k) for(Index b=0;b<nt;++b)
@@ -218,10 +238,11 @@ Vector run(MPI_Comm comm,const aorta::Arch& arch,FsiPreconditioner mode,bool rcr
         require(std::abs(pressure)>1.e-8 && peak>1.e-9,"Missing pressure or interface motion");
         if(rank==0) {
             std::cout<<std::setprecision(10)<<"nurbs_aorta ranks="<<ranks<<" pc="<<(mg?"block_mg":"tensor_lu")
-                <<" level="<<arch.level<<" n="<<n<<" drive="<<drive<<" p_in_center="<<pressure<<" dz_crown="<<wall<<" peak_ctrl="<<peak
+                <<" level="<<arch.level<<" cross="<<arch.cross_level<<" n="<<n<<" drive="<<drive<<" p_in_center="<<pressure<<" dz_crown="<<wall<<" peak_ctrl="<<peak
                 <<std::setprecision(4)<<" r_inf(u,s,p,m)="<<residual[0]<<','<<residual[1]<<','<<residual[2]<<','<<residual[3]
                 <<" its="<<solve.linear_iterations<<" solve_s="<<seconds[0];
-            if(rcr) std::cout<<" Q="<<flow<<" Pc="<<capacitor<<" Pb="<<outlet;
+            if(rcr) std::cout<<" Q="<<flow<<" Pc="<<capacitor<<" Pb="<<outlet
+                             <<" rcr_updates="<<step.rcr_pc_updates<<" rcr_applies="<<step.rcr_pc_applications;
             if(mg) std::cout<<" levels="<<step.fluid_levels<<','<<step.solid_levels<<','<<step.pressure_levels
                 <<','<<step.mesh_levels<<" full="<<step.q1_full_products<<" rows="<<step.q1_row_products
                 <<" setup_s="<<seconds[1]<<" apply_s="<<seconds[2];
@@ -241,8 +262,10 @@ void verify() {
     require(ranks==1 || ranks==2 || ranks==4,"Use one, two or four ranks for the synthetic arch");
     PetscBool rcr=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_aorta_rcr",&rcr,nullptr));
-    PetscInt level=0;
+    PetscInt level=0,cross=0;
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_aorta_level",&level,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_aorta_cross_level",&cross,nullptr));
+    require(cross>=0 && cross<=2,"Expected cross-section level 0 through 2");
     require(level>=0 && level<=3,"Expected refinement level 0 through 3");
     option("-ksp_type","fgmres");
     option("-ksp_pc_side","right");
@@ -253,7 +276,8 @@ void verify() {
     option("-ksp_rtol","1e-9");
     option("-ksp_atol","1e-13");
     option("-nonlinear_true_residual","true");
-    const aorta::Arch arch(static_cast<int>(level));
+    const aorta::Arch arch(static_cast<int>(level),static_cast<int>(cross));
+    if(rank==0) verify_inlet(arch);
     option("-pc_type","lu");
     Vector reference(pulse.size()*arch.fields.size());
     if(rank==0) reference=run(PETSC_COMM_SELF,arch,FsiPreconditioner::tensor,rcr);
