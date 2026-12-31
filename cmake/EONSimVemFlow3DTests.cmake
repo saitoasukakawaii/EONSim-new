@@ -1,5 +1,5 @@
 # Keep the geometric kernels independent of the MPI and PETSc implementations.
-foreach(part IN ITEMS element quadratic wall reconstruction)
+foreach(part IN ITEMS element vessel quadratic wall reconstruction)
     add_executable(verify_vem_flow3d_${part} tests/verify_vem_flow3d_${part}.cpp)
     target_link_libraries(verify_vem_flow3d_${part} PRIVATE EONSim::flow3d_kernels)
     add_test(NAME vem_flow3d_${part} COMMAND verify_vem_flow3d_${part})
@@ -25,6 +25,10 @@ eonsim_flow3d_mpi_test(vem_flow3d_coupled_mpi2 verify_vem_flow3d_coupled 2)
 add_executable(verify_vem_flow3d_robust tests/verify_vem_flow3d_robust.cpp)
 target_link_libraries(verify_vem_flow3d_robust PRIVATE EONSim::flow3d)
 eonsim_flow3d_mpi_test(vem_flow3d_robust_mpi2 verify_vem_flow3d_robust 2)
+
+add_executable(verify_vem_flow3d_vessel_fsi tests/verify_vem_flow3d_vessel_fsi.cpp)
+target_link_libraries(verify_vem_flow3d_vessel_fsi PRIVATE EONSim::flow3d)
+eonsim_flow3d_mpi_test(vem_flow3d_vessel_fsi_mpi2 verify_vem_flow3d_vessel_fsi 2)
 
 add_executable(verify_vem_flow3d_matrix_free tests/verify_vem_flow3d_matrix_free.cpp)
 target_link_libraries(verify_vem_flow3d_matrix_free PRIVATE EONSim::flow3d)

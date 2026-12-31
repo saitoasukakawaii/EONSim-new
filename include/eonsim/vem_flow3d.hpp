@@ -1,6 +1,7 @@
 #pragma once
 #include "eonsim/vem_flow3d_mpi.hpp"
 #include "eonsim/vem_flow3d_wall.hpp"
+#include "eonsim/vem_flow3d_vessel.hpp"
 #include <functional>
 #include <map>
 #include <optional>
@@ -16,6 +17,10 @@ struct Mesh {
 
 /// Conforming structured hexahedra on the unit cube, x fastest.
 Mesh box(int nx,int ny,int nz);
+
+/// Straight z-axis lumen. One polygonal prism per axial interval, or
+/// triangular prism sectors around an internal axis when split=true.
+Mesh tube(int sectors,int axial,double radius,double length,bool split=false);
 
 using Field=std::function<Point(Point,double)>;
 using Solver=std::function<Update(MPI_Comm,int,const std::vector<Entry>&,
@@ -37,6 +42,9 @@ struct Problem {
     bool pressure_robust=false; ///< BDM1 load instead of cell-centroid sampling
     bool rotational=false; ///< BDM1 rotation, separate mesh transport and Bernoulli pressure
     bool energy_balanced_ale=false; ///< pair old-mass inertia with swept-face mesh transport
+    /// Alternative to wall. Prescribe end-cap velocities via boundary (zero
+    /// at both clamped rims). wall_load acts on all free solid control DOFs.
+    std::optional<Vessel> vessel;
 };
 
 struct CellState {
@@ -64,7 +72,8 @@ struct Step {
     double mass_change_power=0; ///< rho/(2 dt) v^T (M_new-M_old) v, v=new for balanced ALE, old otherwise
     double mesh_boundary_power=0; ///< kinetic energy density times swept mesh flux, W
     double grid_power_defect=0; ///< mesh transport + swept power - mass change, W
-    double wall_energy=0,wall_be_dissipation=0; ///< elastic + kinetic energy (J), BE dissipation (W)
+    double wall_energy=0,wall_be_dissipation=0; ///< wall energy (J), signed BE work remainder (W)
+    double wall_strain_energy=0; ///< elastic part of wall_energy, J
     double wall_load_power=0,body_power=0; ///< external work rates, W
     double prescribed_power=0,pressure_power=0; ///< constraint reactions and -p^T B u, W
     double energy_residual=0; ///< signed algebraic power residual, including mesh effects, W

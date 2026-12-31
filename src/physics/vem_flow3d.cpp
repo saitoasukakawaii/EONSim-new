@@ -98,7 +98,7 @@ struct Cell {
     std::vector<int> ids;
     std::vector<Point> ref;
     std::vector<Face> faces;
-    std::vector<Vector> extension;
+    std::vector<Vector> extension; // axes interleaved at reference vertices
     Scatter scatter; // virtual work map from local rows to global independent rows
     Element old;
     Vector old_velocity;
@@ -128,7 +128,8 @@ Element geometry(const Problem& p,const Cell& c,const Vector& displacement,doubl
     auto vertices=c.ref;
     for(std::size_t i=0;i<vertices.size();++i) {
         if(p.motion) vertices[i]=field(p.motion,vertices[i],time);
-        if(p.wall) vertices[i][2]+=dot(c.extension[i],displacement);
+        if(!displacement.empty()) for(int d=0;d<3;++d)
+            vertices[i][d]+=dot(c.extension[3*i+d],displacement);
     }
     auto a=element(vertices,c.faces);
     // Convert the full-gradient consistent block to 2 epsilon : epsilon
@@ -158,16 +159,24 @@ Space prepare(MPI_Comm comm,const Problem& p) {
          && p.linear_tolerance>0 && p.linear_tolerance<p.tolerance,"Invalid flow parameters");
     need(!p.rotational || (p.pressure_robust && p.convection),
          "Rotational form requires Navier-Stokes with pressure-robust loads");
-    need(!p.energy_balanced_ale || (p.rotational && p.dt>0 && (p.motion || p.wall)),
+    need(!p.energy_balanced_ale || (p.rotational && p.dt>0 && (p.motion || p.wall || p.vessel)),
          "Balanced ALE requires transient rotational flow and a moving-mesh model");
+    need(!(p.wall && p.vessel),"Choose a single wall model");
     if(p.wall) {
         s.nw=p.wall->size;
         need(p.dt>0 && !p.motion && !p.boundary && !p.initial && s.nw>0 && s.nw<limit &&
              p.wall->mass.size()==std::size_t(s.nw)*s.nw &&
              p.wall->stiffness.size()==p.wall->mass.size(),"Invalid membrane or conflicting boundary data");
+    } else if(p.vessel) {
+        const auto& v=*p.vessel;
+        need(p.dt>0 && !p.motion && !p.initial && v.size==48 && v.radius>0 && v.length>0,
+             "Invalid vessel or conflicting ALE and initial data");
+        s.nw=v.size;
+    }
+    if(s.nw) {
         s.displacement.assign(s.nw,0);
         s.velocity.assign(s.nw,0);
-    } else need(!p.wall_load,"Missing membrane");
+    } else need(!p.wall_load,"Missing structural wall");
 
     struct Side { Face loop; int first,second,id; };
     std::map<Face,Side> sides;
@@ -194,7 +203,7 @@ Space prepare(MPI_Comm comm,const Problem& p) {
     for(std::size_t i=0;i<queue.size();++i) for(int j:graph[queue[i]])
         if(component.insert(j).second) queue.push_back(j);
     need(int(component.size())==nc,"Disconnected flow mesh");
-    std::set<int> boundary,top;
+    std::set<int> boundary,interface_nodes;
     std::map<std::pair<int,int>,int> boundary_edges;
     for(const auto& item:sides) {
         const auto& f=item.second;
@@ -206,14 +215,29 @@ Space prepare(MPI_Comm comm,const Problem& p) {
             ++boundary_edges[std::minmax(previous,j)];
             previous=j;
         }
+        if(p.vessel) {
+            const auto& v=*p.vessel;
+            const auto cap=[&](double z) {
+                return std::all_of(f.loop.begin(),f.loop.end(),[&](int j){return m.vertices[j][2]==z;});
+            };
+            if(cap(0) || cap(v.length)) continue;
+            for(int j:f.loop) {
+                const auto a=m.vertices[j];
+                need(std::abs(std::hypot(a[0],a[1])-v.radius)<=1e-11*v.radius,
+                     "Vessel side vertices must be on the reference lumen");
+                interface_nodes.insert(j);
+            }
+            interface_nodes.insert(f.id);
+            continue;
+        }
         if(!p.wall) continue;
         bool valid=false;
         for(int d=0;d<3;++d) for(int b:{0,1}) {
             if(!std::all_of(f.loop.begin(),f.loop.end(),[&](int j){return m.vertices[j][d]==b;})) continue;
             valid=true;
             if(d==2 && b==1) {
-                top.insert(f.loop.begin(),f.loop.end());
-                top.insert(f.id);
+                interface_nodes.insert(f.loop.begin(),f.loop.end());
+                interface_nodes.insert(f.id);
             }
         }
         need(valid,"Membrane requires a unit box with planar exterior faces");
@@ -224,25 +248,34 @@ Space prepare(MPI_Comm comm,const Problem& p) {
     for(int j=0;j<int(base.size());++j)
         if(!boundary.count(j)) { base[j]=s.n; s.n+=3; }
     const int p0=s.n;
-    // A free membrane does work against a pressure constant. Never remove
+    // A deformable wall does work against a pressure constant. Never remove
     // the mean or discard continuity in this case.
-    s.n+=nc-(p.wall?0:1);
+    s.n+=nc-(s.nw?0:1);
     s.wall0=s.n;
     bool movable=false;
+    if(p.vessel) {
+        for(int j=0;j<nv;++j) {
+            const auto& a=m.vertices[j];
+            need(a[2]>=0 && a[2]<=p.vessel->length &&
+                 std::hypot(a[0],a[1])<=p.vessel->radius*(1+1e-11),"Vertex outside reference lumen");
+            if(interface_nodes.count(j) && a[2]>0 && a[2]<p.vessel->length) movable=true;
+        }
+        need(movable,"Vessel needs an interior axial ring");
+    }
     if(p.wall) {
         for(int j=0;j<nv;++j) {
             const auto& a=m.vertices[j];
             for(double y:a) need(y>=0 && y<=1,"Expected unit box");
-            if(top.count(j) && a[0]>0 && a[0]<1 && a[1]>0 && a[1]<1) movable=true;
+            if(interface_nodes.count(j) && a[0]>0 && a[0]<1 && a[1]>0 && a[1]<1) movable=true;
         }
         need(movable,"No movable vertices on membrane trace");
-        for(int k=0;k<s.nw;++k) s.x[s.n++]=0;
     }
+    for(int k=0;k<s.nw;++k) s.x[s.n++]=0;
     s.face_sign.resize(sides.size());
     for(int e=s.rank;e<nc;e+=ranks) {
         Cell c{};
         c.id=e;
-        c.pressure=(p.wall || e>0) ? p0+e-(p.wall?0:1) : -1;
+        c.pressure=(s.nw || e>0) ? p0+e-(s.nw?0:1) : -1;
         if(c.pressure>=0) s.x[c.pressure]=0;
         std::map<int,int> index;
         for(const auto& f:m.cells[e]) {
@@ -253,9 +286,20 @@ Space prepare(MPI_Comm comm,const Problem& p) {
                     c.ids.push_back(j);
                     auto a=m.vertices[j];
                     c.ref.push_back(a);
-                    if(p.wall) {
-                        auto r=p.wall->basis(a[0],a[1]);
-                        for(double& v:r) v*=a[2]; // linear ALE extension down to z=0
+                    if(s.nw) for(int d=0;d<3;++d) {
+                        Vector r(s.nw);
+                        if(p.wall && d==2) {
+                            r=p.wall->basis(a[0],a[1]);
+                            for(double& v:r) v*=a[2];
+                        }
+                        if(p.vessel) {
+                            const double radius=std::hypot(a[0],a[1]);
+                            if(radius>0) {
+                                const double t=radius/p.vessel->radius;
+                                r=p.vessel->trace({a[0]/t,a[1]/t,a[2]},d);
+                                for(double& v:r) v*=t;
+                            }
+                        }
                         c.extension.push_back(std::move(r));
                     }
                 }
@@ -265,7 +309,7 @@ Space prepare(MPI_Comm comm,const Problem& p) {
         }
         for(const auto& f:m.cells[e]) c.ids.push_back(sides.at(key(f)).id);
         c.old=geometry(p,c,s.displacement,0);
-        if(!p.motion && !p.wall && (p.rotational || (p.pressure_robust && p.force)))
+        if(!p.motion && !p.wall && !p.vessel && (p.rotational || (p.pressure_robust && p.force)))
             c.lifting=reconstruct(c.old);
         // The two outward fans must traverse the same shared edge in
         // opposite directions, regardless of the winding in the input file.
@@ -296,16 +340,20 @@ Space prepare(MPI_Comm comm,const Problem& p) {
                     s.x[b+d]=initial[d];
                 }
             }
-            if(!top.count(c.ids[j])) continue;
-            Vector r(s.nw);
-            if(j<c.ref.size()) r=c.extension[j];
-            else {
-                // The interface is piecewise linear over each fan. Its
-                // center moves with the arithmetic mean of the corners.
-                const auto& f=c.faces[j-c.ref.size()];
-                for(int k:f) for(int a=0;a<s.nw;++a) r[a]+=c.extension[k][a]/f.size();
+            if(!interface_nodes.count(c.ids[j])) continue;
+            for(int d=0;d<3;++d) {
+                Vector r(s.nw);
+                if(j<c.ref.size()) r=c.extension[3*j+d];
+                else {
+                    // The VEM fan center follows the mean of its moving
+                    // corners, including the full vector trace on the tube.
+                    const auto& face=c.faces[j-c.ref.size()];
+                    for(int k:face) for(int a=0;a<s.nw;++a)
+                        r[a]+=c.extension[3*k+d][a]/face.size();
+                }
+                for(int a=0;a<s.nw;++a) if(r[a]!=0)
+                    c.scatter[3*j+d].push_back({s.wall0+a,r[a]});
             }
-            for(int a=0;a<s.nw;++a) if(r[a]!=0) c.scatter[3*j+2].push_back({s.wall0+a,r[a]});
         }
         s.cells.push_back(std::move(c));
     }
@@ -328,14 +376,14 @@ struct Frame {
 Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
             double time,const Vector& displacement) {
     Frame f;
-    f.op=(p.motion || p.wall)?geometry(p,c,displacement,time):c.old;
+    f.op=(p.motion || p.wall || p.vessel)?geometry(p,c,displacement,time):c.old;
     auto& a=f.op;
     const int n=int(a.B.size());
     f.u.resize(n);
     f.relative.resize(n);
     f.momentum.resize(n);
     f.pressure=c.pressure<0?0:x.at(c.pressure);
-    if(p.motion || p.wall) {
+    if(p.motion || p.wall || p.vessel) {
         const double v=swept(c.old,a);
         f.defect=std::abs(a.volume-c.old.volume-v)/std::max(a.volume,c.old.volume);
         need(f.defect<1e-10,"ALE swept volume mismatch");
@@ -351,9 +399,16 @@ Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
             // Only physical convection changes to curl(u) x u + grad(|u|^2/2).
             // The ALE derivative at fixed reference coordinates still needs -w.grad(u).
             f.relative[i]=((p.convection && !p.rotational)?u:0)-w;
-            if(p.wall && c.scatter[i].empty()) need(std::abs(w)<1e-10,"Fixed wall moved");
-            if(p.wall && !c.scatter[i].empty() && c.scatter[i].front().row>=s.wall0)
-                need(std::abs(w-u)<1e-9*(1+std::abs(u)),"Inconsistent membrane trace");
+            if(s.nw && c.scatter[i].empty()) {
+                need(std::abs(w)<1e-10,"Fixed wall moved");
+                if(p.vessel) {
+                    const auto& point=c.old.nodes[j/3];
+                    if(std::abs(std::hypot(point[0],point[1])-p.vessel->radius)<=1e-11*p.vessel->radius)
+                        need(std::abs(u)<1e-10,"Nonzero velocity on clamped vessel rim");
+                }
+            }
+            if(s.nw && !c.scatter[i].empty() && c.scatter[i].front().row>=s.wall0)
+                need(std::abs(w-u)<1e-9*(1+std::abs(u)),"Inconsistent moving wall trace");
         }
     }
     const auto force=p.pressure_robust?Point{}:field(p.force,a.center,time);
@@ -368,7 +423,7 @@ Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
     const auto& load=c.lifting?c.fixed_load:moving_load;
     const double rate=p.dt?p.density/p.dt:0;
     f.flux=dot(a.B,f.u);
-    if(p.dt>0 && (p.motion || p.wall)) {
+    if(p.dt>0 && (p.motion || p.wall || p.vessel)) {
         const Vector F=swept_mass_flux(c.old,a,p.dt);
         for(int i=0;i<n;++i)
             f.swept_power+=.5*p.density*f.u[i]*std::inner_product(
@@ -386,7 +441,7 @@ Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
         a.kinetic_flux(f.u,f.u,surface);
         f.boundary=p.density*dot(f.u,surface);
         for(int i=0;i<n;++i) f.momentum[i]+=surface[i];
-        if(p.motion || p.wall) {
+        if(p.motion || p.wall || p.vessel) {
             Vector transport(n);
             if(p.energy_balanced_ale) {
                 for(int i=0;i<n;++i)
@@ -397,7 +452,7 @@ Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
         }
     } else {
         a.advect(f.relative,f.u,f.momentum);
-        if(p.motion || p.wall) {
+        if(p.motion || p.wall || p.vessel) {
             Vector minus_w=f.relative,transport(n);
             if(p.convection) for(int i=0;i<n;++i) minus_w[i]-=f.u[i];
             a.advect(minus_w,f.u,transport);
@@ -419,7 +474,7 @@ Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
         double Mu=0,viscous=0,inertia=0,change=0;
         for(int j=0;j<n;++j) {
             Mu+=a.mass[i*n+j]*f.u[j];
-            if(p.motion || p.wall)
+            if(p.motion || p.wall || p.vessel)
                 change+=(a.mass[i*n+j]-c.old.mass[i*n+j])*metric_velocity[j];
             const double stress=p.viscosity*a.stiffness[i*n+j]*f.u[j];
             const double acceleration=rate*inertia_mass[i*n+j]*(f.u[j]-c.old_velocity[j]);
@@ -463,7 +518,7 @@ void transport_action(const Cell& c,const Problem& p,const Frame& f,const Vector
             for(int i=0;i<n;++i)
                 r[i]+=unit>=0 ? f.mesh_matrix[i*n+unit] :
                     std::inner_product(du.begin(),du.end(),f.mesh_matrix.data()+i*n,0.);
-        } else if(p.motion || p.wall) a.advect(f.relative,du,r);
+        } else if(p.motion || p.wall || p.vessel) a.advect(f.relative,du,r);
         // d(|u|^2/2) = u.du. The two arguments are symmetric.
         std::fill(surface.begin(),surface.end(),0.);
         a.kinetic_flux(f.u,du,surface);
@@ -518,6 +573,15 @@ void linearize(const Cell& c,const Problem& p,const Space& s,const Values& x,
     }
 }
 
+// d_{n+1}=d_n+dt*v_{n+1}. This is the solid block with respect
+// to velocity, including the deformation-dependent material tangent.
+Vector solid_action(const Problem& p,const Step& state,const Vector& dw) {
+    auto y=p.vessel->mass(dw);
+    const auto z=p.vessel->tangent(state.wall_displacement,dw);
+    for(std::size_t i=0;i<y.size();++i) y[i]=y[i]/p.dt+p.dt*z[i];
+    return y;
+}
+
 // Scale free velocities by a lumped diagonal and pressure by the
 // cell-wise diagonal Schur approximation. No pressure diagonal is assumed.
 std::vector<Term> action_scales(const Problem& p,const Space& s,const Evaluation& state) {
@@ -538,6 +602,15 @@ std::vector<Term> action_scales(const Problem& p,const Space& s,const Evaluation
     if(s.rank==0 && p.wall) for(int i=0;i<s.nw;++i) {
         const int ii=i*s.nw+i;
         scale.push_back({s.wall0+i,p.wall->mass[ii]/p.dt+p.dt*p.wall->stiffness[ii]});
+    }
+    if(s.rank==0 && p.vessel) {
+        Vector unit(s.nw);
+        for(int j=0;j<s.nw;++j) {
+            unit[j]=1;
+            const auto d=solid_action(p,state.diagnostics,unit)[j];
+            unit[j]=0;
+            scale.push_back({s.wall0+j,std::abs(d)});
+        }
     }
     return scale;
 }
@@ -602,6 +675,10 @@ std::vector<Term> apply_jacobian(const Problem& p,const Space& s,const Evaluatio
         }
         y.push_back({s.wall0+i,value});
     }
+    if(s.rank==0 && p.vessel) {
+        const auto value=solid_action(p,info,dw);
+        for(int i=0;i<s.nw;++i) y.push_back({s.wall0+i,value[i]});
+    }
     return y;
 }
 
@@ -614,7 +691,7 @@ Evaluation evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Values& 
     info.fluid_on_wall.resize(s.nw);
     // Gauge, div^2, volume, pressure, interface power, energy, transport and dissipations.
     // Plus swept, body, prescribed, pressure, wall energy, wall jump and external power.
-    double sums[20]{};
+    double sums[21]{}; // last entry is elastic energy
     local_phase(comm,[&] {
         for(int k=0;k<s.nw;++k) {
             const double v=x.at(s.wall0+k);
@@ -665,14 +742,34 @@ Evaluation evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Values& 
                     const double vj=info.wall_velocity[j],dj=info.wall_displacement[j];
                     rhs-=mass*(vj-s.velocity[j])+k*dj;
                     sums[17]+=.5*(v*mass*p.dt*vj+d*k*dj);
+                    sums[20]+=.5*d*k*dj;
                     sums[18]+=.5*((v-s.velocity[i])*mass*(vj-s.velocity[j])
                                   +(d-s.displacement[i])*k*(dj-s.displacement[j])/p.dt);
                 }
                 out.rhs.push_back({s.wall0+i,rhs});
             }
         }
+        if(s.rank==0 && p.vessel) {
+            const auto load=p.wall_load?p.wall_load(time):Vector(s.nw);
+            need(int(load.size())==s.nw,"Invalid vessel load size");
+            const auto& v=info.wall_velocity;
+            const auto& d=info.wall_displacement;
+            const auto& wall=*p.vessel;
+            Vector dv=v;
+            for(int i=0;i<s.nw;++i) dv[i]-=s.velocity[i];
+            const auto impulse=wall.mass(dv),internal=wall.force(d);
+            for(int i=0;i<s.nw;++i)
+                out.rhs.push_back({s.wall0+i,load[i]-impulse[i]/p.dt-internal[i]});
+            sums[20]=wall.energy(d);
+            sums[17]=sums[20]+.5*dot(v,wall.mass(v));
+            // Nonlinear elasticity: the signed endpoint work remainder
+            // is not a quadratic jump norm for large deformations.
+            sums[18]=.5*dot(dv,impulse)/p.dt+dot(v,internal)
+                    -(sums[20]-wall.energy(s.displacement))/p.dt;
+            sums[19]=dot(load,v);
+        }
     });
-    reduce(comm,sums,20,MPI_SUM);
+    reduce(comm,sums,21,MPI_SUM);
     for(double v:sums) need(std::isfinite(v),"Nonfinite flow or wall power");
     reduce(comm,&info.gcl,1,MPI_MAX);
     if(s.nw) reduce(comm,info.fluid_on_wall.data(),s.nw,MPI_SUM);
@@ -695,6 +792,7 @@ Evaluation evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Values& 
     info.wall_energy=sums[17];
     info.wall_be_dissipation=sums[18];
     info.wall_load_power=sums[19];
+    info.wall_strain_energy=sums[20];
     out.mean_pressure=sums[3]/sums[2];
     info.power_defect=std::abs(sums[4]+dot(info.wall_velocity,info.fluid_on_wall));
     need(std::isfinite(out.merit()) && std::isfinite(out.mean_pressure) &&
@@ -742,6 +840,43 @@ Mesh box(int nx,int ny,int nz) {
     return m;
 }
 
+Mesh tube(int sectors,int axial,double radius,double length,bool split) {
+    need(sectors>=3 && axial>=2 && radius>0 && length>0 && std::isfinite(radius+length)
+         && (sectors+1.)*(axial+1.)<std::numeric_limits<int>::max()/12.,
+         "Invalid tube dimensions");
+    Mesh m;
+    const int stride=sectors+int(split);
+    const double angle=2*std::acos(-1.)/sectors;
+    for(int k=0;k<=axial;++k) {
+        const double z=length*(double(k)/axial);
+        for(int i=0;i<sectors;++i)
+            m.vertices.push_back({radius*std::cos(i*angle),radius*std::sin(i*angle),z});
+        if(split) m.vertices.push_back({0,0,z});
+    }
+    for(int k=0;k<axial;++k) {
+        const int start=k*stride;
+        const auto extrude=[&](Face base) {
+            Face end=base;
+            for(auto& j:end) j+=stride;
+            std::vector<Face> faces{base,end};
+            int a=base.back();
+            for(int b:base) {
+                faces.push_back({a,b,b+stride,a+stride});
+                a=b;
+            }
+            m.cells.push_back(std::move(faces));
+        };
+        if(split) for(int i=0;i<sectors;++i)
+            extrude({start+sectors,start+i,start+(i+1)%sectors});
+        else {
+            Face base(sectors);
+            std::iota(base.begin(),base.end(),start);
+            extrude(std::move(base));
+        }
+    }
+    return m;
+}
+
 static Result solve_impl(MPI_Comm comm,const Problem& p,const Solver& linear,bool matrix_free) {
     Space s;
     local_phase(comm,[&] {
@@ -767,7 +902,7 @@ static Result solve_impl(MPI_Comm comm,const Problem& p,const Solver& linear,boo
     for(int step=0;step<p.steps;++step) {
         const double time=(step+1)*p.dt;
         int iterations=0,krylov=0,actions=0;
-        if(p.pressure_robust && p.force && !p.motion && !p.wall) local_phase(comm,[&] {
+        if(p.pressure_robust && p.force && !p.motion && !p.wall && !p.vessel) local_phase(comm,[&] {
             for(auto& c:s.cells)
                 c.fixed_load=c.lifting->load([&](Point y){return field(p.force,y,time);});
         });
@@ -794,6 +929,16 @@ static Result solve_impl(MPI_Comm comm,const Problem& p,const Solver& linear,boo
                         const int a=i*s.nw+j;
                         current.matrix.push_back({s.wall0+i,s.wall0+j,
                             p.wall->mass[a]/p.dt+p.dt*p.wall->stiffness[a]});
+                    }
+                    if(s.rank==0 && p.vessel) {
+                        Vector unit(s.nw);
+                        for(int j=0;j<s.nw;++j) {
+                            unit[j]=1;
+                            const auto y=solid_action(p,current.diagnostics,unit);
+                            unit[j]=0;
+                            for(int i=0;i<s.nw;++i)
+                                current.matrix.push_back({s.wall0+i,s.wall0+j,y[i]});
+                        }
                     }
                 });
                 dx=linear(comm,s.n,current.matrix,current.rhs,s.requested,p.linear_tolerance);
@@ -837,8 +982,8 @@ static Result solve_impl(MPI_Comm comm,const Problem& p,const Solver& linear,boo
             auto& c=s.cells[i];
             auto& f=current.frames[i];
             if(step+1==p.steps)
-                result.local.push_back(output(c,f,p.wall?0:current.mean_pressure,p.rotational,
-                                              p.wall?0:info.kinetic_energy/info.volume));
+                result.local.push_back(output(c,f,s.nw?0:current.mean_pressure,p.rotational,
+                                              s.nw?0:info.kinetic_energy/info.volume));
             c.old=std::move(f.op);
             c.old_velocity=std::move(f.u);
         }
