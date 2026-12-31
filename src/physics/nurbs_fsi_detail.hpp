@@ -44,12 +44,13 @@ template<bool fluid> struct Volume {
     const std::array<std::size_t,3> shape;
     const std::array<int,3> degree;
     const std::array<Vector,3> knots;
+    const Vector weights;
     std::vector<Span> spans;
     Orientation orientation;
     std::vector<Map<double>> maps;
     std::vector<Geometry> reference; // Only the fluid needs a moving, curved map.
     explicit Volume(const Patch& p):shape(p.shape()),degree(p.degree),knots(p.knots),
-        spans(make_spans(p)),orientation(p) {
+        weights(p.weights),spans(make_spans(p)),orientation(p) {
         Vector local;
         std::vector<Sample> sample;
         std::vector<Hessian> h;

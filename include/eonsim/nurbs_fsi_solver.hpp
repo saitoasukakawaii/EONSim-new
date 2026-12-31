@@ -14,7 +14,11 @@ struct LocalFsiPatch {
 };
 
 /// Controls only the assembled P. The full coupled J is always matrix-free.
-enum class FsiPreconditioner { diagonal, low_order };
+enum class FsiPreconditioner {
+    diagonal,   ///< Lumped field scaling.
+    low_order,  ///< Auxiliary trilinear operator P_Q1.
+    greville    ///< C_0^T P_Q1 C_dt. Only the trial map lifts wall motion into ALE samples.
+};
 
 struct FsiStepResult {
     NonlinearResult nonlinear;       ///< Synchronized solution and raw reactions.
@@ -24,7 +28,7 @@ struct FsiStepResult {
 /** Collective on a borrowed communicator. Layout and connectivity are fixed
  * for the session. The caller supplies conforming patch traces, ownership and
  * disjoint physical fields. Choose the same P on all ranks. Diagonal scaling
- * works with -pc_type jacobi. The low-order AIJ graph also supports local
+ * works with -pc_type jacobi. Both sparse AIJ choices support local
  * factorization, e.g. -pc_type bjacobi -sub_pc_type ilu. Use FGMRES for J.
  * Destroy before PetscFinalize. A rank may own no patches.
  */
@@ -49,7 +53,10 @@ private:
     std::vector<LocalFsiPatch> patches_;
     std::vector<std::vector<PetscInt>> rows_;
     std::vector<PetscInt> owned_rows_;
-    std::vector<LowOrderPattern> patterns_; ///< Local CSR order also defines the COO producer order.
+    // Only one sparse representation is populated. Greville owns its CSR.
+    std::vector<LowOrderPattern> patterns_;
+    std::vector<GrevillePreconditioner> greville_;
+    const LowOrderPattern& sparse_pattern(std::size_t k) const;
     std::unique_ptr<NonlinearSystem> system_;
 };
 

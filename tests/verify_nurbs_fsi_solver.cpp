@@ -57,6 +57,84 @@ double target(PetscInt row) {
     return scale*std::sin(.43*(row+1));
 }
 
+// Plane shear in the laterally uniform subspace. The cover is clamped
+// at its top, driven only by fluid momentum at its bottom. Tangential
+// cubic coefficients in each layer share a single row per component.
+Patch slab(bool solid) {
+    Patch p;
+    p.degree={3,3,solid?1:2};
+    for(int axis=0;axis<3;++axis) {
+        p.knots[axis].assign(p.degree[axis]+1,0.);
+        p.knots[axis].insert(p.knots[axis].end(),p.degree[axis]+1,1.);
+    }
+    for(int k=0;k<=p.degree[2];++k) for(int j=0;j<4;++j) for(int i=0;i<4;++i) {
+        p.control.push_back({i/3.,j/3.,solid?1.+.5*k:.5*k});
+        p.weights.push_back(1.);
+    }
+    return p;
+}
+
+void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config) {
+    // 3 fluid layers (u,p), 2 interior ALE layers, 1 solid velocity layer.
+    // The second rank owns equations but supplies no patch contributions.
+    AlgebraLayout layout;
+    layout.global=21;
+    layout.begin=rank==0?0:12;
+    layout.owned=ranks==1?21:rank==0?12:9;
+    layout.fields={{"fluid",{}},{"pressure",{}},{"solid",{}},{"mesh",{}}};
+    std::vector<PetscInt> constraints;
+    for(auto i=layout.begin;i<layout.begin+layout.owned;++i) {
+        layout.local_to_global.push_back(i);
+        const char* field=i>=18?"solid":i>=12?"mesh":i%4==3?"pressure":i>=8?"solid":"fluid";
+        layout.fields[field].push_back(i);
+        // Free mid-fluid x velocity, shared x velocity and interior ALE x.
+        if(i!=4&&i!=8&&i!=15) constraints.push_back(i);
+    }
+    std::vector<LocalFsiPatch> pairs;
+    std::vector<FsiHistory> accepted;
+    if(rank==0) {
+        for(PetscInt i=layout.owned;i<layout.global;++i) layout.local_to_global.push_back(i);
+        pairs.push_back({FsiPatch(slab(false),slab(true)),{}});
+        accepted.push_back(pairs.front().patch.rest());
+        for(int layer=0;layer<6;++layer) {
+            const int first=layer<3?4*layer:12+3*(layer-3);
+            for(int a=0;a<16;++a) for(int i=0;i<(layer<3?4:3);++i)
+                pairs.front().local.push_back(first+i);
+        }
+    }
+    FsiSolver solver(comm,layout,std::move(pairs),FsiPreconditioner::greville);
+    FsiParameters p;
+    p.viscosity=.8; p.fluid_density=1.2; p.solid_density=1.7; p.young=20.;
+    std::vector<double> initial(layout.local_to_global.size()),prescribed(constraints.size());
+    double peak=0.;
+    for(const auto& [dt,drive]:{std::pair{.1,.25},std::pair{.07,.45},std::pair{.12,-.12}}) {
+        p.dt=dt;
+        if(rank==0) prescribed.front()=drive;
+        auto step=solver.solve(p,accepted,config,initial,constraints,prescribed);
+        const auto& x=step.nonlinear.values;
+        if(rank==0) {
+            // Exact thickness integrals of the Bernstein mass and viscous
+            // terms, plus the cover's consistent mass and simple shear stress.
+            const double a=p.fluid_density/(30*p.dt),b=p.viscosity/3;
+            const double m=p.solid_density*.5/(3*p.dt),k=p.young/(2*(1+p.poisson)*.5);
+            const auto dv=[&](int i){return x.at(i)-initial.at(i);};
+            const double disp=step.next.at(0).displacement.at(0)[0];
+            const double fluid=a*(3*dv(0)+4*dv(4)+3*dv(8))+b*(4*x[4]-2*drive-2*x[8]);
+            const double wall=a*(dv(0)+3*dv(4)+6*dv(8))+b*(4*x[8]-2*drive-2*x[4])+m*dv(8)+k*disp;
+            require(std::abs(fluid)<2e-9&&std::abs(wall)<2e-9,"Driven cover momentum imbalance");
+            require(std::abs(disp-accepted[0].displacement[0][0]-p.dt*x[8])<1e-12&&
+                    std::abs(x.at(15)-.5*disp)<2e-9,"Driven cover history or harmonic extension");
+            peak=std::max(peak,std::abs(x[8]));
+        }
+        initial=std::move(step.nonlinear.values);
+        accepted=std::move(step.next);
+    }
+    if(rank==0) {
+        require(peak>.01,"No flow-driven cover response");
+        std::cout<<"nurbs_fsi_driven ranks="<<ranks<<" p=greville peak_wall_velocity="<<peak<<'\n';
+    }
+}
+
 void verify(MPI_Comm comm) {
     int rank=0,ranks=0;
     MPI_Comm_rank(comm,&rank);
@@ -117,10 +195,10 @@ void verify(MPI_Comm comm) {
     config.absolute_tolerance=1e-12;
     config.relative_tolerance=1e-10;
     const std::vector<double> initial(layout.local_to_global.size(),0.);
-    if(ranks==2) {
+    if(ranks==2) for(auto different:{FsiPreconditioner::diagonal,FsiPreconditioner::greville}) {
         bool rejected=false;
         try {
-            FsiSolver invalid(comm,layout,pairs,rank==0?FsiPreconditioner::diagonal:FsiPreconditioner::low_order);
+            FsiSolver invalid(comm,layout,pairs,rank==0?different:FsiPreconditioner::low_order);
         } catch(const std::runtime_error&) { rejected=true; }
         require(rejected,"Inconsistent preconditioners reached collective COO setup");
     }
@@ -183,14 +261,17 @@ void verify(MPI_Comm comm) {
         option("-sub_pc_type","ilu");
         option("-sub_pc_factor_levels","0");
     }
-    FsiSolver sparse(comm,layout,pairs,FsiPreconditioner::low_order);
-    const auto alternative=run(sparse,"low_order");
-    for(std::size_t i=0;i<layout.local_to_global.size();++i) {
-        require(std::abs(alternative.values.at(i)-baseline.values.at(i))<2e-8,
-                "Low-order P changed the coupled solution");
-        require(std::abs(alternative.raw_residual.at(i)-baseline.raw_residual.at(i))<2e-9,
-                "Low-order P changed the unconstrained reactions");
+    for(auto mode:{FsiPreconditioner::low_order,FsiPreconditioner::greville}) {
+        FsiSolver sparse(comm,layout,pairs,mode);
+        const auto alternative=run(sparse,mode==FsiPreconditioner::low_order?"low_order":"greville");
+        for(std::size_t i=0;i<layout.local_to_global.size();++i) {
+            require(std::abs(alternative.values.at(i)-baseline.values.at(i))<2e-8,
+                    "Sparse P changed the coupled solution");
+            require(std::abs(alternative.raw_residual.at(i)-baseline.raw_residual.at(i))<2e-9,
+                    "Sparse P changed the unconstrained reactions");
+        }
     }
+    driven_cover(comm,rank,ranks,config);
 }
 }
 

@@ -93,6 +93,9 @@ double affine() {
     auto old=pair.rest();
     auto x=old.state;
     const auto op=pair.linearize({},old,x);
+    const GrevillePreconditioner projected(pair);
+    check(projected.pattern().offsets==g.offsets && projected.pattern().columns==g.columns &&
+          projected.values(op)==op.low_order_values(g),"Linear transfer should preserve Q1");
     auto bad=g; bad.offsets.pop_back(); reject(op,bad);
     bad=g; bad.offsets[1]=g.columns.size()+1; reject(op,bad);
     bad=g; bad.columns[1]=bad.columns[0]; reject(op,bad);
@@ -158,15 +161,45 @@ void curved() {
     p.dt=.063; p.solid_density=2.; p.mesh_stiffness=1.6;
     auto old=pair.rest();
     auto x=old.state;
-    translation(g,pair.linearize(p,old,x).low_order_values(g),p,nf,nt);
+    const GrevillePreconditioner projected(pair);
+    const auto& pg=projected.pattern();
+    graph(pg,pair.size(),pg.columns.size());
+    const auto rest=pair.linearize(p,old,x);
+    const auto m=translation(g,rest.low_order_values(g),p,nf,nt);
+    check(std::abs(translation(pg,projected.values(rest),p,nf,nt)-m)<1.e-11,
+          "Projection changed inertia");
     for(std::size_t i=0;i<x.size();++i) x[i]=.006*std::cos(.94*i);
     const auto frozen=pair.linearize(p,old,x);
     const auto values=frozen.low_order_values(g);
+    // Independent three-stage application with a nonsymmetric trial/test
+    // transfer. A change of dt reuses the graph but changes the mesh lift.
+    for(double dt:{p.dt,.19}) {
+        auto params=p;
+        params.dt=dt;
+        const auto point=pair.linearize(params,old,x);
+        const auto right=pair.greville_transfer(dt),left=pair.greville_transfer();
+        Vector d(pair.size());
+        for(std::size_t i=0;i<d.size();++i) d[i]=std::cos(.47*i);
+        const auto z=multiply(g,point.low_order_values(g),multiply(right.graph,right.values,d));
+        Vector ref(d.size());
+        for(std::size_t i=0;i<d.size();++i)
+            for(auto k=left.graph.offsets[i];k<left.graph.offsets[i+1];++k)
+                ref[left.graph.columns[k]]+=left.values[k]*z[i];
+        const auto entries=projected.values(point);
+        const auto y=multiply(pg,entries,d);
+        for(std::size_t i=0;i<y.size();++i)
+            check(std::abs(y[i]-ref[i])<2.e-12*(1.+std::abs(ref[i])),"Wrong projected action");
+        translation(pg,entries,params,nf,nt);
+    }
     // An affine change of knot units leaves physical coefficients unchanged.
     for(auto a:{&f,&s}) for(int j=0;j<3;++j)
         for(double& knot:a->knots[j]) knot*=double(2<<j);
     const FsiPatch rescaled(f,s);
-    const auto other=rescaled.linearize(p,old,x).low_order_values(g);
+    const auto foreign=rescaled.linearize(p,old,x);
+    const auto other=foreign.low_order_values(g);
+    bool rejected=false;
+    try { (void)projected.values(foreign); } catch(const std::invalid_argument&) { rejected=true; }
+    check(rejected,"Accepted a projection from another patch");
     p.mesh_stiffness*=5.;
     const auto stiff=pair.linearize(p,old,x).low_order_values(g);
     bool coupled=false;

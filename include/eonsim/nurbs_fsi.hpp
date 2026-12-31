@@ -26,6 +26,13 @@ struct LowOrderPattern {
     std::vector<std::size_t> offsets,columns;
 };
 
+/// Row i evaluates a reduced coefficient field at Greville site i. The
+/// test transfer excludes the prescribed interface displacement.
+struct GrevilleTransfer {
+    LowOrderPattern graph;
+    std::vector<double> values;
+};
+
 namespace detail { struct PatchPair; struct Frozen; }
 
 /// Immutable Newton point. Owns the shared geometry and point coefficients.
@@ -43,6 +50,7 @@ public:
     std::vector<double> low_order_values(const LowOrderPattern&) const;
 private:
     friend class FsiPatch;
+    friend class GrevillePreconditioner;
     explicit FsiLinearization(std::shared_ptr<const detail::Frozen> data);
     std::shared_ptr<const detail::Frozen> data_;
 };
@@ -64,6 +72,9 @@ public:
     /// A coefficient couples only to adjacent controls on the same volume
     /// and through shared wall rows. Reuse the graph across time steps.
     LowOrderPattern low_order_pattern() const;
+    /// With dt=0 return the test map. Positive dt also lifts shared wall
+    /// velocity into interior mesh samples for trial perturbations.
+    GrevilleTransfer greville_transfer(double dt=0.) const;
     std::vector<double> residual(const FsiParameters&,const FsiHistory&,
                                  const std::vector<double>& trial) const;
     FsiLinearization linearize(const FsiParameters&,const FsiHistory&,
@@ -72,7 +83,24 @@ public:
     FsiHistory advance(const FsiParameters&,const FsiHistory&,
                        const std::vector<double>& accepted) const;
 private:
+    friend class GrevillePreconditioner;
     std::shared_ptr<const detail::PatchPair> pair_;
+};
+
+/** Optional assembled auxiliary operator in spline coordinates, C_0^T P_Q1 C_dt.
+ * Build once per patch, then refresh only values on a P update. The graph is
+ * wider than Q1. Physical constraints are imposed after global summation.
+ * Copies of the original patch share the same immutable geometry.
+ */
+class GrevillePreconditioner {
+public:
+    explicit GrevillePreconditioner(const FsiPatch& patch);
+    const LowOrderPattern& pattern() const { return projected_; }
+    std::vector<double> values(const FsiLinearization& frozen) const;
+private:
+    std::shared_ptr<const detail::PatchPair> pair_;
+    LowOrderPattern low_,projected_;
+    GrevilleTransfer transfer_,transpose_;
 };
 
 } // namespace eonsim::iga

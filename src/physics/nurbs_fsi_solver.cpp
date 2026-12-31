@@ -15,17 +15,22 @@ void gather(const LocalFsiPatch& pair,const std::vector<double>& x,std::vector<d
 }
 }
 
+const LowOrderPattern& FsiSolver::sparse_pattern(std::size_t k) const {
+    return greville_.empty()?patterns_[k]:greville_[k].pattern();
+}
+
 FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatch> patches,
                      FsiPreconditioner preconditioner)
     :comm_(comm),patches_(std::move(patches))
 {
-    // The low-order path has an extra collective COO registration. Agree
-    // before entering it, including ranks that integrate no patch pairs.
-    const bool sparse=preconditioner==FsiPreconditioner::low_order;
-    const int mode=sparse?1:preconditioner==FsiPreconditioner::diagonal?2:4;
+    // Sparse modes use different collective COO graphs. Agree on the
+    // operator before registration, even on ranks with no patch pairs.
+    const bool transformed=preconditioner==FsiPreconditioner::greville;
+    const bool sparse=transformed||preconditioner==FsiPreconditioner::low_order;
+    const int mode=transformed?4:sparse?1:preconditioner==FsiPreconditioner::diagonal?2:8;
     int modes=0;
     collective::check(comm,MPI_Allreduce(&mode,&modes,1,MPI_INT,MPI_BOR,comm));
-    if(modes!=1&&modes!=2)
+    if(modes!=1&&modes!=2&&modes!=4)
         throw std::runtime_error("NURBS FSI preconditioner must be valid and identical on every rank");
     std::vector<PetscInt> coo_rows,coo_columns;
 
@@ -70,21 +75,24 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
         // Preserve duplicates between patches. PETSc sums them at the row
         // owner, including columns that the owner does not have as ghosts.
         std::size_t count=0;
-        patterns_.reserve(patches_.size());
-        for(const auto& pair:patches_) {
-            patterns_.push_back(pair.patch.low_order_pattern());
-            const auto& graph=patterns_.back();
+        if(transformed) greville_.reserve(patches_.size());
+        else patterns_.reserve(patches_.size());
+        for(std::size_t k=0;k<patches_.size();++k) {
+            const auto& pair=patches_[k];
+            if(transformed) greville_.emplace_back(pair.patch);
+            else patterns_.push_back(pair.patch.low_order_pattern());
+            const auto& graph=sparse_pattern(k);
             if(graph.offsets.size()!=pair.local.size()+1||graph.offsets.front()!=0||
                graph.offsets.back()!=graph.columns.size()||!std::is_sorted(graph.offsets.begin(),graph.offsets.end()))
-                throw std::runtime_error("Invalid NURBS FSI low-order CSR offsets");
+                throw std::runtime_error("Invalid NURBS FSI sparse CSR offsets");
             if(graph.columns.size()>coo_rows.max_size()-count)
                 throw std::length_error("NURBS FSI COO size overflow");
             count+=graph.columns.size();
         }
         coo_rows.reserve(count);
         coo_columns.reserve(count);
-        for(std::size_t k=0;k<patterns_.size();++k) {
-            const auto& graph=patterns_[k];
+        for(std::size_t k=0;k<patches_.size();++k) {
+            const auto& graph=sparse_pattern(k);
             const auto& rows=rows_[k];
             for(std::size_t i=0;i<rows.size();++i)
                 for(auto j=graph.offsets[i];j<graph.offsets[i+1];++j) {
@@ -148,13 +156,15 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
                 gather(patches_[k],x,local);
                 insert(patches_[k].patch.residual(parameters,accepted[k],local));
             }
-            if(p&&!patterns_.empty()) {
+            if(p&&(!patterns_.empty()||!greville_.empty())) {
                 // Only refresh P here. The shell may prepare several new J
                 // states before the next P update. The driver owns the
                 // zeroed constraint slots after all patch contributions.
-                const auto entries=frozen[k].low_order_values(patterns_[k]);
-                if(!coo||entries.size()!=patterns_[k].columns.size())
-                    throw std::runtime_error("NURBS FSI low-order COO buffer mismatch");
+                const auto& graph=sparse_pattern(k);
+                const auto entries=greville_.empty()?frozen[k].low_order_values(graph):
+                                                     greville_[k].values(frozen[k]);
+                if(!coo||entries.size()!=graph.columns.size())
+                    throw std::runtime_error("NURBS FSI sparse COO buffer mismatch");
                 coo=std::copy(entries.begin(),entries.end(),coo);
             } else if(p) {
                 const auto& scale=frozen[k].diagonal();
