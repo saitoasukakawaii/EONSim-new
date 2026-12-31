@@ -1,0 +1,62 @@
+#pragma once
+/** @file @brief Open tensor-product NURBS volumes and matrix-free span contractions. */
+#include <array>
+#include <cstddef>
+#include <memory>
+#include <vector>
+
+namespace eonsim::iga {
+
+/// Non-periodic, clamped knot vectors, degrees 1–3 (independent per axis).
+/// Cartesian control points and positive rational weights, u fastest, then v, w.
+struct Patch {
+    std::array<int,3> degree{};
+    std::array<std::vector<double>,3> knots;
+    std::vector<std::array<double,3>> control;
+    std::vector<double> weights;
+
+    /// Validate the three knot vectors and return their control counts.
+    std::array<std::size_t,3> shape() const;
+};
+
+/// First derivatives in knot coordinates, before physical pullback.
+struct Sample {
+    double value{};
+    std::array<double,3> grad{};
+};
+
+/// One nonempty knot box. Local controls and Gauss points both use u-fast order.
+/// Immutable after setup. Reuse caller-owned output capacity between applications.
+class Span {
+public:
+    const std::vector<std::size_t>& indices() const { return indices_; }
+    /// Tensor Gauss weights including knot-interval scaling, without geometry det.
+    const std::vector<double>& weights() const { return gauss_; }
+    const std::array<double,3>& lengths() const { return lengths_; }
+    /// Overwrite out with rational values and derivatives at all Gauss points.
+    void evaluate(const std::vector<double>& local, std::vector<Sample>& out) const;
+    /// Also overwrite hessian with knot-coordinate second derivatives ordered
+    /// uu, vv, ww, vw, wu, uv. Mixed entries are unscaled.
+    void evaluate_second(const std::vector<double>& local, std::vector<Sample>& out,
+                         std::vector<std::array<double,6>>& hessian) const;
+    /// Euclidean transpose of evaluate, overwriting local. Supply quadrature
+    /// weights and any geometry factors in the input exactly once.
+    void transpose(const std::vector<Sample>& in, std::vector<double>& local) const;
+
+private:
+    friend std::vector<Span> make_spans(const Patch&);
+    Span() = default;
+    struct Axis;
+    std::array<std::shared_ptr<const Axis>,3> axes_; // shared by boxes on this knot interval
+    std::array<double,3> lengths_{};
+    std::vector<std::size_t> indices_;
+    std::vector<double> gauss_, rational_;
+    std::vector<Sample> inverse_; // (1/D, grad D) for the rational denominator D
+    std::vector<std::array<double,6>> denominator_second_;
+};
+
+/// Validate patch data and tabulate (p+1)-point Gauss rules in each direction.
+/// The physical map and its orientation must be checked by the geometry consumer.
+std::vector<Span> make_spans(const Patch& patch);
+
+} // namespace eonsim::iga
