@@ -42,17 +42,16 @@ void history(const Problem& p,const QuadraticResult& r) {
 
 void stretch(int rank,bool shear) {
     auto p=problem();
-    if(shear) p.mesh=box(2,2,2);
     p.step_sizes={.025,.05,.03,.045,.02};
     p.steps=int(p.step_sizes.size());
-    // Transverse shear on a regular stretched box has zero (w.grad)u.
+    // Transverse shear on an axially stretched warped box has zero (w.grad)u.
     // Add a varying pressure gradient so the linear solve remains active.
     p.initial=p.boundary=[shear](Point x,double)->Point {
         return shear?Point{x[1],0,0}:Point{.125,-.25,.5};
     };
     if(shear) p.force=[](Point,double t)->Point{return {1+t,.4*(1+t),.2*(1+t)};};
-    p.motion=[](Point x,double t) {
-        if(x[0]==.57) x[1]+=.2*std::sin(3*t);
+    p.motion=[shear](Point x,double t) {
+        if(!shear&&x[0]==.57) x[1]+=.2*std::sin(3*t);
         x[2]*=1+.3*t+.7*t*t;
         return x;
     };

@@ -178,9 +178,10 @@ Vector MeshTransport2::apply(const Quadratic& old,const Quadratic& now,const Tra
             for(int k=0;k<count;++k) visit(i,offset+k,now.samples[j+k]);
         }
     };
-    Vector s(n),r=u;
+    Vector s(n),linear(n),r=u;
     samples([&](std::size_t i,int k,double m) {
         if(k%10) s[i]+=m*p[k];
+        if(k%10>0&&k%10<4) linear[i]+=m*p[k];
         r[i]-=m*p[k];
     });
     auto H=[&](const Vector& v) {
@@ -196,14 +197,26 @@ Vector MeshTransport2::apply(const Quadratic& old,const Quadratic& now,const Tra
     // H=D_t M-F and C is projected advection by -w. The triangular
     // split assigns H between distinct subspaces only once and annihilates
     // constants (S0^T H S0=0 by swept volume conservation).
-    // A = S0^T H S1 + S1^T(H+C-C^T)S1/2 + (I+S0+S1)^T H N/2.
+    // For S1=L+Q (linear, quadratic) and R=H-C-C^T, use
+    // A = S0^T H S1 + S1^T C S1 + (L^T R S1 + S1^T R Q)/2
+    //     + (I+S0+S1)^T H N/2.
+    // This assigns all of the L/Q defect to the quadratic trial. It keeps
+    // affine trials exact when H=C+C^T on affine pairs (e.g. axial
+    // stretch), even if the quadratic divergence moments change.
     // Under translation H=C+C^T on polynomial pairs by integration by
     // parts, so A u = C u for any quadratic trial and any virtual test.
     auto result=H(r);
     for(double& a:result) a*=.5;
     const auto h=H(s),c=adv.advect(now,velocity,s),ct=adv.advect_transpose(now,velocity,s);
+    const auto hl=H(linear),cl=adv.advect(now,velocity,linear),
+               ctl=adv.advect_transpose(now,velocity,linear);
     samples([&](std::size_t i,int k,double m) {
-        dual[k]+=m*(result[i]+(k%10?.5*(h[i]+c[i]-ct[i]):h[i]));
+        double y=h[i];
+        if(k%10) {
+            const double rs=h[i]-c[i]-ct[i],rl=hl[i]-cl[i]-ctl[i];
+            y=c[i]+.5*((rs-rl)+(k%10<4?rs:0.));
+        }
+        dual[k]+=m*(result[i]+y);
     });
     for(int k=0;k<30;++k) for(std::size_t i=0;i<n;++i)
         result[i]+=dual[k]*now.projection[k*n+i];

@@ -129,6 +129,35 @@ void history(const Element& older,const Element& old,const Element& now,double p
     if(older.nodes!=old.nodes) rejects([&]{m.apply(q0,q1,adv,u,&q0);});
 }
 
+void axial_stretch(const std::vector<Point>& x,const std::vector<Face>& f) {
+    // For u_i=x_j the mesh load is -w_j e_i. Test all virtual rows,
+    // including the three eliminated divergence moments, on a warped cell.
+    auto at=[&](double t) {
+        auto y=x;
+        for(auto& p:y) p[2]*=1+.3*t+.7*t*t;
+        return element(y,f);
+    };
+    constexpr double h=.05,prev=.035;
+    const auto am=at(-h-prev),a0=at(-h),a1=at(0);
+    const auto qm=quadratic(am),q0=quadratic(a0),q1=quadratic(a1);
+    const auto adv=transport2(a1);
+    for(bool bdf:{false,true}) {
+        const auto op=bdf?mesh_transport2_bdf(am,a0,a1,qm,q0,q1,adv,prev,h):
+                          mesh_transport2(a0,a1,q0,q1,adv,h);
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+            Vector u(q1.nv);
+            for(std::size_t k=0;k<q1.nodes.size();++k) u[3*k+i]=q1.nodes[k][j];
+            auto ref=adv.load(q1,[=](Point z) {
+                Point v{};
+                if(j==2) v[i]=-(bdf?.3:.3-.7*h)*z[2];
+                return v;
+            });
+            auto actual=op.apply(q0,q1,adv,u,bdf?&qm:nullptr);
+            for(std::size_t k=0;k<u.size();++k) check(actual[k],ref[k],"axial stretch of affine field");
+        }
+    }
+}
+
 void accelerate(const std::vector<Point>& x,const std::vector<Face>& f) {
     // A quadratic translation is differentiated exactly at the current
     // configuration, independent of the previous interval length.
@@ -165,6 +194,7 @@ int main() {
         const auto old=element(x,f);
         verify(old,old,false);
         accelerate(x,f);
+        axial_stretch(x,f);
         history(old,old,old,dt);
         for(auto& p:x) for(int d=0;d<3;++d) p[d]+=shift[d];
         const auto translated=element(x,f);
