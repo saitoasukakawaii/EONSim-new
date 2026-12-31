@@ -222,6 +222,7 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
     collective::local_stage(comm,"VEM3D accepted fields",[&] {
         state.reaction.resize(state.displacement.size());
         state.jacobian.resize(mesh.cells.size());
+        if(problem.options.boundary_volume) state.boundary_jacobian.resize(mesh.cells.size());
         state.min_jacobian.resize(mesh.cells.size());
         state.pressure.resize(mesh.cells.size());
         state.fiber_stretch.resize(mesh.cells.size());
@@ -239,6 +240,8 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
             min_j=std::min(min_j,r.min_jacobian);
             state.min_jacobian[e]=r.min_jacobian;
             state.jacobian[e]=r.jacobian;
+            if(problem.options.boundary_volume)
+                state.boundary_jacobian[e]=1.-r.force.back()/el.geometry.volume;
             state.pressure[e]=r.pressure;
             state.fiber_stretch[e]=r.fiber_stretch;
             state.sheet_stretch[e]=r.sheet_stretch;
@@ -725,6 +728,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     const auto& layout=mesh.layout;
     const auto count=layout.local_to_global.size();
     const double dt=o.dt;
+    if(o.boundary_volume&&(!o.incompressible||o.formulation!=Formulation::sfvem_adaptive))
+        throw std::invalid_argument("boundary_volume requires incompressible and sfvem_adaptive");
     if(o.follower_enrichment&&(!o.normal_enrichment||!o.incompressible||o.formulation!=Formulation::sfvem_adaptive))
         throw std::invalid_argument("Follower faces require normal incompressible adaptive SFVEM");
     if(o.incompressible&&(!o.mixed_pressure||o.jacobi||dt))
@@ -759,6 +764,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
             if(mesh.materials.empty()&&cell.material_id!=0)
                 throw std::invalid_argument("Missing VEM3D material table");
             e.material=mesh.materials.empty()?&uniform:&mesh.materials.at(cell.material_id);
+            if(o.boundary_volume&&e.material->law==SolidLaw::linear)
+                throw std::invalid_argument("boundary_volume requires finite-strain materials");
             if(o.follower_enrichment&&e.material->law==SolidLaw::linear)
                 throw std::invalid_argument("follower requires finite-strain materials");
             std::vector<Vec3> x;
@@ -767,7 +774,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
                 for(int c=0;c<3;++c) e.dofs.push_back(layout.local_to_global[3*i+c]);
             }
             try {
-                e.geometry=project(x,cell.faces,o.formulation,o.max_order,o.mixed_pressure);
+                e.geometry=project(x,cell.faces,o.formulation,o.max_order,o.mixed_pressure,o.boundary_volume);
             } catch(const std::runtime_error& error) {
                 throw std::runtime_error("VEM3D cell "+std::to_string(cell.id)+": "+error.what());
             }

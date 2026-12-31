@@ -22,7 +22,7 @@ std::ofstream open(const fs::path& path) {
 }
 constexpr const char* names[]={"displacement","velocity","acceleration","reaction","contact_force"};
 
-void write_piece(const fs::path& path,const Partition& m,const Step& s,int added) {
+void write_piece(const fs::path& path,const Partition& m,const Step& s,int added,bool boundary) {
     auto out=open(path);
     // Extra contact ghosts do not belong to this VTU piece's geometry.
     const std::size_t np=m.cell_nodes,nc=m.cells.size();
@@ -51,6 +51,7 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s,int added
     field("sheet_stretch",1,s.sheet_stretch,nc);
     field("J",1,s.jacobian,nc);
     field("J_min",1,s.min_jacobian,nc);
+    if(boundary) field("J_boundary",1,s.boundary_jacobian,nc);
     field("cauchy",9,s.cauchy,9*nc);
     writer.markup("</CellData><Points>\n");
     writer.array<double>("Float64","Points",3,3*np,[&](auto emit){
@@ -94,7 +95,7 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s,int added
     out.close();
 }
 
-void index(const fs::path& path,int ranks,int added) {
+void index(const fs::path& path,int ranks,int added,bool boundary) {
     auto out=open(path);
     out<<"<?xml version=\"1.0\"?>\n<VTKFile type=\"PUnstructuredGrid\" version=\"1.0\" byte_order=\"LittleEndian\">\n"
         <<"<PUnstructuredGrid GhostLevel=\"0\"><PPointData>\n"
@@ -109,8 +110,9 @@ void index(const fs::path& path,int ranks,int added) {
         <<"<PDataArray type=\"Float64\" Name=\"fiber_stretch\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"sheet_stretch\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J\"/>\n"
-        <<"<PDataArray type=\"Float64\" Name=\"J_min\"/>\n"
-        <<"<PDataArray type=\"Float64\" Name=\"cauchy\" NumberOfComponents=\"9\"/>\n"
+        <<"<PDataArray type=\"Float64\" Name=\"J_min\"/>\n";
+    if(boundary) out<<"<PDataArray type=\"Float64\" Name=\"J_boundary\"/>\n";
+    out<<"<PDataArray type=\"Float64\" Name=\"cauchy\" NumberOfComponents=\"9\"/>\n"
         <<"</PCellData><PPoints><PDataArray type=\"Float64\" NumberOfComponents=\"3\"/></PPoints>\n";
     for(int r=0;r<ranks;++r) out<<"<Piece Source=\""<<xml_escape(piece(path,r).filename().string())<<"\"/>\n";
     out<<"</PUnstructuredGrid></VTKFile>\n";
@@ -163,12 +165,12 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
         auto path=output;
         if(s.index!=o.steps)
             path=output.parent_path()/(output.stem().string()+"_step"+std::to_string(s.index)+".pvtu");
-        write_piece(piece(path,rank),problem.mesh,s,o.internal_face_nodes);
+        write_piece(piece(path,rank),problem.mesh,s,o.internal_face_nodes,o.boundary_volume);
         if(!rank) frames.emplace_back(s.time,path);
     });
     collective::local_stage(comm,"VEM3D output manifests",[&] {
         if(rank) return;
-        for(const auto& frame:frames) index(frame.second,ranks,o.internal_face_nodes);
+        for(const auto& frame:frames) index(frame.second,ranks,o.internal_face_nodes,o.boundary_volume);
         auto csv=open(fs::path(output).replace_extension(".csv"));
         csv<<history.str();
         csv.close();
