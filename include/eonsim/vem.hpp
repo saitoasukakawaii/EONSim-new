@@ -18,6 +18,8 @@ struct VemProjection {
     std::vector<VemPoint> offset;       ///< 顶点相对顶点算术平均位置的坐标，m。
     bool counterclockwise=false;        ///< 输入顶点是否按逆时针排列。
 
+    VemPoint kernel_offset{}; ///< 多边形可见核内点相对于首顶点的坐标，m。
+
     /// 仿射投影 P 的第 i 行第 j 列，常数项由投影前后顶点均值相等确定。
     double projector(std::size_t i,std::size_t j) const;
 };
