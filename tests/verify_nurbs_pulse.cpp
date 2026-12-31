@@ -134,6 +134,9 @@ void verify() {
     option("-ksp_type","fgmres");
     option("-ksp_pc_side","right");
     option("-ksp_norm_type","unpreconditioned");
+    // One-pass classical Gram-Schmidt loses orthogonality on the long
+    // diagonal baseline. Use the same two passes for all three P choices.
+    option("-ksp_gmres_cgs_refinement_type","refine_always");
     option("-ksp_gmres_restart","600");
     option("-ksp_max_it","1200");
     option("-ksp_rtol","1e-10");
