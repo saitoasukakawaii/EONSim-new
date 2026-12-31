@@ -224,6 +224,19 @@ eonsim_module(meshopt SOURCES
     src/meshopt/ale_optimizer.cpp
     PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_meshopt_kernels)
 
+# Polyhedral flow and rational membrane. The reference MPI path can run
+# independently of PETSc. The KSP adapter reuses the project's algebra layer.
+eonsim_module(flow3d_kernels SOURCES
+    src/fem/vem_flow3d_element.cpp
+    src/physics/vem_flow3d_wall.cpp)
+eonsim_module(flow3d SOURCES
+    src/algebra/vem_flow3d_mpi.cpp
+    src/physics/vem_flow3d.cpp
+    PUBLIC_DEPS eonsim_flow3d_kernels MPI::MPI_CXX)
+eonsim_module(flow3d_petsc SOURCES
+    src/algebra/vem_flow3d_petsc.cpp
+    PUBLIC_DEPS eonsim_flow3d eonsim_algebra)
+
 # Separate solid driver. Share constitutive laws, distributed algebra and VTK
 # helpers without linking the FEM solid driver or assuming a fixed topology.
 eonsim_module(vem3d SOURCES

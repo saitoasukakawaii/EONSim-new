@@ -38,10 +38,47 @@ Point cross(Point x,Point y) {
     return {x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]};
 }
 
+// A closed fan with linearly moving vertices has a cubic signed volume.
+// Recover it from endpoint volumes and their exact surface flux derivatives.
+// A positive endpoint pair and exact swept volume alone miss a half-turn
+// collapse. This guard checks total cell volume, not local self-intersection.
+void check_ale_path(const Element& old,const Element& now) {
+    need(old.triangles==now.triangles,"Inverted ALE cell");
+    const auto& x=old.nodes;
+    const auto& y=now.nodes;
+    const long double scale=std::max(old.volume,now.volume);
+    const long double v0=old.volume/scale,v1=now.volume/scale;
+    long double d0=0,d1=0;
+    for(auto [a,b,c]:old.triangles) {
+        const auto n0=cross(difference(x[b],x[a]),difference(x[c],x[a]));
+        const auto n1=cross(difference(y[b],y[a]),difference(y[c],y[a]));
+        // A rigid translation contributes zero flux on the closed surface.
+        for(int i:{a,b,c}) for(int j=0;j<3;++j) {
+            const long double w=((static_cast<long double>(y[i][j])-y[0][j])
+                               -(static_cast<long double>(x[i][j])-x[0][j]))/(6*scale);
+            d0+=w*n0[j];
+            d1+=w*n1[j];
+        }
+    }
+    const long double c2=3*(v1-v0)-2*d0-d1, c3=d0+d1-2*(v1-v0);
+    const long double A=3*c3,B=2*c2,D=B*B-4*A*d0;
+    need(std::isfinite(D)&&v0>0&&v1>0,"Invalid ALE volume polynomial");
+    if(D<=0) return; // monotone, including constant and linear polynomials
+    // The derivative root with positive slope is the only local minimum.
+    // Rationalize its numerator to avoid cancellation when B>0.
+    if(A==0 && B<=0) return;
+    const long double t=B>0 ? -2*d0/(B+std::sqrt(D)) : (std::sqrt(D)-B)/(2*A);
+    if(t>0 && t<1) {
+        const auto minimum=v0+t*(d0+t*(c2+t*c3));
+        need(minimum>256*std::numeric_limits<double>::epsilon()*
+             (1+std::abs(d0)+std::abs(c2)+std::abs(c3)),"Collapsed ALE cell within time step");
+    }
+}
+
 // Integrated flux for a linearly moving triangle. Its vector area is
 // quadratic in time, so Simpson integration is exact even on a warped fan.
 double swept(const Element& old,const Element& now) {
-    need(old.triangles==now.triangles,"Inverted ALE cell");
+    check_ale_path(old,now);
     double total=0;
     for(auto [a,b,c]:now.triangles) {
         const auto& x=old.nodes;
@@ -151,11 +188,17 @@ Space prepare(MPI_Comm comm,const Problem& p) {
         if(component.insert(j).second) queue.push_back(j);
     need(int(component.size())==nc,"Disconnected flow mesh");
     std::set<int> boundary,top;
+    std::map<std::pair<int,int>,int> boundary_edges;
     for(const auto& item:sides) {
         const auto& f=item.second;
         if(f.second>=0) continue;
         boundary.insert(f.loop.begin(),f.loop.end());
         boundary.insert(f.id);
+        int previous=f.loop.back();
+        for(int j:f.loop) {
+            ++boundary_edges[std::minmax(previous,j)];
+            previous=j;
+        }
         if(!p.wall) continue;
         bool valid=false;
         for(int d=0;d<3;++d) for(int b:{0,1}) {
@@ -168,6 +211,8 @@ Space prepare(MPI_Comm comm,const Problem& p) {
         }
         need(valid,"Membrane requires a unit box with planar exterior faces");
     }
+    need(!boundary_edges.empty() && std::all_of(boundary_edges.begin(),boundary_edges.end(),
+         [](const auto& e){return e.second==2;}),"Open or nonmanifold mesh boundary");
     std::vector<int> base(nv+sides.size(),-1);
     for(int j=0;j<int(base.size());++j)
         if(!boundary.count(j)) { base[j]=s.n; s.n+=3; }

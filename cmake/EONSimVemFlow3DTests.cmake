@@ -1,0 +1,34 @@
+# Keep the geometric kernels independent of the MPI and PETSc implementations.
+foreach(part IN ITEMS element wall)
+    add_executable(verify_vem_flow3d_${part} tests/verify_vem_flow3d_${part}.cpp)
+    target_link_libraries(verify_vem_flow3d_${part} PRIVATE EONSim::flow3d_kernels)
+    add_test(NAME vem_flow3d_${part} COMMAND verify_vem_flow3d_${part})
+    set_tests_properties(vem_flow3d_${part} PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+endforeach()
+
+function(eonsim_flow3d_mpi_test name target ranks)
+    add_test(NAME ${name} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+        ${MPIEXEC_PREFLAGS} $<TARGET_FILE:${target}> ${MPIEXEC_POSTFLAGS})
+    set_tests_properties(${name} PROPERTIES TIMEOUT 120 PROCESSORS ${ranks}
+        LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
+endfunction()
+
+add_executable(verify_vem_flow3d_mpi tests/verify_vem_flow3d_mpi.cpp)
+target_link_libraries(verify_vem_flow3d_mpi PRIVATE EONSim::flow3d)
+foreach(ranks IN ITEMS 1 2 4)
+    eonsim_flow3d_mpi_test(vem_flow3d_mpi${ranks} verify_vem_flow3d_mpi ${ranks})
+endforeach()
+add_executable(verify_vem_flow3d_coupled tests/verify_vem_flow3d_coupled.cpp)
+target_link_libraries(verify_vem_flow3d_coupled PRIVATE EONSim::flow3d)
+eonsim_flow3d_mpi_test(vem_flow3d_coupled_mpi2 verify_vem_flow3d_coupled 2)
+
+add_executable(verify_vem_flow3d_petsc tests/verify_vem_flow3d_petsc.cpp)
+target_link_libraries(verify_vem_flow3d_petsc PRIVATE EONSim::flow3d_petsc)
+eonsim_flow3d_mpi_test(vem_flow3d_petsc_mpi2 verify_vem_flow3d_petsc 2)
+
+add_test(NAME vem_flow3d_cli COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vem_flow3d.py"
+    --executable $<TARGET_FILE:eonsim-vem-flow3d> --mpiexec "${MPIEXEC_EXECUTABLE}"
+    "--numproc-flag=${MPIEXEC_NUMPROC_FLAG}" --ranks 1 2 4)
+set_tests_properties(vem_flow3d_cli PROPERTIES TIMEOUT 240 PROCESSORS 4
+    LABELS "core;rank-1;rank-2;rank-4" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")

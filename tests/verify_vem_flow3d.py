@@ -1,0 +1,146 @@
+"""Regression for the three built-in 3x3x3 MPI VEM flow examples."""
+import argparse
+import csv
+import math
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def near(a, b, tol, label):
+    require(abs(a-b) <= tol, f"{label}: {a:.16g} != {b:.16g} (tolerance {tol:g})")
+
+
+def history(case, stdout):
+    steps, controls = [], []
+    for line in stdout.splitlines():
+        if not line.startswith(("time=", "control=")):
+            continue
+        data = {k: float(v) for k, v in (field.split("=") for field in line.split())}
+        require(all(math.isfinite(v) for v in data.values()), "nonfinite diagnostic")
+        if "time" in data:
+            steps.append(data)
+            controls.append([])
+        else:
+            require(controls and data["control"] == len(controls[-1]), "control ordering")
+            controls[-1].append(data)
+    require(len(steps) == (1 if case == "shear" else 2), "incomplete or duplicated history")
+    previous = [0.]*4
+    for i, (step, wall) in enumerate(zip(steps, controls)):
+        near(step["time"], 0 if case == "shear" else .05*(i+1), 1e-14, "time")
+        for key, limit in (("residual", 1e-9), ("divergence_l2", 1e-9),
+                           ("gcl", 1e-10), ("power_defect", 1e-11)):
+            require(0 <= step[key] <= limit, f"step {i}: {key}={step[key]}")
+        near(step["volume"], 1., 1e-9, "total volume")
+        require(len(wall) == (4 if case == "membrane" else 0), "wrong number of controls")
+        if wall:
+            for j, c in enumerate(wall):
+                near(c["displacement"], previous[j]+.05*c["velocity"], 1e-11, "wall time update")
+                previous[j] = c["displacement"]
+            for key in ("displacement", "velocity", "fluid_on_wall"):
+                require(max(abs(c[key]) for c in wall) > 1e-6, f"missing {key}")
+            power = sum(c["fluid_on_wall"]*c["velocity"] for c in wall)
+            require(abs(power) > 1e-6, "trivial interface power")
+    return steps, controls
+
+
+def wall_height(x, y, wall):
+    # Interior quadratic B-splines for the two half spans. The denominator
+    # also includes the fixed controls, whose weights are one.
+    def basis(t):
+        a = min(t, 1-t)
+        values = (4*a-6*a*a, 2*a*a)
+        return values if t <= .5 else values[::-1]
+    f = [a*b for b in basis(y) for a in basis(x)]
+    return 1.125*sum(w*c["displacement"] for w, c in zip(f, wall))/(1+.125*sum(f))
+
+
+def expected_volume(case, cell, wall):
+    # On a face with its fan center at the corner mean, the integral of
+    # the piecewise-linear normal displacement is area times the corner mean.
+    i, j, k = (cell % 3)/3, (cell//3 % 3)/3, (cell//9)/3
+    offsets = (0., 1/3)
+    if case == "membrane":
+        dz = sum(wall_height(i+a, j+b, wall) for a in offsets for b in offsets)/4
+        return (1+dz)/27  # linear extension in z
+    if case == "ale":
+        sine = lambda x: math.sin(math.pi*x)
+        dx = .025*sine(.2)*(sine(i+1/3)-sine(i))
+        return 1/27 + dx*sum(sine(j+a)*sine(k+b) for a in offsets for b in offsets)/36
+    return 1/27
+
+
+def fields(case, prefix, ranks, step, wall):
+    cells = {}
+    for rank in range(ranks):
+        with Path(f"{prefix}.rank{rank}.csv").open(newline="") as stream:
+            for row in csv.DictReader(stream):
+                key = int(row.pop("cell_id"))
+                require(key not in cells, f"duplicate cell {key}")
+                c = {k: float(v) for k, v in row.items()}
+                require(all(math.isfinite(v) for v in c.values()), f"nonfinite cell {key}")
+                require(c["volume"] > 0, f"inverted cell {key}")
+                near(c["volume"], expected_volume(case, key, wall), 1e-11, f"cell {key} volume")
+                near(c["divergence"], 0, 1e-8, f"cell {key} divergence")
+                if case != "membrane":
+                    velocity = (c["y"], 0., 0.) if case == "shear" else (.25, -.1, .2)
+                    for axis, component in zip("xyz", velocity):
+                        near(c["mean_u"+axis], component, 1e-9, f"cell {key} u{axis}")
+                    near(c["pressure"], 0., 1e-8, f"cell {key} pressure")
+                cells[key] = c
+    require(set(cells) == set(range(27)), "missing or unexpected global cells")
+    near(math.fsum(c["volume"] for c in cells.values()), step["volume"], 1e-12, "CSV volume")
+    div = math.sqrt(math.fsum(c["volume"]*c["divergence"]**2 for c in cells.values()))
+    near(div, step["divergence_l2"], 1e-14, "CSV divergence")
+    if case == "membrane":
+        require(max(abs(c["mean_uz"]) for c in cells.values()) > 1e-6, "fluid at rest")
+    return cells
+
+
+def run(args, case, ranks):
+    with tempfile.TemporaryDirectory() as temp:
+        prefix = Path(temp)/case
+        command = [args.mpiexec, args.numproc_flag, str(ranks), args.executable, case, prefix]
+        proc = subprocess.run(command, text=True, stdout=subprocess.PIPE, timeout=90)
+        require(proc.returncode == 0, f"{case} on {ranks} ranks failed: {proc.stdout}")
+        steps, controls = history(case, proc.stdout)
+        cells = fields(case, prefix, ranks, steps[-1], controls[-1])
+        # Compare physical fields by global cell and control ID. Iteration
+        # counts may change with reduction order and rank decomposition.
+        values = {(i, k): v for i, c in cells.items() for k, v in c.items()}
+        values.update({(t, j, k): v for t, wall in enumerate(controls)
+                       for j, c in enumerate(wall) for k, v in c.items()})
+        diagnostics = " ".join(f"{k}={max(s[k] for s in steps):.3g}"
+                               for k in ("residual", "divergence_l2", "gcl", "power_defect"))
+        print(f"{case} ranks={ranks} {diagnostics}")
+        return values
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--executable", type=Path, required=True)
+    parser.add_argument("--mpiexec", required=True)
+    parser.add_argument("--numproc-flag", default="-n")
+    parser.add_argument("--ranks", nargs="+", type=int, default=[1, 2])
+    args = parser.parse_args()
+    args.executable = args.executable.resolve(strict=True)
+    if min(args.ranks) < 1:
+        parser.error("ranks must be positive")
+    for case in ("shear", "ale", "membrane"):
+        baseline = run(args, case, args.ranks[0])
+        for ranks in args.ranks[1:]:
+            actual = run(args, case, ranks)
+            require(actual.keys() == baseline.keys(), "MPI result shape mismatch")
+            diff = {k: abs(v-baseline[k]) for k, v in actual.items()}
+            key = max(diff, key=diff.get)
+            near(actual[key], baseline[key], 1e-9, f"{case} MPI field {key}")
+            print(f"  max MPI difference={diff[key]:.3g}")
+
+
+if __name__ == "__main__":
+    main()

@@ -97,6 +97,7 @@
             LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
 
+    include("${CMAKE_CURRENT_LIST_DIR}/EONSimVemFlow3DTests.cmake")
     add_executable(verify_vem3d_element tests/verify_vem3d_element.cpp)
     target_link_libraries(verify_vem3d_element PRIVATE EONSim::kernels)
     add_test(NAME vem3d_element COMMAND verify_vem3d_element)
