@@ -4,6 +4,16 @@
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
 
+## 2026-12-31 | 二阶无散度 VEM、Matrix-Free 和三维实体壁
+
+在 b410c5a 上继续。b90c1f7 接入 MPI 算子作用，1fc0161 与 e5dcdec 完成二阶核及全局 Stokes，37d3342 接入三维实体血管壁，1bda63c 增加二阶稳态 Navier–Stokes，e77922e 将结构对角的逐列探测改为单遍积分。详见[方法依据](../../website/drafts/vem-flow3d-quadratic-vessel.md)。
+
+- 本地沿用系统 Open MPI 5.0.7、匹配的临时 MPI 头和 GCC 14.2.0，直接编译 `-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，链接 `libmpi.so.40`。执行工作区临时脚本 `bash build/new/check.sh`，仓库标准复现命令见[算例](../../cases/vem_flow3d/README.md)。单元、面通量重构、膜壁、二阶核、五次积分和实体壁六项核测试通过。实体切线中心差分相对误差 2.42e-10 以下，48 项对角在两种步长和两个构形下与单位列一致。只查高斯点会漏掉局部翻转，已增加整跨 Bernstein 系数检查及反例。
+- `mpiexec --oversubscribe -n N build/new/程序名`，N 取 1、2、4，程序取 `mpi`、`matrix_free`、`stokes2`、`ns2`、`vessel_fsi`。三个旧有测试 `robust`、`coupled`、`rotation_ale` 另在 2 进程通过。非对称鞍点 Matrix-Free 的未缩放残量小于 9.90e-11。稳态、旋转 ALE 和膜壁与组装解的最大归一化差分别小于 3.89e-14、1.82e-12 和 1.25e-9。
+- 调和三次解在每轴 2、3、4 个单元上速度投影 L² 阶约 3.00，分片 H¹ 半范阶约 2.00。扭曲 8 单元的二阶 Navier–Stokes 三次 Newton 收敛，速度与一次压力最大绝对误差分别小于 3.56e-13 和 8.91e-13，虚散度 L² 不超过 1.74e-13。三次体力、五次对流功及主动拒绝未收敛解通过。
+- 2 个八棱柱和 16 个三棱柱的直管均通过两步整体耦合。16 单元组装与免组装最大差小于 7.43e-11，逐控制自由度力平衡残差小于 5.92e-12，机械能收支残差小于 2.55e-13。刚度变化使流体压力改变。该测试没有使用给定壁运动。
+- `python3 tests/test_ci_selection.py -k vem` 通过三项，`python3 tests/verify_vem_flow3d.py --executable build/new/flow3d --mpiexec mpiexec --ranks 1 2 4` 运行 33 次通过，最大跨进程数差异约 8.55e-11。本地未编译 PETSc，仓库按最终提交执行 Release 增量选测。中间提交的排队任务被后续推送替代，未将取消的检查计入验证。
+
 ## 2026-12-31 | 三维旋转型 VEM 与动网格能量收支
 
 [fb4d686](https://github.com/saitoasukakawaii/EONSim-new/commit/fb4d6862a4e836756b17bcbb347b91e874a1d74d) 将旋转形式接入 ALE 和膜壁，恢复物理动压边界功及其切线。[3886c67](https://github.com/saitoasukakawaii/EONSim-new/commit/3886c672965d33f3c4733f656050fd0ffa610373) 增加可选的能量修正和[复现算例](../../cases/vem_flow3d/README.md)。

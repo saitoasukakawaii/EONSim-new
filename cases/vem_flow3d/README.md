@@ -1,13 +1,15 @@
-# 三维多面体流体 VEM 与 NURBS 膜壁
+# 三维流体 VEM、Matrix-Free 与 NURBS 血管壁
 
-`eonsim-vem-flow3d` 独立求解常密度、常黏度的不可压缩流动。网格由程序构造，下面八个小算例无需外部数据。使用仓库的 Release 依赖环境，在仓库根目录运行
+`eonsim-vem-flow3d` 独立求解常密度、常黏度的不可压缩流动。网格由程序构造，下面十一个小算例无需外部数据。使用仓库的 Release 依赖环境，在仓库根目录运行
 
 ```sh
 cmake --preset release -DBUILD_TESTING=ON
 cmake --build --preset release --parallel 2 --target eonsim-vem-flow3d \
   verify_vem_flow3d_element verify_vem_flow3d_wall verify_vem_flow3d_mpi \
   verify_vem_flow3d_reconstruction verify_vem_flow3d_robust verify_vem_flow3d_rotation_ale \
-  verify_vem_flow3d_coupled verify_vem_flow3d_petsc
+  verify_vem_flow3d_matrix_free verify_vem_flow3d_quadratic verify_vem_flow3d_stokes2 \
+  verify_vem_flow3d_transport2 verify_vem_flow3d_ns2 verify_vem_flow3d_vessel \
+  verify_vem_flow3d_vessel_fsi verify_vem_flow3d_coupled verify_vem_flow3d_petsc
 ctest --test-dir build/release -R '^vem_flow3d_' --output-on-failure
 mkdir -p results
 mpiexec -n 1 ./build/release/eonsim-vem-flow3d shear results/shear
@@ -18,9 +20,12 @@ mpiexec -n 2 ./build/release/eonsim-vem-flow3d gradient results/gradient
 mpiexec -n 2 ./build/release/eonsim-vem-flow3d vortex results/vortex 3 4
 mpiexec -n 2 ./build/release/eonsim-vem-flow3d ale-rotation results/stretch 3 2
 mpiexec -n 4 ./build/release/eonsim-vem-flow3d membrane-balanced results/balanced 3 2
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic results/p2 3 1
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-ns results/ns2 3 1
+mpiexec -n 4 ./build/release/eonsim-vem-flow3d vessel results/vessel 8 2 --matrix-free
 ```
 
-最后两项参数是每方向单元数和步数。默认每方向 3 个单元，稳态只做一步，瞬态默认两步，时间步长为 0.05，涡流算例为 0.025。每个进程把末步归属单元写入 `<prefix>.rank<rank>.csv`。跨分区比较按 `cell_id` 对齐。进程 0 报告每步真实非线性残量、单元散度的全域 L² 范数、最大相对扫掠体积误差、总体积、界面功率差和膜壁控制变量。若 Newton 迭代或几何检查失败，程序返回非零状态。
+输出前缀之后的两个整数为网格分辨率和步数。立方体默认每方向 3 个单元，直管默认周向 8 个扇区、轴向固定两层。稳态只做一步，瞬态默认两步。时间步长为 0.05，涡流为 0.025，直管为 0.04。每个进程把末步归属单元写入 `<prefix>.rank<rank>.csv`。跨分区比较按 `cell_id` 对齐。进程 0 报告每步真实非线性残量、单元散度的全域 L² 范数、最大相对扫掠体积误差、总体积、界面功率差和膜壁控制变量。若 Newton 迭代或几何检查失败，程序返回非零状态。
 
 | 算例 | 驱动 | 检验内容 |
 |---|---|---|
@@ -32,6 +37,29 @@ mpiexec -n 4 ./build/release/eonsim-vem-flow3d membrane-balanced results/balance
 | vortex | 固定域无滑移边界、零体力、初始涡 | 旋转形式对流零功与动能收支 |
 | ale-rotation | 箱体高度 H=1+0.4t，给定速度 (y,0.3,0) 和体力 ∇(2xy+z³) | 拉伸时的静压、伯努利压力、非零动压边界功和网格功 |
 | membrane-balanced | 与 membrane 同载荷，开启重构、旋转形式和能量修正 | 闭腔的流体、膜壁、外载和耗散收支 |
+| quadratic | 二次速度、一次压力、常体力 | 二阶 Stokes 约化求解、恢复单元压力 |
+| quadratic-ns | 同一解析场附加三次对流体力 | 二阶 Navier–Stokes 的 Newton 切线、非零对流功 |
+| vessel | 两端给定不同流速，无外加壁力 | 有限厚度实体壁双向耦合、三分量运动及界面传力 |
+
+## 二阶固定域流动
+
+包含 `eonsim/vem_flow3d_stokes2.hpp`，调用 `solve_quadratic_stokes(comm,p)` 或 `solve_quadratic_navier_stokes(comm,p)`。两者都使用 Matrix-Free 求解，要求全速度边界、`dt=0`、`steps=1`。Stokes 设置 `convection=false`，体力按单元体心采样。Navier–Stokes 设置 `convection=true`，对流和载荷使用二次 H¹ 投影，体力为至多三次多项式时积分精确。两者均未接入低阶重构、动网格、瞬态或结构。
+
+算例的速度为 (x²,−2xy+z²,y²)，压力为 1.2(x−0.5)−0.7(y−0.5)+2.3(z−0.5)。速度空间包括顶点、面心和每条三角扇边中点的向量迹，另有三个内部散度矩。不可压缩约束使三个内部矩为零。全局只求常压力，随后用内部动量方程恢复另外三个压力系数。完整残量包括这些消元行。虚速度的散度与可视化投影的散度应分别理解。
+
+`QuadraticResult::projections` 与 `local` 逐格对应，提供 `velocity_at`、`pressure_at` 与 `divergence_at`。CSV 中 X、Y、Z 是以体心为原点、按单元直径 `h` 缩放的坐标。压力为 `pressure + p_X*X + p_Y*Y + p_Z*Z`，每个速度分量有 10 个投影系数，后缀依次为 1、X、Y、Z、XX、XY、XZ、YY、YZ、ZZ。`mean_ux` 等列为单元平均值。这里的动能由投影场积分得到，黏性耗散采用全梯度形式。
+
+## 分布式 Matrix-Free
+
+低阶算例可在命令末尾增加 `--matrix-free`，或调用 `solve_matrix_free(comm,p)`。该选项使用原生 MPI 分布式 GMRES。每次算子作用按需求取共享自由度，按单元计算后将贡献加回方程所属进程。`actions` 还包括重启时的真实残量复核。求解不存储全局 Jacobian，低阶单元仍保留局部质量、刚度和可选的网格输运矩阵。可注入的 PETSc 求解接口目前适用于低阶组装路径。
+
+## 三维血管实体壁
+
+`tube(8,2,1,3,true)` 构造 16 个三棱柱。结构采用 `vessel(1,.15,3,1.1,2,4)`，参数顺序为内半径、厚度、长度、参考密度、剪切模量和第一 Lamé 参数。该算例使用验证参数。两端夹持，周向 8 个、厚度方向 2 层控制点的轴向中间排可动，共 48 个标量自由度。控制量按内层再外层排列，每层从正 x 方向逆时针编号，点内顺序为 x、y、z。
+
+两端轴向速度分别取 0.3t(1−r²) 和 0.1t(1−r²)，入口流量较大，壁面可以扩张。该短时测试不含生理脉搏波和自然出口。内表面的 NURBS 位移插值到流体顶点，侧面中心取角点均值。网格位移沿半径线性延拓，运动学约束被消入整体 Newton 系统，反力用同一映射的转置传回结构。普通 `solve` 与 `solve_matrix_free` 均可用。
+
+`wall_strain_energy` 为实体应变能，`wall_energy` 还含结构动能。对非线性材料，`wall_be_dissipation` 包含端点内力做功与应变能增量之差，符号依赖变形。计算总收支时保留两端约束反力功及相对动能通量。推导、验证结果和文献见[二阶虚元与实体壁](../../website/drafts/vem-flow3d-quadratic-vessel.md)。
 
 ## 怎样检验压力鲁棒性
 
@@ -77,10 +105,10 @@ const auto result = solve(MPI_COMM_WORLD, p);
 
 该例精确压力为 0.2(x−0.5)，速度为 (y²,0,0)。`CellState::mean_velocity` 和 `velocity_slope` 给出以体心为原点的线性 L² 投影。其梯度与平均梯度是两种不同的量。报告的散度从单元闭合通量得到。将 `convection` 设为 false 可求 Stokes 流，动网格下保留网格输运项。给定 `motion` 时返回参考点在指定时刻的物理位置，速度边界仍需单独指定。体力默认按当前单元体心取值。
 
-默认线性求解采用分布式 CSR、双边缩放、重启 GMRES 和未缩放残量复核。还可链接 `EONSim::flow3d_petsc`，包含 `eonsim/vem_flow3d_petsc.hpp`，在 PETSc 初始化后调用 `solve(comm, p, petsc_solve)` 使用 COO、KSP 与按需散射。命令行八个例子使用原生 MPI。所有进程提供相同的输入拓扑和确定性回调，各自计算归属单元，按行分配方程，保留需要的解分量。网格输入与少量膜壁控制量仍在进程间复制。
+低阶默认线性求解采用分布式 CSR、双边缩放、重启 GMRES 和未缩放残量复核。还可链接 `EONSim::flow3d_petsc`，包含 `eonsim/vem_flow3d_petsc.hpp`，在 PETSc 初始化后调用 `solve(comm, p, petsc_solve)` 使用 COO、KSP 与按需散射。命令行十一个例子使用原生 MPI。所有进程提供相同的输入拓扑和确定性回调，各自计算归属单元，按行分配方程，保留需要的解分量。网格输入与结构控制量仍在进程间复制。
 
 ## 耦合及范围
 
 膜壁用单位方形上的二次有理张量积基函数表示横向位移，周边固支位移为零。示例采用每方向 4 个控制点、边界权重 1、内部权重 1.125、面密度 1、预张力 3。传递算子在流体顶点取值，面心取角点平均，竖向网格位移按参考高度线性延拓。膜壁方程使用流体约束反力的转置映射，压力常数随闭腔体积约束一同求解。每次 Newton 迭代均重建结构质量和刚度项，流体速度与压力用解析导数，结构方向对完整局部 ALE 残量取中心差分。
 
-这是小位移线性张力膜和分片平面流体界面的验证程序，尚无任意 CAD 曲壁、三维超弹性实体壁、自动重网格、大规模分区读入或临床工况验证。两种 ALE 时间离散均采用后向 Euler。扫掠体积检查及步内体积极小值检查不能排除所有局部自交。高雷诺数稳定性与多节点扩展性还需独立评估。
+已支持小位移线性张力膜和直圆管可压缩 Neo-Hookean 实体壁。流体界面为分片平面，尚无任意 CAD 曲壁、自动重网格、大规模分区读入或临床工况验证。两种 ALE 时间离散均采用后向 Euler。扫掠体积检查及步内体积极小值检查不能排除所有局部自交。高雷诺数稳定性与多节点扩展性还需独立评估。

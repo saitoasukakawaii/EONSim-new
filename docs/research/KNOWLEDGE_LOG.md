@@ -4,6 +4,10 @@
 
 [运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。
 
+## 2026-12-31 | 二阶无散度 VEM、Matrix-Free 和三维实体壁
+
+[三维流体虚元的二阶离散、无矩阵求解和弹性管壁](../../website/drafts/vem-flow3d-quadratic-vessel.md) 汇总面三角扇、散度矩约化、五次积分、无矩阵方向导数和实体壁虚功。代码 e77922e，见[运行说明](../../cases/vem_flow3d/README.md)和[测试记录](../development/CODEX_SESSION_LOG.md)。
+
 ## 2026-12-31 | 三维旋转型 VEM 与动网格能量收支
 
 [网格运动与流体动能](../../website/drafts/vem-flow3d-ale-energy.md) 记录旋转形式的物理边界功、扫掠面矩阵、旧质量后向 Euler 及保持刚性平移剪切流的反对称修正。代码 3886c67，见[复现说明](../../cases/vem_flow3d/README.md)和[验证记录](../development/CODEX_SESSION_LOG.md)。文献的稳定性结论与本次实现的离散恒等式分别说明。
