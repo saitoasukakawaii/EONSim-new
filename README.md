@@ -1,5 +1,7 @@
 # EONSim
 
+[三维热弹性](cases/thermoelastic/README.md)支持稳态热应力和瞬态双向耦合。位移与温度共同求解，可用 `-block_pc` 分块预条件。随仓库提供自由升温、完全约束和非均匀换热三个可直接运行的算例。
+
 [三维结构拓扑优化](cases/topopt/README.md)可直接运行 `./build/release/eonsim -case cases/topopt/cantilever.yaml`。在静力线弹性固体中按指定材料用量优化柔度，输出密度场、灵敏度和迭代历史。
 
 [二维多边形虚拟元](cases/vem/README.md)提供独立的 C++17 入口 `eonsim-vem`，支持一阶泊松、平面应力、平面应变与稳态导热驱动的平面应力。附[研究资料与示例核对](docs/research/VEMHUB.md)。
