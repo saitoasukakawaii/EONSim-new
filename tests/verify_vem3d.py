@@ -35,6 +35,10 @@ def mesh(n):
         ring = [(math.cos(i*math.tau/5), math.sin(i*math.tau/5)) for i in range(5)]
         points = [(x, y, z/4) for z in range(5) for x, y in ring]
         n = 4
+    elif n == "octagon":
+        ring = [(math.cos(i*math.tau/8), math.sin(i*math.tau/8)) for i in range(8)]
+        points = [(x, y, z) for z in (0, 1) for x, y in ring]
+        n = 1
     elif n == "prism":
         ring = [(0, 0), (2, 0), (2, 1), (1, 2), (0, 1)]
         points = [(x, y, z) for z in (0, 2) for x, y in ring]
@@ -297,6 +301,31 @@ def sfvem_twist(launch, ranks):
     return rows, {2: (nodes, elements)}
 
 
+def sfvem_shear(launch, ranks):
+    # Exact isochoric Neo-Hookean solution u_z=a*x*y. With g=a*(y,x,0),
+    # P=mu*(ez (x) g + g (x) ez) has zero divergence. F maps it to
+    # sigma=P+mu*|g|^2 ez (x) ez. Cell averaging must retain the variance.
+    output = launch(CASES / "sfvem_shear.yaml", ranks)
+    rows = history(output, 2, 0)
+    mu = 480.
+    for row in rows:
+        a = .1*row["time"]
+        # Integral of x^2 + y^2 over [0,2] x [0,1]^2 is 10/3.
+        energies(row, 1, mu*a*a*5/3)
+    nodes, elements = fields(output, ranks, 2)
+    for i, value in elements.items():
+        xz, yz = mu*a/2, mu*a*(i+.5)
+        zz = mu*a*a*(i*i+i+2/3)
+        close(value, (1, 0, 0, xz, 0, 0, yz, xz, yz, zz), f"shear cell {i}")
+    for i, (x, y, _) in enumerate(mesh(2)[0]):
+        # Integral of y*N_i over x=0 is (1+y_i)/12.
+        reaction = (0, 0, -mu*a*(1+y)/12) if x == 0 else ZERO
+        node_check(nodes, i, (0, 0, a*x*y), reaction=reaction)
+    print(f"sfvem_shear ranks={ranks} strain={rows[-1]['strain_energy']:.10g} "
+          f"mean_zz={elements[0][-1]:.10g},{elements[1][-1]:.10g}", flush=True)
+    return rows, {2: (nodes, elements)}
+
+
 def contact(rows, nodes, elements):
     # For StVK, Pzz = E*stretch*(stretch²-1)/2. Balance it against
     # the pressure after subtracting the initial clearance.
@@ -495,10 +524,15 @@ def rejections(launch, work):
     base = dict(model="neo_hookean", young=1000, poisson=0, points=points, cells=cells,
                 dirichlet=[[i, d, 0] for i in range(4) for d in range(3)])
     plane = dict(normal=[0, 0, 1], offset=0, penalty=100, faces=[[0, 1, 5, 4], [4, 5, 1, 0]])
+    # Only one rank owns this prism. Projection failure must reach all ranks
+    # before the first collective assembly, including the empty partition.
+    ring_points, prism = mesh("octagon")
+    singular = dict(points=ring_points, cells=prism, formulation="sfvem")
     # The extra tetrahedron touches the block at only one point.
     hinged = dict(points=points+[(3, 0, 0), (2, -1, 0), (2, 0, -1)],
                   cells=cells+[[[8, 12, 13], [8, 12, 14], [8, 13, 14], [12, 13, 14]]])
     for label, change, ranks, why in (
+        ("singular_sfvem", singular, 2, "SFVEM P2 strain projection"),
         ("bad_formulation", dict(formulation="unknown"), 1, "formulation"),
         ("open_cell", dict(cells=[cells[0][:-1], cells[1]]), 1, "VEM"),
         ("free_rotation", dict(dirichlet=base["dirichlet"][:3]), 1, "rigid mode"),
@@ -581,6 +615,7 @@ def main():
         projected.write_text(fiber.read_text()+"\nformulation: sfvem\n")
         fiber_layers(launch, projected)
         compare(sfvem_twist(launch, 1), sfvem_twist(launch, 2))
+        compare(sfvem_shear(launch, 1), sfvem_shear(launch, 2))
         compressed_shaft(launch, work)
         rejections(launch, work)
 
