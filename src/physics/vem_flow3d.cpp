@@ -488,7 +488,11 @@ CellState output(const Cell& c,const Frame& f,double shift) {
     a.velocity.resize(c.ids.size());
     for(std::size_t i=0;i<f.u.size();++i) {
         a.velocity[i/3][i%3]=f.u[i];
-        for(int d=0;d<3;++d) a.mean_velocity[d]+=f.op.mean[d*f.u.size()+i]*f.u[i];
+        for(int d=0;d<3;++d) {
+            a.mean_velocity[d]+=f.op.mean[d*f.u.size()+i]*f.u[i];
+            for(int r=0;r<3;++r)
+                a.velocity_slope[d][r]+=f.op.slope[(3*d+r)*f.u.size()+i]*f.u[i];
+        }
     }
     return a;
 }

@@ -41,6 +41,7 @@ struct CellState {
     Point center;
     double volume,pressure,divergence;
     Point mean_velocity;
+    std::array<Point,3> velocity_slope; ///< gradient of P1 L2 fit, indexed [component][direction]
     std::vector<int> ids; ///< global vertex IDs followed by shared face-center IDs
     std::vector<Point> positions,velocity;
 };
