@@ -2,6 +2,7 @@
 /** Synthetic three-branch extension of the arch fixture. The outer sector
  * is a stationary roof with three open mouths. The other three sectors
  * have deformable solid walls clamped at the roof edges and the two ends.
+ * Optionally add a deformable +y panel to each otherwise rigid branch.
  */
 #include "nurbs_aorta.hpp"
 #include "eonsim/nurbs_port.hpp"
@@ -16,6 +17,7 @@ struct Branched {
     // Keep the original coarse numbering. Bisection adds one control per
     // nonempty interval, including the nine axial spans of the main vessel.
     int level;
+    bool elastic;
     Index n,stations,ring,inner,width;
     static constexpr std::array<Index,3> mouth{4,8,12};
     static constexpr std::array<double,3> taper{.55,.42,.46};
@@ -27,6 +29,9 @@ struct Branched {
     std::array<Weights,4> outlets; // Main descending end followed by the three side branches.
     Weights inlet;                 // Signed outward, like all four outlets.
     std::array<Weights,3> crown_weights; // Physical inner-bend point (0,0,2), xyz components.
+
+    std::array<Weights,3> branch_weights; // +y displacement at each panel's parametric center.
+    static constexpr double panel_thickness=.5*thickness;
 
     Index root(Index k) const { return mouth.at(k)*(n-1)/2; }
     Index crown() const { return 5*(n-1); }
@@ -107,6 +112,48 @@ struct Branched {
         return p;
     }
 
+    // FsiPatch couples only w-max. A cyclic permutation (v,w,u)
+    // puts the +y flank there while preserving orientation. The inlet
+    // and outlet of the reoriented branch are now on v-min and v-max.
+    Patch fluid_reference(Index index) const {
+        if(index<5) return reference(static_cast<int>(index)-1);
+        const auto p=branch_reference(reference(0),index-5);
+        if(!elastic) return p;
+        Patch rotated;
+        for(int d=0;d<3;++d) {
+            rotated.degree[d]=p.degree[(d+1)%3];
+            rotated.knots[d]=p.knots[(d+1)%3];
+        }
+        for(Index u=0;u<n;++u) for(Index w=0;w<n;++w) for(Index v=0;v<n;++v) {
+            const auto i=u+n*(v+n*w);
+            rotated.control.push_back(p.control[i]);
+            rotated.weights.push_back(p.weights[i]);
+        }
+        return rotated;
+    }
+
+    // Extrude along the parent wall radius at the root to meet its clamped
+    // seam without overlap, and along +y at the tip. Axial weights are
+    // constant, so Greville values reproduce this linear variation exactly.
+    Patch branch_wall(const Patch& fluid) const {
+        Patch wall;
+        wall.degree={2,2,1};
+        wall.knots={fluid.knots[0],fluid.knots[1],{0.,0.,1.,1.}};
+        const auto start=fluid.control.size()-n*n;
+        const auto& t=fluid.knots[1];
+        for(double h:{0.,panel_thickness}) for(Index i=start;i<fluid.control.size();++i) {
+            auto point=fluid.control[i];
+            const auto j=(i-start)/n;
+            const double s=.5*(t[j+1]+t[j+2]),radial=(1.-s)*h*std::sqrt(.5);
+            const auto& root_point=fluid.control[start+(i-start)%n];
+            for(int d:{0,2}) point[d]+=radial*root_point[d]/(bend+std::sqrt(.5));
+            point[1]+=radial+s*h;
+            wall.control.push_back(point);
+            wall.weights.push_back(fluid.weights[i]);
+        }
+        return level?insert_knots(wall,2,{.5}):wall;
+    }
+
 private:
     static Index section_width(int level) {
         if(level<0||level>1) throw std::invalid_argument("Expected branched arch level 0 or 1");
@@ -139,14 +186,17 @@ private:
         return false;
     }
 
+    double midpoint(Index u) const {
+        // Bernstein at 1/2 or the two active splines at the inserted knot.
+        return n==3?(u==1?.5:.25):(u==1||u==2?.5:0.);
+    }
+
     void probe(const Patch& p,const std::vector<Index>& map) {
         double sum=0.;
         std::array<double,3> point{};
         for(Index u=0;u<n;++u) {
             const auto a=n*((n-1)*stations+crown())+u;
-            // Quadratic Bernstein at 1/2 or two active splines at the
-            // inserted central knot. Both are rationalized below.
-            const double b=n==3?(u==1?.5:.25):(u==1||u==2?.5:0.);
+            const double b=midpoint(u);
             if(!b) continue;
             const double w=b*p.weights[a];
             sum+=w;
@@ -161,11 +211,30 @@ private:
         for(auto& weights:crown_weights) for(auto& entry:weights) entry.second/=sum;
     }
 
+    Index branch_rows() const {
+        // Shared mouths add no rows. At the trace, omit independent
+        // mesh slots and add the outer (linear or bisected) wall layers.
+        const auto sites=n*n*(n-1);
+        return elastic?4*sites+3*n*(n-1)*(n-1)+3*n*n*(n-2):7*sites;
+    }
+
+    void panel_probe(Index k,const Patch& p) {
+        double sum=0.;
+        for(Index i=0;i<n*n;++i) {
+            const auto a=p.control.size()-n*n+i;
+            const double w=midpoint(i%n)*midpoint(i/n)*p.weights[a];
+            if(w==0.) continue;
+            branch_weights[k].emplace_back(rows.back().at(4*a+1),w);
+            sum+=w;
+        }
+        for(auto& entry:branch_weights[k]) entry.second/=sum;
+    }
+
 public:
-    explicit Branched(int fluid_min_rule=0,int refinement=0)
-        :level(refinement),n(section_width(level)),stations(19+9*level),ring(4*(n-1)),
+    explicit Branched(int fluid_min_rule=0,int refinement=0,bool flexible=false)
+        :level(refinement),elastic(flexible),n(section_width(level)),stations(19+9*level),ring(4*(n-1)),
          inner(n*n+ring*(n-2)),width(7*inner+4*ring+3*n+3*(n-2)*(ring-n+2)),
-         fields(stations*width+3*7*n*n*(n-1),nullptr) {
+         fields(stations*width+3*branch_rows(),nullptr) {
         std::vector<std::array<double,4>> site(fields.size());
         std::vector<bool> fixed(fields.size());
         std::vector<double> value(fields.size());
@@ -220,24 +289,40 @@ public:
             port(outlets[0],fluid,1,true);
         }
 
-        // Match each full root trace to existing roof rows. At the rim
-        // velocity vanishes. Pressure, interior velocity and momentum
-        // pass through unchanged. Every branch ALE coefficient is fixed.
-        const auto roof=reference(0);
+        // Match each root trace to the roof. The clamped panel edge
+        // inherits the roof velocity, with no independent branch ALE rows.
         for(Index k=0;k<mouth.size();++k) {
-            const auto p=branch_reference(roof,k);
-            patches.emplace_back(p,fluid_min_rule);
+            const auto p=fluid_reference(5+k);
+            const auto wall=elastic?branch_wall(p):Patch{};
+            if(elastic) patches.emplace_back(p,wall,fluid_min_rule);
+            else patches.emplace_back(p,fluid_min_rule);
             rows.emplace_back().reserve(patches.back().size());
-            for(bool mesh:{false,true}) for(Index a=0;a<p.control.size();++a) {
-                const auto u=a%n,v=a/n%n;
-                const bool on_root=a<n*n,edge=u==0||u+1==n,rim=edge||v==0||v+1==n;
-                const Index base=on_root?(root(k)+v)*width+trunk_base(0,u,n-1,u,mesh,false):
-                    stations*width+7*((n-1)*n*n*k+a-n*n)+(mesh?4:0);
-                for(int d=0;d<(mesh?3:4);++d)
-                    add(base+d,p,a,d==3?"pressure":mesh?"mesh":on_root&&edge?"solid":"fluid",
-                        mesh||(d!=3&&rim));
+            auto next=stations*width+k*branch_rows();
+            for(bool mesh:{false,true}) {
+                const auto count=p.control.size()-(mesh&&elastic?n*n:0);
+                for(Index a=0;a<count;++a) {
+                    // Use the original axes to identify the opening and walls.
+                    const auto u=elastic?a/(n*n):a%n,v=elastic?a%n:a/n%n,w=elastic?a/n%n:a/(n*n);
+                    const bool edge=u==0||u+1==n,trace=elastic&&u+1==n;
+                    const bool rigid=u==0||v==0||v+1==n||(!elastic&&edge);
+                    const bool pin=rigid||(mesh&&(!elastic||w==0||w+1==n))||
+                                   (trace&&(w==0||w+1==n));
+                    const bool solid=trace||(w==0&&edge);
+                    Index base;
+                    if(w==0) base=(root(k)+v)*width+trunk_base(0,u,n-1,u,mesh,false);
+                    else if(!elastic) base=next+7*(a-n*n)+(mesh?4:0); // Original interleaving.
+                    else { base=next; next+=mesh?3:4; }
+                    for(int d=0;d<(mesh?3:4);++d)
+                        add(base+d,p,a,d==3?"pressure":mesh?"mesh":solid?"solid":"fluid",d!=3&&pin);
+                }
             }
-            port(outlets[k+1],p,2,true);
+            for(Index b=n*n;b<wall.control.size();++b) {
+                const auto i=b%n,j=b/n%n;
+                const bool fixed_edge=i==0||i+1==n||j==0||j+1==n;
+                for(int d=0;d<3;++d) add(next++,wall,b,"solid",fixed_edge);
+            }
+            if(elastic) panel_probe(k,p);
+            port(outlets[k+1],p,elastic?1:2,true);
         }
         // One coefficient per shared port row, retaining all face contributions.
         auto merge=[](Weights& weights) {

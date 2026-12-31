@@ -10,7 +10,7 @@ using Point=std::array<double,3>;
 using Vector=std::vector<double>;
 const double pi=std::acos(-1.);
 void check(bool ok,const char* reason) { if(!ok) throw std::runtime_error(reason); }
-void near(double a,double b) { check(std::abs(a-b)<2.e-12,"Incorrect signed NURBS port area"); }
+void near(double a,double b) { check(std::abs(a-b)<2.e-12,"Incorrect NURBS geometry or port integral"); }
 
 // Physical angle on the original rational quarter circles, independent
 // of the inserted knots and of the port quadrature.
@@ -24,7 +24,7 @@ double angle(double v) {
 // the interiors of both volumes. Check the assembled mouth momentum by FD.
 void momentum(const Arch& g,Index k,Point normal) {
     const auto& slots=g.rows.at(5+k);
-    const auto off=4*(g.n+1); // A free basis function at u=v=1 in the root control grid.
+    const auto off=4*(1+(g.elastic?g.n*g.n:g.n)); // A free basis at the opening.
     Vector dx(g.fields.size());
     for(int i=0;i<3;++i) dx[slots.at(off+i)]=normal[i];
     const double h=1.e-6;
@@ -67,7 +67,13 @@ void seams(const Arch& g,const std::set<Index>& fixed) {
             const int kind=i<4*nf?(i%4==3?pressure:i<4*inner?fluid:solid):
                                   (i<4*nf+3*inner?mesh:solid);
             role[row]|=kind;
-            if(b>=5&&kind==mesh) check(fixed.count(row),"Moving branch ALE coefficient");
+            if(b>=5&&kind==mesh) {
+                const auto a=(i-4*nf)/3;
+                bool boundary=false;
+                for(Index j:{a%g.n,a/g.n%g.n,a/(g.n*g.n)})
+                    boundary|=j==0||j+1==g.n;
+                check(bool(fixed.count(row))==(!g.elastic||boundary),"Wrong branch ALE constraint");
+            }
         }
     }
     Index shared=0;
@@ -114,10 +120,90 @@ void knots(const Patch& coarse,const Patch& actual,int level) {
     }
 }
 
-void verify(int level) {
-    const Arch g(0,level);
+// Positive weights keep each patch in its angular wedge. Check samples
+// outside the main lumen and (for panels) clear of the adjacent solid.
+void exterior(const Patch& p,double lo,double hi,bool solid) {
+    for(const auto& q:p.control) {
+        const auto theta=std::atan2(q[2],q[0]);
+        check(theta>=lo-1.e-12&&theta<=hi+1.e-12,"Overlapping branch wedge");
+    }
+    for(const auto& span:make_spans(p)) {
+        std::array<std::vector<Sample>,3> xyz;
+        for(int d=0;d<3;++d) {
+            Vector c;
+            for(auto i:span.indices()) c.push_back(p.control[i][d]);
+            span.evaluate(c,xyz[d]);
+        }
+        for(Index i=0;i<span.weights().size();++i) {
+            const double r=std::hypot(xyz[0][i].value,xyz[2][i].value)-aorta::bend;
+            const double y=xyz[1][i].value;
+            check(std::hypot(r,y)>1.,"Branch sample inside the main lumen");
+            if(solid) check(r>y&&y>0.,"Branch wall crosses the arch wall");
+        }
+    }
+}
+
+// A single shared panel velocity drives the adjacent fluid, harmonic
+// extension and outer solid. Check all three against the moving residual.
+void panel(const Arch& g,Index k,const Patch& p,const std::set<Index>& fixed,double lo,double hi) {
+    const auto n=g.n,nt=n*n,nf=n*nt;
+    const auto& patch=g.patches[5+k];
+    const auto& map=g.rows[5+k];
+    const auto wall=g.branch_wall(p);
+    const auto parent=g.refine(Arch::trunk(1,true));
+    exterior(wall,lo,hi,true);
+    const auto old=patch.rest();
+    check(patch.trace_controls()==nt&&old.displacement.size()==nt*(n-1),"Wrong branch wall shape");
+    const Index bulk=4*nf+3*(nf-nt);
+    for(Index a=0;a<wall.control.size();++a) {
+        const auto i=a%n,j=a/n%n,b=nf-nt+a%nt;
+        near(wall.weights[a],p.weights[b]);
+        for(Index d=0;d<3;++d) {
+            const double depth=Arch::panel_thickness*(a/nt)/(n-2);
+            if(a<nt) near(wall.control[a][d],p.control[b][d]);
+            if(j+1==n) near(wall.control[a][d],p.control[b][d]+(d==1?depth:0.));
+            if(j==0) {
+                const auto inner=n*(g.root(k)+i),outer=inner+n*g.stations*(n-2);
+                const double s=depth/aorta::thickness;
+                near(wall.control[a][d],(1.-s)*parent.control[inner][d]+s*parent.control[outer][d]);
+            }
+            const auto row=map[a<nt?4*b+d:bulk+3*(a-nt)+d];
+            check(std::string_view(g.fields[row])=="solid"&&
+                  bool(fixed.count(row))==(i==0||j==0||i+1==n||j+1==n),"Unclamped panel rim");
+        }
+    }
+    double sum=0.;
+    for(auto [row,w]:g.branch_weights[k]) {
+        const auto it=std::find(map.begin(),map.end(),row);
+        const Index slot=it-map.begin();
+        check(slot>=4*(nf-nt)&&slot<4*nf&&slot%4==1&&w>0.,"Invalid branch probe");
+        sum+=w;
+    }
+    near(sum,1.);
+    const Index shared=4*(nf-nt+n+1)+1;
+    Vector dx(patch.size()),plus(dx),minus(dx);
+    constexpr double h=1.e-6;
+    dx[shared]=1.;
+    plus[shared]=h;
+    minus[shared]=-h;
+    const auto y=patch.linearize({},old,old.state).apply(dx);
+    const auto up=patch.residual({},old,plus),down=patch.residual({},old,minus);
+    std::array<double,3> transfer{};
+    for(Index i=0;i<y.size();++i) {
+        check(std::abs((up[i]-down[i])/(2*h)-y[i])<1.e-8*(1.+std::abs(y[i])),
+              "Incorrect moving branch tangent");
+        if(fixed.count(map[i])) continue;
+        if(i<4*(nf-nt)) transfer[0]+=std::abs(y[i]);
+        if(i>=4*nf) transfer[i<bulk?1:2]+=std::abs(y[i]);
+    }
+    for(double v:transfer) check(v>1.e-8,"Disconnected branch panel action");
+}
+
+void verify(int level,bool elastic) {
+    const Arch g(elastic?4:0,level,elastic);
     const auto n=g.n;
-    check(g.patches.size()==8&&g.fields.size()==(level?12208:3817)&&
+    const Index count=elastic?(level?12388:3844):(level?12208:3817);
+    check(g.patches.size()==8&&g.fields.size()==count&&
           g.constraints.size()==(level?2232:966),"Branched layout");
     const std::set<Index> fixed(g.constraints.begin(),g.constraints.end());
     seams(g,fixed);
@@ -165,8 +251,17 @@ void verify(int level) {
     constexpr double intervals[3][2]={{1.55,1.70},{1.85,2.},{2.15,2.30}};
     std::cout<<"nurbs_branched rows="<<g.fields.size()<<" inlet_flux="<<flow;
     for(Index k=0;k<3;++k) {
-        const auto p=g.branch_reference(roof,k);
+        const auto p=g.fluid_reference(5+k);
+        const int axial=elastic?1:2;
+        // All three reference axes of the coarse branches are quadratic
+        // with the same clamped knots. Check the physical axis order below.
+        const auto canonical=g.branch_reference(roof,k);
         knots(Arch::branch(Arch::trunk(0),k),p,level);
+        for(Index a=0;a<n*n*n;++a) {
+            const Index b=elastic?(a/n%n+n*(a/(n*n)+n*(a%n))):a;
+            check(p.control[b]==canonical.control[a]&&p.weights[b]==canonical.weights[a],
+                  "Reorientation changed the branch");
+        }
         const auto& rows=g.rows[5+k];
         const auto start=g.root(k);
         const auto lo=angle(intervals[k][0]),hi=angle(intervals[k][1]);
@@ -176,48 +271,36 @@ void verify(int level) {
         for(Index a=0;a<n*n;++a) {
             const auto b=n*((n-1)*g.stations+start+a/n)+a%n;
             const bool rim=a%n==0||a%n==n-1||a/n==0||a/n==n-1;
-            check(p.control[a]==roof.control[b]&&p.weights[a]==roof.weights[b],"Gap in branch mouth");
+            const auto local=elastic?a/n+n*n*(a%n):a;
+            check(p.control[local]==roof.control[b]&&p.weights[local]==roof.weights[b],"Gap in branch mouth");
             for(Index d=0;d<4;++d) {
-                const auto row=rows[4*a+d];
+                const auto row=rows[4*local+d];
                 check(row==parent[4*b+d],"Disconnected velocity or pressure trace");
                 check(bool(fixed.count(row))==(rim&&d!=3),"Wrong mouth rim conditions");
             }
             for(Index d=0;d<3;++d) {
-                const auto row=rows[4*n*n*n+3*a+d];
-                check(row==parent[4*n*n*g.stations+3*b+d]&&fixed.count(row),"Disconnected ALE trace");
+                const auto mesh=parent[4*n*n*g.stations+3*b+d];
+                check(fixed.count(mesh),"Moving branch opening");
+                if(elastic&&a%n==n-1) continue; // Clamped panel eliminates independent mesh slot.
+                check(rows[4*n*n*n+3*local+d]==mesh,"Disconnected ALE trace");
             }
         }
-        // All controls lie in disjoint angular wedges. Positive rational
-        // weights keep the whole branch in its wedge. Sample outside the
-        // main lumen, with orientation certified at patch construction.
-        for(const auto& q:p.control) {
-            const auto theta=std::atan2(q[2],q[0]);
-            check(theta>=lo-1.e-12&&theta<=hi+1.e-12,"Overlapping branch wedge");
-        }
-        for(const auto& span:make_spans(p)) {
-            std::array<std::vector<Sample>,3> xyz;
-            for(int d=0;d<3;++d) {
-                Vector c;
-                for(auto i:span.indices()) c.push_back(p.control[i][d]);
-                span.evaluate(c,xyz[d]);
-            }
-            for(Index i=0;i<span.weights().size();++i)
-                check(std::hypot(std::hypot(xyz[0][i].value,xyz[2][i].value)-aorta::bend,xyz[1][i].value)>1.,
-                      "Branch sample inside the main lumen");
-        }
+        exterior(p,lo,hi,false);
+        if(elastic) panel(g,k,p,fixed,lo,hi);
 
         // The opening is part of a torus with angles [-pi/4,pi/4] and
         // [lo,hi]. Its area projected onto the bisector determines the
         // planar outlet area after tapering both tangential directions.
         const auto projected=(std::sqrt(2.)*aorta::bend+pi/4.+.5)*2.*std::sin(.5*(hi-lo));
         Point bottom{},top{};
-        for(auto [i,w]:fixed_flux_weights(p,2,false)) bottom[i%4]+=w;
+        for(auto [i,w]:fixed_flux_weights(p,axial,false)) bottom[i%4]+=w;
         double free_flux=0.;
         for(auto [i,w]:g.outlets[k+1]) {
             check(visited.insert(i).second,"Overlapping outlet rows");
             const auto it=std::find(rows.begin(),rows.end(),i);
             const auto j=static_cast<Index>(it-rows.begin());
-            check(j>=4*n*n*(n-1)&&j<4*n*n*n&&j%4!=3,"Nonterminal velocity slot");
+            const auto layer=elastic?(j/4)/n%n:(j/4)/(n*n);
+            check(layer==n-1&&j<4*n*n*n&&j%4!=3,"Nonterminal velocity slot");
             top[j%4]+=w;
             if(!fixed.count(i)) free_flux+=w*normal[j%4];
         }
@@ -234,4 +317,4 @@ void verify(int level) {
 }
 } // namespace
 
-int main() { verify(0); verify(1); }
+int main() { for(bool elastic:{false,true}) for(int level:{0,1}) verify(level,elastic); }

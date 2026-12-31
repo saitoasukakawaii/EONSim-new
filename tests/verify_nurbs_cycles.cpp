@@ -39,19 +39,22 @@ double flux(const Weights& weights,const Vector& x) {
 struct Phase {
     Vector state,displacement;
     Four q{},p{},pc{};
+    std::array<double,3> branch{};
+    double frequency=0.;
 };
 
 // Over a period compare terminal flux with the volume swept by the moving
-// inner wall. The roof, branches and both ends are stationary. Interpolate
+// inner wall. Include branch panels when present. Interpolate
 // between endpoint control nets; the vector area is quadratic along that
 // path, so two Gauss samples integrate the geometric volume change.
 double swept_volume(const aorta::Branched& arch,const Phase& from,const Phase& to) {
     double volume=0.;
-    for(Index k=2;k<=4;++k) {
+    for(Index k=0;k<arch.patches.size();++k) {
+        if(!arch.patches[k].trace_controls()) continue;
         const auto& rows=arch.rows[k];
         const auto nf=arch.patches[k].fluid_controls();
         const auto inner=nf-arch.patches[k].trace_controls();
-        const auto reference=arch.reference(static_cast<int>(k)-1);
+        const auto reference=arch.fluid_reference(k);
         for(double t:{.5-std::sqrt(1./12.),.5+std::sqrt(1./12.)}) {
             auto patch=reference;
             for(Index a=0;a<nf;++a) for(int d=0;d<3;++d) {
@@ -83,10 +86,15 @@ struct Cycle {
     std::array<Difference,5> fields{};
     std::array<Difference,4> flows{},pressures{},capacitors{};
     Four sum_q{},sum_p{};
+    std::array<double,3> peaks{};
+    std::array<Difference,3> branch{};
+    Difference frequency;
     double sum_in=0.,work=0.,loss=0.,storage=0.,wall=0.,residual=0.,balance=0.;
     long long iterations=0;
 
     void compare(const Phase& now,const Phase& last,const std::vector<int>& field) {
+        frequency.add(now.frequency,last.frequency);
+        for(Index k=0;k<branch.size();++k) branch[k].add(now.branch[k],last.branch[k]);
         for(Index i=0;i<now.state.size();++i) {
             fields[field[i]].add(now.state[i],last.state[i]);
             if(field[i]==1) fields[4].add(now.displacement[i],last.displacement[i]);
@@ -214,6 +222,32 @@ Phase check_step(MPI_Comm comm,const aorta::Branched& arch,const Partition& part
     MPI_Allreduce(MPI_IN_PLACE,residual.data(),static_cast<int>(n),MPI_DOUBLE,MPI_SUM,comm);
     for(const auto& component:arch.crown_weights)
         cycle.wall=std::max(cycle.wall,std::abs(flux(component,s.displacement)));
+    if(arch.elastic) for(Index k=0;k<s.branch.size();++k) {
+        s.branch[k]=flux(arch.branch_weights[k],s.displacement);
+        cycle.peaks[k]=std::max(cycle.peaks[k],std::abs(s.branch[k]));
+    }
+    if(p.lagged_flow) {
+        s.frequency=2./p.metric_time_step();
+        require(step.next_flow && step.next_flow->relative2>0. && step.next_flow->acceleration2>0.,
+                "Missing pulsatile flow integrals");
+        if(old.state.empty()) {
+            // A serial patch sum checks the distributed reduction before
+            // any of the solver's histories are committed.
+            FsiFlowNorms total;
+            for(Index k=0;k<arch.patches.size();++k) {
+                const auto& patch=arch.patches[k];
+                Vector local;
+                for(auto row:arch.rows[k]) local.push_back(s.state.at(row));
+                FsiFlowNorms v;
+                patch.advance(p,patch.rest(),local,&v);
+                total.acceleration2+=v.acceleration2;
+                total.relative2+=v.relative2;
+            }
+            require(std::abs(total.acceleration2-step.next_flow->acceleration2)<1.e-12*total.acceleration2 &&
+                    std::abs(total.relative2-step.next_flow->relative2)<1.e-12*total.relative2,
+                    "Distributed ALE integrals disagree with full arch");
+        }
+    }
     const double inlet=-flux(arch.inlet,s.state);
     require(inlet>0.,"Missing inflow");
     cycle.sum_in+=inlet;
@@ -277,6 +311,9 @@ void verify(MPI_Comm comm) {
     PetscInt cycles=8,steps=16,rule=0,level=0;
     PetscReal tol=.005,volume_tol=0.;
     PetscBool enabled=PETSC_TRUE,require_periodic=PETSC_FALSE,trace=PETSC_FALSE;
+    PetscBool elastic=PETSC_FALSE,flow=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_elastic_branches",&elastic,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_flow_frequency",&flow,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_require_periodic",&require_periodic,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_cycles",&cycles,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_steps_per_cycle",&steps,nullptr));
@@ -307,7 +344,7 @@ void verify(MPI_Comm comm) {
     option("-nonlinear_matrix_free_pc_interval","2");
     option("-pc_type","none");
 
-    const aorta::Branched arch(static_cast<int>(rule),static_cast<int>(level));
+    const aorta::Branched arch(static_cast<int>(rule),static_cast<int>(level),elastic);
     Partition part(arch,rank,ranks);
     FsiParameters p;
     p.dt=dt;
@@ -315,7 +352,9 @@ void verify(MPI_Comm comm) {
     PetscReal metric=0.;
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nurbs_stabilization_dt",&metric,nullptr));
     require(metric>=0. && std::isfinite(metric),"Invalid NURBS stabilization time");
+    require(!flow || metric==0.,"Cannot prescribe stabilization time with flow frequency");
     p.stabilization_dt=metric;
+    if(flow) p.lagged_flow.emplace();
     SolverConfig config;
     config.maximum_iterations=12;
     config.absolute_tolerance=1.e-11;
@@ -373,6 +412,9 @@ void verify(MPI_Comm comm) {
                              <<" Pc"<<circuits[j].tag<<'='<<now.pc[j];
                 for(Index d=0;d<3;++d)
                     std::cout<<" d"<<d<<'='<<flux(arch.crown_weights[d],now.displacement);
+                if(elastic) for(Index j=0;j<now.branch.size();++j)
+                    std::cout<<" branch_dy"<<j<<'='<<now.branch[j];
+                if(flow) std::cout<<" omega="<<now.frequency;
                 std::cout<<'\n';
             }
             if(c) cycle.compare(now,previous[i],part.field);
@@ -382,10 +424,12 @@ void verify(MPI_Comm comm) {
             applications+=step.rcr_pc_applications;
             part.initial=std::move(step.nonlinear.values);
             part.history=std::move(step.next);
+            p.lagged_flow=step.next_flow;
             for(Index k=0;k<part.ports.size();++k)
                 part.ports[k].capacitor=step.next_ports[k].capacitor;
         }
         iterations+=cycle.iterations;
+        if(elastic) for(double peak:cycle.peaks) require(peak>1.e-12,"Inactive branch panel");
         require(cycle.wall>1.e-10 && cycle.loss>0.,"Missing wall response or port dissipation");
         for(Index j=0;j<4;++j) {
             double peak=0.;
@@ -400,7 +444,9 @@ void verify(MPI_Comm comm) {
         for(Index j=0;j<4;++j)
             ports=std::max({ports,cycle.flows[j].ratio(),cycle.pressures[j].ratio(),
                             cycle.capacitors[j].ratio()});
-        const bool periodic=c && std::max({state,ports,replay})<=tol;
+        double branch_change=0.;
+        for(const auto& d:cycle.branch) branch_change=std::max(branch_change,d.ratio());
+        const bool periodic=c && std::max({state,ports,replay,branch_change,cycle.frequency.ratio()})<=tol;
         // Periodicity is an observed property, never inferred from a
         // successful time step or forced by a prescribed cycle count.
         if(require_periodic && c+1==cycles) require(periodic,"Last pulse still exceeds the cycle tolerance");
@@ -419,6 +465,12 @@ void verify(MPI_Comm comm) {
             std::cout<<" flow_gap="<<deficit/cycle.sum_in<<" swept="<<swept<<" volume_gap="<<closure
                      <<" wall="<<cycle.wall<<" r_inf="<<cycle.residual<<" ode="<<cycle.balance
                      <<" work="<<cycle.work<<" storage="<<cycle.storage<<" loss="<<cycle.loss;
+            if(elastic) {
+                std::cout<<" branch_peak_dy=";
+                for(double peak:cycle.peaks) std::cout<<peak<<',';
+                if(c) std::cout<<" branch_change="<<branch_change;
+            }
+            if(flow && c) std::cout<<" omega_change="<<cycle.frequency.ratio();
             if(c) std::cout<<" state_change="<<state<<" port_change="<<ports;
             std::cout<<" replay_error="<<replay<<" periodic="<<periodic<<" its="<<cycle.iterations<<'\n';
         }
@@ -426,7 +478,8 @@ void verify(MPI_Comm comm) {
     MPI_Allreduce(MPI_IN_PLACE,&elapsed,1,MPI_DOUBLE,MPI_MAX,comm);
     if(rank==0) std::cout<<"nurbs_cycles ranks="<<ranks<<" cycles="<<cycles<<" steps="<<steps
         <<" level="<<level<<" dt="<<dt<<" tol="<<tol<<" gauss="<<std::max<PetscInt>(3,rule)
-        <<" stabilization_dt="<<p.metric_time_step()<<" volume_tol="<<volume_tol<<" iterations="<<iterations<<" rcr_updates="<<updates
+        <<" elastic_branches="<<elastic<<" flow_frequency="<<flow
+        <<(flow?" next_stabilization_dt=":" stabilization_dt=")<<p.metric_time_step()<<" volume_tol="<<volume_tol<<" iterations="<<iterations<<" rcr_updates="<<updates
         <<" rcr_applies="<<applications<<" solve_s="<<elapsed<<'\n';
 }
 } // namespace
