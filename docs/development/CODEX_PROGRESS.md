@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | NURBS 体单元与矩阵自由单体 FSI
+
+474a9634 加入一至三次三维 NURBS、整段局部正向检查、共形 BE/ALE 流固残量、精确方向作用及 PETSc 求解接口。三项本地数值检查通过，[测试和边界](CODEX_SESSION_LOG.md)已记录。入口为 C++ 接口，现有 YAML 路径保持不变。
+
 ## 2026-12-28 | FSI 运动初态
 
 [Womersley 与壁面运动](FSI_INITIAL_MOTION.md)支持匹配双域的同相位初始速度、壁面和 ALE 加速度以及检查点签名。4 套网格的 1D 校准、初场、128 核两步试跑已验证。长期周期性留待正式计算完成后检查。

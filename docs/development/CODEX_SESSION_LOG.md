@@ -1,5 +1,22 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | 三维 NURBS 单体 FSI 与精确方向作用
+
+源码 [474a9634](https://github.com/saitoasukakawaii/EONSim-new/commit/474a963494c97d10d2b8ebf22d51b6134a17de2d)，基于 e6aec7aa 开发并同步 31c8cebf。固定拓扑流体核的节点数组及混合二阶导数假设不适用于有理样条。沿用点响应和固体材料，将参数 Hessian 的六个分量及坐标曲率一起拉回。初版在刷新 P 时重复计算残量和检查构形，现将原始残量、冻结系数和缩放合并，方向应用直接读缩减增量。调和网格反力在回传处丢弃。
+
+本地 GCC 14.2.0，C++17，单进程，无 PETSc。以下为等价的独立编译命令，物理核实际先逐个编译对象再链接。
+
+```bash
+flags="-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude"
+g++ $flags tests/verify_nurbs.cpp src/fem/nurbs.cpp -o /tmp/verify_nurbs && /tmp/verify_nurbs
+g++ $flags tests/verify_nurbs_orientation.cpp src/fem/nurbs.cpp src/fem/nurbs_orientation.cpp -o /tmp/verify_nurbs_orientation && /tmp/verify_nurbs_orientation
+g++ $flags tests/verify_nurbs_fsi.cpp src/fem/nurbs.cpp src/fem/nurbs_orientation.cpp src/physics/nurbs_fsi.cpp src/physics/hyperelastic.cpp -o /tmp/verify_nurbs_fsi && /tmp/verify_nurbs_fsi
+```
+
+三项通过。直接张量展开对照的最大缩放误差 9.14521e-14。全区间检查拒绝端点和高斯点均为正的内部翻转。曲面双域按速度、压力、界面、ALE、固体五组方向和四种材料比较中心差分，最大相对误差 5.4262e-10。合并残量、拒绝试探、切线线性、调和网格刚度隔离及六步剪切流层合力通过，参考峰值壁速 0.0184094 m/s。
+
+本机缺少 PETSc 与 MPI 开发头，未本地运行原生求解器。锁定 Release 环境的选测为 `ctest --test-dir <build> -R '^nurbs' --output-on-failure`，包括 1/2 rank 制造解、共享反力和历史。以 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 对应提交的检查为准。未执行大网格、Debug 或旧版本资格验证。见[算法草稿](../../website/drafts/nurbs-matrix-free-fsi.md)。
+
 ## 2026-12-28 | 运动初场和四套主动脉网络
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。

@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | NURBS 体单元与矩阵自由单体 FSI
+
+[三维 NURBS 流固耦合中的矩阵自由切线](../../website/drafts/nurbs-matrix-free-fsi.md)记录曲率修正、界面消元、方向作用和几何检查。源码 474a9634，[验证记录](../development/CODEX_SESSION_LOG.md)区分局部数值证据与分布式测试。
+
 ## 2026-12-28 | Womersley 与界面运动
 
 [运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。
