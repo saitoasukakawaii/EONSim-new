@@ -60,6 +60,7 @@ struct Cell {
     Vector u0,um;
     Vector flux_row; // integrated normal trace on the fixed cap, empty elsewhere
     int port=-1;
+    std::optional<detail::Backflow> backflow;
 };
 struct Space {
     int rank=0,wall0=0,nw=0,primal=0,n=0;
@@ -145,6 +146,8 @@ void prepare(MPI_Comm comm,const Problem& p,Space& s) {
              p.density>0&&p.viscosity>0&&std::isfinite(p.density)&&std::isfinite(p.viscosity)&&
              p.linear_tolerance>0&&p.linear_tolerance<p.tolerance&&std::isfinite(p.tolerance),
              "Invalid quadratic transient parameters");
+        need(p.backflow==0||(p.outlet&&p.backflow>0&&std::isfinite(p.backflow)&&p.convection),
+             "Backflow traction requires RCR and advective flow");
         need(!p.wall&&!p.rotational&&!p.pressure_robust&&(!p.wall_load||p.vessel),
              "P2 transient flow uses direct advection and an optional solid vessel");
         if(p.vessel) need(!p.initial&&!p.motion&&p.vessel->size==48&&p.vessel->radius>0&&
@@ -219,6 +222,7 @@ void prepare(MPI_Comm comm,const Problem& p,Space& s) {
                 if(std::any_of(b.begin(),b.end(),[](double value){return value!=0;})) {
                     c.flux_row=std::move(b);
                     c.port=s.port;
+                    if(p.backflow>0) c.backflow.emplace(c.q0,c.faces,c.ref,z);
                 }
             }
             std::size_t offset=0;
@@ -267,7 +271,7 @@ void prepare(MPI_Comm comm,const Problem& p,Space& s) {
     });
     if(p.outlet) {
         const auto& a=*p.outlet;
-        Vector data{a.proximal,a.distal,a.compliance,a.reference,a.initial};
+        Vector data{a.proximal,a.distal,a.compliance,a.reference,a.initial,p.backflow};
         const auto mine=data;
         reduce(comm,data.data(),int(data.size()),MPI_MAX);
         local(comm,[&]{need(data==mine,"Inconsistent RCR parameters");});
@@ -297,7 +301,7 @@ struct Trial {
     double merit() const {return std::hypot(info.residual,info.divergence_l2);}
 };
 enum Budget { missing,div2,volume,integral,kinetic,viscous,jump,advection,mesh_work,swept_work,
-              mass_change,body,prescribed,pressure,exchange,solid,strain,loss,external,net_flux,port_flux,count };
+              mass_change,body,prescribed,pressure,exchange,solid,strain,loss,external,net_flux,port_flux,reverse_power,count };
 
 // Rebuild all geometry-dependent terms at the same trial coordinates.
 // A shape probe holds the material trace and the pressure mean fixed.
@@ -366,6 +370,11 @@ Frame frame(const Cell& c,const Problem& p,const FlowTime& scheme,const Vector& 
     if(c.port>=0) {
         add(f.r,x[c.port],c.flux_row);
         if(budget) budget[port_flux]+=dot(c.flux_row,u);
+        if(c.backflow) {
+            const auto y=c.backflow->apply(u);
+            add(f.r,p.density*p.backflow,y);
+            if(budget) budget[reverse_power]+=p.density*p.backflow*dot(y,u);
+        }
     }
     if(budget) {
         // Linear pressure multipliers balance the three eliminated momentum
@@ -479,6 +488,7 @@ Trial evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Vector& x,dou
         h.outlet_residual=std::abs(h.outlet_pressure-state.pressure);
         h.capacitor_pressure=state.capacitor;
         h.outlet_power=h.outlet_pressure*h.outlet_flow;
+        h.backflow_power=b[reverse_power];
         h.outlet_energy=state.energy;
         h.outlet_energy_rate=state.energy_rate;
         h.outlet_loss=state.loss;
@@ -638,6 +648,7 @@ Row action(const Space& s,const Problem& p,const Trial& state,const Tangent& t,c
         if(c.port>=0) {
             add(r,v[c.port],c.flux_row);
             out[c.port]+=dot(c.flux_row,u);
+            if(c.backflow) add(r,p.density*p.backflow,c.backflow->apply(f.u,&u));
         }
         double flux=product(f.q.B,u,0);
         for(const auto& col:t.shape[k]) {
@@ -750,7 +761,7 @@ QuadraticResult solve_quadratic_transient(MPI_Comm comm,const Problem& p,const B
         h.energy_rate=s.scheme.derivative(next,energy,older_energy);
         h.energy_residual=h.energy_rate+h.fluid_time_remainder+h.wall_time_remainder+
             h.viscous_dissipation+h.convective_power-h.mass_change_power+h.pressure_power-
-            h.prescribed_power-h.body_power-h.wall_load_power+h.outlet_power;
+            h.prescribed_power-h.body_power-h.wall_load_power+h.outlet_power+h.backflow_power;
         need(std::isfinite(h.energy_residual),"Invalid P2 ALE work balance");
         if(p.outlet) {
             older_capacitor=capacitor;

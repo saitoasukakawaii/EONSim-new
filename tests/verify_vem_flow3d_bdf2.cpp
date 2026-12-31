@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 
 namespace {
@@ -180,6 +181,64 @@ void refine_vessel(int rank) {
     }
 }
 
+// On the [0,2] x [0,1] outlet, test the physical trace including the rim.
+void backflow(const Quadratic& q,const std::vector<Face>& faces,const std::vector<Point>& ref,
+              const Vector& flux) {
+    const detail::Backflow op(q,faces,ref,1.);
+    Vector u(q.nv),du(q.nv);
+    auto work=[&]() {
+        const auto r=op.apply(u);
+        return std::inner_product(r.begin(),r.end(),u.begin(),0.);
+    };
+    for(int sign:{-1,0,1}) {
+        const Point v{.5,1.,2.*sign};
+        for(std::size_t i=0;i<q.nodes.size();++i)
+            for(int d=0;d<3;++d) u[3*i+d]=v[d];
+        const auto r=op.apply(u);
+        double err=0;
+        for(std::size_t i=0;i<q.nv;++i) {
+            const double exact=sign<0?2*flux[3*(i/3)+2]*v[i%3]:0.;
+            err=std::max(err,std::abs(r[i]-exact));
+        }
+        check(err<1e-12,"Uniform reverse, tangent or forward flow traction");
+        if(!sign) {
+            for(std::size_t i=0;i<q.nodes.size();++i) du[3*i+2]=-1;
+            check(op.apply(u,&du)==Vector(q.nv),"Inactive derivative at zero normal velocity");
+        }
+    }
+    for(std::size_t i=0;i<q.nodes.size();++i) {
+        const auto& a=q.nodes[i];
+        u[3*i]=a[0]*a[0];
+        u[3*i+1]=a[0]*a[1];
+        u[3*i+2]=-1-a[1]*a[1];
+    }
+    // Integral (1+y^2) [x^4+x^2 y^2+(1+y^2)^2].
+    const double exact=(32./5)*(4./3)+(8./3)*(1./3+1./5)+2*(2+3./5+1./7);
+    check(std::abs(work()-exact)<1e-12,"Degree-six backflow work");
+    for(std::size_t i=0;i<q.nodes.size();++i) {
+        u[3*i]=1;
+        u[3*i+1]=0;
+        u[3*i+2]=q.nodes[i][1]-.5*q.nodes[i][0];
+    }
+    // The zero contour follows the fan diagonal. On y<x/2 the integral
+    // of (x/2-y) + (x/2-y)^3 is exactly 1/3+1/10.
+    check(std::abs(work()-13./30)<1e-12,"Partially reversed outlet work");
+    Vector plus=u,minus=u;
+    constexpr double eps=1e-6;
+    for(std::size_t i=0;i<q.nv;++i) {
+        du[i]=std::sin(.43*i);
+        plus[i]+=eps*du[i];
+        minus[i]-=eps*du[i];
+    }
+    const auto a=op.apply(plus),b=op.apply(minus),j=op.apply(u,&du);
+    double err=0;
+    for(std::size_t i=0;i<q.nv;++i)
+        err=std::max(err,std::abs(j[i]-(a[i]-b[i])/(2*eps)));
+    check(err<1e-9,"Switched backflow tangent");
+    for(std::size_t i=0;i<q.nv;++i) u[i]=std::cos(.59*i);
+    check(work()>0,"Nonpositive reverse-flow dissipation");
+}
+
 void port_trace() {
     const auto mesh=box(2,2,1);
     auto t=detail::topology(mesh);
@@ -226,6 +285,7 @@ void port_trace() {
             }
         }
         check(ok&&std::abs(area-2)<1e-13&&std::abs(flux-13./3)<1e-13,"P2 cap flux moments");
+        backflow(q,f,x,g);
         std::reverse(f[1].begin(),f[1].end());
     }
 }

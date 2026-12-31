@@ -77,7 +77,7 @@ void verify_split(MPI_Comm comm,int rank,int size,PressurePC mode) {
     }
 }
 
-void verify_vessel(MPI_Comm comm,int rank) {
+void verify_vessel(MPI_Comm comm,int rank,bool outlet) {
     Problem p;
     p.mesh=tube(8,2,1,3,true);
     p.vessel=vessel(1,.15,3,1.1,2,4);
@@ -90,13 +90,21 @@ void verify_vessel(MPI_Comm comm,int rank) {
     p.boundary=[](Point x,double t)->Point {
         return {0,0,(1-x[0]*x[0]-x[1]*x[1])*(x[2]==0?.3*t:.1*t)};
     };
+    if(outlet) {
+        p.outlet=RCR{.35,1.4,.2};
+        p.backflow=.5;
+        p.boundary=[](Point x,double t)->Point {
+            const double peak=.012*(1-std::cos(2*std::acos(-1.)*t/.32));
+            return {0,0,x[2]==0?peak*(1-x[0]*x[0]-x[1]*x[1]):0.};
+        };
+    }
     const auto stats=std::make_shared<FieldSplitStats>();
     const auto ref=solve_quadratic_transient(comm,p,make_petsc_fieldsplit_solver());
     const auto alt=solve_quadratic_transient(comm,p,make_petsc_fieldsplit_solver(PressurePC::gmres,stats));
     expect(comm,ref.history.size()==3&&alt.history.size()==3&&stats->pressure_iterations>0&&
            ref.projections.size()==alt.projections.size(),"Missing nested pressure solve");
     int outer_jacobi=0,outer_gmres=0;
-    double error=0,time=0,div=0;
+    double error=0,time=0,div=0,backflow=0;
     bool valid=true;
     auto compare=[&](const auto& a,const auto& b) {
         if(a.size()!=b.size()) { valid=false; return; }
@@ -118,6 +126,17 @@ void verify_vessel(MPI_Comm comm,int rank) {
         }
         outer_jacobi+=a.krylov_iterations;
         outer_gmres+=b.krylov_iterations;
+        if(outlet) {
+            for(const auto* h:{&a,&b}) {
+                expect(comm,h->outlet_residual<1e-8&&h->backflow_power>=0&&
+                       std::abs(h->energy_residual)<1e-8&&std::abs(h->outlet_pressure-
+                       h->capacitor_pressure-p.outlet->proximal*h->outlet_flow)<1e-8,
+                       "FieldSplit RCR pressure or power");
+            }
+            backflow=std::max(backflow,std::min(a.backflow_power,b.backflow_power));
+            compare(Vector{a.outlet_flow,a.outlet_pressure,a.capacitor_pressure,a.backflow_power},
+                    Vector{b.outlet_flow,b.outlet_pressure,b.capacitor_pressure,b.backflow_power});
+        }
         compare(a.wall_displacement,b.wall_displacement);
         compare(a.wall_velocity,b.wall_velocity);
         compare(a.fluid_on_wall,b.fluid_on_wall);
@@ -127,9 +146,14 @@ void verify_vessel(MPI_Comm comm,int rank) {
         compare(ref.projections[i].pressure,alt.projections[i].pressure);
     }
     MPI_Allreduce(MPI_IN_PLACE,&error,1,MPI_DOUBLE,MPI_MAX,comm);
-    if(!rank) std::cout<<"FieldSplit BDF2 vessel jacobi_outer="<<outer_jacobi
-        <<" gmres_outer="<<outer_gmres<<" pressure_inner="<<stats->pressure_iterations
-        <<" max_difference="<<error<<" div_L2="<<div<<std::endl;
+    if(!rank) {
+        std::cout<<"FieldSplit BDF2 vessel";
+        if(outlet) std::cout<<" RCR backflow_power="<<backflow;
+        std::cout<<" jacobi_outer="<<outer_jacobi<<" gmres_outer="<<outer_gmres
+            <<" pressure_inner="<<stats->pressure_iterations<<" max_difference="<<error
+            <<" div_L2="<<div<<std::endl;
+    }
+    if(outlet) expect(comm,backflow>0,"Inactive RCR reverse-flow traction");
     expect(comm,valid&&error<1e-8,"P2 vessel pressure preconditioner changed the solution");
 }
 
@@ -166,7 +190,8 @@ void verify(MPI_Comm comm,int rank,int size) {
     verify_split(comm,rank,size,PressurePC::jacobi);
     verify_split(comm,rank,size,PressurePC::gmres);
     verify_ale(comm,rank);
-    verify_vessel(comm,rank);
+    verify_vessel(comm,rank,false);
+    verify_vessel(comm,rank,true);
     // One global row. The last rank submits the matrix and requests two
     // values. Rank zero owns the row but, for multiple ranks, requests none.
     std::vector<Entry> A;

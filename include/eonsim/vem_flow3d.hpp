@@ -54,6 +54,9 @@ struct Problem {
     /// natural traction -p_out n. Rim velocity remains prescribed. Supports
     /// fixed geometry or a vessel with both end rings clamped.
     std::optional<RCR> outlet;
+    /// P2 with RCR only. Dimensionless coefficient of the resistive
+    /// traction -rho*backflow*max(-u.n,0)*u. Zero disables the term.
+    double backflow=0;
 };
 
 struct CellState {
@@ -95,6 +98,7 @@ struct Step {
     /// P2 Windkessel diagnostics. Flow is positive outwards (m^3/s).
     /// Capacitor pressure is relative to the constant reference (Pa).
     double outlet_flow=0,outlet_pressure=0,capacitor_pressure=0;
+    double backflow_power=0; ///< power dissipated by reverse flow traction, W
     double outlet_residual=0; ///< absolute pressure law defect in Pa
     double outlet_energy=0; ///< capacitor energy in J
     double outlet_power=0,outlet_energy_rate=0,outlet_loss=0,outlet_time_remainder=0; ///< W

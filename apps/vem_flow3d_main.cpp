@@ -19,10 +19,11 @@
 namespace {
 using namespace eonsim::flow3d;
 constexpr const char* usage =
-    "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex|quadratic|quadratic-ns|vessel|quadratic-ale|quadratic-vessel}"
+    "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex|quadratic|quadratic-ns|vessel|quadratic-ale|quadratic-vessel|quadratic-rcr}"
     " output_prefix [n] [steps] [--bdf2] [--step-sizes=h1,h2,...]"
+    " [--rcr=Rp,Rd,C[,reference,initial]] [--backflow=coefficient]"
     " [--matrix-free|--petsc-fieldsplit|--petsc-schur-gmres]\n"
-    "  n >= 3 (default 3, vessel uses 8 sectors). Time flags and PETSc require quadratic-ale or quadratic-vessel.\n";
+    "  n >= 3 (default 3, vessel uses 8 sectors). Time flags and PETSc require a quadratic transient case.\n";
 
 int positive(std::string_view arg) {
     int n=0;
@@ -33,38 +34,50 @@ int positive(std::string_view arg) {
     return n;
 }
 
-Vector schedule(std::string_view args) {
+Vector numbers(std::string_view args) {
     Vector sizes;
     for(;;) {
         const auto comma=args.find(',');
         const auto token=args.substr(0,comma);
         std::size_t end=0;
         const double h=std::stod(std::string(token),&end);
-        if(end!=token.size()||!std::isfinite(h)||h<=0)
-            throw std::runtime_error("Invalid time interval");
+        if(end!=token.size()||!std::isfinite(h))
+            throw std::runtime_error("Expected a finite number");
         sizes.push_back(h);
         if(comma==args.npos) break;
         args.remove_prefix(comma+1);
     }
-    if(sizes.size()>std::numeric_limits<int>::max()) throw std::runtime_error("Too many time intervals");
+    if(sizes.size()>std::numeric_limits<int>::max()) throw std::runtime_error("Too many values");
     return sizes;
+}
+
+bool tube_case(std::string_view name) {
+    return name=="vessel"||name=="quadratic-vessel"||name=="quadratic-rcr";
 }
 
 Problem example(std::string_view name,int n,int steps) {
     if(n<3) throw std::runtime_error("Use at least three cells per axis");
-    if(name=="vessel"||name=="quadratic-vessel") {
+    if(tube_case(name)) {
         Problem p;
         p.mesh=tube(n,2,1,3,true);
         p.vessel=vessel(1,.15,3,1.1,2,4);
         p.dt=.04;
         p.steps=steps;
         p.viscosity=.15;
-        p.linear_tolerance=name=="quadratic-vessel"?1e-12:1e-10;
+        p.linear_tolerance=name=="vessel"?1e-10:1e-12;
         p.energy_balanced_ale=true;
         p.pressure_robust=p.rotational=name=="vessel";
         p.boundary=[](Point x,double t)->Point {
             return {0,0,(1-x[0]*x[0]-x[1]*x[1])*(x[2]==0?.3*t:.1*t)};
         };
+        if(name=="quadratic-rcr") {
+            p.outlet=RCR{.35,1.4,.2};
+            p.backflow=.5;
+            p.boundary=[](Point x,double t)->Point {
+                const double a=.012*(1-std::cos(2*std::acos(-1.)*t/.32));
+                return {0,0,x[2]==0?a*(1-x[0]*x[0]-x[1]*x[1]):0.};
+            };
+        }
         return p;
     }
     const long double m=n;
@@ -179,7 +192,7 @@ void write_owned(const std::string& prefix,int rank,const Result& result,bool be
     file.close();
 }
 
-void report(const Result& result) {
+void report(const Result& result,bool outlet) {
     std::cout.imbue(std::locale::classic());
     std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);
     for(const auto& s:result.history) {
@@ -196,7 +209,15 @@ void report(const Result& result) {
                  <<" prescribed_power="<<s.prescribed_power<<" pressure_power="<<s.pressure_power
                  <<" step_size="<<s.step_size<<" bdf2="<<s.bdf2<<" energy_rate="<<s.energy_rate
                  <<" fluid_time_remainder="<<s.fluid_time_remainder<<" wall_time_remainder="<<s.wall_time_remainder
-                 <<" energy_residual="<<s.energy_residual<<'\n';
+                 <<" energy_residual="<<s.energy_residual;
+        if(outlet)
+            std::cout<<" outlet_flow="<<s.outlet_flow<<" outlet_pressure="<<s.outlet_pressure
+                     <<" capacitor_pressure="<<s.capacitor_pressure<<" outlet_power="<<s.outlet_power
+                     <<" outlet_residual="<<s.outlet_residual<<" outlet_energy="<<s.outlet_energy
+                     <<" outlet_energy_rate="<<s.outlet_energy_rate<<" outlet_loss="<<s.outlet_loss
+                     <<" outlet_time_remainder="<<s.outlet_time_remainder
+                     <<" backflow_power="<<s.backflow_power;
+        std::cout<<'\n';
         for(std::size_t i=0;i<s.wall_displacement.size();++i)
             std::cout<<"control="<<i<<" displacement="<<s.wall_displacement[i]
                      <<" velocity="<<s.wall_velocity.at(i)<<" fluid_on_wall="<<s.fluid_on_wall.at(i)<<'\n';
@@ -206,8 +227,13 @@ void report(const Result& result) {
 
 int main(int argc,char** argv) {
     bool split=false,nested=false,matrix_free=false,bdf2=false,invalid=false;
-    std::string sizes;
-    constexpr std::string_view prefix_sizes="--step-sizes=";
+    std::string sizes,rcr,backflow;
+    auto parse=[&](std::string_view flag,std::string_view prefix,std::string& value) {
+        if(flag.substr(0,prefix.size())!=prefix) return false;
+        if(!value.empty()||flag.size()==prefix.size()) invalid=true;
+        value=flag.substr(prefix.size());
+        return true;
+    };
     while(argc>3) {
         const std::string_view flag=argv[argc-1];
         if(flag=="--matrix-free"||flag=="--petsc-fieldsplit"||flag=="--petsc-schur-gmres") {
@@ -218,10 +244,8 @@ int main(int argc,char** argv) {
         } else if(flag=="--bdf2") {
             if(bdf2) invalid=true;
             bdf2=true;
-        } else if(flag.substr(0,prefix_sizes.size())==prefix_sizes) {
-            if(!sizes.empty()||flag.size()==prefix_sizes.size()) invalid=true;
-            sizes=flag.substr(prefix_sizes.size());
-        } else break;
+        } else if(!parse(flag,"--step-sizes=",sizes)&&!parse(flag,"--rcr=",rcr)&&
+                  !parse(flag,"--backflow=",backflow)) break;
         argv[--argc]=nullptr;
     }
 #ifdef EONSIM_VEM_WITH_PETSC
@@ -243,6 +267,7 @@ int main(int argc,char** argv) {
     }
     Result result;
     long long pressure_iterations=0;
+    bool outlet=false;
     try {
         if(invalid||argc<3||argc>5) throw std::runtime_error(usage);
 #ifndef EONSIM_VEM_WITH_PETSC
@@ -251,13 +276,25 @@ int main(int argc,char** argv) {
         const std::string_view name=argv[1];
         const auto prefix=std::filesystem::path(argv[2]).filename();
         if(prefix.empty()||prefix=="."||prefix=="..") throw std::runtime_error("Invalid output prefix");
-        const bool transient=name=="quadratic-ale"||name=="quadratic-vessel";
+        outlet=name=="quadratic-rcr";
+        if(!outlet&&(!rcr.empty()||!backflow.empty())) throw std::runtime_error(usage);
+        const bool transient=name=="quadratic-ale"||name=="quadratic-vessel"||outlet;
         if(!transient&&(split||bdf2||!sizes.empty())) throw std::runtime_error(usage);
         const bool second_order=transient||name=="quadratic"||name=="quadratic-ns";
         const bool steady=(second_order&&!transient) || name=="shear" || name=="centroid" || name=="gradient";
-        Vector intervals=sizes.empty()?Vector{}:schedule(sizes);
+        Vector intervals=sizes.empty()?Vector{}:numbers(sizes);
         const int count=argc>4?positive(argv[4]):(!intervals.empty()?int(intervals.size()):(steady?1:2));
-        auto p=example(name,argc>3?positive(argv[3]):((name=="vessel"||name=="quadratic-vessel")?8:3),count);
+        auto p=example(name,argc>3?positive(argv[3]):(tube_case(name)?8:3),count);
+        if(!rcr.empty()) {
+            const auto a=numbers(rcr);
+            if(a.size()!=3&&a.size()!=5) throw std::runtime_error(usage);
+            p.outlet=RCR{a[0],a[1],a[2],a.size()==5?a[3]:0.,a.size()==5?a[4]:0.};
+        }
+        if(!backflow.empty()) {
+            const auto a=numbers(backflow);
+            if(a.size()!=1) throw std::runtime_error(usage);
+            p.backflow=a.front();
+        }
         p.bdf2=bdf2;
         p.step_sizes=std::move(intervals);
         std::vector<QuadraticProjection> fields;
@@ -289,7 +326,7 @@ int main(int argc,char** argv) {
     }
     if(MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,MPI_COMM_WORLD)!=MPI_SUCCESS) global=1;
     if(!global && rank==0) {
-        report(result);
+        report(result,outlet);
         if(nested) std::cout<<"pressure_iterations="<<pressure_iterations<<'\n';
     }
     if(!finish()) return 1;
