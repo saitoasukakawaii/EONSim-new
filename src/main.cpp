@@ -380,7 +380,8 @@ int main(int argc, char* argv[])
     }
     const bool interactive=direct_terminal();
     if (PetscInitialize(&argc, &argv, nullptr,
-        "EONSim: eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu] [-diagnostics basic|full] [-log_format auto|table|kv] [-log_interval N]\n")) return 1;
+        "EONSim: eonsim -case case.yaml [-mesh mesh.msh] [-output result.vtu] [-diagnostics basic|full] [-log_format auto|table|kv] [-log_interval N]\n"
+        "        [-eon_matrix_format csr|bsr|vbr] [-eon_block_size N (bsr)] [-eon_matrix_report]\n")) return 1;
     int status = 0, rank = 0, size = 0;
     std::string completion;
     std::unique_ptr<eonsim::SolveProgress> progress;
@@ -432,6 +433,7 @@ int main(int argc, char* argv[])
                          "                      [-eon_gpu_sell_share_columns true|false]] (assembled AIJ)\n"
                          "       [-eon_threads_assembly N] [-eon_threads_write N] [-eon_threads_icc N]\n"
                          "       [-eon_threads_spmv N] [-eon_threads_halo N] [-eon_threads_arnoldi N] [-eon_cost_report]\n"
+                         "       [-eon_matrix_format csr|bsr|vbr] [-eon_block_size N (bsr)] [-eon_matrix_report]\n"
                          "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_aij_slots] [-fluid_element_report]\n"
                          "       [-fluid_domain_report] [-fluid_boundary_history] (tagged flow)\n"
                          "       [-fsi_coo_runs true|false] [-nonlinear_krylov_predict [-nonlinear_krylov_history 1..6]]\n"

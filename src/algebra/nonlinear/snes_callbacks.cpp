@@ -1,6 +1,7 @@
 #include "../linear/linear_policy.hpp"
 #include "snes_callbacks.hpp"
 #include "fsi_nest.hpp"
+#include "../linear/block_operator.hpp"
 #include "../../core/collective_stage.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
 #include "eonsim/pc_plan.hpp"
@@ -283,6 +284,13 @@ PetscErrorCode jacobian(SNES snes,Vec x,Mat j,Mat p,void* pointer)
         if(c.nest) {
             if(j!=c.nest->a()||p!=c.nest->p()) throw std::runtime_error("Unexpected FSI operator substitution");
             j=c.nest->source;
+        } else if(c.blocked_action) {
+            if(j!=c.blocked_action||j==p) throw std::runtime_error("Unexpected blocked SNES operator");
+            const bool startup=c.consume_initial_jacobian(x,p);
+            if(!startup) c.evaluate(x,c.scratch,p,true,false);
+            blocked::refresh(j,p);
+            c.prepare_preconditioner(snes,p,startup);
+            return PETSC_SUCCESS;
         }
         if(c.consume_initial_jacobian(x,j)) {
             c.prepare_preconditioner(snes,j,true);

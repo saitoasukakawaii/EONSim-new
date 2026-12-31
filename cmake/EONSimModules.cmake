@@ -96,6 +96,7 @@ eonsim_module(algebra SOURCES
     src/algebra/linear_system.cpp
     src/algebra/linear/gpu_solver.cpp
     ${_eonsim_gpu_sources}
+    src/algebra/linear/block_operator.cpp
     src/algebra/nonlinear_system.cpp
     src/algebra/nonlinear/field_acceptance.cpp
     src/algebra/nonlinear/snes_callbacks.cpp

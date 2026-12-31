@@ -50,14 +50,14 @@ PetscErrorCode report_iteration(SNES,PetscInt iteration,PetscReal norm,void* poi
     return PETSC_SUCCESS;
 }
 
-void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,const ActiveContext& callbacks,const FsiNest& nest) {
+void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,Mat action,const ActiveContext& callbacks,const FsiNest& nest) {
     Mat a=nullptr,p=nullptr;
     decltype(&jacobian) effective=nullptr;
     void* context=nullptr;
     PetscBool mf_operator=PETSC_FALSE,mf=PETSC_FALSE;
     EONSIM_PETSC(SNESGetJacobian(snes,&a,&p,&effective,&context));
     EONSIM_PETSC(SNESGetUseMatrixFree(snes,&mf_operator,&mf));
-    const int invalid=effective!=jacobian||context!=&callbacks||a!=(nest.root()?nest.a():assembled)||p!=(nest.root()?nest.p():assembled)||
+    const int invalid=effective!=jacobian||context!=&callbacks||a!=(nest.root()?nest.a():(action?action:assembled))||p!=(nest.root()?nest.p():assembled)||
         (nest.root()&&nest.source!=assembled)||mf_operator||mf;
     int any=0;
     if(MPI_Allreduce(&invalid,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
@@ -471,6 +471,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(phases.attempt>1||phases.step<=1) workspace.linear_policy.loose_budget=.001;
     if(split_only_) context.nest=&workspace.nest;
     context.matrix_free=workspace.matrix_free;
+    if(!workspace.matrix_free) context.blocked_action=workspace.action_matrix.get();
     context.direction_ghost=workspace.direction_ghost.get();
     context.assembled_pc_interval=workspace.assembled_pc_interval;
     if(workspace.matrix_free) EONSIM_PETSC(SNESSetLagPreconditioner(snes.get(),1));
@@ -481,13 +482,13 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         ~CallbackScope() { solve.capture(*callbacks.current); callbacks.current=nullptr; }
     } callback_scope{workspace.callbacks,context,scope};
     if(workspace.linear_policy.predict_newton||workspace.linear_policy.krylov_predict) {
-        require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks,workspace.nest);
+        require_prediction_jacobian(comm,snes.get(),j.get(),context.blocked_action,workspace.callbacks,workspace.nest);
         if(!solver_reused) {
             // SNES setup can still install MFFD or change the Jacobian on the shared DM.
             // Bind this solve's solution before setup, as SNESSolve normally does.
             EONSIM_PETSC(SNESSetSolution(snes.get(),x.get()));
             EONSIM_PETSC(SNESSetUp(snes.get()));
-            require_prediction_jacobian(comm,snes.get(),j.get(),workspace.callbacks,workspace.nest);
+            require_prediction_jacobian(comm,snes.get(),j.get(),context.blocked_action,workspace.callbacks,workspace.nest);
         }
     }
     if(workspace.pc_configured&&semantic) context.pc_updates=&workspace.pc_updates;
@@ -568,12 +569,12 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         if(all) context.remember_initial_jacobian(x.get(),j.get());
     }
     const double schur_setup_seconds=(schur||semantic)?std::chrono::duration<double>(std::chrono::steady_clock::now()-schur_begin).count():0.;
-    if(workspace.matrix_free) {
+    if(workspace.action_matrix.get()) {
         // Recipe setup inspects assembled P. Restore the distinct exact action
         // only after all child submatrices have been configured.
         EONSIM_PETSC(KSPSetOperators(ksp,workspace.action_matrix.get(),j.get()));
         EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
-        bind_exact_multigrid_action(ksp,workspace.action_matrix.get());
+        if(workspace.matrix_free) bind_exact_multigrid_action(ksp,workspace.action_matrix.get());
     }
     auto& nest=workspace.nest;
     if(nest.mode&&workspace.pc_configured) {

@@ -84,6 +84,10 @@ H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹�
 
 [数值修复草稿](../../website/drafts/solid-numerical-invariants.md)归纳弧长校正的参考力、刚体模态与材料能量的独立判据，涉及 `6bc2a0f`、`e3d9a3f`、`894b486` 至 `891bf7c`。证据为解析恒等式、源码和本地小算例，不包含性能结论。
 
+## 2026-12-23 | 从约束后的 AIJ 构造 BSR 与 VBR 算子
+
+[算法草稿](../../website/drafts/bsr-vbr-operators.md) 记录块行并集、变宽矩形块、零值覆盖、远端列分组与转置归约。[实现 0003114f](https://github.com/saitoasukakawaii/EONSim-new/tree/0003114f576ff3c7d2dfeafb7860df97e52ba9af) 保留 AIJ 供预条件使用。[PETSc 3.23.7 Release 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51233301974) 202 项通过，0 失败，0 跳过。证据包括等价性推导、实现和数值验证，尚无速度或内存优势的测量。复核重点为部分远端列与约束打断同一节点时的块边界。
+
 ## 2026-12-23 | 压力近似的数值漂移和全耦合误差
 
 257 万 128 秩 200 步每 48 次局部刷新使真实载荷方向矩阵 RMS 从 1.605% 降至 0.356%，4 个完整消元探针却从 9.958% 升至 11.634%。小样本随取样时刻变化。速度节点逆、冻结误差与最终场误差应分别报告。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
