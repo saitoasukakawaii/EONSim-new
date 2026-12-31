@@ -100,6 +100,18 @@ M0 支持可选固定邻居通信及双线程 ICC 按工作量切分。M5 修正
 
 [代码 0003114f](https://github.com/saitoasukakawaii/EONSim-new/tree/0003114f576ff3c7d2dfeafb7860df97e52ba9af) 为线性系统和 Newton 校正加入 `-eon_matrix_format csr|bsr|vbr`。默认 CSR，保留原逐项装配、COO、流体 Block COO 和 AIJ 预条件矩阵。三维位移和速度压力节点可分别使用 3 与 4 的固定块，FSI 按约化后的连续自由度划分变块。两种可选算子都额外占用内存，未改变默认求解策略。[PETSc 3.23.7 Release 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/51233301974) 202 项通过，0 失败，0 跳过。[算法与验证](../../website/drafts/bsr-vbr-operators.md)。
 
+## 2026-12-26 | 瓣叶中面穿流和游离缘间隙通量
+
+[571d829](https://github.com/saitoasukakawaii/EONSim-new/commit/571d829589cb54b630b3ce66db675f64cf2b0be6) 加入逐面常数约束和可选稳定化一次牵引，保留 P0 默认值。[c4617bc](https://github.com/saitoasukakawaii/EONSim-new/commit/c4617bc4cf52a68409513193d69173a9e8226a17) 用移动补面单独测量间隙通量，修复近共面裁剪。[7203971](https://github.com/saitoasukakawaii/EONSim-new/commit/72039713c8f48f5c303351a09e5482a83d3a17e9) 提供独立 VTK 核验。两进程、12 分区、两个周期、法向罚系数 300 的三对接触期中面绝对穿流峰值下降 13.92%，步长减半后下降 13.95%。见[复算说明](VALVE.md)和[数据](../research/data/valve/moments/summary.csv)。
+
+## 2026-12-26 | 瓣膜分布式求解与穿流复核
+
+[01c7f11](https://github.com/saitoasukakawaii/EONSim-new/commit/01c7f117743d4fb699b7ea9cc1f0998d16b80a1e) 完成壳曲率耦合、逐面浸入约束和实际交片积分、变步 BDF2、PETSc 分布式装配及 EONSim 分块预条件。独立 `eonsim_valve` 默认走 PETSc。单机 Release 下 9/9 相关 CTest 通过，运行命令、1/2/4 进程对照与适用边界见[复算说明](VALVE.md)和[数值汇总](../research/data/valve/distributed/summary.csv)。24×12 同向剖分悬臂最大误差 0.04527%。固定 VMS 尺度，根部最大平均瓣尖半径在 0.125 减半时变化 0.800%，再减半为 0.191%。四进程 96 帧独立复核中，净穿流峰值 4.21e-11，三对接触时绝对穿流峰值 0.001708。局部密封、壳几何内存分区和大规模性能仍开放。
+
+## 2026-12-26 | 弹性主动脉根部与浸入式瓣叶
+
+[5335fb3](https://github.com/saitoasukakawaii/EONSim-new/commit/5335fb374d90cdae5385b5dfb407a1a231b9a04f) 新增单进程 eonsim_valve，复用 Tet4 ALE 残量 VMS 及实体单元，接入壳、无摩擦接触、移动浸入界面、五种压力驱动算例、六项回归和 VTK。见[入口、度量与局限](VALVE.md)和[会话证据](CODEX_SESSION_LOG.md)。稠密 LU 仅面向小规模，三叶接触不能代替反流量验证。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
@@ -122,7 +134,7 @@ M0 支持可选固定邻居通信及双线程 ICC 按工作量切分。M5 修正
 
 ## 2026-12-31 | 三维 VEM 分区材料
 
-`1ee48b3` 接入全部 13 种固体本构，`d83b849` 支持按单元分配材料、集总质量以及本地材料表和 VTU 编号，`0460aa9` 增加纤维受限拉伸和异质双体接触检查。单元差分及小型 MPI 分区和约化解核对通过。见[输入](VEM3D.md)与[证据](CODEX_SESSION_LOG.md#2026-12-31--三维-vem-分区材料)。
+`1ee48b3` 接入全部 13 种固体本构，`d83b849` 支持按单元分配材料、集总质量以及本地材料表和 VTU 编号，`0460aa9` 增加纤维受限拉伸和异质双体接触检查。单元差分及小型 MPI 分区和约化解核对通过。PR #237 的 PETSc 3.23.7 Release 选测 7 项通过。见[输入](VEM3D.md)与[证据](CODEX_SESSION_LOG.md#2026-12-31--三维-vem-分区材料)。
 
 ## 2026-12-22 | 三维 VEM 摩擦接触与并行验证
 
