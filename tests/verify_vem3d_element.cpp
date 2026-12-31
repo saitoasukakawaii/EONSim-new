@@ -9,6 +9,7 @@
 
 namespace {
 using eonsim::SolidLaw;
+using eonsim::SolidCoefficients;
 using namespace eonsim::vem3d;
 using Points=std::vector<Vec3>;
 using Faces=std::vector<Face>;
@@ -98,17 +99,33 @@ Points rotate(const Points& u) {
     return out;
 }
 
-void response(SolidLaw law) {
+void response(SolidLaw law,const SolidCoefficients& p={}) {
     const auto g=project(prism,rings);
     Points u(prism.size());
+    const auto sample=[&](const Points& displacement,bool tangent=false) {
+        return evaluate(g,displacement,E,nu,law,tangent,p);
+    };
+    const auto initial=sample(u);
+    near(initial.energy,0,"reference energy");
+    for(double f:initial.force)near(f,0,"reference force");
+    for(double s:initial.cauchy)near(s,0,"reference stress");
     for(std::size_t a=0;a<u.size();++a) {
         const auto& x=prism[a];
         u[a]={.1*x[0]+.2*x[1],-.05*x[1]-.1*x[2],.2*x[2]};
     }
-    const auto affine=evaluate(g,u,E,nu,law,true);
+    const auto affine=sample(u,true);
     near(affine.jacobian,1.1*.95*1.2,"affine Jacobian");
-    if(law==SolidLaw::neo_hookean) {
-        const auto ref=eonsim::neo_hookean({1.1,.2,0,0,.95,-.1,0,0,1.2},E,nu);
+    if(law!=SolidLaw::linear) {
+        const std::array<double,9> F{1.1,.2,0,0,.95,-.1,0,0,1.2};
+        const auto ref=[&] {
+            switch(law) {
+                case SolidLaw::neo_hookean: return eonsim::neo_hookean(F,E,nu);
+                case SolidLaw::nhk_st91: return eonsim::nhk_st91(F,E,nu);
+                case SolidLaw::nhk_m94: return eonsim::nhk_m94(F,E,nu);
+                case SolidLaw::nhk_quad: return eonsim::nhk_quad(F,E,nu);
+                default: return eonsim::passive_solid(F,E,nu,law,p);
+            }
+        }();
         near(affine.energy,g.volume*ref.energy,"affine energy");
         for(int i=0;i<9;++i)near(affine.cauchy[i],ref.cauchy[i],"affine stress");
         for(std::size_t a=0;a<u.size();++a)for(int i=0;i<3;++i) {
@@ -119,15 +136,18 @@ void response(SolidLaw law) {
     }
     u[2][1]+=.09;
     u[5][2]-=.04;
-    const auto r=evaluate(g,u,E,nu,law,true);
+    const auto r=sample(u,true);
     const auto m=3*u.size();
     if(r.tangent.size()!=m*m||r.force.size()!=m)throw std::runtime_error("VEM response dimensions");
     if(law!=SolidLaw::linear) {
-        const auto rigid=evaluate(g,rotate(Points(u.size())),E,nu,law,false);
+        const auto rigid=sample(rotate(Points(u.size())));
         near(rigid.energy,0,"finite rotation energy");
         for(double f:rigid.force)near(f,0,"finite rotation force");
-        const auto q=evaluate(g,rotate(u),E,nu,law,false);
+        const auto q=sample(rotate(u));
         near(r.energy,q.energy,"superposed rotation energy");
+        const int perm[3]={1,0,2},sign[3]={-1,1,1};
+        for(int i=0;i<3;++i)for(int j=0;j<3;++j)
+            near(q.cauchy[3*i+j],sign[i]*sign[j]*r.cauchy[3*perm[i]+perm[j]],"rotated stress");
         for(std::size_t a=0;a<m;a+=3) {
             near(q.force[a],-r.force[a+1],"rotated force x");
             near(q.force[a+1],r.force[a],"rotated force y");
@@ -140,16 +160,50 @@ void response(SolidLaw law) {
         auto plus=u,minus=u;
         plus[j/3][j%3]+=step;
         minus[j/3][j%3]-=step;
-        const auto p=evaluate(g,plus,E,nu,law,false),q=evaluate(g,minus,E,nu,law,false);
-        if(!p.tangent.empty())throw std::runtime_error("Unexpected VEM tangent");
-        near((p.energy-q.energy)/(2*step),r.force[j],"energy derivative",work_error,5e-8);
+        const auto high=sample(plus),low=sample(minus);
+        if(!high.tangent.empty())throw std::runtime_error("Unexpected VEM tangent");
+        near((high.energy-low.energy)/(2*step),r.force[j],"energy derivative",work_error,5e-8);
         for(std::size_t i=0;i<m;++i) {
             near(r.tangent[i*m+j],r.tangent[j*m+i],"tangent symmetry");
-            near((p.force[i]-q.force[i])/(2*step),r.tangent[i*m+j],"force derivative",tangent_error,5e-8);
+            near((high.force[i]-low.force[i])/(2*step),r.tangent[i*m+j],"force derivative",tangent_error,5e-8);
         }
     }
     for(std::size_t i=0;i<u.size();++i)u[i]={0,0,-2*prism[i][2]};
-    rejects<std::domain_error>([&]{evaluate(g,u,E,nu,law,false);});
+    rejects<std::domain_error>([&]{sample(u);});
+}
+
+void materials() {
+    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,
+                  SolidLaw::nhk_quad,SolidLaw::stvk,SolidLaw::modified_stvk})response(law);
+    SolidCoefficients mr;
+    mr.c1=3; mr.c2=1.5;
+    response(SolidLaw::mooney_rivlin,mr);
+
+    SolidCoefficients hgo;
+    hgo.volume=eonsim::VolumeLaw::quad;
+    hgo.fiber={.8,.6,0}; hgo.sheet={.8,-.6,0};
+    hgo.a4=2; hgo.b4=1.4; hgo.a6=3; hgo.b6=1.2; hgo.kappa=.12;
+    response(SolidLaw::hgo,hgo);
+    response(SolidLaw::hgo_ma,hgo);
+
+    SolidCoefficients cardiac;
+    cardiac.volume=eonsim::VolumeLaw::m94;
+    cardiac.fiber={.8,.6,0}; cardiac.sheet={-.6,.8,0};
+    cardiac.c=1.2; cardiac.bf=2.3; cardiac.bs=1.4; cardiac.bfs=1.5;
+    response(SolidLaw::guccione,cardiac);
+    cardiac.a=2; cardiac.b=1.5; cardiac.afs=.6; cardiac.k=8;
+    cardiac.a4f=3; cardiac.b4f=1.2; cardiac.a4s=1.7; cardiac.b4s=1.3;
+    response(SolidLaw::ho,cardiac);
+    response(SolidLaw::ho_ma,cardiac);
+
+    const auto g=project(prism,rings);
+    cardiac.sheet=cardiac.fiber;
+    rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,SolidLaw::ho,false,cardiac);});
+    hgo.kappa=.4;
+    rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,SolidLaw::hgo,false,hgo);});
+    // Trial dilation F=2I overflows the unsplit HGO fiber exponent.
+    hgo.kappa=.12; hgo.b4=100;
+    rejects<std::domain_error>([&]{evaluate(g,prism,E,nu,SolidLaw::hgo_ma,true,hgo);});
 }
 
 void stabilization() {
@@ -196,7 +250,7 @@ int main() {
     try {
         geometry();
         stabilization();
-        for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::stvk})response(law);
+        materials();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
                  <<" tangent="<<tangent_error<<'\n';

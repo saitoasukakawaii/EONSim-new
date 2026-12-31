@@ -114,7 +114,8 @@ Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>&
     return result;
 }
 
-HyperelasticResponse material(const Tensor& h,double young,double nu,SolidLaw law,bool tangent) {
+HyperelasticResponse material(const Tensor& h,double young,double nu,SolidLaw law,bool tangent,
+                              const SolidCoefficients& coefficients) {
     Tensor f=h;
     for(int i=0;i<3;++i)f[4*i]+=1;
     const double j=f[0]*(f[4]*f[8]-f[5]*f[7])-f[1]*(f[3]*f[8]-f[5]*f[6])
@@ -122,8 +123,8 @@ HyperelasticResponse material(const Tensor& h,double young,double nu,SolidLaw la
     if(!(j>0)||!std::isfinite(j))throw std::domain_error("Invalid projected VEM Jacobian");
     try {
         if(law==SolidLaw::neo_hookean)return neo_hookean(f,young,nu,tangent);
-        if(law==SolidLaw::nhk_m94)return nhk_m94_from_displacement_gradient(h,young,nu,tangent);
-        if(law==SolidLaw::stvk)return passive_solid_from_gradient(h,young,nu,law,{},tangent);
+        if(is_split_nhk(law))return split_nhk_from_displacement_gradient(h,young,nu,law,tangent);
+        if(is_passive_solid(law))return passive_solid_from_gradient(h,young,nu,law,coefficients,tangent);
     } catch(const StepRejected& error) {
         throw std::domain_error(error.what());
     }
@@ -224,7 +225,7 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
 }
 
 Response evaluate(const Projection& g,const std::vector<Vec3>& displacement,double young,
-                  double poisson,SolidLaw law,bool tangent) {
+                  double poisson,SolidLaw law,bool tangent,const SolidCoefficients& coefficients) {
     const auto n=g.gradient.size(),m=3*n;
     if(n<4||n>std::vector<double>().max_size()/9/n||displacement.size()!=n||
        g.complement.size()!=n*n||!(g.volume>0)||!std::isfinite(g.volume))
@@ -238,7 +239,7 @@ Response evaluate(const Projection& g,const std::vector<Vec3>& displacement,doub
         for(int i=0;i<3;++i)for(int j=0;j<3;++j)h[3*i+j]+=u[i]*g.gradient[a][j];
         for(std::size_t b=0;b<n;++b)add(residual[b],g.complement[b*n+a],u);
     }
-    const auto r=material(h,young,poisson,law,tangent);
+    const auto r=material(h,young,poisson,law,tangent,coefficients);
     Response result;
     result.energy=g.volume*r.energy;
     result.jacobian=r.jacobian;
@@ -247,7 +248,8 @@ Response evaluate(const Projection& g,const std::vector<Vec3>& displacement,doub
     if(tangent)result.tangent.resize(m*m);
     // R=I-P annihilates all affine displacements, including QX-X+c.
     // Under a superposed rotation Ru rotates as a vector. Its squared norm
-    // is objective and the reference scale 2 mu V^(1/3) has units N/m.
+    // is objective. E/(1+nu) sets the stabilization scale even when the
+    // physical shear response is specified by independent tissue parameters.
     const double alpha=young/(1+poisson)*std::cbrt(g.volume);
     for(std::size_t a=0;a<n;++a) {
         result.energy+=0.5*alpha*dot(residual[a],residual[a]);

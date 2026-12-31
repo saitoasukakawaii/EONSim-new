@@ -46,10 +46,15 @@ struct Response {
  * @ingroup mhpc_numerics
  * @pre geometry 为未修改的 project 结果，位移（m）与输入顶点同序。
  * young 为正的杨氏模量（Pa），poisson 在 (-1,0.5) 内。
- * 支持 neo_hookean、nhk_m94、stvk 及小应变 linear。
+ * 支持小应变 linear、Neo-Hookean 及其三种体积拆分、StVK 及其修改型、
+ * Mooney-Rivlin、HGO、HGO-MA、Guccione、HO 和 HO-MA。
+ * @param[in] coefficients 参数化材料与固体 FEM 共用的系数，纤维方向取参考构形。
+ * @note 所有材料均用 young/(1+poisson) 作为非仿射稳定项的模量尺度。
+ * @throws std::invalid_argument 材料参数或输入尺寸无效。
  * @throws std::domain_error 投影 J 非正或试算响应不可表示，可缩步重试。
  */
 Response evaluate(const Projection& geometry,const std::vector<Vec3>& displacement,
-                  double young,double poisson,SolidLaw law,bool tangent);
+                  double young,double poisson,SolidLaw law,bool tangent,
+                  const SolidCoefficients& coefficients={});
 
 } // namespace eonsim::vem3d
