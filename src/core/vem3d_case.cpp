@@ -412,8 +412,10 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
     if(y["matrix_free_pc"]) {
         require(o.matrix_free,"matrix_free_pc requires matrix_free");
         const auto pc=y["matrix_free_pc"].as<std::string>();
-        require(pc=="assembled"||pc=="jacobi","matrix_free_pc must be assembled or jacobi");
+        require(pc=="assembled"||pc=="jacobi"||pc=="gamg","matrix_free_pc must be assembled, jacobi or gamg");
         o.jacobi=pc=="jacobi";
+        o.gamg=pc=="gamg";
+        require(!o.gamg||!y["contact"],"gamg requires SFVEM without contact");
     }
     require(!o.matrix_free||o.formulation!=Formulation::standard,"matrix_free requires SFVEM");
     if(y["steps"]) o.steps=y["steps"].as<int>();

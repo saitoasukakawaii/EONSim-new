@@ -27,6 +27,7 @@ struct Options {
     bool incompressible=false;    ///< 静力混合 SFVEM，保留每个单元的独立拉格朗日乘子。
     int pressure_pin=-1;          ///< 仅压力常数不定时指定置零的原始单元编号，-1 不指定。
     bool matrix_free=false;        ///< SFVEM 使用精确 Jacobian 作用，含当前接触分支。
+    bool gamg=false;               ///< 无接触 Matrix-Free，采用组装 P 的平滑聚合多重网格。
     bool jacobi=false;             ///< 仅限 matrix_free。true 只计算并归约切线对角，默认保留组装 P。
 };
 

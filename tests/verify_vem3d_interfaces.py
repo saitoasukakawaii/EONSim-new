@@ -290,7 +290,10 @@ def contact_shells(launch, work, impact):
             require(len(samples) == steps, "missing contact frame")
             frames = {}
             for step, (frame, row) in enumerate(zip(samples, rows), 1):
-                frames[step] = fields(output.parent / frame.get("file"), ranks, shape, order=2)
+                minima = {}
+                frames[step] = fields(output.parent / frame.get("file"), ranks, shape, order=2,
+                                      sampled_minima=minima)
+                close([min(minima.values())], [row["min_J"]], "contact sampled minimum J")
                 if check:
                     check(row, *frames[step])
             if not shell:

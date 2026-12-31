@@ -1,5 +1,6 @@
 #include "eonsim/vem3d.hpp"
 #include "vem3d_interface.hpp"
+#include "vem3d_gamg.hpp"
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/time_step.hpp"
 #include "../core/collective_stage.hpp"
@@ -226,6 +227,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     const double dt=o.dt;
     if(o.incompressible&&(!o.mixed_pressure||o.matrix_free||dt||o.contact.penalty||o.search_distance))
         throw std::invalid_argument("incompressible requires assembled mixed SFVEM statics without contact");
+    if(o.gamg&&(!o.matrix_free||o.jacobi||o.contact.penalty||o.search_distance))
+        throw std::invalid_argument("gamg requires an assembled P and matrix_free without contact");
     if(o.jacobi&&!o.matrix_free) throw std::invalid_argument("Jacobi diagonal requires matrix_free");
     if(o.matrix_free&&o.formulation==Formulation::standard)
         throw std::invalid_argument("matrix_free requires SFVEM");
@@ -295,7 +298,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     if(o.incompressible)
         return solve_incompressible(comm,problem,plan,std::move(state),std::move(fixed),solver,accepted);
     using Storage=NonlinearSystem::Storage;
-    NonlinearSystem system(comm,layout,{},o.jacobi?Storage::vector_jacobi:Storage::assembled);
+    NonlinearSystem system(comm,layout,{},o.jacobi?Storage::vector_jacobi:o.gamg?Storage::gamg:Storage::assembled);
     // Map either a residual trial or the frozen Newton state through the
     // same Newmark predictor. A line search can overwrite the scratch u.
     const auto displacement_at=[&](const std::vector<double>& x)->const std::vector<double>& {
@@ -304,6 +307,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
         return u;
     };
     NonlinearAssemblyPhases phases;
+    if(o.gamg) configure_gamg(comm,mesh,phases);
     // NonlinearSystem selects MatShell + FGMRES with either assembled P
     // or a distributed diagonal. It supplies synchronized state and direction,
     // sums off-rank contributions and replaces the constrained rows.

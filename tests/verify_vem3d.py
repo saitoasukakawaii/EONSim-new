@@ -690,6 +690,19 @@ def sfvem_refinement(launch, work):
         minima = {}
         nodes, elements = fields(path, 2, (points, cells), sampled_minima=minima, order=2)
         close([min(minima.values())], [row["min_J"]], "global sampled minimum J")
+        if n == 8:
+            shell = work / "sfvem_gamg.yaml"
+            shell.write_text(json.dumps(dict(json.loads(case.read_text()), matrix_free=True, matrix_free_pc="gamg")))
+            reports = []
+            target = launch(shell, 2, reports=reports)
+            mg, = history(target, 1, 0, matrix_free=True)
+            mg_frame = fields(target, 2, (points, cells), sampled_minima={}, order=2)
+            compare(([row], {1: (nodes, elements)}), ([mg], {1: mg_frame}))
+            stats, = reports
+            require(int(stats["gamg_levels"]) > 1 and int(stats["gamg_modes"]) == 6 and
+                    int(stats["gamg_block_size"]) == 3, "missing multigrid hierarchy or elastic modes")
+            print(f"sfvem_gamg ranks=2 levels={stats['gamg_levels']} modes={stats['gamg_modes']} "
+                  f"iterations={mg['linear_iterations']:g} actions={mg['matrix_free_actions']:g}", flush=True)
         # Relative Euclidean error on the unconstrained nodes only.
         uerr = math.sqrt(sum(math.dist(nodes[i][0], exact(*points[i]))**2 for i in free) /
                          sum(exact(*points[i])[0]**2 for i in free))
@@ -929,6 +942,8 @@ def rejections(launch, work):
         ("bad_mixed_law", dict(formulation="sfvem", mixed_pressure=True), 1, "mixed_pressure"),
         ("bad_incompressible", dict(formulation="sfvem", incompressible=True), 1, "poisson"),
         ("unsupported_pin", dict(pressure_pin=1), 1, "pressure_pin"),
+        ("contact_gamg", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="gamg",
+                              contact=dict(plane, faces=plane["faces"][:1])), 1, "gamg"),
         ("standard_shell", dict(matrix_free=True), 1, "matrix_free"),
         ("pc_without_shell", dict(formulation="sfvem", matrix_free_pc="jacobi"), 1, "matrix_free_pc"),
         ("bad_shell_pc", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="lu"), 1, "matrix_free_pc"),
