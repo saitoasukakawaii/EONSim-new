@@ -1,38 +1,9 @@
 #include "eonsim/vem_problem.hpp"
-#include <yaml-cpp/yaml.h>
-#include <algorithm>
-#include <cmath>
-#include <set>
-#include <stdexcept>
-#include <string>
+#include "vem_yaml.hpp"
 
 namespace eonsim {
+using namespace vem_yaml;
 namespace {
-void row_size(const YAML::Node& row,std::size_t n,const char* field) {
-    if(!row.IsSequence()||row.size()!=n)
-        throw std::runtime_error(std::string("Invalid VEM ")+field+" row, expected "+std::to_string(n)+" entries");
-}
-
-double number(const YAML::Node& node) {
-    const double x=node.as<double>();
-    if(!std::isfinite(x))throw std::runtime_error("Non-finite VEM input");
-    return x;
-}
-
-std::size_t index(const YAML::Node& node,std::size_t size) {
-    const auto i=node.as<long long>();
-    if(i<0||static_cast<std::size_t>(i)>=size)throw std::runtime_error("VEM index out of bounds");
-    return static_cast<std::size_t>(i);
-}
-
-void validate_keys(const YAML::Node& root,std::set<std::string> allowed) {
-    if(!root.IsMap())throw std::runtime_error("Expected a VEM mapping");
-    for(const auto& kv:root) {
-        const auto name=kv.first.as<std::string>();
-        if(!allowed.erase(name))throw std::runtime_error("Unknown or duplicate VEM key: "+name);
-    }
-}
-
 void loads(VemField& p,const YAML::Node& root,std::size_t n,const char* edge_key) {
     if(!root["dirichlet"].IsSequence())throw std::runtime_error("Expected VEM Dirichlet list");
     const auto d=p.components();
@@ -80,19 +51,8 @@ VemProblem read_vem_problem(const std::filesystem::path& path) {
     } else throw std::runtime_error("Unknown VEM model: "+model);
     if(p.model==VemModel::plane_stress)allowed.insert("thermal");
     validate_keys(root,allowed);
-    for(const char* key:{"points","cells"})
-        if(!root[key].IsSequence())throw std::runtime_error(std::string("Expected VEM sequence: ")+key);
-    auto& mesh=problem.mesh;
-    for(const auto& row:root["points"]) {
-        row_size(row,2,"points");
-        mesh.points.push_back({number(row[0]),number(row[1])});
-    }
-    const auto n=mesh.points.size();
-    for(const auto& row:root["cells"]) {
-        if(!row.IsSequence()||row.size()<3)throw std::runtime_error("Expected VEM polygon connectivity");
-        auto& cell=mesh.cells.emplace_back();
-        for(const auto& id:row)cell.push_back(index(id,n));
-    }
+    problem.mesh=polygon_mesh(root);
+    const auto n=problem.mesh.points.size();
     loads(p,root,n,"traction");
     if(const auto thermal=root["thermal"]) {
         validate_keys(thermal,{"conductivity","expansion","reference","dirichlet","flux","source"});

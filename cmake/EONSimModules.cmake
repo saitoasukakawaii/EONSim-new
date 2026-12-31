@@ -57,6 +57,7 @@ eonsim_module(runtime SOURCES
 
 # Local geometry and kernels do not acquire PETSc, MPI, YAML, HDF5 or METIS.
 eonsim_module(geometry SOURCES
+    src/fem/vem_flow_element.cpp
     src/fem/vem.cpp
     src/fem/scalar_element.cpp
     src/fem/scalar_p2_space.cpp
@@ -205,7 +206,12 @@ endif()
 # Keep the polygon driver independent of the fixed-topology FSI drivers.
 eonsim_module(vem SOURCES
     src/physics/vem_problem.cpp
-    PUBLIC_DEPS eonsim_algebra eonsim_config eonsim_io)
+    src/physics/vem_flow.cpp
+    src/algebra/vem_flow_petsc.cpp
+    src/core/vem_flow_config.cpp
+    src/io/vem_flow_vtu.cpp
+    PUBLIC_DEPS eonsim_algebra eonsim_config eonsim_io eonsim_mesh
+    PRIVATE_DEPS yaml-cpp::yaml-cpp)
 
 # Independent mesh optimization consumes existing FEM/algebra and local kernels.
 eonsim_module(meshopt_kernels SOURCES

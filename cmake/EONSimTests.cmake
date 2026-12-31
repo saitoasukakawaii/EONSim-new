@@ -79,6 +79,22 @@
             --work "${CMAKE_CURRENT_BINARY_DIR}/gpu_schur_contract" ${_schur_probe})
     set_tests_properties(gpu_schur_contract PROPERTIES TIMEOUT 300 PROCESSORS 2
         LABELS "gpu;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_vem_flow_element tests/verify_vem_flow_element.cpp)
+    target_link_libraries(verify_vem_flow_element PRIVATE EONSim::geometry)
+    add_test(NAME vem_flow_element COMMAND verify_vem_flow_element)
+    add_executable(verify_vem_flow tests/verify_vem_flow.cpp)
+    target_link_libraries(verify_vem_flow PRIVATE EONSim::vem)
+    add_test(NAME vem_flow_reference COMMAND verify_vem_flow)
+    add_executable(verify_vem_flow_petsc tests/verify_vem_flow.cpp tests/verify_vem_flow_petsc.cpp)
+    target_compile_definitions(verify_vem_flow_petsc PRIVATE EONSIM_VEM_FLOW_EXTERNAL_MAIN=1)
+    target_link_libraries(verify_vem_flow_petsc PRIVATE EONSim::vem)
+    add_test(NAME vem_flow_petsc COMMAND verify_vem_flow_petsc)
+    add_test(NAME vem_flow_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vem_flow_cli.py"
+        $<TARGET_FILE:eonsim-vem-flow>)
+    set_tests_properties(vem_flow_element vem_flow_reference vem_flow_petsc vem_flow_cli
+        PROPERTIES TIMEOUT 120 LABELS "core;rank-1"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+
     add_executable(verify_vem_element tests/verify_vem_element.cpp)
     target_link_libraries(verify_vem_element PRIVATE EONSim::geometry)
     add_test(NAME vem_element COMMAND verify_vem_element)
