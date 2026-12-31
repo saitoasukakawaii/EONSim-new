@@ -59,6 +59,32 @@ def mesh(n):
     return points, cells
 
 
+def enriched_mesh(points, cells):
+    """Build the expected VTK topology independently of cell and face traversal order."""
+    uses = {}
+    for cell in cells:
+        for face in cell:
+            key = tuple(sorted(face))
+            uses[key] = uses.get(key, 0)+1
+    vertices = list(points)
+    centers = {}
+    for key in sorted(uses):
+        if uses[key] == 2:
+            centers[key] = len(vertices)
+            vertices.append(tuple(sum(points[i][d] for i in key)/len(key) for d in range(3)))
+    result = []
+    for cell in cells:
+        faces = []
+        for face in cell:
+            center = centers.get(tuple(sorted(face)))
+            if center is None:
+                faces.append(face)
+            else:
+                faces.extend([face[j-1], v, center] for j, v in enumerate(face))
+        result.append(faces)
+    return vertices, result
+
+
 def array(piece, section, name, count, width=1, dtype=float):
     selector = f"[@Name='{name}']" if name else ""
     data = piece.find(f"{section}/DataArray{selector}")
@@ -93,6 +119,10 @@ def topology(piece, gids, ids, cells, points, star=False):
         start = stop
         require(faces[pos] == len(expected), f"cell {cid} face count")
         pos += 1
+        # A vertex outside a triangular facet may lie on the same parent
+        # polygon. The vertex mean is strictly inside these convex or
+        # mean-star-shaped fixtures, even with coplanar subdivisions.
+        inside = mean(vertices)
         rings = []
         for _ in expected:
             size = faces[pos]
@@ -104,7 +134,6 @@ def topology(piece, gids, ids, cells, points, star=False):
             # Keep the corner-triangle test for convex fixtures. At a reflex
             # corner the sign flips, so check each face-center fan triangle
             # against the cell's star center for the concave fixture.
-            inside = mean(vertices) if star else points[next(i for i in vertices if i not in face)]
             center = mean(face) if star else None
             for j in range(size):
                 origin = center if star else points[face[j-2]]
@@ -115,7 +144,7 @@ def topology(piece, gids, ids, cells, points, star=False):
 
 
 def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_minima=None,
-           order=0, pressures=None, stretches=None):
+           order=0, pressures=None, stretches=None, original_points=None):
     points, cells = shape if isinstance(shape, tuple) else mesh(shape)
     grid = ET.parse(path).find("PUnstructuredGrid")
     for name, dtype in (("material_id", "Int32"), ("J_min", "Float64"),
@@ -123,6 +152,9 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
                         ("fiber_stretch", "Float64"), ("sheet_stretch", "Float64")):
         require(grid.find(f"PCellData/PDataArray[@Name='{name}'][@type='{dtype}']") is not None,
                 f"missing PVTU {name}")
+    if original_points is not None:
+        require(grid.find("PPointData/PDataArray[@Name='internal_face_node'][@type='Int32']") is not None,
+                "missing PVTU internal_face_node")
     sources = [p.attrib["Source"] for p in grid.findall("Piece")]
     require(len(sources) == len(set(sources)) == ranks, "PVTU partition count")
     nodes, elements = {}, {}
@@ -130,6 +162,11 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
         piece = ET.parse(path.parent / src).find("UnstructuredGrid/Piece")
         n, m = int(piece.get("NumberOfPoints")), int(piece.get("NumberOfCells"))
         gids = array(piece, "PointData", "GlobalId", n, dtype=int)
+        if original_points is not None:
+            require(piece.find("PointData/DataArray[@Name='internal_face_node'][@type='Int32']") is not None,
+                    f"{src} missing internal_face_node")
+            require(array(piece, "PointData", "internal_face_node", n, dtype=int) ==
+                    [int(i >= original_points) for i in gids], f"{src} internal face node mask")
         ids = array(piece, "CellData", "GlobalId", m, dtype=int)
         require(len(set(gids)) == n and set(gids) <= set(range(len(points))), f"{src} point IDs")
         require(len(set(ids)) == m and set(ids) <= set(range(len(cells))), f"{src} cell IDs")
@@ -655,16 +692,163 @@ def incompressible(launch, work):
     launch(bad, 2, "volume constraint")
 
 
+def pressure_stats(case, work, executable, extra=0):
+    run = subprocess.run([executable, case, "--pressure-spectrum"], cwd=work, text=True, timeout=30,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    require(run.returncode == (3 if extra else 0), f"{case} pressure spectrum failed: {run.stdout}")
+    line, = [s for s in run.stdout.splitlines() if s.startswith("sfvem_pressure_spectrum ")]
+    stats = dict(item.split("=", 1) for item in line.split()[1:])
+    require(int(stats["extra_null"]) == extra and
+            (float(stats["beta"]) == 0 if extra else float(stats["beta"]) > 0), f"{case} pressure modes")
+    print(line.split(" eigenvalues=")[0], flush=True)
+    return stats
+
+
+def check_face_rank(case, work, executable, cells, added, gauges, components=1):
+    run = subprocess.run([executable, case, "--pressure-rank"], cwd=work, text=True, timeout=30,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    require(run.returncode == 0, f"face flux graph failed: {run.stdout}")
+    line, = [s for s in run.stdout.splitlines() if s.startswith("sfvem_pressure_rank ")]
+    stats = dict(item.split("=", 1) for item in line.split()[1:])
+    for key, value in (("cells", cells), ("internal_face_nodes", added), ("components", components),
+                       ("constant_modes", gauges), ("rank", cells-gauges)):
+        require(int(stats[key]) == value, f"incorrect enriched pressure rank: {line}")
+    print(line, flush=True)
+
+
+def enriched_pressure_jump(launch, work, executable):
+    # A continuous affine displacement gives different deviatoric stresses
+    # in the two materials. The pressure jump preserves sigma_xx = 12 Pa.
+    points, cells = mesh(2)
+    fixed = [[i, k, 0] for i, p in enumerate(points) for k, x in enumerate(p) if x == 0]
+    traction = [dict(face=[8, 9, 10, 11], value=[12, 0, 0])]
+    for a, t in ((0, -24), (4, -60)):
+        traction.append(dict(face=[a+1, a+2, a+6, a+5], value=[0, t, 0]))
+        traction.append(dict(face=[a+2, a+3, a+7, a+6], value=[0, 0, t]))
+    data = dict(points=points, cells=cells, dirichlet=fixed, traction=traction,
+                formulation="sfvem_adaptive", incompressible=True, enrich_internal_faces=True,
+                materials=[dict(model="linear", young=e, poisson=.5) for e in (1200, 2400)],
+                cell_materials=[0, 1])
+    shape = enriched_mesh(points, cells)
+    require(shape[0][12] == (1., .5, .5), "missing material interface center")
+    for ranks in (1, 2):
+        case = work / f"enriched_pressure_jump_{ranks}.yaml"
+        config = data if ranks == 1 else dict(data, matrix_free=True, matrix_free_pc="gamg")
+        case.write_text(json.dumps(config))
+        if ranks == 1:
+            check_face_rank(case, work, executable, 2, 1, 0)
+            stats = pressure_stats(case, work, executable)
+            require(stats["constant_modes"] == "0", "traction must determine the pressure")
+        path = launch(case, ranks, options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
+        row, = history(path, 1, 0, matrix_free=ranks == 2)
+        require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10, "pressure jump constraints")
+        j = 1.03*.985**2
+        energies(row, j, 1.62)
+        nodes, elements = fields(path, ranks, shape, (0, 1), order=2, pressures=[12, 36], original_points=12)
+        for cid, t in enumerate((-24, -60)):
+            cell_check({cid: elements[cid]}, j, xx=12, yy=t, zz=t)
+        for i, (x, y, z) in enumerate(shape[0]):
+            # Each transverse support corner carries a quarter-face load
+            # from every incident layer. The free center has no reaction.
+            f = (6 if x <= 1 else 0)+(15 if x >= 1 else 0)
+            reaction = (-3 if x == 0 else 0, f if y == 0 else 0, f if z == 0 else 0)
+            node_check(nodes, i, (.03*x, -.015*y, -.015*z), reaction=reaction)
+        if ranks == 1:
+            reference = [row], {1: (nodes, elements)}
+        else:
+            compare(reference, ([row], {1: (nodes, elements)}))
+    print(f"enriched_pressure_jump ranks=2 actions={row['matrix_free_actions']:g} "
+          f"max_constraint={row['volume_constraint']:.3g}", flush=True)
+
+
+def enriched_shear(launch, work, executable):
+    # Preserve the cube geometry, boundary constraints and pressure space.
+    # Only the independent interior face displacements change.
+    def weight(t):
+        return .5 if t == .5 else .25
+
+    case = CASES / "sfvem_enriched.yaml"
+    for n in (2, 3, 4, 6):
+        w = n+1
+        points = [(i/n, j/n, k/n) for k in range(w) for j in range(w) for i in range(w)]
+        cells = []
+        for k in range(n):
+            for j in range(n):
+                for i in range(n):
+                    a = i+w*j+w*w*k
+                    lo = [a, a+1, a+1+w, a+w]
+                    hi = [b+w*w for b in lo]
+                    cells.append([lo, hi]+[[lo[t-1], lo[t], hi[t], hi[t-1]] for t in range(4)])
+        fixed = [[a, d, .02*p[1] if d == 0 else 0] for a, p in enumerate(points)
+                 if min(p) == 0 or max(p) == 1 for d in range(3)]
+        data = dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5, model="linear",
+                    formulation="sfvem_adaptive", incompressible=True, pressure_pin=0)
+        added = 3*n*n*(n-1)
+        direct = work / f"enriched_{n}.yaml"
+        direct.write_text(json.dumps(dict(data, enrich_internal_faces=True)))
+        check_face_rank(direct, work, executable, n**3, added, 1)
+        if n == 6:
+            # 216 cells and 1,995 free displacement components exceed both
+            # dense spectrum caps. The face graph needs neither dense matrix.
+            continue
+        free = 3*(n-1)**3
+        original = work / f"unenriched_{n}.yaml"
+        original.write_text(json.dumps(data))
+        before = pressure_stats(original, work, executable, extra=3*n-2)
+        require(int(before["free_dofs"]) == free and before["constant_modes"] == "1"
+                and before["internal_face_nodes"] == "0", "hex pressure kernel")
+        stats = pressure_stats(case if n == 2 else direct, work, executable)
+        require(int(stats["free_dofs"]) == free+3*added and int(stats["internal_face_nodes"]) == added and
+                stats["constant_modes"] == "1" and
+                len(stats["eigenvalues"].split(",")) == n**3 and float(stats["beta"]) > .30,
+                f"insufficient enriched inf-sup indicator for n={n}")
+        if n != 2:
+            continue
+
+        # The second body has three symmetry planes and a free surface.
+        # Only the first component carries a hydrostatic gauge.
+        offset = len(points)
+        other = [[i+offset, d, 0] for i, p in enumerate(points) for d, t in enumerate(p) if t == 0]
+        duplicate = [[[i+offset for i in f] for f in c] for c in cells]
+        disconnected = work / "two_components.yaml"
+        disconnected.write_text(json.dumps(dict(data, enrich_internal_faces=True,
+            points=points+[(x+2, y, z) for x, y, z in points], cells=cells+duplicate, dirichlet=fixed+other)))
+        check_face_rank(disconnected, work, executable, 16, 24, 1, components=2)
+        require(pressure_stats(disconnected, work, executable)["constant_modes"] == "1", "gauge count")
+
+        capped = work / "enriched_capped.yaml"
+        capped.write_text(json.dumps(dict(data, enrich_internal_faces=True, max_order=1)))
+        launch(capped, 2, "rank insufficient")
+        shape = enriched_mesh(points, cells)
+        require(len(shape[0]) == 39 and all(len(c) == 15 for c in shape[1]), "enriched fan topology")
+        for ranks, source in ((1, direct), (2, case)):
+            path = launch(source, ranks, options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
+            row, = history(path, 1, 0, matrix_free=ranks == 2)
+            require(row["pressure_dofs"] == 8 and row["volume_constraint"] < 1.e-10, "enriched constraints")
+            energies(row, 1, .08)
+            nodes, elements = fields(path, ranks, shape, order=2, pressures=[0]*8, original_points=len(points))
+            # The unit-square boundary weights are tensor products of
+            # (.25, .5, .25). All added interior nodes carry zero reaction.
+            for i, (x, y, z) in enumerate(shape[0]):
+                rx = 8*(2*y-1)*weight(x)*weight(z) if y in (0, 1) else 0
+                ry = 8*(2*x-1)*weight(y)*weight(z) if x in (0, 1) else 0
+                node_check(nodes, i, (.02*y, 0, 0), reaction=(rx, ry, 0))
+            for cid, cell in elements.items():
+                close(cell, (1, 0, 8, 0, 8, 0, 0, 0, 0, 0), f"enriched stress {cid}")
+            if ranks == 1:
+                reference = [row], {1: (nodes, elements)}
+            else:
+                compare(reference, ([row], {1: (nodes, elements)}))
+        print(f"enriched_shear ranks=2 beta={stats['beta']} actions={row['matrix_free_actions']:g} "
+              f"max_constraint={row['volume_constraint']:.3g}", flush=True)
+
+
 def mixed_voronoi(launch, work, executable):
     # Clipped Voronoi cells, not a tensor product. The prescribed boundary
     # shear has div u = 0. Fix the hydrostatic gauge only for the solve.
     case = CASES / "sfvem_incompressible_voronoi.yaml"
     data = json.loads("".join(s for s in case.read_text().splitlines() if not s.startswith("#")))
-    run = subprocess.run([executable, case, "--pressure-spectrum"], cwd=work, text=True, timeout=30,
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    require(run.returncode == 0, run.stdout)
-    line, = [s for s in run.stdout.splitlines() if s.startswith("sfvem_pressure_spectrum ")]
-    stats = dict(item.split("=", 1) for item in line.split()[1:])
+    stats = pressure_stats(case, work, executable)
     require(stats["constant_modes"] == "1" and stats["extra_null"] == "0" and
             .3522 < float(stats["beta"]) < .3523, "Voronoi pressure space")
     del data["matrix_free"], data["matrix_free_pc"]
@@ -720,15 +904,9 @@ def mixed_multilevel(launch, work, executable):
                          for d in range(3)]
     closed.write_text(json.dumps(data))
     for source, gauges, extra in ((case, 0, 0), (closed, 1, 7)):
-        run = subprocess.run([executable, source, "--pressure-spectrum"], cwd=work, text=True, timeout=30,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        require(run.returncode == (3 if extra else 0), f"pressure spectrum failed: {run.stdout}")
-        line, = [s for s in run.stdout.splitlines() if s.startswith("sfvem_pressure_spectrum ")]
-        values = dict(item.split("=", 1) for item in line.split()[1:])
-        require(int(values["constant_modes"]) == gauges and int(values["extra_null"]) == extra and
-                len(values["eigenvalues"].split(",")) == len(cells), "incorrect pressure kernel dimensions")
-        require((float(values["beta"]) == 0 if extra else float(values["beta"]) > 0), "incorrect inf-sup result")
-        print(line.split(" eigenvalues=")[0], flush=True)
+        values = pressure_stats(source, work, executable, extra)
+        require(int(values["constant_modes"]) == gauges and len(values["eigenvalues"].split(",")) == len(cells),
+                "incorrect pressure kernel dimensions")
     reports = []
     path = launch(case, 2, options=("-ksp_gmres_restart", "180", "-ksp_rtol", "1e-12"), reports=reports)
     row, = history(path, 1, 0, matrix_free=True)
@@ -1048,6 +1226,12 @@ def rejections(launch, work):
         ("incompressible_diagonal", dict(formulation="sfvem", incompressible=True, matrix_free=True,
                                           matrix_free_pc="jacobi"), 1, "zero diagonal"),
         ("incompressible_dt", dict(formulation="sfvem", incompressible=True, dt=.01), 1, "statics"),
+        ("enrich_without_pressure", dict(model="linear", formulation="sfvem_adaptive",
+                                         enrich_internal_faces=True), 1,
+         "enrich_internal_faces requires incompressible and sfvem_adaptive"),
+        ("enrich_fixed", dict(model="linear", formulation="sfvem", poisson=.5, incompressible=True,
+                              enrich_internal_faces=True), 1,
+         "enrich_internal_faces requires incompressible and sfvem_adaptive"),
         ("bad_incompressible", dict(formulation="sfvem", incompressible=True), 1, "poisson"),
         ("unsupported_pin", dict(pressure_pin=1), 1, "pressure_pin"),
         ("contact_gamg", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="gamg",
@@ -1153,6 +1337,8 @@ def main():
         incompressible(launch, work)
         mixed_multilevel(launch, work, args.executable.resolve())
         mixed_voronoi(launch, work, args.executable.resolve())
+        enriched_shear(launch, work, args.executable.resolve())
+        enriched_pressure_jump(launch, work, args.executable.resolve())
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

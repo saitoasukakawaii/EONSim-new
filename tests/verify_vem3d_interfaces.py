@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
-from verify_vem3d import (CASES, ZERO, cell_check, close, compare, energies, fields,
+from verify_vem3d import (CASES, ZERO, cell_check, close, compare, energies, enriched_mesh, fields,
                           history, mesh, node_check, require)
 
 
@@ -327,7 +327,7 @@ def sliding_patch():
                              friction=.2, tangential_penalty=1000))
 
 
-def mixed_frame(path, ranks, row, sliding):
+def mixed_frame(path, ranks, row, sliding, enriched):
     t = row["time"]
     require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10,
             "expected two independent volume constraints")
@@ -358,10 +358,15 @@ def mixed_frame(path, ranks, row, sliding):
         energy = 400*(stretch**2+2/stretch-3)
         friction_summary(row)
         energies(row, 1., energy, penalty=normal**2/10000, force=normal, active=4 if normal else 0)
-    nodes, elements = fields(path, ranks, 2, order=2, pressures=[-stress/3]*2)
+    shape = mesh(2)
+    if enriched:
+        shape = enriched_mesh(*shape)
+    nodes, elements = fields(path, ranks, shape, order=2, pressures=[-stress/3]*2,
+                             original_points=12 if enriched else None)
     cell_check(elements, j, xx=stress)
     support = (22 if sliding else 24)*t+normal
-    for i, (x, y, z) in enumerate(mesh(2)[0]):
+    # This also checks the free shared center against the affine field.
+    for i, (x, y, z) in enumerate(shape[0]):
         tangential = shear/math.hypot(y, z) if y or z else 0.
         node_check(nodes, i, (drive+axial*x, lateral*y, lateral*z),
                    reaction=(support/4 if x == 0 else 0, 0, 0),
@@ -371,23 +376,30 @@ def mixed_frame(path, ranks, row, sliding):
 
 def mixed_contact(launch, work):
     source = CASES / "sfvem_incompressible_contact.yaml"
-    for sliding in (False, True):
+    for sliding, enriched in ((False, False), (True, False), (False, True), (True, True)):
         name = "mixed_sliding" if sliding else source.stem
-        for mode in ("reference", "assembled", "gamg"):
+        if enriched:
+            name += "_enriched"
+        modes = ("reference", "gamg") if enriched else ("reference", "assembled", "gamg")
+        for mode in modes:
             shell = mode != "reference"
             ranks = 2 if shell else 1
             case = work / f"{name}_{mode}.yaml"
             if sliding:
                 data = sliding_patch()
+                if enriched:
+                    data.update(formulation="sfvem_adaptive", enrich_internal_faces=True)
                 if shell:
                     data.update(matrix_free=True, matrix_free_pc=mode)
                 case.write_text(json.dumps(data))
-            elif mode == "gamg":
+            elif mode == "gamg" and not enriched:
                 case = source
             else:
                 text = source.read_text()
+                if enriched:
+                    text += "\nenrich_internal_faces: true\n"
                 if shell:
-                    text = text.replace("matrix_free_pc: gamg", "matrix_free_pc: assembled")
+                    text = text.replace("matrix_free_pc: gamg", f"matrix_free_pc: {mode}")
                 else:
                     text = "\n".join(line for line in text.splitlines() if not line.startswith("matrix_free"))
                 case.write_text(text)
@@ -396,10 +408,11 @@ def mixed_contact(launch, work):
             rows = history(output, 3, 0, shell)
             frames = ET.parse(output.with_suffix(".pvd")).findall("Collection/DataSet")
             require(len(frames) == len(rows), "missing mixed contact frame")
-            states = {i: mixed_frame(output.parent/frame.get("file"), ranks, row, sliding)
+            states = {i: mixed_frame(output.parent/frame.get("file"), ranks, row, sliding, enriched)
                       for i, (row, frame) in enumerate(zip(rows, frames), 1)}
             if mode == "gamg":
                 require(len(reports) == len(rows) and all(
+                    int(s["dofs"]) == (41 if enriched else 38) and
                     int(s["gamg_levels"]) >= 1 and int(s["gamg_modes"]) > 0 and
                     int(s["gamg_block_size"]) == 3 and int(s["pressure_mass"]) == 1 for s in reports),
                     "missing displacement GAMG or pressure mass block")
