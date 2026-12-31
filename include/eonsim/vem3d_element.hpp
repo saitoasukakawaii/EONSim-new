@@ -53,11 +53,31 @@ struct Projection : CellGeometry {
 Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                    Formulation formulation=Formulation::standard,int max_order=6,bool mixed_pressure=false);
 
-/// 内面心的位移为原角点位移算术平均值加上一个自由标量乘参考单位法向。
+/// 内面心的位移为原角点位移算术平均值加上一个自由标量乘单位法向。
 struct NormalFace {
     int center=-1;
     std::vector<int> corners; ///< 与 center 使用同一套节点编号，不含其他面心。
-    Vec3 normal{};
+    Vec3 normal{};            ///< 参考单位法向。
+    bool follower=false;      ///< 随动时 corners 必须按参考法向右手绕向排列。
+};
+
+/// 单个随动内面的试算状态。法向取变形后有向面积向量的单位向量。
+/// x、u、du 和 out 均只含同序角点的三个分量，q 为面心法向偏移量（m）。
+/// 默认构造仅供预分配。试算面积退化或状态不可表示时抛出 std::domain_error。
+struct NormalKinematics {
+    Vec3 normal{},displacement{};                ///< 当前单位法向及还原的面心位移。
+    std::vector<std::array<double,9>> jacobian; ///< 每角点的面心位移导数，3×3 行主序。
+    NormalKinematics()=default;
+    NormalKinematics(const std::vector<Vec3>& x,const std::vector<Vec3>& u,double q);
+    /// 面心位移沿角点增量 du 和法向增量 dq 的一阶变化。
+    Vec3 push(const std::vector<Vec3>& du,double dq) const;
+    /// 将面心力经映射转置累加到角点 out，返回 q 对应的力。
+    double pull(const Vec3& force,std::vector<Vec3>& out) const;
+    /// 固定面心力，对 pull 求方向导数。累加角点项并返回 q 项。
+    double geometric(const Vec3& force,const std::vector<Vec3>& du,double dq,std::vector<Vec3>& out) const;
+private:
+    double offset_=0.,offset_over_twice_area_=0.;
+    std::vector<Vec3> chords_;
 };
 
 /// 小网格的混合谱诊断。按连通分量排除当前确实为零模态的常压力。
@@ -71,7 +91,8 @@ struct PressureSpectrum {
 /// 压力范数取参考体积质量。displacement 和 laws 同时留空时检查参考构形。
 /// 否则按完整节点位移和每个单元的材料类型检查当前体积约束导数，β 可以大于 1。
 /// cells 使用整个网格的顶点编号，每顶点 fixed 的三个非零分量分别约束对应位移。
-/// normal_faces 指定采用单法向自由度的共享面心，displacement 仍须给出其还原位移。
+/// normal_faces 指定单法向面心，displacement 中还原的面心位移须与角点平均及法向相容。
+/// 随动内面按当前位移的线性化映射限制参考度量与当前耦合块。
 /// 仅用于已校验的小型网格。稠密诊断最多 128 单元、1200 个自由位移分量。
 /// 不施加压力基准或接触约束，不检查当前材料切线的正定性。
 PressureSpectrum pressure_spectrum(const std::vector<Vec3>& points,const std::vector<std::vector<Face>>& cells,

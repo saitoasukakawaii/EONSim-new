@@ -874,6 +874,94 @@ void build_geometry(CellGeometry& g,const std::vector<Vec3>& vertices,const std:
 
 } // namespace
 
+NormalKinematics::NormalKinematics(const std::vector<Vec3>& x,const std::vector<Vec3>& u,double q)
+    :offset_(q) {
+    const auto m=x.size();
+    if(m<3||m!=u.size()) throw std::invalid_argument("Expected a complete normal face ring");
+    // Difference X and u independently so that large origins and rigid
+    // translations do not contaminate small edge vectors.
+    std::vector<Vec3> y(m);
+    double scale=0.;
+    for(std::size_t i=0;i<m;++i) {
+        y[i]=difference(x[i],x.front());
+        scale=std::max(scale,length(y[i]));
+        const auto du=difference(u[i],u.front());
+        add(y[i],1.,du);
+        add(displacement,1./m,du);
+        scale=std::max(scale,length(y[i]));
+    }
+    add(displacement,1.,u.front());
+    if(!(scale>0.&&std::isfinite(scale))) throw std::domain_error("Invalid normal face scale");
+    for(auto& a:y) for(auto& v:a) v/=scale;
+    Vec3 area{};
+    for(std::size_t i=1;i+1<m;++i) add(area,.5,cross(y[i],y[i+1]));
+    const auto size=length(area);
+    if(!(size>tol&&std::isfinite(size))) throw std::domain_error("Degenerate current normal face");
+    add(normal,1./size,area);
+    add(displacement,q,normal);
+    offset_over_twice_area_=.5*(q/scale)/size/scale;
+    if(!std::isfinite(length(displacement))||!std::isfinite(offset_over_twice_area_))
+        throw std::domain_error("Nonfinite normal face displacement");
+
+    // For the unscaled area vector A, DA[v]/|A| = sum_i v_i x r_i
+    // with r_i = (y_next - y_prev)/(2|A|) in physical units.
+    chords_.resize(m);
+    jacobian.resize(m);
+    for(std::size_t i=0;i<m;++i) {
+        auto& r=chords_[i];
+        add(r,.5/size/scale,difference(y[(i+1)%m],y[(i+m-1)%m]));
+        for(int j=0;j<3;++j) {
+            Vec3 unit{};
+            unit[j]=1.;
+            auto dn=cross(unit,r);
+            add(dn,-dot(normal,dn),normal);
+            for(int a=0;a<3;++a) jacobian[i][3*a+j]=q*dn[a]+(a==j?1./m:0.);
+        }
+    }
+}
+
+Vec3 NormalKinematics::push(const std::vector<Vec3>& du,double dq) const {
+    if(du.empty()||du.size()!=jacobian.size()) throw std::invalid_argument("Invalid normal face increment");
+    Vec3 result{};
+    add(result,dq,normal);
+    for(std::size_t i=0;i<du.size();++i) for(int a=0;a<3;++a) for(int j=0;j<3;++j)
+        result[a]+=jacobian[i][3*a+j]*du[i][j];
+    return result;
+}
+
+double NormalKinematics::pull(const Vec3& force,std::vector<Vec3>& out) const {
+    if(out.empty()||out.size()!=jacobian.size()) throw std::invalid_argument("Invalid normal face load");
+    for(std::size_t i=0;i<out.size();++i) for(int a=0;a<3;++a) for(int j=0;j<3;++j)
+        out[i][j]+=jacobian[i][3*a+j]*force[a];
+    return dot(normal,force);
+}
+
+double NormalKinematics::geometric(const Vec3& force,const std::vector<Vec3>& du,double dq,
+                                    std::vector<Vec3>& out) const {
+    const auto m=chords_.size();
+    if(!m||du.size()!=m||out.size()!=m||&du==&out)
+        throw std::invalid_argument("Invalid normal face Hessian buffers");
+    // Differentiate q r_i x (I - n n^T) force. Both mixed q-corner
+    // derivatives survive at q=0, even though the center is then the mean.
+    Vec3 dn{};
+    for(std::size_t i=1;i<m;++i) add(dn,1.,cross(difference(du[i],du.front()),chords_[i]));
+    const double dilation=dot(normal,dn);
+    add(dn,-dilation,normal);
+    const auto fn=dot(normal,force),dfn=dot(dn,force);
+    auto tangential=force;
+    add(tangential,-fn,normal);
+    Vec3 term{};
+    add(term,dq-offset_*dilation,tangential);
+    add(term,-offset_*dfn,normal);
+    add(term,-offset_*fn,dn);
+    for(std::size_t i=0;i<m;++i) {
+        const auto delta=difference(du[(i+1)%m],du[(i+m-1)%m]);
+        add(out[i],1.,cross(chords_[i],term));
+        add(out[i],offset_over_twice_area_,cross(delta,tangential));
+    }
+    return dfn;
+}
+
 CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                            Formulation formulation) {
     CellGeometry g;
@@ -1209,8 +1297,9 @@ PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<
         return i;
     };
 
-    // Rows of T map free increments to physical xyz components. Apply
-    // exactly the same restriction to A0 and B(u), including corner means.
+    // T(u) maps free increments to physical xyz components. Restrict both
+    // the reference metric A0 and the current coupling B(u) to this tangent
+    // space. The curvature of the constraint belongs only in Newton's J.
     using Row=std::vector<std::pair<int,double>>;
     std::vector<std::array<Row,3>> transform(x.size());
     std::vector<int> source;
@@ -1234,13 +1323,43 @@ PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<
         std::sort(corners.begin(),corners.end());
         if(std::adjacent_find(corners.begin(),corners.end())!=corners.end())
             throw std::invalid_argument("Repeated normal face corner");
-        for(int i:corners) {
+        for(int i:corners)
             if(i<0||std::size_t(i)>=x.size()||center[i])
                 throw std::invalid_argument("Invalid normal face corner");
-            for(int k=0;k<3;++k) if(!fixed[i][k])
-                rows[k].emplace_back(transform[i][k].front().first,1./corners.size());
+        Vec3 normal=face.normal;
+        std::vector<Tensor> blocks;
+        if(!displacement.empty()) {
+            // Sorting was only for duplicate detection. The moving normal
+            // needs the original cyclic order, including on concave faces.
+            std::vector<Vec3> X,U;
+            Vec3 delta=displacement[face.center];
+            double radius=0.,amplitude=length(delta);
+            for(int i:face.corners) {
+                X.push_back(x[i]);
+                U.push_back(displacement[i]);
+                add(delta,-1./corners.size(),displacement[i]);
+                radius=std::max(radius,length(difference(x[i],x[face.center])));
+                amplitude=std::max(amplitude,length(displacement[i]));
+            }
+            if(face.follower) normal=NormalKinematics(X,U,0.).normal;
+            const double q=dot(normal,delta);
+            add(delta,-q,normal);
+            if(!(length(delta)<=1.e-11*std::max(radius,std::abs(q))+tol*amplitude*corners.size()))
+                throw std::invalid_argument("Face center displacement violates the normal trace");
+            if(face.follower) blocks=NormalKinematics(X,U,q).jacobian;
         }
-        for(int k=0;k<3;++k) rows[k].emplace_back(source.size(),face.normal[k]);
+        for(std::size_t a=0;a<face.corners.size();++a) {
+            const int i=face.corners[a];
+            for(int j=0;j<3;++j) if(!fixed[i][j]) {
+                const int column=transform[i][j].front().first;
+                if(blocks.empty()) rows[j].emplace_back(column,1./corners.size());
+                else for(int k=0;k<3;++k) {
+                    const double w=blocks[a][3*k+j];
+                    if(w!=0.) rows[k].emplace_back(column,w);
+                }
+            }
+        }
+        for(int k=0;k<3;++k) rows[k].emplace_back(source.size(),normal[k]);
         source.push_back(face.center);
     }
     const int nd=result.free_dofs=static_cast<int>(source.size());
