@@ -290,6 +290,48 @@ void port_trace() {
     }
 }
 
+// Accelerating uniform flow on a unit box. Tangential wall velocity
+// prescribes a nonzero lift even on the outlet rim. With zero body force,
+// p(z) = p_out + rho * acceleration * (1-z), including its absolute level.
+void outlet_patch(int rank) {
+    auto p=problem();
+    constexpr double acceleration=.15;
+    p.outlet=RCR{.8,1.7,.25,.03,.01};
+    p.backflow=.5;
+    p.step_sizes={.03,.06,.025,.04};
+    p.steps=int(p.step_sizes.size());
+    p.boundary=[](Point,double t)->Point{return {0,0,acceleration*t};};
+    const auto result=solve_quadratic_transient(MPI_COMM_WORLD,p);
+    history(p,result);
+    const auto& m=*p.outlet;
+    double older=m.initial,old=older,error=0;
+    for(int i=0;i<p.steps;++i) {
+        const auto& h=result.history[i];
+        const double dt=p.step_sizes[i],r=i?dt/p.step_sizes[i-1]:0;
+        const double q=acceleration*h.time;
+        const double cap=(q+m.compliance*((1+r)*old-r*r*older/(1+r))/dt)/
+                         (1/m.distal+m.compliance*(1+2*r)/((1+r)*dt));
+        const double pressure=m.reference+m.proximal*q+cap;
+        error=std::max({error,std::abs(h.outlet_flow-q),std::abs(h.outlet_pressure-pressure),
+                        std::abs(h.capacitor_pressure-cap),std::abs(h.backflow_power)});
+        older=old;
+        old=cap;
+    }
+    const double speed=acceleration*result.history.back().time;
+    for(std::size_t k=0;k<result.local.size();++k) {
+        const auto& cell=result.local[k];
+        for(std::size_t j=0;j<cell.positions.size();++j) {
+            const auto x=cell.positions[j],u=cell.velocity[j];
+            const double pressure=m.reference+m.proximal*speed+old+p.density*acceleration*(1-x[2]);
+            error=std::max({error,std::hypot(u[0],u[1],u[2]-speed),
+                            std::abs(result.projections[k].pressure_at(x)-pressure)});
+        }
+    }
+    MPI_Allreduce(MPI_IN_PLACE,&error,1,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
+    if(!rank) std::cout<<"RCR acceleration trace and pressure error="<<error<<std::endl;
+    check(error<1e-8,"P2 open boundary lost absolute pressure or prescribed rim flux");
+}
+
 void schedules(int rank) {
     auto p=problem();
     p.steps=2;
@@ -327,6 +369,7 @@ int main(int argc,char** argv) {
     try {
         port_trace();
         schedules(rank);
+        outlet_patch(rank);
         stretch(rank,false);
         stretch(rank,true);
         refine(rank);

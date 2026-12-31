@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 ROTATIONAL = ("vortex", "ale-rotation", "membrane-balanced", "vessel")
-VESSELS = ("vessel", "quadratic-vessel")
+VESSELS = ("vessel", "quadratic-vessel", "quadratic-rcr")
 MEMBRANES = ("membrane", "membrane-balanced")
 
 
@@ -81,8 +81,22 @@ def history(case, stdout, intervals=()):
             require(step["prescribed_power"] > 0., "missing end-section work")
         else:
             near(step["volume"], height, 1e-9, "total volume")
-        if case in ("quadratic", "quadratic-ns", "vessel", "quadratic-vessel"):
+        if case in ("quadratic", "quadratic-ns") + VESSELS:
             require(step["actions"] > step["krylov"] > 0, "missing matrix-free evaluations")
+        if case == "quadratic-rcr":
+            flow, pressure, cap = (step[k] for k in ("outlet_flow", "outlet_pressure", "capacitor_pressure"))
+            prev = steps[i-1]["capacitor_pressure"] if i else 0.
+            older = steps[i-2]["capacitor_pressure"] if i >= 2 else 0.
+            rate = ((1+2*ratio)*cap-(1+ratio)**2*prev+ratio**2*older)/((1+ratio)*dt)
+            near(.2*rate+cap/1.4, flow, 1e-10, "RCR history")
+            near(.35*flow+cap, pressure, 1e-9, "RCR pressure")
+            near(.1*cap*cap, step["outlet_energy"], 1e-12, "RCR stored energy")
+            near(step["outlet_loss"], .35*flow*flow+cap*cap/1.4, 1e-12, "RCR losses")
+            near(step["outlet_power"], pressure*flow, 1e-12, "RCR power")
+            near(step["outlet_power"], step["outlet_energy_rate"] + step["outlet_loss"]
+                 + step["outlet_time_remainder"], 1e-10, "RCR power decomposition")
+            require(0 <= step["outlet_residual"] < 1e-9 and step["backflow_power"] >= 0,
+                    "outlet residual or reverse-flow power")
         near(step["energy_residual"], 0., 1e-8, "algebraic energy residual")
         near(step["grid_power_defect"], step["mesh_power"]+step["mesh_boundary_power"]
              -step["mass_change_power"], 1e-12, "grid power decomposition")
@@ -135,6 +149,9 @@ def history(case, stdout, intervals=()):
         near(steps[0]["kinetic_energy"], 0, 1e-16, "gradient-induced flow")
     if case == "centroid":
         require(steps[0]["kinetic_energy"] > 1e-10, "missing centroid load control")
+    if case == "quadratic-rcr":
+        require(any(s["outlet_flow"] < 0 and s["backflow_power"] > 0 for s in steps),
+                "expected signed reverse flow in compliant startup")
     return steps, controls
 
 
@@ -210,7 +227,7 @@ def fields(case, prefix, ranks, step, wall):
                         for mode, value in zip("1 X Y Z XX XY XZ YY YZ ZZ".split(), expected):
                             near(c["u"+axis+"_"+mode], value, 1e-9, "P2 coefficient")
                         near(c["mean_u"+axis], expected[0]+1/108, 1e-9, "quadratic mean")
-                if case in ("quadratic-vessel", "quadratic-ale"):
+                if case in ("quadratic-vessel", "quadratic-rcr", "quadratic-ale"):
                     require(c["h"] > 0 and len(c) == 43, "missing transient P2/P1 coefficients")
                 if case == "gradient":
                     x, y, z = c["x"], c["y"], c["z"]
@@ -229,7 +246,7 @@ def fields(case, prefix, ranks, step, wall):
     near(math.fsum(c["volume"] for c in cells.values()), step["volume"], 1e-12, "CSV volume")
     div = math.sqrt(math.fsum(c["volume"]*c["divergence"]**2 for c in cells.values()))
     near(div, step["divergence_l2"], 1e-14, "CSV divergence")
-    if case == "quadratic-vessel":
+    if case in ("quadratic-vessel", "quadratic-rcr"):
         require(max(abs(c["p_Z"]) for c in cells.values()) > 1e-6, "no pressure recovery")
     if case in MEMBRANES:
         require(max(abs(c["mean_uz"]) for c in cells.values()) > 1e-6, "fluid at rest")
@@ -249,6 +266,8 @@ def run(args, case, ranks, split=False, intervals=()):
         command = [args.mpiexec, args.numproc_flag, str(ranks), args.executable, case, prefix]
         if intervals:
             command.extend(["--bdf2", "--step-sizes="+",".join(map(str, intervals))])
+        if case == "quadratic-rcr":
+            command.extend(["--rcr=.35,1.4,.2,0,0", "--backflow=.5"])
         if case in VESSELS:
             if split:
                 command.append("--petsc-schur-gmres" if intervals else "--petsc-fieldsplit")
@@ -308,9 +327,16 @@ def main():
             print(f"  max MPI difference={diff[key]:.3g}")
 
     intervals = (.04, .032, .048)
-    for case in ("quadratic-ale", "quadratic-vessel"):
+    for case in ("quadratic-ale", "quadratic-vessel", "quadratic-rcr"):
         native = run(args, case, args.ranks[0], intervals=intervals)
-        if args.check_fieldsplit and case == "quadratic-vessel":
+        if case == "quadratic-rcr":
+            for ranks in args.ranks[1:]:
+                parallel = run(args, case, ranks, intervals=intervals)
+                require(native.keys() == parallel.keys(), "RCR result shape mismatch")
+                error = max(abs(parallel[k]-v) for k, v in native.items())
+                near(error, 0., 1e-9, "RCR MPI fields")
+                print(f"  max RCR MPI difference={error:.3g}")
+        if args.check_fieldsplit and case in VESSELS:
             nested = run(args, case, 2, split=True, intervals=intervals)
             require(nested.keys() == native.keys(), "nested Schur result shape mismatch")
             error = max(abs(nested[k]-v) for k, v in native.items())
