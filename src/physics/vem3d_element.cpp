@@ -46,14 +46,15 @@ double length(const Vec3& x) {
 
 struct Facet {
     Vec3 normal{};
-    double area=0,height=0;
+    double area=0,height=0,solid_angle=0;
     bool reverse=false;
     std::vector<double> weights;
 };
 
 // Normalize a face using only its own vertices. Canonical traversal gives
 // adjacent cells the same quadrature even with unrelated local numbering.
-Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>& offset,double h) {
+Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>& offset,double h,
+            bool allow_star) {
     const auto m=face.size();
     if(m<3||m>x.size())throw std::runtime_error("Invalid VEM face length");
     std::vector<bool> on_face(x.size());
@@ -87,8 +88,10 @@ Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>&
     auto& normal=result.normal;
     add(normal,1/area,area_vector);
 
-    // A face is convex and simple if each directed edge supports every
-    // vertex on its inner side. Collinear subdivisions are admissible.
+    // The adaptive trace only requires each sector to have positive
+    // area and the fan to wind exactly once around the vertex mean.
+    // Non-adaptive formulations retain the strict convexity checks.
+    double sweep=0;
     std::vector<Vec3> inward(m);
     result.weights.assign(m,result.area/(3*m));
     for(std::size_t i=0;i<m;++i) {
@@ -98,7 +101,12 @@ Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>&
         const double len=length(edge);
         if(!(len>tol))throw std::runtime_error("Short VEM face edge");
         add(inward[i],1/len,cross(normal,edge));
-        for(const auto& p:y)if(dot(inward[i],difference(p,y[i])) < -tol)
+        if(allow_star) {
+            const auto a=difference(y[i],center),b=difference(y[j],center);
+            const double sine=dot(normal,cross(a,b));
+            if(!(sine>tol*len)) throw std::runtime_error("Face mean outside strict VEM star kernel");
+            sweep+=std::atan2(sine,dot(a,b));
+        } else for(const auto& p:y) if(dot(inward[i],difference(p,y[i])) < -tol)
             throw std::runtime_error("Nonconvex or crossed VEM face");
         // The facet-mean condition of the enhanced trace space uses these
         // affine-exact nodal weights. A fan gives the moments only, without
@@ -107,22 +115,51 @@ Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>&
         result.weights[slot(i)]+=portion;
         result.weights[slot(j)]+=portion;
     }
+    if(allow_star&&!(std::abs(sweep-2*std::acos(-1.))<1.e-9))
+        throw std::runtime_error("Overlapping VEM face fan");
     const double signed_height=dot(offset[base],normal);
     result.height=std::abs(signed_height);
     if(!(result.height>tol*h))throw std::runtime_error("Degenerate VEM polyhedron height");
     result.reverse=backwards!=(signed_height<0);
     if(signed_height<0)for(double& v:normal)v=-v;
+    if(allow_star) {
+        // Radial projection of the closed, consistently oriented mesh
+        // must cover the unit sphere once. Each fan triangle contributes
+        // its unsigned solid angle at the cell's vertex mean.
+        const auto unit=[](Vec3 a) {
+            const auto r=length(a);
+            if(!(r>0)) throw std::runtime_error("Degenerate VEM ray");
+            for(double& d:a) d/=r;
+            return a;
+        };
+        Vec3 mid=offset[base];
+        add(mid,scale,center);
+        const auto c=unit(mid);
+        for(std::size_t i=0;i<m;++i) {
+            const auto a=unit(offset[face[i]]),b=unit(offset[face[(i+1)%m]]);
+            result.solid_angle+=2*std::atan2(std::abs(dot(c,cross(a,b))),1+dot(c,a)+dot(a,b)+dot(b,c));
+        }
+    }
     for(std::size_t k=0;k<x.size();++k)if(!on_face[k]) {
         auto p=difference(x[k],x[base]);
         const double distance=dot(normal,p);
-        if(distance>tol*h)throw std::runtime_error("Nonconvex VEM polyhedron");
-        if(distance>=-tol*h) {
+        if(!allow_star&&distance>tol*h)throw std::runtime_error("Nonconvex VEM polyhedron");
+        if(std::abs(distance)<=tol*h) {
             // A planar hull facet may itself be subdivided. A vertex on a
             // subface or edge must then occur explicitly in that face ring.
             for(double& v:p)v/=scale;
-            bool inside=true;
-            for(std::size_t i=0;i<m;++i)
-                if(dot(inward[i],difference(p,y[i])) < -tol)inside=false;
+            bool inside=!allow_star;
+            for(std::size_t i=0;i<m;++i) {
+                const bool inward_of_edge=dot(inward[i],difference(p,y[i]))>=-tol;
+                if(!allow_star) inside=inside&&inward_of_edge;
+                else if(inward_of_edge) {
+                    const auto a=difference(y[i],center),b=difference(y[(i+1)%m],center);
+                    const auto v=difference(p,center);
+                    const double sign=signed_height<0?-1.:1.;
+                    if(sign*dot(normal,cross(a,v))>=-tol&&sign*dot(normal,cross(v,b))>=-tol)
+                        inside=true;
+                }
+            }
             if(inside)throw std::runtime_error("Unlisted vertex on VEM face");
         }
     }
@@ -678,34 +715,16 @@ void validate_state(const Projection& g,const std::vector<Vec3>& displacement,do
         throw std::invalid_argument("Invalid VEM elastic constants");
 }
 
-} // namespace
-
-Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
-                   Formulation formulation,int max_order,bool mixed_pressure) {
+void build_geometry(CellGeometry& g,const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                    bool adaptive,std::vector<Vec3>& offset,double& h) {
     const auto n=vertices.size();
     if(n<4||faces.size()<4||n>std::vector<double>().max_size()/9/n)
         throw std::runtime_error("Invalid VEM polyhedron size");
-    const bool adaptive=formulation==Formulation::sfvem_adaptive;
-    if(formulation!=Formulation::standard&&formulation!=Formulation::sfvem&&!adaptive)
-        throw std::invalid_argument("Unknown VEM formulation");
-    if(mixed_pressure&&formulation==Formulation::standard)
-        throw std::invalid_argument("Mixed pressure requires SFVEM");
-    if(adaptive&&(max_order<1||max_order>highest_order))
-        throw std::invalid_argument("Adaptive SFVEM max_order must be in [1,6]");
-    const int limit=adaptive?max_order:2;
-    const auto capacity=[&](int order) {
-        const auto m=polynomial_size(order);
-        return mixed_pressure?5*m+1:6*m;
-    };
-    if(formulation==Formulation::sfvem&&3*n-6>capacity(2))
-        throw std::runtime_error("SFVEM P2 strain projection has insufficient rank for this vertex count");
-    if(adaptive&&3*n-6>capacity(limit))
-        throw std::runtime_error("SFVEM strain projection rank insufficient at requested order");
-    // Shift before forming any moments. The vertex mean lies strictly
-    // inside a full-dimensional convex polyhedron.
-    std::vector<Vec3> offset(n);
+    // Shift before forming any moments. The vertex mean is the
+    // integration apex and must see the entire boundary.
+    offset.resize(n);
     Vec3 mean{};
-    double h=0;
+    h=0;
     for(std::size_t i=0;i<n;++i) {
         offset[i]=difference(vertices[i],vertices.front());
         const double r=length(offset[i]);
@@ -719,13 +738,14 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
             if(length(difference(vertices[i],vertices[j]))<=tol*h)
                 throw std::runtime_error("Coincident VEM vertices");
     }
-    Projection g;
+    double solid_angle=0;
     g.gradient.resize(n);
     g.weights.resize(n);
     std::map<std::pair<int,int>,int> edges;
     std::vector<bool> used(n);
     for(const auto& face:faces) {
-        auto f=facet(vertices,face,offset,h);
+        auto f=facet(vertices,face,offset,h,adaptive);
+        solid_angle+=f.solid_angle;
         g.volume+=f.area*f.height/3;
         for(std::size_t i=0;i<face.size();++i) {
             const int a=face[i],b=face[(i+1)%face.size()];
@@ -750,6 +770,8 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
         throw std::runtime_error("Invalid VEM polyhedron topology");
     for(const auto& edge:edges)if(edge.second)
         throw std::runtime_error("Open VEM polyhedron");
+    if(adaptive&&!(std::abs(solid_angle-4*std::acos(-1.))<1.e-8))
+        throw std::runtime_error("Invalid VEM star decomposition");
     for(std::size_t i=0;i<n;++i) {
         g.weights[i]+=g.volume/(4*n);
         for(double& value:g.gradient[i])value/=g.volume;
@@ -758,17 +780,56 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
     // surface integral reproduces all three Cartesian derivatives.
     Vec3 sum{};
     Tensor moments{};
-    g.complement.resize(n*n);
     for(std::size_t i=0;i<n;++i) {
         add(sum,1,g.gradient[i]);
         for(int a=0;a<3;++a)for(int b=0;b<3;++b)
             moments[3*a+b]+=offset[i][a]*g.gradient[i][b];
-        for(std::size_t j=0;j<n;++j)
-            g.complement[i*n+j]=(i==j?1.0:0.0)-1.0/n-dot(offset[i],g.gradient[j]);
     }
     if(!(length(sum)*h<1e-10))throw std::runtime_error("Inconsistent VEM constant projection");
     for(int k=0;k<9;++k)if(!(std::abs(moments[k]-(k%4==0?1:0))<1e-10))
         throw std::runtime_error("Inconsistent VEM affine projection");
+}
+
+} // namespace
+
+CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                           Formulation formulation) {
+    CellGeometry g;
+    std::vector<Vec3> offset;
+    double h=0;
+    build_geometry(g,vertices,faces,formulation==Formulation::sfvem_adaptive,offset,h);
+    return g;
+}
+
+Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                   Formulation formulation,int max_order,bool mixed_pressure) {
+    const auto n=vertices.size();
+    if(n<4||faces.size()<4||n>std::vector<double>().max_size()/9/n)
+        throw std::runtime_error("Invalid VEM polyhedron size");
+    const bool adaptive=formulation==Formulation::sfvem_adaptive;
+    if(formulation!=Formulation::standard&&formulation!=Formulation::sfvem&&!adaptive)
+        throw std::invalid_argument("Unknown VEM formulation");
+    if(mixed_pressure&&formulation==Formulation::standard)
+        throw std::invalid_argument("Mixed pressure requires SFVEM");
+    if(adaptive&&(max_order<1||max_order>highest_order))
+        throw std::invalid_argument("Adaptive SFVEM max_order must be in [1,6]");
+    const int limit=adaptive?max_order:2;
+    const auto capacity=[&](int order) {
+        const auto m=polynomial_size(order);
+        return mixed_pressure?5*m+1:6*m;
+    };
+    if(formulation==Formulation::sfvem&&3*n-6>capacity(2))
+        throw std::runtime_error("SFVEM P2 strain projection has insufficient rank for this vertex count");
+    if(adaptive&&3*n-6>capacity(limit))
+        throw std::runtime_error("SFVEM strain projection rank insufficient at requested order");
+    Projection g;
+    std::vector<Vec3> offset;
+    double h=0;
+    build_geometry(g,vertices,faces,adaptive,offset,h);
+    g.complement.resize(n*n);
+    for(std::size_t i=0;i<n;++i)
+        for(std::size_t j=0;j<n;++j)
+            g.complement[i*n+j]=(i==j?1.0:0.0)-1.0/n-dot(offset[i],g.gradient[j]);
     g.mixed_pressure=mixed_pressure;
     if(formulation!=Formulation::standard) {
         for(auto& a:offset) for(auto& value:a) value/=h;

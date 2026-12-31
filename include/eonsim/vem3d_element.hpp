@@ -18,25 +18,33 @@ enum class Formulation { standard, sfvem, sfvem_adaptive };
 struct QuadraticProjection;
 
 /// 所有量按调用方提供的顶点、面及面内顶点顺序返回。几何可跨时间步复用。
-struct Projection {
-    int order=0;                                    ///< 梯度多项式次数，standard 为 0。
-    bool mixed_pressure=false;                      ///< 在单元内静态凝聚一个常压力自由度。
+struct CellGeometry {
     double volume=0;                                ///< 正参考体积（m³）。
     std::vector<Vec3> gradient;                      ///< 各节点基函数的平均参考梯度（1/m）。
     std::vector<double> weights;                     ///< 正体积权重（m³），乘密度即集总质量。
     std::vector<std::vector<double>> face_weights;   ///< 面环顶点的面积积分权重（m²）。
     std::vector<Vec3> normals;                       ///< 参考构形中各面的外单位法向。
     std::vector<bool> reverse;                       ///< 输入面环需反转才能按右手定则朝外。
+};
+
+/// 只计算几何和载荷权重。预分区阶段不构建高阶矩或执行投影秩检查。
+CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                           Formulation formulation);
+
+struct Projection : CellGeometry {
+    int order=0;                                    ///< 梯度多项式次数，standard 为 0。
+    bool mixed_pressure=false;                      ///< 在单元内静态凝聚一个常压力自由度。
     std::shared_ptr<const QuadraticProjection> quadratic; ///< 仅 sfvem 预计算，跨 Newton 迭代只读。
     std::vector<double> complement;                  ///< 行主序 n×n 的 I-P，P 为标量仿射投影。
 };
 
 /**
- * @brief 计算凸多面体的一阶投影。面积与体积权重均精确积分一次多项式。
+ * @brief 计算多面体的一阶位移投影。面积与体积权重均精确积分一次多项式。
  * @ingroup mhpc_numerics
  * @param[in] vertices 参考构形 XYZ 坐标（m）。
  * @param[in] faces 各面为从零编号的局部顶点环，可独立选择绕向，末尾不重复首点。
  * @pre 闭合凸多面体，面为平面凸多边形。共线分段必须在邻面中同步出现。
+ * sfvem_adaptive 还允许单元与各平面分别以其顶点均值为严格星心的凹多面体。
  * @param[in] formulation sfvem 要求投影应变算子的数值秩为 3n−6，n 为顶点数。
  * @param[in] max_order 自适应梯度的阶次上限，范围 1–6。
  * @param[in] mixed_pressure 仅限两种 SFVEM。检查非常数模态的偏应变与常数应变的组合秩。

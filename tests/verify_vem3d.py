@@ -39,6 +39,10 @@ def mesh(n):
         ring = [(math.cos(i*math.tau/8), math.sin(i*math.tau/8)) for i in range(8)]
         points = [(x, y, z) for z in (0, 1) for x, y in ring]
         n = 1
+    elif n == "star":
+        ring = [(0, 0), (3, 0), (3, 2), (2, 2), (2, 3), (0, 3)]
+        points = [(x, y, z) for z in (0, 1) for x, y in ring]
+        n = 1
     elif n == "prism":
         ring = [(0, 0), (2, 0), (2, 1), (1, 2), (0, 1)]
         points = [(x, y, z) for z in (0, 2) for x, y in ring]
@@ -65,10 +69,13 @@ def array(piece, section, name, count, width=1, dtype=float):
     return values if width == 1 else list(zip(*[iter(values)]*width))
 
 
-def topology(piece, gids, ids, cells, points):
+def topology(piece, gids, ids, cells, points, star=False):
     """Check VTK_POLYHEDRON face streams in local numbering, including shared faces."""
     def data(name, n):
         return array(piece, "Cells", name, n, dtype=int)
+
+    def mean(indices):
+        return tuple(sum(points[i][d] for i in indices)/len(indices) for d in range(3))
 
     count = len(ids)
     require(data("types", count) == [42]*count, "lost polyhedra")
@@ -94,12 +101,14 @@ def topology(piece, gids, ids, cells, points):
             require(size >= 3 and set(indices) <= set(local), f"cell {cid} invalid face")
             face = [gids[i] for i in indices]
             rings.append(sorted(face))
-            # Every consecutive triangle of these strictly convex faces must
-            # have outward normal (its dot product with the inward arm is negative).
-            inside = next(i for i in vertices if i not in face)
+            # Keep the corner-triangle test for convex fixtures. At a reflex
+            # corner the sign flips, so check each face-center fan triangle
+            # against the cell's star center for the concave fixture.
+            inside = mean(vertices) if star else points[next(i for i in vertices if i not in face)]
+            center = mean(face) if star else None
             for j in range(size):
-                origin = points[face[j-2]]
-                a, b, c = [[p-q for p, q in zip(points[i], origin)] for i in (face[j-1], face[j], inside)]
+                origin = center if star else points[face[j-2]]
+                a, b, c = [[p-q for p, q in zip(x, origin)] for x in (points[face[j-1]], points[face[j]], inside)]
                 det = sum(c[k]*(a[k-2]*b[k-1]-a[k-1]*b[k-2]) for k in range(3))
                 require(det < 0, f"cell {cid} invalid winding {face}")
         require(pos == end and sorted(rings) == sorted(map(sorted, expected)), f"cell {cid} faces")
@@ -129,7 +138,7 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
         require(orders == [order]*m, f"{src} unexpected projection order {orders}")
         expected = [pressures[i] for i in ids] if pressures is not None else [0]*m
         close(array(piece, "CellData", "pressure", m), expected, f"{src} pressure")
-        topology(piece, gids, ids, cells, points)
+        topology(piece, gids, ids, cells, points, star=shape == "star")
         xyz = array(piece, "Points", "", n, 3)
         vectors = [array(piece, "PointData", name, n, 3) for name in POINT_FIELDS]
         for i, gid in enumerate(gids):
@@ -444,6 +453,27 @@ def sfvem_octagon(launch, work):
         else:
             compare(serial, result)
         print(f"adaptive_octagon ranks={ranks} order=4 actions={row['matrix_free_actions']:g}", flush=True)
+
+
+def sfvem_star(launch):
+    # A 3x3 square with the top-right unit square removed. lambda=mu=480,
+    # so the axial modulus in confined compression is 1440 Pa.
+    path = launch(CASES / "sfvem_star.yaml", 2)
+    row, = history(path, 1, 0, matrix_free=True)
+    energies(row, .95, .5*8*72*.05)
+    nodes, elements = fields(path, 2, "star", order=2, pressures=[40])
+    cell_check(elements, .95, -24, -24, -72)
+    points, _ = mesh("star")
+    # The six triangles about (5/3,5/3) have areas 5/2,4/3,1/6,
+    # 1/6,4/3,5/2. Each gives 1/3 to each endpoint and 1/3 to
+    # the center, whose displacement averages all six vertices.
+    bottom = (152, 124, 68, 40, 68, 124)
+    for i, (_, _, z) in enumerate(points):
+        x0, y0, _ = points[(i-1) % 6]
+        x1, y1, _ = points[(i+1) % 6]
+        reaction = (-6*(y1-y0), 6*(x1-x0), bottom[i] if z == 0 else 0)
+        node_check(nodes, i, (0, 0, -.05*z), reaction=reaction)
+    print(f"sfvem_star ranks=2 strain={row['strain_energy']:.10g} actions={row['matrix_free_actions']:g}", flush=True)
 
 
 def sfvem_refinement(launch, work):
@@ -815,6 +845,7 @@ def main():
         compare(sfvem_shear(launch, 1), sfvem_shear(launch, 2))
         sfvem_mixed(launch, work)
         sfvem_octagon(launch, work)
+        sfvem_star(launch)
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

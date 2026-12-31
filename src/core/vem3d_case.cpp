@@ -102,7 +102,7 @@ void supports(const Mesh& mesh,const std::vector<int>& parent) {
 
 // Integrate reference loads and mass once before partitioning. Orient the
 // original face rings outwards for VTK and verify conformity at shared faces.
-Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density) {
+Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density,Formulation formulation) {
     Surfaces surfaces;
     std::vector<bool> used(mesh.nodes.size());
     for(std::size_t e=0;e<mesh.cells.size();++e) {
@@ -123,9 +123,9 @@ Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density) {
         auto local=cell;
         for(auto& f:local) for(int& i:f)
             i=static_cast<int>(std::lower_bound(ids.begin(),ids.end(),i)-ids.begin());
-        // Mass, dead loads and contact use the same vertex trace for both
-        // formulations. Build the P2 moments once per cell on its owning rank.
-        auto geom=project(x,local);
+        // Build high-order moments only on the owning rank. The root
+        // needs the same face orientation, masses and load weights.
+        auto geom=cell_geometry(x,local,formulation);
         for(std::size_t i=0;i<ids.size();++i) {
             auto& node=mesh.nodes[ids[i]];
             node.mass+=density*geom.weights[i];
@@ -442,7 +442,7 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         auto& load=mesh.nodes[node_id(r)].load;
         for(int c=0;c<3;++c) load[c]+=force[c];
     }
-    const auto surfaces=prepare(mesh,y["body"]?triple(y["body"]):Vec3{},density);
+    const auto surfaces=prepare(mesh,y["body"]?triple(y["body"]):Vec3{},density,o.formulation);
     const auto body_id=components(mesh);
     if(!o.dt) supports(mesh,body_id);
     auto exterior=[&](const Y& face)->const Surface& {

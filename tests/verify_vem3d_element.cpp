@@ -374,6 +374,42 @@ void mixed_projection() {
     near(tiny.pressure/1.e-18,-E/(3*(1-2*.49999)),"sub-ulp pressure");
 }
 
+void star_geometry() {
+    // Unit-height L prism, with a 1-by-1 notch in a 3-by-3 square.
+    Points x{{0,0,0},{3,0,0},{3,2,0},{2,2,0},{2,3,0},{0,3,0}};
+    Faces f{{0,1,2,3,4,5},{11,10,9,8,7,6}};
+    for(int a=0;a<6;++a) {
+        const int b=(a+1)%6;
+        x.push_back({x[a][0],x[a][1],1.});
+        f.push_back({a,b,b+6,a+6});
+    }
+    rejects([&]{project(x,f);});
+    const auto star=Formulation::sfvem_adaptive;
+    const auto g=project(x,f,star,6,true);
+    const auto pre=cell_geometry(x,f,star);
+    near(g.volume,8,"star volume");
+    Vec3 first{};
+    for(int a=0;a<12;++a) {
+        near(g.weights[a],pre.weights[a],"star mass agreement");
+        for(int i=0;i<3;++i) first[i]+=x[a][i]*g.weights[a];
+    }
+    near(first[0],11,"star first x moment");
+    near(first[1],11,"star first y moment");
+    near(first[2],4,"star first z moment");
+    // Deepening the notch moves the vertex mean outside the kernel.
+    auto deep=x;
+    for(auto& a:deep) for(double& v:a) if(v==2) v=1;
+    rejects([&]{project(deep,f,star);});
+    // All edge sectors of this regular star polygon point the same
+    // way, but its boundary winds twice. Reject overlapping sectors.
+    auto crossed=prism;
+    for(int a=0;a<10;++a) {
+        const double t=4*std::acos(-1.)*(a%5)/5;
+        crossed[a]={std::cos(t),std::sin(t),double(a/5)};
+    }
+    rejects([&]{cell_geometry(crossed,rings,star);});
+}
+
 void invalid_geometry() {
     auto faces=rings;
     faces.pop_back();
@@ -413,6 +449,7 @@ int main() {
         sfvem_tetrahedron();
         sfvem_cube();
         sfvem_rank_defect();
+        star_geometry();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
                  <<" tangent="<<tangent_error<<" action="<<action_error<<'\n';
