@@ -365,6 +365,15 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 内面富集
+
+基于 `0928f55`。`eb3efc6` 实现共享内面节点与 VTU 标记，`1a7b751` 增加谱、剪切及摩擦接触检查，`a390a8d` 加入通量图和双材料压力跳跃测试。[推导](../../website/drafts/vem3d-enriched-face-pressure.md)。
+
+- 原网格固定压力只能消除常数基准。为检查几何不动时能否消除伪压力，先按内面原有顶点平均位置手工加点，再接通全网格自动处理。三角子面与其他顶点可能共面，原 VTK 测试任取面外顶点的方向判据会产生零行列式。改以严格位于单元内部的顶点均值检查外向，保留所有三角形方向和连接检查。
+- 本地 g++ C++17 -O2 -DNDEBUG，沿用真实 YAML、几何、投影和 MPI 分区，单进程 CLI 辅助驱动以 MPI 初始化代替 PETSc 初始化。`eonsim-vem3d cases/vem3d/sfvem_enriched.yaml --pressure-spectrum` 的等价检查得到 β=0.458591，共享节点 12。27/64 单元 β 为 0.344445/0.333885。`--pressure-rank` 检查 216 个六面体为 215 秩、48 个四面体为 47 秩。九组沿用前次生成的 8/27/64 单元 Voronoi 网格富集后均只剩一个常压力模态。64 单元 Voronoi 富集后超过稠密谱的 1200 自由位移分量限额，改用通量图，并在外部独立组装小应变核对照。
+- 单进程双材料仿射场核验压力 12/36 Pa、能量 1.62 J，节点平衡最大误差 3.55e−15。Open MPI 1、2 进程辅助核验共享面心唯一归属、P₂、剪切应变能 0.08 J 和 VTK 标记。独立稠密 Newton 使用 41 个自由度核验挡板与摩擦六个状态。这些辅助核验未运行 PETSc 非线性求解。
+- `python3 -m py_compile tests/verify_vem3d.py tests/verify_vem3d_interfaces.py` 和 `git diff --check` 通过。实际 PETSc 3.23.7 Release 结果以本 PR 数值检查为准。未运行 Debug、历史版本、GPU 或多机测试。
+
 ## 2026-12-31 | SFVEM 联合求解和压力谱
 
 以 `739ab53` 为基线。`5b3e947` 独立压力 Jv，`3fc4a3f` 压力谱，`d821a16` 分块求解和接触，`189489d` 联合算例。参见[推导与限制](../../website/drafts/vem3d-saddle-contact-spectrum.md)。

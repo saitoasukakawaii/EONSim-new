@@ -25,6 +25,7 @@ struct Options {
     int max_order=6;               ///< sfvem_adaptive 的逐单元投影阶数上限，范围 1 至 6。
     bool mixed_pressure=false;     ///< SFVEM 单元常压力，默认对有限体积模量局部凝聚。
     bool incompressible=false;    ///< 静力混合 SFVEM，保留每个单元的独立拉格朗日乘子。
+    int internal_face_nodes=0;   ///< 分区前按原始内面追加的全局共享位移节点数。由 read_case 填写。
     int pressure_pin=-1;          ///< 仅压力常数不定时指定置零的原始单元编号，-1 不指定。
     bool matrix_free=false;        ///< SFVEM 使用精确 Jacobian 作用，含当前接触分支。
     bool gamg=false;               ///< 位移块平滑聚合。独立压力用质量块，可与静态接触联用。
@@ -35,6 +36,16 @@ struct Problem {
     Options options;
     Partition mesh;
 };
+
+struct PressureRank {
+    int components=0;     ///< 内面连通分量数。
+    int constant_modes=0; ///< 实际支承下的独立常压力零模态数。
+    int rank=0;           ///< 参考构形散度耦合块的行秩，不计 pressure_pin。
+};
+
+/// 单进程、完整富集网格。验证每个共享面心的非零反向通量并检查各连通体的常压力。
+/// 不组装全局矩阵。不计算 inf-sup 常数或加载后状态的秩。条件不满足时抛出异常。
+PressureRank enriched_pressure_rank(const Problem& problem);
 
 struct Step {
     int index=0;
