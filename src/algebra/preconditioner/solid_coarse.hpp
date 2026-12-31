@@ -42,6 +42,8 @@ struct Options {
     Policy policy=Policy::periodic;
     PetscInt rank=12,period=1;
     PetscReal energy=1.,threshold=.1;
+    PetscReal defect_energy=.90,defect_floor=1.e-7;
+    PetscBool adaptive=PETSC_FALSE;
     PetscBool report=PETSC_FALSE,packed=PETSC_TRUE,near=PETSC_FALSE;
     std::string amg="none";
 };
@@ -99,6 +101,13 @@ inline Options read_options(MPI_Comm comm,const std::string& prefix) {
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_solid_coarse_period",&o.period,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_solid_coarse_energy",&o.energy,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_solid_coarse_threshold",&o.threshold,nullptr));
+    PetscBool has_energy=PETSC_FALSE,has_floor=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_solid_coarse_adaptive",&o.adaptive,nullptr));
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_solid_coarse_defect_energy",&o.defect_energy,&has_energy));
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_solid_coarse_defect_floor",&o.defect_floor,&has_floor));
+    common_check(comm,o.defect_energy>0.&&o.defect_energy<=1.&&o.defect_floor>=0.&&std::isfinite(o.defect_floor)&&
+        (o.adaptive?(o.type!=Action::off&&o.amg=="none"):(!has_energy&&!has_floor)),
+        "solid defect selection requires adaptive coarse without global AMG, energy in (0,1] and finite floor >= 0");
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_solid_coarse_packed",&o.packed,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_solid_coarse_near",&o.near,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_coarse_report",&o.report,nullptr));
@@ -198,6 +207,8 @@ struct State {
     PetscBLASInt dim=0,pivots[cap]{};
     PetscScalar lu[cap*cap]{};
     PetscReal condition=0.,coverage=0.,indicator=0.;
+    PetscReal defect_max=0.,defect_coverage=0.;
+    int pool=0;
     PetscObjectState pattern=0;
     PetscObjectId operator_id=0;
     PetscInt generation=0,builds=0,last_build=0,calls=0,total_calls=0;
@@ -254,8 +265,24 @@ struct State {
         }}
     }
 
-    // Gram POD of owned columns. One batched reduction, a single LAPACK
-    // eigensystem broadcast to avoid different eigenspaces on different ranks.
+    // Diagonalize on one rank so clustered eigenvalues cannot produce
+    // different column rotations on different ranks.
+    PetscErrorCode spectrum(int width,double* gram,double* lambda) const {
+        PetscFunctionBeginUser;
+        int rank=0;
+        PetscCallMPI(MPI_Comm_rank(comm,&rank));
+        if(!rank) {
+            PetscBLASInt n=width,work_size=3*width,info=0;
+            double work[3*cap]{};
+            LAPACKsyev_("V","U",&n,gram,&n,lambda,work,&work_size,&info);
+            if(info) lambda[0]=std::numeric_limits<double>::quiet_NaN();
+        }
+        PetscCallMPI(MPI_Bcast(lambda,width,MPI_DOUBLE,0,comm));
+        PetscCallMPI(MPI_Bcast(gram,width*width,MPI_DOUBLE,0,comm));
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+
+    // Gram POD of owned columns with one batched reduction.
     PetscErrorCode basis(Modes kind,int limit) {
         PetscFunctionBeginUser;
         const bool learned=kind==Modes::history&&samples;
@@ -307,16 +334,7 @@ struct State {
             g*=scale[i]*scale[j];
             if(!std::isfinite(g)) { reason="invalid_gram"; PetscFunctionReturn(PETSC_SUCCESS); }
         }
-        int rank=0;
-        PetscCallMPI(MPI_Comm_rank(comm,&rank));
-        if(!rank) {
-            PetscBLASInt n=width,work_size=3*width,info=0;
-            double work[3*cap]{};
-            LAPACKsyev_("V","U",&n,gram.data(),&n,lambda,work,&work_size,&info);
-            if(info) lambda[0]=std::numeric_limits<double>::quiet_NaN();
-        }
-        PetscCallMPI(MPI_Bcast(lambda,width,MPI_DOUBLE,0,comm));
-        PetscCallMPI(MPI_Bcast(gram.data(),width*width,MPI_DOUBLE,0,comm));
+        PetscCall(spectrum(width,gram.data(),lambda));
         const double tol=1.e-11*lambda[width-1];
         double total=0.,kept=0.;
         for(int j=0;j<width;++j) {
@@ -339,11 +357,78 @@ struct State {
         PetscFunctionReturn(PETSC_SUCCESS);
     }
 
+    PetscErrorCode base_images() {
+        PetscFunctionBeginUser;
+        for(int i=0;i<dim;++i) {
+            if(!packed[i].get()) PetscCall(VecDuplicate(buffer.get(),packed[i].put()));
+            corr[i]=packed[i].get();
+            PetscCall(PCApply(local.get(),az[i],corr[i]));
+        }
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+
+    // Z is already orthonormal. Select right singular vectors of (I-B S) Z:
+    // their linear combinations in Z are the modes least resolved by the
+    // actual subdomain solves B. The relative target measures squared defect,
+    // not the energy norm of S (the constrained operator can be nonsymmetric).
+    PetscErrorCode select_defects() {
+        PetscFunctionBeginUser;
+        bool valid=false;
+        PetscCall(fixed_local(valid));
+        PetscCheck(valid,comm,PETSC_ERR_SUP,"Adaptive solid modes require a fixed Jacobi or ASM PREONLY local solve");
+        PetscCall(base_images());
+        // Reuse the left image slots until S^T Z is built. Keep B S Z intact
+        // so balanced packing does not perform a second set of ASM solves.
+        std::vector<double> gram(pool*pool);
+        for(int j=0;j<pool;++j) PetscCall(VecWAXPY(left[j],-1.,corr[j],z[j]));
+        for(int j=0;j<pool;++j) PetscCall(VecMDotBegin(left[j],j+1,left,gram.data()+j*pool));
+        for(int j=0;j<pool;++j) PetscCall(VecMDotEnd(left[j],j+1,left,gram.data()+j*pool));
+        dim=0;
+        for(double g:gram) if(!std::isfinite(g)) {
+            reason="invalid_defect_gram";
+            PetscFunctionReturn(PETSC_SUCCESS);
+        }
+        double lambda[cap]{};
+        PetscCall(spectrum(pool,gram.data(),lambda));
+        const double tol=1.e-11*lambda[pool-1];
+        double total=0.,kept=0.;
+        for(int j=0;j<pool;++j) {
+            if(!std::isfinite(lambda[j])||lambda[j]<-tol) {
+                reason="invalid_defect_spectrum";
+                PetscFunctionReturn(PETSC_SUCCESS);
+            }
+            if(lambda[j]>tol) total+=lambda[j];
+        }
+        if(!std::isfinite(total)) { reason="invalid_defect_sum"; PetscFunctionReturn(PETSC_SUCCESS); }
+        defect_max=std::sqrt(lambda[pool-1]);
+        for(int j=pool-1;j>=0&&lambda[j]>tol&&std::sqrt(lambda[j])>options.defect_floor;--j) {
+            ++dim;
+            kept+=lambda[j];
+            if(options.defect_energy<1.&&kept>=options.defect_energy*total) break;
+        }
+        if(!dim) { reason="defect_below_floor"; PetscFunctionReturn(PETSC_SUCCESS); }
+        defect_coverage=std::min(1.,kept/total);
+        if(dim<pool) {
+            // B is fixed during this setup. Rotate all three arrays with the
+            // same coefficients, avoiding both repeated SpMVs and cancellation.
+            for(Vec* columns:{z,az,corr}) {
+                for(int j=0;j<dim;++j) {
+                    PetscCall(VecSet(left[j],0.));
+                    PetscCall(VecMAXPY(left[j],pool,gram.data()+(pool-j-1)*pool,columns));
+                }
+                for(int j=0;j<dim;++j) PetscCall(VecCopy(left[j],columns[j]));
+            }
+        }
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+
     // Form S Z by one sparse/dense product. S^T Z is separate: boundary
     // elimination and the full time-dependent constitutive tangent need not
     // preserve symmetry. Never substitute S Z for the left images.
     PetscErrorCode factor(Mat a) {
         PetscFunctionBeginUser;
+        pool=dim;
+        defect_max=defect_coverage=0.;
         if(!dim) PetscFunctionReturn(PETSC_SUCCESS);
         Matrix dense,product;
         PetscCall(MatCreateDense(comm,rows,PETSC_DECIDE,global,dim,nullptr,dense.put()));
@@ -363,8 +448,10 @@ struct State {
             PetscCall(MatDenseGetColumnVecRead(product.get(),j,&col));
             PetscCall(VecCopy(col,az[j]));
             PetscCall(MatDenseRestoreColumnVecRead(product.get(),j,&col));
-            PetscCall(MatMultTranspose(a,z[j],left[j]));
         }
+        if(options.adaptive) PetscCall(select_defects());
+        if(!dim) PetscFunctionReturn(PETSC_SUCCESS);
+        for(int j=0;j<dim;++j) PetscCall(MatMultTranspose(a,z[j],left[j]));
         for(int j=0;j<dim;++j) PetscCall(VecMDotBegin(az[j],dim,z,lu+j*dim));
         for(int j=0;j<dim;++j) PetscCall(VecMDotEnd(az[j],dim,z,lu+j*dim));
         double norm=0.,response=0.;
@@ -478,10 +565,8 @@ struct State {
 
     // One packed balanced step assumes linear B. Only use the optimization
     // for demonstrably fixed component actions. All others use two projections.
-    PetscErrorCode pack() {
+    PetscErrorCode fixed_local(bool& fixed) {
         PetscFunctionBeginUser;
-        fused=false;
-        if(options.type!=Action::balanced||!options.packed||!dim||amg.get()) PetscFunctionReturn(PETSC_SUCCESS);
         PCType kind=nullptr;
         PetscCall(PCGetType(local.get(),&kind));
         int valid=!std::strcmp(kind,PCJACOBI);
@@ -505,15 +590,24 @@ struct State {
             }
         }
         PetscCallMPI(MPI_Allreduce(MPI_IN_PLACE,&valid,1,MPI_INT,MPI_MIN,comm));
-        if(!valid) PetscFunctionReturn(PETSC_SUCCESS);
+        fixed=valid!=0;
+        PetscFunctionReturn(PETSC_SUCCESS);
+    }
+
+    PetscErrorCode pack(bool have_images=false) {
+        PetscFunctionBeginUser;
+        fused=false;
+        if(options.type!=Action::balanced||!options.packed||!dim||amg.get()) PetscFunctionReturn(PETSC_SUCCESS);
         // R=(I-QS) B S Z. Recompute on every local refresh, even if S, Z
-        // and E for the projection are deliberately frozen.
-        std::vector<double> m(dim*dim);
-        for(int i=0;i<dim;++i) {
-            if(!packed[i].get()) PetscCall(VecDuplicate(buffer.get(),packed[i].put()));
-            corr[i]=packed[i].get();
-            PetscCall(PCApply(local.get(),az[i],corr[i]));
+        // and E for the projection are deliberately frozen. Only a fresh
+        // adaptive selection already has B S Z for the current local PC.
+        if(!have_images) {
+            bool valid=false;
+            PetscCall(fixed_local(valid));
+            if(!valid) PetscFunctionReturn(PETSC_SUCCESS);
+            PetscCall(base_images());
         }
+        std::vector<double> m(dim*dim);
         for(int i=0;i<dim;++i) PetscCall(VecMDotBegin(corr[i],dim,left,m.data()+i*dim));
         for(int i=0;i<dim;++i) PetscCall(VecMDotEnd(corr[i],dim,left,m.data()+i*dim));
         PetscCall(solve(m.data(),dim));
@@ -584,7 +678,7 @@ struct State {
         const double t3=MPI_Wtime();
         if(refresh) PetscCall(factor(a));
         const double t4=MPI_Wtime();
-        PetscCall(pack());
+        PetscCall(pack(refresh&&options.adaptive));
         if(refresh&&window) {
             *window=Window{0,0,0,MPI_Wtime(),0.};
             reference_iterations=debt=0.;
@@ -596,9 +690,11 @@ struct State {
         if(options.report||(!dim&&options.type!=Action::off)) {
             PetscCall(PetscPrintf(comm,"solid_coarse generation=%" PetscInt_FMT " builds=%" PetscInt_FMT
                 " reason=%s rank=%d packed=%d amg=%s coverage=%.10g cond1=%.10g trigger=%.10g coupling_frob=%.9g"
-                " base_s=%.9g amg_s=%.9g basis_s=%.9g factor_s=%.9g pack_s=%.9g\n",
+                " base_s=%.9g amg_s=%.9g basis_s=%.9g factor_s=%.9g pack_s=%.9g"
+                " adaptive=%d pool=%d defect_max=%.9g defect_coverage=%.9g\n",
                 generation,builds,reason,int(dim),int(fused),options.amg.c_str(),coverage,condition,
-                indicator,pressure_samples?pressure_samples->norm:0.,t1-t0,t2-t1,t3-t2,t4-t3,MPI_Wtime()-t4));
+                indicator,pressure_samples?pressure_samples->norm:0.,t1-t0,t2-t1,t3-t2,t4-t3,MPI_Wtime()-t4,
+                int(options.adaptive),pool,defect_max,defect_coverage));
         }
         PetscFunctionReturn(PETSC_SUCCESS);
     }
@@ -731,9 +827,9 @@ inline void observe(KSP outer,KSP child,const PcBlock& plan,const SchurCache& ca
     auto* s=context(child);
     if(s&&s->options.modes==Modes::pressure) {
         common_check(s->comm,plan.nodal_trace,"pressure-induced solid modes require nodal_trace");
-        auto& fluid=plan.children.at(0);
+        auto& fluid=plan.child("fluid");
         s->pressure_samples=std::make_unique<PressureSamples>();
-        s->pressure_samples->bind(s->comm,cache.trace_pressure(fluid),fluid,plan.children.at(1));
+        s->pressure_samples->bind(s->comm,cache.trace_pressure(fluid),fluid,plan.child("solid"));
     }
     if(!s||s->options.type==Action::off||
        (s->options.policy!=Policy::growth&&s->options.policy!=Policy::work)) return;
@@ -870,10 +966,13 @@ inline void configure(MPI_Comm comm,KSP ksp,PC pc,const PcBlock& node,bool repor
     }
     if(report||s.options.report) EONSIM_PETSC(PetscPrintf(comm,
         "solid_coarse_config base=%s action=%d modes=%d rank=%" PetscInt_FMT " policy=%d period=%" PetscInt_FMT
-        " threshold=%.9g energy=%.9g amg=%s near=%d\n",type,int(s.options.type),int(s.options.modes),s.options.rank,
-        int(s.options.policy),s.options.period,s.options.threshold,s.options.energy,s.options.amg.c_str(),int(s.options.near)));
+        " threshold=%.9g energy=%.9g amg=%s near=%d adaptive=%d defect_energy=%.9g defect_floor=%.9g\n",
+        type,int(s.options.type),int(s.options.modes),s.options.rank,int(s.options.policy),s.options.period,
+        s.options.threshold,s.options.energy,s.options.amg.c_str(),int(s.options.near),
+        int(s.options.adaptive),s.options.defect_energy,s.options.defect_floor));
     PetscOwner<PC,PCDestroy> shell;
     EONSIM_PETSC(PCCreate(comm,shell.put()));
+    EONSIM_PETSC(PCSetOptionsPrefix(shell.get(),(prefix+"coarse_").c_str()));
     EONSIM_PETSC(PCSetType(shell.get(),PCSHELL));
     EONSIM_PETSC(PCSetOperators(shell.get(),a,a));
     EONSIM_PETSC(PCShellSetName(shell.get(),shell_name));

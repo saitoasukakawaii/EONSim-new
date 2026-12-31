@@ -224,7 +224,20 @@ struct FsiConfig {
     // Optional bounded piecewise-constant material parameter basis, on
     // stable JOINED mesh Tet4 global IDs (not raw independent Gmsh IDs).
     // A cell belongs to at most one group. Unassigned cells use young.
-    struct YoungGroup {double value=100;std::vector<std::int64_t> cells;};
+    struct YoungGroup {
+        double value=100;
+        std::vector<std::int64_t> cells;
+        std::optional<double> density{},poisson{};
+        std::optional<SolidLaw> law{};
+        void validate_overrides() const {
+            if(density&&(!std::isfinite(*density)||*density<=0))
+                throw std::runtime_error("Invalid group density, expected finite positive kg/m3");
+            if(poisson&&!(*poisson>-1.&&*poisson<.5))
+                throw std::runtime_error("Invalid group poisson, expected -1 < nu < 0.5");
+            if(law&&*law!=SolidLaw::linear&&*law!=SolidLaw::neo_hookean&&*law!=SolidLaw::stvk)
+                throw std::runtime_error("Group material requires linear, neo_hookean or stvk");
+        }
+    };
     std::vector<YoungGroup> young_groups;
     double dt=.02, mass=2, damping=.3, stiffness=5, pressure=1, density=1, viscosity=1;
     int steps=5;

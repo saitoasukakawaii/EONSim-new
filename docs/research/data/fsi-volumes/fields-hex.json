@@ -1,0 +1,93 @@
+{
+  "input_sha256": "446ca6b81e3541c5a8be759c021f3caf3d6e7943e7b2700524f1b2019541bb4c",
+  "ranks": 8,
+  "steps": 4,
+  "domains": {
+    "fluid": {
+      "nodes": 173502,
+      "cells": 168000,
+      "vtk_types": {
+        "12": 168000
+      },
+      "fields": {
+        "coordinates": {
+          "max_abs": 5.731387586749292e-13,
+          "reference_max": 6.0,
+          "l2": 8.206163180325173e-12,
+          "relative_l2": 5.5747996058804175e-15
+        },
+        "fluid_algorithmic_acceleration": {
+          "max_abs": 3.3365112026007004e-06,
+          "reference_max": 1.1382036993025397,
+          "l2": 3.285418804869119e-05,
+          "relative_l2": 4.027763638988344e-07
+        },
+        "mesh_algorithmic_acceleration": {
+          "max_abs": 1.247558386249792e-07,
+          "reference_max": 0.5507152354489815,
+          "l2": 9.016573881945925e-06,
+          "relative_l2": 3.571223681956091e-07
+        },
+        "mesh_displacement": {
+          "max_abs": 5.731335388343918e-13,
+          "reference_max": 1.3379101936209612e-05,
+          "l2": 8.2055953934592e-12,
+          "relative_l2": 1.540225850980868e-08
+        },
+        "mesh_velocity": {
+          "max_abs": 3.1108527071607023e-10,
+          "reference_max": 0.004197638217925834,
+          "l2": 8.274999590892035e-09,
+          "relative_l2": 4.8531729755761326e-08
+        },
+        "pressure": {
+          "max_abs": 5.814937040216073e-07,
+          "reference_max": 0.5464325495266693,
+          "l2": 2.2130998035558394e-06,
+          "relative_l2": 6.589318111709921e-08
+        },
+        "velocity": {
+          "max_abs": 1.0162211521932973e-08,
+          "reference_max": 0.008869930910689517,
+          "l2": 9.487520392988175e-08,
+          "relative_l2": 1.5543755494934147e-07
+        }
+      }
+    },
+    "solid": {
+      "nodes": 40320,
+      "cells": 32000,
+      "vtk_types": {
+        "12": 32000
+      },
+      "fields": {
+        "algorithmic_acceleration": {
+          "max_abs": 1.247558386249792e-07,
+          "reference_max": 0.7888968131441757,
+          "l2": 1.5855249826900685e-06,
+          "relative_l2": 5.8647311832923164e-08
+        },
+        "coordinates": {
+          "max_abs": 5.731387586749292e-13,
+          "reference_max": 6.0,
+          "l2": 7.88510899564931e-12,
+          "relative_l2": 1.0782675521348471e-14
+        },
+        "displacement": {
+          "max_abs": 5.731335388343918e-13,
+          "reference_max": 1.3379101936209612e-05,
+          "l2": 7.885222774956158e-12,
+          "relative_l2": 2.4410745915202904e-08
+        },
+        "velocity": {
+          "max_abs": 3.1108527071607023e-10,
+          "reference_max": 0.004197638217925834,
+          "l2": 3.3277947747903664e-09,
+          "relative_l2": 2.8762409611747392e-08
+        }
+      }
+    }
+  },
+  "reference": "gauss4/run-1/hex",
+  "candidate": "main/run-1/hex"
+}

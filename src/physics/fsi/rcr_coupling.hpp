@@ -21,6 +21,10 @@ void outlet_weights(const OutletTrace& trace,const std::vector<double>& state,in
         const double weight=face.geometry(state,components,trace.normal_axis).weight;
         for(const auto node:face.nodes) visit(static_cast<std::size_t>(components)*node+trace.normal_axis,weight);
     }
+    for(const auto& face:trace.moving_quads) {
+        const auto g=face.geometry(state,components,trace.normal_axis);
+        for(int a=0;a<4;++a)visit(static_cast<std::size_t>(components)*face.nodes[a]+trace.normal_axis,g.weight[a]);
+    }
 }
 
 double outlet_flux(const OutletTrace& port,const std::vector<double>& state,int components);
@@ -53,13 +57,33 @@ void outlet_jacobian_entries(const ReducedLayout& layout,const OutletTrace& trac
             }
         }
         for(int a=0;a<Tri3Topology::nodes;++a) for(int t=0;t<2;++t) {
-            const auto grid=nc*face.nodes[a]+Tet4Ale::mesh_offset+(axis+1+t)%3;
+            const auto grid=nc*face.nodes[a]+AleComponents::mesh_offset+(axis+1+t)%3;
             const auto map=layout.slot(grid,mesh_dt);
             if(map.column<0) continue;
             const double slope=geometry.gradient[a][t]*map.trial_weight;
             add(port,map.column,-velocity_sum*slope);
             for(const auto row:rows) if(row>=0)
                 add(row,map.column,outlet_pressure*slope);
+        }
+    }
+    for(const auto& face:trace.moving_quads) {
+        const int axis=trace.normal_axis;
+        const auto g=physical?face.geometry(*physical,nc,axis):PlanarOutletQuad::Geometry{};
+        for(int a=0;a<4;++a) {
+            const auto row=layout.global[nc*face.nodes[a]+axis];
+            if(row>=0) {add(row,port,g.weight[a]);add(port,row,-g.weight[a]);}
+        }
+        for(int b=0;b<4;++b)for(int t=0;t<2;++t) {
+            const auto map=layout.slot(nc*face.nodes[b]+AleComponents::mesh_offset+(axis+1+t)%3,mesh_dt);
+            if(map.column<0)continue;
+            double flux_slope=0;
+            for(int a=0;a<4;++a) {
+                const auto slot=nc*face.nodes[a]+axis;
+                const double slope=g.gradient[a][b][t]*map.trial_weight;
+                if(physical)flux_slope+=(*physical)[slot]*slope;
+                if(layout.global[slot]>=0)add(layout.global[slot],map.column,outlet_pressure*slope);
+            }
+            add(port,map.column,-flux_slope);
         }
     }
 }
@@ -79,6 +103,10 @@ void outlet_residual_entries(const ReducedLayout& layout,const OutletTrace& trac
     for(const auto& face:trace.moving_faces) {
         const double weight=physical?face.geometry(*physical,layout.components,trace.normal_axis).weight:0.;
         for(const auto node:face.nodes) visit(static_cast<std::size_t>(layout.components)*node+trace.normal_axis,weight);
+    }
+    for(const auto& face:trace.moving_quads) {
+        const auto g=physical?face.geometry(*physical,layout.components,trace.normal_axis):PlanarOutletQuad::Geometry{};
+        for(int a=0;a<4;++a)visit(static_cast<std::size_t>(layout.components)*face.nodes[a]+trace.normal_axis,g.weight[a]);
     }
     add(trace.pressure,owned_flow-flux);
 }

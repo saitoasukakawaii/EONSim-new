@@ -1,0 +1,116 @@
+{
+  "trial": 1,
+  "reference": "tet",
+  "ranks": 8,
+  "steps": 4,
+  "comparisons": {
+    "aligned-tet-prism": {
+      "fluid": {
+        "nodes": 29889,
+        "extra_nodes": 0,
+        "max_reference_distance": 1.1102230246251585e-16,
+        "fields": {
+          "velocity": {
+            "max_abs": 0.0006664185843261727,
+            "relative_l2": 0.016270408325002764
+          },
+          "mesh_displacement": {
+            "max_abs": 1.8200658290598371e-06,
+            "relative_l2": 0.05088760268885669
+          },
+          "pressure": {
+            "max_abs": 0.010821543022501323,
+            "relative_l2": 0.012928521394548552
+          }
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "extra_nodes": 0,
+        "max_reference_distance": 1.1102230246251585e-16,
+        "fields": {
+          "velocity": {
+            "max_abs": 0.0006082696724939462,
+            "relative_l2": 0.08026411465129978
+          },
+          "displacement": {
+            "max_abs": 1.8200658290598371e-06,
+            "relative_l2": 0.07207222258225104
+          }
+        }
+      }
+    },
+    "aligned-hex": {
+      "fluid": {
+        "nodes": 29889,
+        "extra_nodes": 0,
+        "max_reference_distance": 1.1102230246251578e-16,
+        "fields": {
+          "velocity": {
+            "max_abs": 0.00042827266018554246,
+            "relative_l2": 0.0195664376246415
+          },
+          "mesh_displacement": {
+            "max_abs": 1.4570388340442963e-06,
+            "relative_l2": 0.0496510788854748
+          },
+          "pressure": {
+            "max_abs": 0.009677089613970902,
+            "relative_l2": 0.013238301162235441
+          }
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "extra_nodes": 0,
+        "max_reference_distance": 1.1102230246251578e-16,
+        "fields": {
+          "velocity": {
+            "max_abs": 0.0004988939103895803,
+            "relative_l2": 0.07972025878757388
+          },
+          "displacement": {
+            "max_abs": 1.2571889502235446e-06,
+            "relative_l2": 0.07103593807037105
+          }
+        }
+      }
+    },
+    "aligned-hybrid": {
+      "fluid": {
+        "nodes": 29889,
+        "extra_nodes": 2560,
+        "max_reference_distance": 1.110223024625157e-16,
+        "fields": {
+          "velocity": {
+            "max_abs": 0.0006723402568969434,
+            "relative_l2": 0.019250358944174206
+          },
+          "mesh_displacement": {
+            "max_abs": 1.8146982015160374e-06,
+            "relative_l2": 0.05036372677919663
+          },
+          "pressure": {
+            "max_abs": 0.010807254482491202,
+            "relative_l2": 0.01243173831074068
+          }
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "extra_nodes": 0,
+        "max_reference_distance": 1.110223024625157e-16,
+        "fields": {
+          "velocity": {
+            "max_abs": 0.0006106181255112423,
+            "relative_l2": 0.08033540735208675
+          },
+          "displacement": {
+            "max_abs": 1.8146982015160374e-06,
+            "relative_l2": 0.07208434447905007
+          }
+        }
+      }
+    }
+  }
+}

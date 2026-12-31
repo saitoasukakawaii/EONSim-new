@@ -5,7 +5,7 @@
 #include "eonsim/discretization.hpp"
 
 namespace eonsim {
-/** A dense physical-component rectangle, repeated over the cell's four nodes.
+/** A dense physical-component rectangle, repeated over the cell's active nodes.
  * The test and trial maps are applied independently after this dependency mask.
  * These are structural dependencies, never zeros sampled from a Newton state.
  */
@@ -13,12 +13,12 @@ struct FsiCouplingBlock {
     int row_first,row_count,column_first,column_count;
 };
 inline constexpr std::array<FsiCouplingBlock,5> fsi_coupling_blocks{{
-    {0,Tet4Flow::components,0,Tet4Ale::components},
-    {Tet4Ale::mesh_offset,1,Tet4Ale::mesh_offset,1},
-    {Tet4Ale::mesh_offset+1,1,Tet4Ale::mesh_offset+1,1},
-    {Tet4Ale::mesh_offset+2,1,Tet4Ale::mesh_offset+2,1},
-    {Tet4Ale::structure_offset,Tet4Vector::components,
-     Tet4Ale::structure_offset,Tet4Vector::components}
+    {0,AleComponents::mesh_offset,0,AleComponents::components},
+    {AleComponents::mesh_offset,1,AleComponents::mesh_offset,1},
+    {AleComponents::mesh_offset+1,1,AleComponents::mesh_offset+1,1},
+    {AleComponents::mesh_offset+2,1,AleComponents::mesh_offset+2,1},
+    {AleComponents::structure_offset,Space3::dimension,
+     AleComponents::structure_offset,Space3::dimension}
 }};
 
 /** Frozen-geometry physics preconditioner. Fluid u/p, structural elasticity,
@@ -27,16 +27,16 @@ inline constexpr std::array<FsiCouplingBlock,5> fsi_coupling_blocks{{
  * face derivatives are added separately and remain present in either graph.
  */
 inline constexpr std::array<FsiCouplingBlock,5> fsi_reduced_pc_blocks{{
-    {0,Tet4Flow::components,0,Tet4Flow::components},
-    {Tet4Ale::mesh_offset,1,Tet4Ale::mesh_offset,1},
-    {Tet4Ale::mesh_offset+1,1,Tet4Ale::mesh_offset+1,1},
-    {Tet4Ale::mesh_offset+2,1,Tet4Ale::mesh_offset+2,1},
-    {Tet4Ale::structure_offset,Tet4Vector::components,
-     Tet4Ale::structure_offset,Tet4Vector::components}
+    {0,AleComponents::mesh_offset,0,AleComponents::mesh_offset},
+    {AleComponents::mesh_offset,1,AleComponents::mesh_offset,1},
+    {AleComponents::mesh_offset+1,1,AleComponents::mesh_offset+1,1},
+    {AleComponents::mesh_offset+2,1,AleComponents::mesh_offset+2,1},
+    {AleComponents::structure_offset,Space3::dimension,
+     AleComponents::structure_offset,Space3::dimension}
 }};
 
 inline constexpr FsiCouplingBlock fsi_mesh_elasticity_block{
-    Tet4Ale::mesh_offset,Tet4Vector::components,Tet4Ale::mesh_offset,Tet4Vector::components
+    AleComponents::mesh_offset,Space3::dimension,AleComponents::mesh_offset,Space3::dimension
 };
 inline constexpr std::array<FsiCouplingBlock,3> fsi_mesh_elasticity_blocks{{
     fsi_coupling_blocks.front(),fsi_mesh_elasticity_block,fsi_coupling_blocks.back()
