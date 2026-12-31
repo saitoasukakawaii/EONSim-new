@@ -87,4 +87,11 @@ std::vector<double> apply_tangent(const Projection& geometry,const std::vector<V
                                   const std::vector<Vec3>& direction,double young,double poisson,
                                   SolidLaw law,const SolidCoefficients& coefficients={});
 
+/// 仅限 SFVEM。返回与 evaluate 一致的精确刚度对角（N/m），顺序同 Response::force。
+/// 直接收缩各积分点的本构切线并计入压力凝聚，不形成单元矩阵，不含惯性及约束行替换。
+/// 若提供 force，在求值成功后同时写出该状态的内力（N），省去第二次积分。
+std::vector<double> tangent_diagonal(const Projection& geometry,const std::vector<Vec3>& displacement,
+                                     double young,double poisson,SolidLaw law,
+                                     const SolidCoefficients& coefficients={},std::vector<double>* force=nullptr);
+
 } // namespace eonsim::vem3d
