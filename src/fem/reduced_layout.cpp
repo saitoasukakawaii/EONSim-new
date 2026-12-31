@@ -3,6 +3,8 @@
 #include "eonsim/fsi_coupling_pattern.hpp"
 #include "eonsim/fsi_domains.hpp"
 #include "eonsim/boundary_geometry.hpp"
+#include "eonsim/mechanics_faces.hpp"
+#include "eonsim/volume_view.hpp"
 #include "eonsim/form_graph.hpp"
 #include "eonsim/trace_search.hpp"
 #include <algorithm>
@@ -13,6 +15,31 @@
 #include <limits>
 #include <stdexcept>
 namespace eonsim {
+PlanarOutletQuad::Geometry PlanarOutletQuad::geometry(const std::vector<double>& state,int components,int axis) const {
+    auto x=reference;
+    for(int a=0;a<4;++a)for(int i=0;i<2;++i)
+        x[a][i]+=state[components*nodes[a]+AleComponents::mesh_offset+(axis+1+i)%3];
+    Geometry g;
+    for(double r:{.5-.5/std::sqrt(3.),.5+.5/std::sqrt(3.)})
+    for(double s:{.5-.5/std::sqrt(3.),.5+.5/std::sqrt(3.)}) {
+        const double value[]{(1-r)*(1-s),r*(1-s),r*s,(1-r)*s};
+        const double dr[]{s-1,1-s,s,-s},ds[]{r-1,-r,r,1-r};
+        double xr[2]{},xs[2]{};
+        for(int a=1;a<4;++a)for(int i=0;i<2;++i) {
+            xr[i]+=dr[a]*(x[a][i]-x[0][i]);
+            xs[i]+=ds[a]*(x[a][i]-x[0][i]);
+        }
+        for(int a=0;a<4;++a) {
+            const double w=.25*value[a];
+            g.weight[a]+=w*(xr[0]*xs[1]-xr[1]*xs[0]);
+            for(int b=0;b<4;++b) {
+                g.gradient[a][b][0]+=w*(dr[b]*xs[1]-ds[b]*xr[1]);
+                g.gradient[a][b][1]+=w*(ds[b]*xr[0]-dr[b]*xs[0]);
+            }
+        }
+    }
+    return g;
+}
 PlanarOutletFace::Geometry PlanarOutletFace::geometry(const std::vector<double>& state,int components,int axis) const {
     auto e1=edge1,e2=edge2;
     for(int t=0;t<2;++t) {
@@ -44,26 +71,30 @@ void build_outlet_traces(MPI_Comm comm,const MeshPartition& mesh,const FsiDomain
     const double inf=std::numeric_limits<double>::infinity();
     std::vector<double> low(2*count,inf),high(2*count,-inf);
     try {
-        const auto facets=build_boundary_facets(mesh);
-        for(std::size_t i=0;i<mesh.boundary.size();++i) {
-            const auto& face=mesh.boundary[i];
+        const auto facets=volume_boundary_incidence(mesh);
+        std::size_t face_number=0;
+        visit_mechanics_faces(mesh,[&](const auto& face,const auto& rule) {
+            const auto& facet=facets.at(face_number++);
             const auto found=by_tag.find(face.physical_tag);
-            if(found==by_tag.end()) continue;
+            if(found==by_tag.end())return;
             const auto index=found->second;
             auto& port=reduced.outlets[index];
-            const auto g=boundary_geometry(mesh,i,facets[i]);
-            const bool fluid=mesh.cells[facets[i].cell].physical_tag==domains.fluid_region;
+            const bool fluid=volume_cell(mesh,facet.cell).physical_tag==domains.fluid_region;
             if(port.normal_axis<0) {
                 if(!fluid) local[count]=1;
-                for(auto node:face.nodes) for(int c=0;c<Space3::dimension;++c) {
-                    const auto offset=static_cast<std::size_t>(node)*reduced.components;
+                for(std::size_t a=0;a<face.nodes.size();++a) for(int c=0;c<Space3::dimension;++c) {
+                    const auto offset=static_cast<std::size_t>(face.nodes[a])*reduced.components;
                     if(reduced.global[offset+AleComponents::mesh_offset+c]>=0) local[count]=1;
-                    weights[index][offset+c]+=g.area*Tri3Topology::mean_weight*g.normal[c];
+                    for(const auto& q:rule) weights[index][offset+c]+=q.weight*q.value[a]*q.normal[c];
                 }
-                continue;
+                return;
             }
             const int axis=port.normal_axis,s=(axis+1)%3,t=(axis+2)%3;
-            if(!fluid||std::hypot(g.normal[s],g.normal[t])>1e-12) local[count+1]=1;
+            for(const auto& q:rule) {
+                if(!fluid||std::hypot(q.normal[s],q.normal[t])>1e-12)local[count+1]=1;
+                low[2*index+1]=std::min(low[2*index+1],q.normal[axis]);
+                high[2*index+1]=std::max(high[2*index+1],q.normal[axis]);
+            }
             for(auto node:face.nodes) {
                 const auto offset=static_cast<std::size_t>(node)*reduced.components;
                 if(reduced.global[offset+AleComponents::mesh_offset+axis]>=0) local[count+1]=1;
@@ -72,21 +103,22 @@ void build_outlet_traces(MPI_Comm comm,const MeshPartition& mesh,const FsiDomain
                 low[2*index]=std::min(low[2*index],position);
                 high[2*index]=std::max(high[2*index],position);
             }
-            low[2*index+1]=std::min(low[2*index+1],g.normal[axis]);
-            high[2*index+1]=std::max(high[2*index+1],g.normal[axis]);
             auto nodes=face.nodes;
             const auto edge=[&](LocalId n) {
                 const auto& a=mesh.nodes[nodes[0]].position;
                 const auto& b=mesh.nodes[n].position;
                 return std::array<double,2>{b[s]-a[s],b[t]-a[t]};
             };
-            auto e1=edge(nodes[1]),e2=edge(nodes[2]);
-            if((e1[0]*e2[1]-e1[1]*e2[0])*g.normal[axis]<0) {
-                std::swap(e1,e2);
-                std::swap(nodes[1],nodes[2]);
+            if constexpr(std::tuple_size_v<decltype(nodes)> == 4) {
+                port.moving_quads.push_back({nodes,{edge(nodes[0]),edge(nodes[1]),edge(nodes[2]),edge(nodes[3])}});
+            } else {
+                auto e1=edge(nodes[1]),e2=edge(nodes[2]);
+                if((e1[0]*e2[1]-e1[1]*e2[0])*rule.front().normal[axis]<0) {
+                    std::swap(e1,e2);std::swap(nodes[1],nodes[2]);
+                }
+                port.moving_faces.push_back({nodes,e1,e2});
             }
-            port.moving_faces.push_back({nodes,e1,e2});
-        }
+        });
         for(std::size_t i=0;i<count;++i) for(const auto& entry:weights[i]) if(entry.second!=0) {
             reduced.outlets[i].flux_weights.push_back(entry);
             if(reduced.global[entry.first]>=0) local[i]=1;
@@ -113,8 +145,8 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
 {
     using Layout=CoupledComponents<Space3::dimension,Elastic>;
     constexpr int nc=Layout::components;
-    if(mesh.general3d || mesh.topological_dimension!=3)
-        throw std::runtime_error("Monolithic FSI requires a native Tet4 partition");
+    if(mesh.topological_dimension!=3)
+        throw std::runtime_error("Monolithic FSI requires a volume partition");
     const bool projected=domains&&mesh.reference_projection;
     // alias 为同一 rank 的节点主分量索引；-1 固定，-2 为唯一刚体速度。
     int conflict=0,any_conflict=0;
@@ -342,7 +374,8 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
         return static_cast<PetscInt>(std::unique(indices.begin(),indices.begin()+count)-indices.begin());
     };
     const auto blocks=fsi_blocks(reduced_pc,coupled_mesh);
-    for(const auto& cell:mesh.cells) {
+    for(std::size_t e=0;e<volume_size(mesh);++e) {
+        const auto cell=volume_cell(mesh,e);
         std::array<PetscInt,FsiCellComponents::max_dofs> test_rows,trial_columns,rows,columns;
         const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
         const int end=active.first+active.count;
@@ -378,14 +411,15 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
             EONSIM_PETSC(MatSetValue(graph.get(),velocity,pressure,0,INSERT_VALUES));
             EONSIM_PETSC(MatSetValue(graph.get(),pressure,velocity,0,INSERT_VALUES));
         }
-        for(const auto& face:port.moving_faces) {
-            Tri3Topology::Nodal<PetscInt> velocity_rows;
+        const auto add_moving_face=[&](const auto& face) {
+            std::array<PetscInt,4> velocity_rows;
             PetscInt row_count=0;
             for(auto node:face.nodes) {
                 const auto normal=reduced.global[static_cast<std::size_t>(node)*nc+port.normal_axis];
-                if(normal>=0) velocity_rows[row_count++]=normal;
+                const auto end=velocity_rows.begin()+row_count;
+                if(normal>=0&&std::find(velocity_rows.begin(),end,normal)==end)
+                    velocity_rows[row_count++]=normal;
             }
-            row_count=unique(velocity_rows,row_count);
             EONSIM_PETSC(MatSetValues(graph.get(),row_count,velocity_rows.data(),1,&pressure,nullptr,INSERT_VALUES));
             EONSIM_PETSC(MatSetValues(graph.get(),1,&pressure,row_count,velocity_rows.data(),nullptr,INSERT_VALUES));
             for(auto node:face.nodes) for(int t=1;t<=2;++t) {
@@ -397,7 +431,9 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
                 // Its velocity-row/mesh-column support must be explicit too.
                 EONSIM_PETSC(MatSetValues(graph.get(),row_count,velocity_rows.data(),1,&geometry,nullptr,INSERT_VALUES));
             }
-        }
+        };
+        for(const auto& face:port.moving_faces)add_moving_face(face);
+        for(const auto& face:port.moving_quads)add_moving_face(face);
     }
     EONSIM_PETSC(MatAssemblyBegin(graph.get(),MAT_FINAL_ASSEMBLY)); EONSIM_PETSC(MatAssemblyEnd(graph.get(),MAT_FINAL_ASSEMBLY));
     // Keep this matrix: the preallocator already knows the column locations.
@@ -428,7 +464,8 @@ ReducedLayout make_dual_fsi_layout(MPI_Comm comm,const MeshPartition& mesh,const
             static_cast<unsigned long long>(search.candidate_requests),static_cast<unsigned long long>(search.remote_requests),static_cast<unsigned long long>(search.remote_donors)));
     }
     int counts[4]{},all[4]{};
-    for(const auto& c:mesh.cells) {
+    for(std::size_t i=0;i<volume_size(mesh);++i) {
+        const auto c=volume_cell(mesh,i);
         if(c.physical_tag==domains.fluid_region) ++counts[0];
         else if(c.physical_tag==domains.solid_region) ++counts[1];
         else counts[3]=1;
@@ -439,7 +476,7 @@ ReducedLayout make_dual_fsi_layout(MPI_Comm comm,const MeshPartition& mesh,const
     if(all[3]) throw std::runtime_error("Unexpected FSI partition region");
     for(int i=0;i<3;++i) if(all[i]==0) throw std::runtime_error("FSI partition missing domain or shared interface");
     // A shared rim node can belong to both regions. Classify the entire
-    // triangle by its owning tetrahedron, never by a node's region tags.
+    // face by its owning volume, never by a node's region tags.
     constexpr int fluid=1,solid=2;
     int ranks=0;
     collective::check(comm,MPI_Comm_size(comm,&ranks));
@@ -447,30 +484,11 @@ ReducedLayout make_dual_fsi_layout(MPI_Comm comm,const MeshPartition& mesh,const
     collective::local_stage(comm,"FSI boundary incidence",[&] {
         sizes.resize(ranks);
         offsets.resize(ranks);
-        using Face=Tri3Topology::Nodal<LocalId>;
-        std::map<Face,int> owners;
-        for(const auto& face:mesh.boundary) {
-            auto key=face.nodes;
-            std::sort(key.begin(),key.end());
-            if(!owners.emplace(key,0).second) throw std::runtime_error("Duplicate FSI boundary face");
-        }
-        for(const auto& cell:mesh.cells) for(int skip=0;skip<4;++skip) {
-            Face key;
-            int i=0;
-            for(int a=0;a<4;++a) if(a!=skip) key[i++]=cell.nodes[a];
-            std::sort(key.begin(),key.end());
-            const auto it=owners.find(key);
-            if(it==owners.end()) continue;
-            if(it->second) throw std::runtime_error("Multiple local parents for FSI boundary face");
-            it->second=cell.physical_tag==domains.fluid_region?fluid:solid;
-        }
+        const auto facets=volume_boundary_incidence(mesh);
         std::map<int,int> masks;
-        for(const auto& face:mesh.boundary) {
-            auto key=face.nodes;
-            std::sort(key.begin(),key.end());
-            const int side=owners.at(key);
-            if(!side) throw std::runtime_error("Missing local parent for FSI boundary face");
-            masks[face.physical_tag]|=side;
+        for(std::size_t i=0;i<facets.size();++i) {
+            const auto cell=volume_cell(mesh,facets[i].cell);
+            masks[exterior_face(mesh,i).physical_tag]|=cell.physical_tag==domains.fluid_region?fluid:solid;
         }
         if(masks.size()>std::numeric_limits<int>::max()/2) throw std::runtime_error("Too many FSI boundary tags");
         for(const auto& item:masks) {

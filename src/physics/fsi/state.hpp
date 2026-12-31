@@ -40,7 +40,7 @@ struct FsiKinematics {
 /// state. BE/BDF2 borrow solved vectors directly. Alpha keeps the stage intact
 /// for pressure diagnostics and uses separate endpoint buffers.
 template<bool Elastic> struct FsiTrialState {
-    using Layout=CoupledLayout<Tet4Topology,Elastic>;
+    using Layout=CoupledComponents<Space3::dimension,Elastic>;
     const bool bdf2,alpha;
     std::vector<double> effective_physical,effective_d,alpha_endpoint,alpha_reduced,next_solid;
     std::vector<double> next_fluid_rate,next_mesh_velocity,next_mesh_acceleration,next_solid_acceleration;

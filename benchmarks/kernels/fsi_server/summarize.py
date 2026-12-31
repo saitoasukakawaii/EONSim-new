@@ -13,7 +13,9 @@ def rows(lines, kind):
             yield dict(item.split('=', 1) for item in line.split()[1:] if '=' in item)
 
 
-def read(folder):
+def read(folder, protocol='fixed'):
+    if protocol not in ('fixed', 'ew2'):
+        raise ValueError('Unknown linear acceptance protocol')
     run = json.loads((folder/'run.json').read_text())
     log = (folder/'run.log').read_text(errors='replace').splitlines()
     cmd = run['command']
@@ -37,12 +39,31 @@ def read(folder):
     rtol, atol = float(option('-ksp_rtol')), float(option('-ksp_atol'))
     if (rtol, atol) != (1e-9, 1e-12):
         raise ValueError('Tolerance mismatch in ' + str(folder))
-    ratios = []
+    ratios, fixed = [], []
+    final = {(int(s['step']), int(s['snes'])) for s in steps}
+    if protocol == 'ew2':
+        expected = [(int(s['step']), k+1) for s in steps for k in range(int(s['snes']))]
+        if (option('-nonlinear_inexact_newton') != 'true' or option('-nonlinear_forcing_guard') != 'true'
+                or [(int(s['step']), int(s['newton'])) for s in solves] != expected):
+            raise ValueError('Missing EW correction evidence')
+        maximum = float(option('-nonlinear_forcing_max'))
+        if not rtol <= maximum < 1:
+            raise ValueError('Invalid EW cap')
     for solve in solves:
         norm, rhs = float(solve['norm']), float(solve['rhs_norm'])
         if not (math.isfinite(norm) and math.isfinite(rhs) and min(norm, rhs) >= 0):
             raise ValueError('Invalid residual in ' + str(folder))
-        ratios.append(norm / max(atol, rtol * rhs))
+        fixed.append(norm / max(atol, rtol * rhs))
+        eta = rtol
+        if protocol == 'ew2':
+            eta = float(solve['requested_rtol'])
+            if (not rtol <= eta <= maximum or float(solve['requested_atol']) != atol
+                    or solve['forcing'] != '1' or solve['guard'] != '1'
+                    or int(solve['ksp_reason']) <= 0 or solve['pc_attempt'] != '1'):
+                raise ValueError('Invalid EW receipt')
+            if (int(solve['step']), int(solve['newton'])) in final and eta != rtol:
+                raise ValueError('Exploratory only: relaxed terminal correction')
+        ratios.append(norm / max(atol, eta * rhs))
     if max(ratios) > 1.:
         raise ValueError('Original residual check failed in ' + str(folder))
     out = dict(size=run['size'], name=folder.name, job=run['job'], ranks=np, steps=n,
@@ -51,6 +72,8 @@ def read(folder):
                overlap=option('-fieldsplit_solid_pc_asm_overlap'), reuse=option('-nonlinear_pc_max_reuse'),
                growth=option('-nonlinear_pc_iteration_growth'), snes=len(solves),
                ksp=sum(int(s['ksp']) for s in steps), max_residual_ratio=max(ratios))
+    if protocol == 'ew2':
+        out.update(protocol=protocol, max_fixed_ratio=max(fixed), over_fixed=sum(r > 1 for r in fixed))
     for key in ('kernel', 'insert', 'assembly', 'linear', 'pc_setup', 'ksp_solve', 'wall'):
         value = float(total[key+'_seconds'])
         if not math.isfinite(value) or value < 0:
@@ -64,7 +87,9 @@ def read(folder):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('runs', type=Path, nargs='+')
-    measurements = [read(folder) for folder in parser.parse_args().runs]
+    parser.add_argument('--protocol', choices=('fixed', 'ew2'), default='fixed')
+    args = parser.parse_args()
+    measurements = [read(folder, args.protocol) for folder in args.runs]
     writer = csv.DictWriter(sys.stdout, fieldnames=list(measurements[0]))
     writer.writeheader()
     writer.writerows(measurements)

@@ -1,0 +1,4 @@
+# M5 CPU overlay after native-tube-blocks.opts. Keep the existing
+# precision, preconditioner policy and nonlinear prediction history.
+-eon_nest_compact true
+-eon_coupling_halo true

@@ -18,20 +18,24 @@ def mpi_session(cmd, log, env):
     def interrupted(signum, frame):
         raise SystemExit(128 + signum)
 
-    previous = signal.signal(signal.SIGTERM, interrupted)
+    previous = {s: signal.signal(s, interrupted) for s in (signal.SIGTERM, signal.SIGINT)}
     child = None
     try:
         child = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         yield child
     finally:
-        signal.signal(signal.SIGTERM, previous)
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
         if child is not None and child.poll() is None:
             # Let mpirun propagate cancellation to its ranks on sampler errors.
             child.terminate()
             try:
                 child.wait(timeout=15)
             except subprocess.TimeoutExpired:
-                child.kill()
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
                 child.wait()
 
 
@@ -51,7 +55,11 @@ def rank_memory(exe, sample_pss, proc=Path('/proc')):
             rss += resident
             ranks += 1
             if sample_pss:
-                pss += int((directory/'smaps_rollup').read_text().split('Pss:')[1].split()[0])
+                if (directory/'smaps_rollup').is_file():
+                    pss += int((directory/'smaps_rollup').read_text().split('Pss:')[1].split()[0])
+                else:
+                    pss += sum(int(row.split()[1]) for row in (directory/'smaps').read_text().splitlines()
+                               if row.startswith('Pss:'))
                 pss_ranks += 1
         except (OSError, IndexError, ValueError):
             continue
@@ -104,6 +112,9 @@ def run():
     parser.add_argument('case', type=Path)
     parser.add_argument('partition', type=Path)
     parser.add_argument('out', type=Path)
+    parser.add_argument('--matrix-study', action='store_true',
+                        help='bind assembly and ICC teams together, collect process evidence')
+    parser.add_argument('--batch-timeout', type=int, default=0)
     parser.add_argument('--steps', type=int, required=True)
     parser.add_argument('--history', type=int, choices=range(7), default=0)
     parser.add_argument('--retain', action='store_true', help='keep verified directions during numeric PC refresh')
@@ -130,6 +141,10 @@ def run():
     parser.add_argument('--profile', type=Path)
     parser.add_argument('--tuning', type=Path, help='small two-column overlay on the selected profile')
     args = parser.parse_args()
+    if args.matrix_study and (not args.batch_timeout or args.steps>200):
+        parser.error('matrix study requires a bounded window and timeout')
+    if args.batch_timeout and (args.batch_timeout < 1 or args.steps > 200):
+        parser.error('Invalid bounded trial')
     if args.steps < 1 or args.reuse < 1:
         parser.error('positive steps and reuse required')
     exe = args.exe.resolve()
@@ -164,11 +179,13 @@ def run():
         opts['-fieldsplit_solid_pc_asm_overlap'] = str(args.overlap)
     if args.icc_threads:
         opts['-eon_icc_threads'] = str(args.icc_threads)
-    threads = int(opts.get('-eon_icc_threads', 1))
-    if threads not in (1, 2, 4) or threads*np > 128:
-        parser.error('ICC needs 1, 2 or 4 cores per rank and at most 128 cores')
+    icc_threads = int(opts.get('-eon_icc_threads', 1))
+    assembly_threads = int(opts.pop('-fsi_threads', icc_threads)) if args.matrix_study else 1
+    threads = max(icc_threads, assembly_threads)
+    if any(t not in (1, 2, 4) for t in (assembly_threads, icc_threads)) or threads*np > 128:
+        parser.error('Assembly and ICC need 1, 2 or 4 cores per rank and at most 128 cores')
     if threads > 1:
-        if 'eon_icc' not in opts.values():
+        if icc_threads > 1 and 'eon_icc' not in opts.values():
             parser.error('ICC threading requires an eon_icc factor')
         binding += ':PE={}'.format(threads)
     for field, spec in [('solid', args.solid_inner), ('mesh', args.ale_inner)]:
@@ -226,7 +243,7 @@ def run():
     cmd = ['mpirun', '-np', str(np), '--map-by', binding, '--bind-to', 'core'] + affinity + local + [str(exe),
            '-case', str(out/'case.json'), '-partition', str(args.partition.resolve()),
            '-output', str(output_dir/'sol.vtu'), '-skip_petscrc', '-linear_report', '-log_format', 'kv',
-           '-log_phases', '-fsi_threads', '1', '-fsi_assembly_report', '-options_left']
+           '-log_phases', '-fsi_threads', str(assembly_threads), '-fsi_assembly_report', '-options_left']
     cmd += [word for item in opts.items() for word in item] + extra
     if args.block_trace:
         pos = cmd.index(str(exe))
@@ -237,16 +254,40 @@ def run():
     env = dict(os.environ, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
     if threads > 1:
         env.update(OMP_DYNAMIC='FALSE', OMP_PLACES='cores', OMP_PROC_BIND='close')
+    cpu = {}
+    if args.matrix_study:
+        # Leave BLAS serial. Assembly and ICC each enter a num_threads
+        # region, never nested. Capture the launcher mask before libgomp
+        # narrows the primary thread's own affinity.
+        env.update(OMP_MAX_ACTIVE_LEVELS='1', OMP_THREAD_LIMIT=str(threads),
+                   OMP_DYNAMIC='FALSE', BLIS_NUM_THREADS='1', NUMEXPR_NUM_THREADS='1')
+        pos = cmd.index(str(exe))
+        cmd[pos:pos] = ['bash','-c',
+            'dir=$1; shift; grep -E "^(Cpus|Mems)_allowed_list:" /proc/self/status >"$dir/mask.$OMPI_COMM_WORLD_RANK"; exec "$@"',
+            'bind',str(out)]
     meta = dict(command=cmd, placement=args.placement, exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                 job=env.get('SLURM_JOB_ID'), host=os.uname().nodename, size=args.size, steps=args.steps,
                 screen_only=args.screen_only)
-    (out/'run.json').write_text(json.dumps(meta, indent=1))
+    (out/'run.json.tmp').write_text(json.dumps(meta, indent=1))
+    (out/'run.json.tmp').replace(out/'run.json')
     peak = peak_rank = peak_pss = samples = max_ranks = 0
     guard = False
     start = time.monotonic()
     with (out/'run.log').open('wb') as log, mpi_session(cmd, log, env) as p:
         while p.poll() is None:
             rss, ranks, rank, pss, pss_ranks = rank_memory(exe, args.sample_pss and samples % 20 == 0)
+            if args.matrix_study:
+                for pid in os.listdir('/proc'):
+                    if not pid.isdigit():
+                        continue
+                    try:
+                        base=Path('/proc')/pid
+                        if os.readlink(str(base/'exe'))!=str(exe):
+                            continue
+                        fields=(base/'stat').read_text().rsplit(')',1)[1].split()
+                        cpu[pid]=(int(fields[11])+int(fields[12]))/float(os.sysconf('SC_CLK_TCK'))
+                    except (OSError, ValueError, IndexError):
+                        continue
             peak_rank = max(peak_rank, rank)
             max_ranks = max(max_ranks, ranks)
             peak = max(peak, rss)
@@ -254,19 +295,26 @@ def run():
                 peak_pss = max(peak_pss, pss)
             samples += 1
             avail = int(Path('/proc/meminfo').read_text().split('MemAvailable:')[1].split()[0])
-            if avail < 8 * 1024**2 or shutil.disk_usage(str(out)).free < 5 * 1024**3:
+            if (avail < (20 if args.batch_timeout else 8) * 1024**2
+                    or shutil.disk_usage(str(out)).free < (20 if args.batch_timeout else 5) * 1024**3
+                    or (args.batch_timeout and time.monotonic()-start >= args.batch_timeout)):
                 guard = True
-                os.killpg(p.pid, signal.SIGTERM)
                 break
             try:
                 p.wait(timeout=.25)
             except subprocess.TimeoutExpired:
                 pass
-        rc = p.wait()
+        if not guard:
+            p.wait()
+    rc = p.returncode
+    if args.matrix_study:
+        meta.update(cpu_seconds_sampled=sum(cpu.values()),sampled_processes=len(cpu),
+                    team=threads,blas_threads=1,affinity={f.name:f.read_text() for f in out.glob('mask.*')})
     meta.update(process_seconds=time.monotonic()-start, sampled_peak_kib=peak, samples=samples,
                 max_ranks=max_ranks, resource_guard=guard, exit=rc,
                 rank_peak_kib=peak_rank, sampled_pss_kib=peak_pss or None)
-    (out/'run.json').write_text(json.dumps(meta, indent=1))
+    (out/'run.json.tmp').write_text(json.dumps(meta, indent=1))
+    (out/'run.json.tmp').replace(out/'run.json')
     log = (out/'run.log').read_text(errors='replace').splitlines()
     totals = [line for line in log if line.startswith('phase_total ')]
     print(out.name, 'rc', rc, 'time', meta['process_seconds'], 'KiB', peak, 'ranks', max_ranks, flush=True)

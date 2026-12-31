@@ -111,7 +111,7 @@ endfunction()
 function(_eonsim_try_find_mkl required out_found)
   # Keep LP64 as EONSim's sparse/direct-solver ABI.
   set(MKL_INTERFACE lp64 CACHE STRING "oneMKL integer interface" FORCE)
-  set(MKL_THREADING intel_thread CACHE STRING "oneMKL threading mode" FORCE)
+  set(MKL_THREADING intel_thread CACHE STRING "oneMKL threading mode")
   if(required)
     find_package(MKL CONFIG REQUIRED)
   else()

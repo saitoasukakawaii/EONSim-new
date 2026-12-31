@@ -6,6 +6,8 @@ namespace eonsim { struct PcSchurUpdates; }
 
 namespace eonsim::nonlinear_detail {
 struct AdaptivePcState;
+struct FsiNest;
+struct LinearPolicy;
 
 struct Context {
     MPI_Comm comm;
@@ -34,10 +36,15 @@ struct Context {
     double callback_seconds=0,failure_sync_seconds=0,assembly_finalize_seconds=0,constraint_seconds=0;
     PcSchurUpdates* pc_updates=nullptr;
     AdaptivePcState* adaptive_pc=nullptr;
+    FsiNest* nest=nullptr;
+    LinearPolicy* forcing=nullptr;
+    double refresh_seconds=0;
+    bool defer_root=false;
     PetscInt jacobian_assemblies=0,jacobian_callbacks=0,initial_jacobian_reuses=0,user_schur_updates=0;
     Vec initial_trial=nullptr;
     Mat initial_jacobian=nullptr;
     bool matrix_free=false;
+    Mat blocked_action=nullptr; // Separate exact operator. Physical assembly always targets AIJ P.
     Vec direction_ghost=nullptr;
     PetscInt assembled_pc_interval=1,matrix_free_actions=0,assembled_pc_reuses=0;
     PetscInt matrix_free_preparations=0,matrix_free_overlapped_actions=0;
