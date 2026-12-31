@@ -22,7 +22,8 @@ std::ofstream open(const fs::path& path) {
 }
 constexpr const char* names[]={"displacement","velocity","acceleration","reaction","contact_force"};
 
-void write_piece(const fs::path& path,const Partition& m,const Step& s,int added,bool boundary) {
+void write_piece(const fs::path& path,const Partition& m,const Step& s,const Options& o) {
+    const int added=o.internal_face_nodes;
     auto out=open(path);
     // Extra contact ghosts do not belong to this VTU piece's geometry.
     const std::size_t np=m.cell_nodes,nc=m.cells.size();
@@ -47,11 +48,14 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s,int added
         for(int order:s.projection_order) emit(order);
     });
     field("pressure",1,s.pressure,nc);
+    if(o.pressure_pin>=0) writer.array<double>("Float64","pressure_zero_mean",1,nc,[&](auto emit){
+        for(double p:s.pressure) emit(p-s.pressure_mean);
+    });
     field("fiber_stretch",1,s.fiber_stretch,nc);
     field("sheet_stretch",1,s.sheet_stretch,nc);
     field("J",1,s.jacobian,nc);
     field("J_min",1,s.min_jacobian,nc);
-    if(boundary) {
+    if(o.boundary_volume) {
         field("J_boundary",1,s.boundary_jacobian,nc);
         field("J_fan_min",1,s.min_fan_jacobian,nc);
     }
@@ -98,12 +102,12 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s,int added
     out.close();
 }
 
-void index(const fs::path& path,int ranks,int added,bool boundary) {
+void index(const fs::path& path,int ranks,const Options& o) {
     auto out=open(path);
     out<<"<?xml version=\"1.0\"?>\n<VTKFile type=\"PUnstructuredGrid\" version=\"1.0\" byte_order=\"LittleEndian\">\n"
         <<"<PUnstructuredGrid GhostLevel=\"0\"><PPointData>\n"
         <<"<PDataArray type=\"Int32\" Name=\"GlobalId\"/>\n";
-    if(added) out<<"<PDataArray type=\"Int32\" Name=\"internal_face_node\"/>\n";
+    if(o.internal_face_nodes) out<<"<PDataArray type=\"Int32\" Name=\"internal_face_node\"/>\n";
     for(const auto* name:names)
         out<<"<PDataArray type=\"Float64\" Name=\""<<name<<"\" NumberOfComponents=\"3\"/>\n";
     out<<"</PPointData><PCellData>\n<PDataArray type=\"Int32\" Name=\"GlobalId\"/>\n"
@@ -114,7 +118,8 @@ void index(const fs::path& path,int ranks,int added,bool boundary) {
         <<"<PDataArray type=\"Float64\" Name=\"sheet_stretch\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J_min\"/>\n";
-    if(boundary) out<<"<PDataArray type=\"Float64\" Name=\"J_boundary\"/>\n"
+    if(o.pressure_pin>=0) out<<"<PDataArray type=\"Float64\" Name=\"pressure_zero_mean\"/>\n";
+    if(o.boundary_volume) out<<"<PDataArray type=\"Float64\" Name=\"J_boundary\"/>\n"
                       "<PDataArray type=\"Float64\" Name=\"J_fan_min\"/>\n";
     out<<"<PDataArray type=\"Float64\" Name=\"cauchy\" NumberOfComponents=\"9\"/>\n"
         <<"</PCellData><PPoints><PDataArray type=\"Float64\" NumberOfComponents=\"3\"/></PPoints>\n";
@@ -141,7 +146,7 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
                <<"step,time,iterations,residual,min_J,strain_energy,kinetic_energy,contact_energy,"
                  "contact_force,active_nodes,linear_iterations,domain_rejections,"
                  "friction_force,friction_dissipation,sliding_nodes,matrix_free_actions,diagonal_updates,pressure_dofs,volume_constraint"
-               <<(o.boundary_volume?",min_J_fan\n":"\n");
+               <<(o.boundary_volume?",min_J_fan":"")<<(o.pressure_pin>=0?",pressure_mean":"")<<'\n';
     });
     // Store only the history and file names on rank zero, never the global solution.
     // Write the indices after all ranks have closed the data of every accepted frame.
@@ -153,6 +158,7 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
                    <<s.friction_force<<','<<s.friction_dissipation<<','<<s.sliding_nodes<<','
                    <<s.matrix_free_actions<<','<<s.diagonal_updates<<','<<s.pressure_dofs<<','<<s.volume_constraint;
             if(o.boundary_volume) history<<','<<s.min_j_fan;
+            if(o.pressure_pin>=0) history<<','<<s.pressure_mean;
             history<<'\n';
         }
         if(o.pressure_history) {
@@ -174,12 +180,12 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
         auto path=output;
         if(s.index!=o.steps)
             path=output.parent_path()/(output.stem().string()+"_step"+std::to_string(s.index)+".pvtu");
-        write_piece(piece(path,rank),problem.mesh,s,o.internal_face_nodes,o.boundary_volume);
+        write_piece(piece(path,rank),problem.mesh,s,o);
         if(!rank) frames.emplace_back(s.time,path);
     });
     collective::local_stage(comm,"VEM3D output manifests",[&] {
         if(rank) return;
-        for(const auto& frame:frames) index(frame.second,ranks,o.internal_face_nodes,o.boundary_volume);
+        for(const auto& frame:frames) index(frame.second,ranks,o);
         auto csv=open(fs::path(output).replace_extension(".csv"));
         csv<<history.str();
         csv.close();

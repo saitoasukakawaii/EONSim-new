@@ -74,6 +74,7 @@ struct Step {
     std::vector<double> min_jacobian;    ///< 各单元参考积分点上的最小 J。
     std::vector<int> projection_order;   ///< 各单元的实际梯度投影阶数。
     std::vector<double> pressure;        ///< 单元压力（Pa），受压为正，未启用时为零。
+    double pressure_mean=0.;             ///< 指定 pressure_pin 时的全域参考体积加权平均压力（Pa）。
     PetscInt pressure_dofs=0;           ///< 全局独立压力未知量个数，凝聚时为零。
     double volume_constraint=0;        ///< 独立压力时全局最大单元平均体积约束绝对值。
     PetscInt matrix_free_actions=0;       ///< 本步实际调用的矩阵自由 Jacobian 作用次数。

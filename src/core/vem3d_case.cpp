@@ -101,9 +101,33 @@ void supports(const Mesh& mesh,const std::vector<int>& parent) {
     }
 }
 
+struct Body {
+    Vec3 value{},origin{};
+    std::array<Vec3,3> gradient{};
+    bool affine=false;
+};
+
+Body body_field(const Y& input) {
+    Body field;
+    if(!input) return field;
+    if(input.IsSequence()) {
+        field.value=triple(input);
+        return field;
+    }
+    keys(input,{"value","origin","gradient"});
+    require(input["value"]&&input["gradient"],"Affine body requires value and gradient");
+    field.value=triple(input["value"]);
+    if(input["origin"]) field.origin=triple(input["origin"]);
+    const auto rows=input["gradient"];
+    length(rows,3);
+    for(int c=0;c<3;++c) field.gradient[c]=triple(rows[c]);
+    field.affine=true;
+    return field;
+}
+
 // Integrate reference loads and mass once before partitioning. Orient the
 // original face rings outwards for VTK and verify conformity at shared faces.
-Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density,Formulation formulation,
+Surfaces prepare(Mesh& mesh,const Body& body,double uniform_density,Formulation formulation,
                  bool integrate=true) {
     Surfaces surfaces;
     std::vector<bool> used(mesh.nodes.size());
@@ -128,10 +152,13 @@ Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density,Formulation 
         // Build high-order moments only on the owning rank. The root
         // needs the same face orientation, masses and load weights.
         auto geom=cell_geometry(x,local,formulation);
+        std::vector<Vec3> force;
+        if(integrate&&body.affine) force=affine_body_load(x,local,body.value,body.gradient,body.origin);
         if(integrate) for(std::size_t i=0;i<ids.size();++i) {
             auto& node=mesh.nodes[ids[i]];
             node.mass+=density*geom.weights[i];
-            for(int c=0;c<3;++c) node.load[c]+=body[c]*geom.weights[i];
+            for(int c=0;c<3;++c)
+                node.load[c]+=body.affine?force[i][c]:body.value[c]*geom.weights[i];
         }
         for(std::size_t i=0;i<cell.size();++i) {
             Face& f=cell[i];
@@ -533,7 +560,7 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
     // Nodal data may address only input vertices. Integrate body forces and
     // mass exactly once on the final shape functions, including new nodes.
     if(enrich) o.internal_face_nodes=enrich_internal_faces(mesh);
-    const auto surfaces=prepare(mesh,y["body"]?triple(y["body"]):Vec3{},density,o.formulation);
+    const auto surfaces=prepare(mesh,body_field(y["body"]),density,o.formulation);
     const auto body_id=components(mesh);
     if(!o.dt) supports(mesh,body_id);
     auto exterior=[&](const Y& face)->const Surface& {
