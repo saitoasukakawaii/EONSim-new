@@ -183,8 +183,8 @@ void FsiStepAssembly<Elastic>::mapped_local(std::size_t e,const std::vector<doub
             const auto local=[&](int a){return mirror?reflected_vertex(T::nodes,a):a;};
             const auto index=[&](int i){return active.index(local(i/3),Layout::structure_offset+i%3);};
             const auto& g=batch.solid[off.solid];
-            const SolidParameters p{cell_young(e,parameters?parameters->young:f.young),f.poisson,
-                parameters?parameters->solid_density:f.solid_density,solid_dt,f.solid_law,mesh_dt,&f.solid_coefficients};
+            const SolidParameters p{cell_young(e,parameters?parameters->young:f.young),cell_poisson(e),
+                cell_density(e,parameters?parameters->solid_density:f.solid_density),solid_dt,cell_law(e),mesh_dt,&f.solid_coefficients};
             using Vector=solid_detail::State<T>;
             Vector vs{},vn{},dn{},inc{};
             constexpr int size=3*T::nodes;
@@ -195,7 +195,8 @@ void FsiStepAssembly<Elastic>::mapped_local(std::size_t e,const std::vector<doub
                 vn[3*a+i]=reference_physical[slot];
                 if(direction)inc[3*a+i]=(*direction)[slot];
             }
-            if(p.law==SolidLaw::linear) {
+            // The cached unit stiffness uses the global Poisson ratio and exists only for a linear default.
+            if(p.law==SolidLaw::linear&&f.solid_law==SolidLaw::linear&&p.poisson==f.poisson) {
                 const auto& stiffness=batch.linear[off.solid];
                 const double chain=p.young*mesh_dt,mass_scale=p.density/solid_dt;
                 Vector u{};

@@ -986,8 +986,15 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             if(!groups.IsSequence()||groups.size()==0||groups.size()>4096)
                 throw std::runtime_error("fsi.young_groups requires 1..4096 groups");
             for(const auto& entry:groups){
-                keys(entry,{"value","cells"},"fsi.young_groups");
+                keys(entry,{"value","cells","density","poisson","material"},"fsi.young_groups");
                 FsiConfig::YoungGroup g;g.value=entry["value"].as<double>();
+                if(entry["density"])g.density=entry["density"].as<double>();
+                if(entry["poisson"])g.poisson=entry["poisson"].as<double>();
+                if(entry["material"]){
+                    SolidCoefficients unused{};
+                    g.law=read_solid_material(entry,"fsi.young_groups",unused);
+                }
+                g.validate_overrides();
                 auto cells=entry["cells"];
                 if(!cells.IsSequence()||cells.size()==0||cells.size()>100000)
                     throw std::runtime_error("young group requires nonempty bounded cell IDs");
