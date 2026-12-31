@@ -65,7 +65,10 @@ void run(MPI_Comm comm) {
     EONSIM_PETSC(MatCreateAIJ(comm,n,n,24,24,5,nullptr,5,nullptr,graph.put()));
     PcBlock fluid;
     fluid.children.resize(2);
-    auto& pressure=fluid.children[1];
+    // Exercise role lookup with pressure preceding velocity.
+    fluid.children[1].name="velocity";
+    auto& pressure=fluid.children[0];
+    pressure.name="pressure";
     pressure.global=24;
     PetscInt end;
     EONSIM_PETSC(MatGetOwnershipRange(graph.get(),&pressure.begin,&end));

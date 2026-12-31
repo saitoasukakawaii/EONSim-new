@@ -73,7 +73,8 @@ Tet4Vector::State<double> FsiStepAssembly<Elastic>::gradient_reference(std::size
 template<bool Elastic>
 void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<double>& full,bool tangent,
     FsiCellComponents active,std::vector<double>& r,std::vector<double>& j,const FsiAssemblyEvents& log,
-    bool exact_tangent,const FsiStageParameters* parameters,double* batch_target,const VolumeResult* volume) const {
+    bool exact_tangent,const FsiStageParameters* parameters,double* batch_target,const VolumeResult* volume,
+    bool direct_kernel) const {
     Tet4Ale::State<double> state;
     Tet4Vector::State<double> vs,dn,vn;
     const int nd=active.dofs();
@@ -135,6 +136,10 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
         } else
 #endif
         if(tangent&&!options.finite_difference) measured(log.fluid_ale_tangent,[&] {
+            if(direct_kernel&&!options.direct_vms&&active.count==Tet4Ale::components) {
+                copy_residual(fsi_element_into(fluid_data,state,jac,options.reduced_pc&&!exact_tangent));
+                return;
+            }
             const auto element=options.direct_vms?fsi_element_direct_vms(fluid_data,state):
                 options.reduced_pc&&!exact_tangent?fsi_element_reduced_preconditioner(fluid_data,state):fsi_element(fluid_data,state);
             copy_residual(element.residual); copy_tangent(element.tangent);
@@ -165,13 +170,36 @@ void FsiStepAssembly<Elastic>::local_residual(std::size_t e,const std::vector<do
 namespace {
 // Runs already preserve contribution order. Specialize once per cell so interior
 // elements need no trace check in the loop over contiguous row segments.
-template<bool HasTrace,bool Packed=false>
+template<bool HasTrace,bool Packed=false,bool Simd=false>
 void add_tangent_runs(const FsiAssemblyPlan& plan,const FsiCellAssembly& cell,
-                      const double* tangent,double* values,double mesh_dt) {
+                      const double* tangent,double* values,double mesh_dt,int owner=0,int team=1) {
     for(std::size_t k=cell.coo_begin;k<cell.coo_end;++k) {
         const auto& run=plan.runs[k];
         const auto* source=tangent+run.source;
         auto* target=values+run.target;
+        if constexpr(Simd) {
+            // A stripe belongs to one writer for the entire batch. Preserve
+            // cell order for duplicate (row,column) slots and trace aliases.
+            for(int first=0;first<run.length;) {
+                const auto slot=run.target+first;
+                const int end=team==1?int(run.length):std::min<int>(run.length,first+64-(slot&63));
+                if(team==1||int((slot>>6)%team)==owner) {
+                    if(HasTrace&&run.trace) {
+#ifdef _OPENMP
+#pragma omp simd
+#endif
+                        for(int i=first;i<end;++i) target[i]+=source[i]*mesh_dt;
+                    } else {
+#ifdef _OPENMP
+#pragma omp simd
+#endif
+                        for(int i=first;i<end;++i) target[i]+=source[i];
+                    }
+                }
+                first=end;
+            }
+            continue;
+        }
         const auto add=[&](int n) {
             if(HasTrace&&run.trace) {
                 for(int i=0;i<n;++i) target[i]+=source[i]*mesh_dt;
@@ -207,7 +235,15 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
     const bool coo_jacobian=options.coo&&j;
     auto* coo_values=j?system.jacobian_coo_values():nullptr;
     auto* residual_values=system.residual_coo_values();
+    const auto writers=assembly_plan.run_scatter?options.writers:0;
+    // Tiles already own every destination stripe. Never scatter a batch twice.
+    const bool vector_write=writers&&coo_jacobian&&!options.coo_tiles;
+    const auto simd_write=[&](const FsiCellAssembly& cell,const double* tangent,int id,int team) {
+        if(cell.has_mesh_trace) add_tangent_runs<true,true,true>(assembly_plan,cell,tangent,coo_values,mesh_dt,id,team);
+        else add_tangent_runs<false,true,true>(assembly_plan,cell,tangent,coo_values,mesh_dt,id,team);
+    };
     const auto pack_tangent=[&](const FsiCellAssembly& cell,const double* tangent) {
+        if(vector_write) { simd_write(cell,tangent,0,1); return; }
         if(assembly_plan.run_scatter) {
             if(assembly_plan.packed_cells) {
                 if(cell.has_mesh_trace) add_tangent_runs<true,true>(assembly_plan,cell,tangent,coo_values,mesh_dt);
@@ -447,7 +483,7 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
                         // element ownership from destination ownership.
                         auto* slot=coo_jacobian&&assembly_plan.direct_batch?
                             workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride:nullptr;
-                        local_residual(e,full,j!=nullptr,cell.active,residual,tangent,workspace.unmeasured,false,nullptr,slot);
+                        local_residual(e,full,j!=nullptr,cell.active,residual,tangent,workspace.unmeasured,false,nullptr,slot,nullptr,writers>0);
                         if(options.residual_coo) pack_residual(cell,residual.data());
                         else std::copy(residual.begin(),residual.end(),workspace.batch_residual.get()+item*workspace.batch_stride);
                         if(j&&!slot) std::copy(tangent.begin(),tangent.end(),workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride);
@@ -457,6 +493,20 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
                            item+1==static_cast<std::ptrdiff_t>(count)&&j&&!workspace.batch_failure_injected)
                             workspace.inject_batch_failure(options,begin);
                     } catch(...) { record_failure(begin+item); }
+                }
+                const bool share_write=vector_write&&writers>1;
+                if(share_write) {
+#ifdef _OPENMP
+                    const int id=omp_get_thread_num(),team=std::min<int>(writers,omp_get_num_threads());
+#else
+                    const int id=0,team=1;
+#endif
+                    if(!error&&id<team) for(std::size_t item=0;item<count;++item)
+                        simd_write(assembly_plan.cells[cell_index(begin+item)],
+                            workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride,id,team);
+#ifdef _OPENMP
+#pragma omp barrier
+#endif
                 }
                 // The omp-for barrier completes all kernel writes. Only
                 // thread zero (the MPI main thread) enters PETSc/logging.
@@ -478,11 +528,13 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
 #endif
                     if(error) break;
                     const auto first=begin/FsiCooTiles::tile*workspace.workers.size();
+                    const int owners=writers?writers:options.threads;
 #ifdef _OPENMP
 #pragma omp for schedule(static)
 #endif
-                    for(int queue=0;queue<options.threads;++queue)
-                        workspace.tiles.scatter(first+queue,workspace.batch_tangent.get(),coo_values,mesh_dt);
+                    for(int owner=0;owner<owners;++owner)
+                        for(int queue=owner;queue<options.threads;queue+=owners)
+                            workspace.tiles.scatter(first+queue,workspace.batch_tangent.get(),coo_values,mesh_dt);
 #ifdef _OPENMP
 #pragma omp master
 #endif
@@ -510,7 +562,7 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
                                 for(std::size_t item=0;item<count;++item) {
                                     const auto& cell=assembly_plan.cells[cell_index(begin+item)];
                                     auto* tangent=j?workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride:nullptr;
-                                    if(coo_jacobian) pack_tangent(cell,tangent);
+                                    if(coo_jacobian&&!share_write) pack_tangent(cell,tangent);
                                     insert_cell(cell,options.residual_coo?nullptr:workspace.batch_residual.get()+item*workspace.batch_stride,tangent);
                                     if(workspace.verify_insert_failure&&mesh.rank==0&&begin==failure_begin&&
                                        item==0&&j&&!workspace.batch_failure_injected)

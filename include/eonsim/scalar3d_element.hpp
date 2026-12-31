@@ -103,7 +103,7 @@ template<class Topology> class Scalar3DVolumeRule {
     std::array<Entry,64> points_;
     Scalar3DVolumeRule();
 public:
-    static constexpr int nodes=Topology::nodes;
+    static constexpr int nodes=FiniteElement<Topology,1,3>::nodes;
     static const Scalar3DVolumeRule& get() {
         static const Scalar3DVolumeRule rule;
         return rule;

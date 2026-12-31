@@ -1,3 +1,4 @@
+#include "../../core/kernel_threads.hpp"
 #include "outer_fgmres.hpp"
 #include "../../core/collective_stage.hpp"
 #include "eonsim/linear_system.hpp"
@@ -17,6 +18,8 @@
 #include "outer_spmv.hpp"
 #include "nest_product.hpp"
 #include "bipn_panel.hpp"
+#include "strict_ritz.hpp"
+#include "../preconditioner/roundtrip.hpp"
 #endif
 
 namespace eonsim::nonlinear_detail {
@@ -25,6 +28,9 @@ struct Options {
     int batch=1,restart=0;
     bool single=false,packed=false,adaptive=false,report=false,block_qr=false,trim=false,reuse=false,stream=false,pin=false;
     bool parallel_spmv=false,pairs=false,tiles=false,early=false;
+    double strict_rtol=0;
+    PetscInt owned=1,halo=1,arnoldi=1,ritz_interval=12;
+    PetscBool poll=PETSC_FALSE,ritz=PETSC_FALSE;
 };
 #ifdef EON_OUTER_KSP_AVAILABLE
 using Owner=PetscOwner<Vec,VecDestroy>;
@@ -33,6 +39,10 @@ enum Operation { multiply,dot,update,norm,scale,reduce };
 struct State {
     Options opt;
     BipnPanel bi;
+    StrictRitz ritz;
+    PetscInt local_threads=1,halo_threads=1;
+    PetscBool poll=PETSC_FALSE;
+    pc_detail::RoundTrip* trip=nullptr;
     ArnoldiPanel basis;
     std::uint64_t dot_vectors=0;
     OuterSpMV op;
@@ -44,7 +54,7 @@ struct State {
     std::vector<Vec> z;
     std::vector<double> h,g,c,s,y,work,gram;
     int ld=0,cols=0,limit=0,extra=0,batches=0,cycles=0;
-    bool packed=false,lagged=false,fuse=false;
+    bool packed=false,lagged=false,fuse=false,reported_fallback=false;
     bool fuse_vectors=false;
     PetscInt fused_products=0,fused_updates=0;
     PetscInt parallel_calls=0,initial_pairs=-1,tile_calls=0,initial_tiles=-1;
@@ -99,6 +109,23 @@ struct State {
             op.set_pairs(true);
             collective::check(comm,MPI_Allreduce(&op.pair_count,&initial_pairs,1,MPIU_INT,MPI_SUM,comm));
         } else if(!opt.pairs) { op.set_pairs(false); initial_pairs=-1; }
+        if(!reported_fallback&&((opt.packed&&!packed)||((!packed||split)&&(opt.owned>1||opt.halo>1||opt.poll)))) {
+            EONSIM_PETSC(PetscPrintf(comm,"optimization_fallback kernel=spmv effective=%s reason=incompatible storage or team\n",
+                                      split?"MatNest":"MatMult"));
+            reported_fallback=true;
+        }
+        local_threads=opt.owned;
+        halo_threads=opt.halo;
+        poll=opt.poll;
+        basis.workers=opt.arnoldi;
+        op.threads(local_threads,halo_threads,poll);
+        ritz.interval=opt.ritz_interval;
+        ritz.enabled=opt.ritz&&ksp->rtol<=opt.strict_rtol;
+        PetscObject hook=nullptr;
+        EONSIM_PETSC(PetscObjectQuery((PetscObject)ksp->pc,"EONFeedback",&hook));
+        void* raw=nullptr;
+        if(hook) EONSIM_PETSC(PetscContainerGetPointer((PetscContainer)hook,&raw));
+        trip=static_cast<pc_detail::RoundTrip*>(raw);
         if(opt.report) pack_seconds=MPI_Wtime()-begin;
         extra=batches=cycles=cols=0;
         dot_vectors=0;
@@ -522,6 +549,8 @@ struct State {
             }
             double beta=0.;
             EONSIM_PETSC(VecNorm(v,NORM_2,&beta));
+            if(!ksp->its&&trip) EONSIM_PETSC(trip->observe_residual(v));
+            if(!ksp->its&&ritz.enabled) ritz.project(A,ksp->vec_sol,ksp->vec_rhs,v,beta);
             if(!ksp->its) check(ksp,beta);
             else {
                 ksp->rnorm=beta;
@@ -604,6 +633,7 @@ struct State {
                 break;
             }
             solution(ksp,ksp->vec_sol);
+            if(ritz.enabled&&ksp->reason>0) ritz.learn(A,completed,z.data());
             cols=0;
             v=residual.get();
             if(bi.mode&&bi.mode!=1&&!plain&&!ksp->reason&&std::abs(g[completed])>.9*beta) {
@@ -637,6 +667,9 @@ struct State {
             "bipn mode=%d batch=%d fuse=%d steps=%lld fused=%d dropped=%d retained=%d reductions=%d fallback=%d triples=%d\n",
             bi.mode,int(bi.batch),int(bi.fuse),static_cast<long long>(ksp->its),bi.fused,bi.dropped,
             bi.retained,bi.reductions,bi.fallback,bi.triples));
+        if(trip&&ksp->reason>0) EONSIM_PETSC(trip->observe_pressure(ksp->vec_sol));
+        if(opt.report&&(local_threads>1||halo_threads>1||basis.workers>1)) EONSIM_PETSC(PetscPrintf(comm,
+              "tangent_team owned=%d halo=%d progress=%d fixed=%d arnoldi=%d\n",int(local_threads),int(halo_threads),int(poll),int(op.persistent()),basis.workers));
         if(opt.report) EONSIM_PETSC(PetscPrintf(comm,
             "outer_pack packed=%d cache_hit=%d residual_products=%d prepare_seconds=%.12g persistent=%d single=%d "
             "arnoldi_lanes=%d arnoldi_dot_vectors_rank0=%llu fused_products=%lld fused_updates=%lld "
@@ -671,6 +704,7 @@ PetscErrorCode reset(KSP ksp) {
     w.storage.clear(); w.z.clear(); w.answer={}; w.check_rhs={}; w.seed={}; w.residual={}; w.images={};
     w.bi.mask={}; w.bi.reference={};
     w.cols=w.limit=0;
+    w.ritz=StrictRitz{};
     return PETSC_SUCCESS;
 }
 PetscErrorCode create(KSP ksp) {
@@ -699,19 +733,31 @@ PetscErrorCode create(KSP ksp) {
 #endif
 } // namespace
 
-void configure_outer_fgmres(KSP ksp,bool eligible,const std::vector<unsigned char>& fields) {
+void configure_outer_fgmres(KSP ksp,bool eligible,const std::vector<unsigned char>& fields,double strict_rtol) {
     const auto comm=PetscObjectComm(reinterpret_cast<PetscObject>(ksp));
     PetscBool enabled=PETSC_FALSE,single=PETSC_FALSE,packed=PETSC_FALSE,adaptive=PETSC_FALSE,report=PETSC_FALSE;
     PetscBool block_qr=PETSC_FALSE,trim=PETSC_FALSE,reuse=PETSC_FALSE,stream=PETSC_FALSE,pin=PETSC_FALSE;
     PetscBool pairs=PETSC_FALSE,tiles=PETSC_FALSE,early=PETSC_FALSE;
     PetscInt batch=1,restart=0,mode=0,spmv_threads=1;
     PetscBool combine=PETSC_FALSE,batched=PETSC_FALSE,verify=PETSC_FALSE;
+    Options teams;
+    if(strict_rtol<0) EONSIM_PETSC(KSPGetTolerances(ksp,&strict_rtol,nullptr,nullptr,nullptr));
+    PetscBool scaled=PETSC_FALSE;
     collective::local_stage(comm,"Outer FGMRES options",[&] {
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_bipn_mode",&mode,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_bipn_fuse",&combine,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_bipn_batch",&batched,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_bipn_check",&verify,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer",&enabled,nullptr));
+        if(enabled) {
+            EONSIM_PETSC(kernel_threads("-eon_threads_spmv","-eon_p0_spmv_threads",&teams.owned,2));
+            EONSIM_PETSC(kernel_threads("-eon_threads_halo","-eon_p0_halo_threads",&teams.halo,2));
+            EONSIM_PETSC(kernel_threads("-eon_threads_arnoldi","-eon_p0_arnoldi_threads",&teams.arnoldi,2));
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_p0_progress",&teams.poll,nullptr));
+            EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_p0_ritz",&teams.ritz,nullptr));
+            EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_ritz_interval",&teams.ritz_interval,nullptr));
+            if(teams.ritz_interval<1) throw std::runtime_error("Invalid -eon_ritz_interval");
+        }
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_single",&single,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv",&packed,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv_pairs",&pairs,nullptr));
@@ -732,23 +778,26 @@ void configure_outer_fgmres(KSP ksp,bool eligible,const std::vector<unsigned cha
     if(enabled&&type&&!std::strcmp(type,KSPFGMRES)) {
         EONSIM_PETSC(KSPGMRESGetRestart(ksp,&restart));
         PCSide side;
-        PetscBool scaled=PETSC_FALSE;
         EONSIM_PETSC(KSPGetPCSide(ksp,&side));
         EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
         eligible=eligible&&side==PC_RIGHT&&!scaled;
     }
-    const PetscInt options[]={enabled,single,packed,spmv_threads,adaptive,report,batch,restart,block_qr,trim,reuse,stream,pin,mode,combine,batched,verify,pairs,tiles,early,eligible};
+    const PetscInt options[]={enabled,single,packed,spmv_threads,adaptive,report,batch,restart,block_qr,trim,reuse,stream,pin,mode,combine,batched,verify,pairs,tiles,early,
+                              teams.owned,teams.halo,teams.arnoldi,teams.ritz_interval,teams.poll,teams.ritz,scaled,eligible};
     constexpr int count=sizeof(options)/sizeof(PetscInt);
     PetscInt lo[count]{},hi[count]{};
     collective::check(comm,MPI_Allreduce(options,lo,count,MPIU_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(options,hi,count,MPIU_INT,MPI_MAX,comm));
     if(!std::equal(lo,lo+count-1,hi)||(!enabled&&(single||packed||adaptive||report||block_qr||trim||reuse||stream||pin||batch!=1)))
         throw std::runtime_error("Inconsistent or missing -eon_outer option");
-    if(early&&(!enabled||!packed||batch!=1||mode||spmv_threads!=1))
+    const bool split_teams=teams.owned>1||teams.halo>1;
+    if(spmv_threads!=1&&split_teams)
+        throw std::runtime_error("Choose -eon_outer_spmv_threads or separate owned/halo teams");
+    if(early&&(!enabled||!packed||batch!=1||mode||spmv_threads!=1||split_teams))
         throw std::runtime_error("Early residuals need packed, single-vector outer FGMRES");
-    if(pairs&&(!stream||spmv_threads!=1||mode))
+    if(pairs&&(!stream||spmv_threads!=1||split_teams||mode))
         throw std::runtime_error("Interleaving needs single-threaded streamed AIJ without BIPN");
-    if(tiles&&(!stream||pairs||spmv_threads!=1||mode))
+    if(tiles&&(!stream||pairs||spmv_threads!=1||split_teams||mode))
         throw std::runtime_error("Coupled tiles need single-threaded streamed AIJ without interleaving or BIPN");
 #ifndef __AVX2__
     if(pairs) throw std::runtime_error("Interleaving requires AVX2");
@@ -768,7 +817,12 @@ void configure_outer_fgmres(KSP ksp,bool eligible,const std::vector<unsigned cha
         throw std::runtime_error("-eon_outer_stream requires -eon_outer_spmv and excludes -eon_outer_trim");
     if(((trim||reuse||pin)&&!packed)||(block_qr&&batch==1)||(single&&batch!=1))
         throw std::runtime_error("Outer trim, reuse and fixed halo need packed SpMV, block QR needs batch 2 or 4, single reduction needs batch 1");
-    if(!lo[count-1]||restart<2||restart>512||(batch!=1&&batch!=2&&batch!=4)||batch>restart)
+    if(scaled) throw std::runtime_error("Outer Arnoldi excludes diagonal scaling");
+    if(!lo[count-1]||restart<2||restart>512) {
+        EONSIM_PETSC(PetscPrintf(comm,"optimization_fallback kernel=outer effective=PETSc reason=incompatible KSP or layout\n"));
+        return;
+    }
+    if((batch!=1&&batch!=2&&batch!=4)||batch>restart)
         throw std::runtime_error("Outer Arnoldi requires unscaled, right-preconditioned, assembled verified FGMRES, restart 2..512 and batch 1, 2 or 4");
     EONSIM_PETSC(KSPRegister("eon_arnoldi",create));
     EONSIM_PETSC(KSPSetType(ksp,"eon_arnoldi"));
@@ -783,9 +837,11 @@ void configure_outer_fgmres(KSP ksp,bool eligible,const std::vector<unsigned cha
         panel.configure(fields);
     });
     state(ksp).opt={static_cast<int>(batch),static_cast<int>(restart),bool(single),bool(packed),
-                    bool(adaptive),bool(report),bool(block_qr),bool(trim),bool(reuse),bool(stream),bool(pin),spmv_threads==2,bool(pairs),bool(tiles),bool(early)};
+                    bool(adaptive),bool(report),bool(block_qr),bool(trim),bool(reuse),bool(stream),bool(pin),spmv_threads==2,bool(pairs),bool(tiles),bool(early),
+                    strict_rtol,teams.owned,teams.halo,teams.arnoldi,teams.ritz_interval,teams.poll,teams.ritz};
 #else
-    throw std::runtime_error("Outer Arnoldi requires real double PETSc 3.23+ with solver extension headers");
+    (void)strict_rtol;
+    EONSIM_PETSC(PetscPrintf(comm,"optimization_fallback kernel=outer effective=PETSc reason=unsupported build\n"));
 #endif
 }
 } // namespace eonsim::nonlinear_detail

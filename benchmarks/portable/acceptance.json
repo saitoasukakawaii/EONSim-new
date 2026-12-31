@@ -1,0 +1,5 @@
+{
+  "relative_l2": 1e-7,
+  "absolute_l2": 1e-10,
+  "max_slowdown": 0.50
+}

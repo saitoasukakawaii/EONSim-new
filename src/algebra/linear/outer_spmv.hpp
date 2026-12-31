@@ -35,6 +35,9 @@ public:
         std::vector<Panel> panels,graph;
         bool compressed=false,streamed=false,full_rows=false,paired=false,tiled=false;
         PetscInt tile_count=0;
+        int workers=1;
+        FixedExchange* progress=nullptr;
+        mutable int poll_error=MPI_SUCCESS;
         std::vector<std::uint16_t> narrow;
         std::vector<PetscInt> wide;
         std::vector<double> values;
@@ -360,6 +363,12 @@ public:
                       std::size_t first,std::size_t last) const noexcept {
             for(auto i=first;i<last;++i) {
                 const auto& p=panels[i];
+#ifdef _OPENMP
+                if(progress&&(i&255)==0&&omp_get_thread_num()==0&&!progress->requests.empty()) {
+                    int done=0;
+                    if(!poll_error) poll_error=MPI_Testall(int(progress->requests.size()),progress->requests.data(),&done,MPI_STATUSES_IGNORE);
+                }
+#endif
                 consume(p.row,y);
 #if defined(__AVX2__)
                 if constexpr(Stream) if(p.coupled&&i+1<last) {
@@ -400,6 +409,19 @@ public:
         }
         template<bool Add,class Consume>
         void multiply(const double* x,double* y,Consume consume) const noexcept {
+#ifdef _OPENMP
+            // The Arnoldi consumer has a single monotone cursor. Flush once
+            // in apply_completed after all disjoint ranges are visible.
+            if(workers>1&&panels.size()>=48) {
+#pragma omp parallel num_threads(workers)
+                {
+                    const std::size_t tid=omp_get_thread_num(),team=omp_get_num_threads();
+                    range<Add>(x,y,[](PetscInt,const double*) noexcept {},
+                               panels.size()*tid/team,panels.size()*(tid+1)/team);
+                }
+                return;
+            }
+#endif
             range<Add>(x,y,consume,0,panels.size());
         }
         template<bool Add,class Consume>
@@ -485,6 +507,11 @@ public:
                 ++i;
             }
         }
+    }
+    void threads(PetscInt local,PetscInt halo,bool poll) {
+        owned.workers=local;
+        external.workers=halo;
+        owned.progress=poll?fixed.get():nullptr;
     }
     bool cache_hit() const noexcept { return hit; }
     bool persistent() const noexcept { return bool(fixed); }
@@ -620,6 +647,7 @@ public:
         if(fixed) {
             fixed->finish();
             if(phases.enabled) t3=MPI_Wtime();
+            collective::check(fixed->channel,owned.poll_error);
             for(std::size_t i=0;i<receive_order.size();++i) remote[i]=fixed->recv[receive_order[i]];
             add_remote(receive_order.empty()?fixed->recv.data():remote.data());
         } else if(halo.get()) {

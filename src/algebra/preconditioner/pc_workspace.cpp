@@ -158,6 +158,9 @@ struct NodalSchur {
     SchurVelocity velocity;
     LowOrderPressure low_order;
     bool trace_only=false,split_trace=false;
+    PetscOwner<Mat,MatDestroy> link_Q, predicted_B;
+    Mat trace_Q=nullptr; // parent-owned H_u B
+    Mat forcing() const {return predicted_B.get()?predicted_B.get():b.get();}
     PetscInt revision=0;
     TraceResponse::Handle response;
     std::unique_ptr<SchurWall> wall_response;
@@ -175,7 +178,7 @@ struct NodalSchur {
         response(std::move(correction)) {
         if(wall&&response&&response->wall.enabled()) wall_response=std::make_unique<SchurWall>();
         if(!wall&&!mixed_fluid) velocity.read(comm);
-        const auto& child=node.children.at(0);
+        const auto& child=node.split(0);
         const auto& compact=wall?node.trace_groups:(mixed_fluid?child.fluid_groups:child.velocity_groups);
         groups.reserve(compact.size());
         for(const auto& indices:compact) {
@@ -189,7 +192,7 @@ struct NodalSchur {
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_nodal_events",&profile,nullptr));
         if(profile) events.enable(mixed_fluid);
         const auto& first=wall?node.trace_rows:child.root_rows;
-        const auto& second=node.children.at(1).root_rows;
+        const auto& second=node.split(1).root_rows;
         EONSIM_PETSC(ISCreateGeneral(comm,first.size(),first.data(),PETSC_COPY_VALUES,first_block.put()));
         EONSIM_PETSC(ISCreateGeneral(comm,second.size(),second.data(),PETSC_COPY_VALUES,second_block.put()));
         // A flag on the plan makes this collective even on empty trace owners.
@@ -296,6 +299,18 @@ struct NodalSchur {
         // Validate and prepare the inverse scatter once, but extract/invert the
         // current nodal values on every requested numerical refresh.
         if(first) events.measure(events.pattern,[&]{prepare_inverse_pattern(root);});
+        // Keep the extracted B_Gamma untouched for MatCreateSubMatrix reuse.
+        // This same effective B trains the global model and forms Woodbury V.
+        if(trace_only&&trace_Q) {
+            EONSIM_PETSC(MatMatMult(response->restricted_L.get(),trace_Q,reuse,PETSC_DEFAULT,link_Q.put()));
+            if(first) EONSIM_PETSC(MatDuplicate(b.get(),MAT_COPY_VALUES,predicted_B.put()));
+            else {
+                EONSIM_PETSC(MatZeroEntries(predicted_B.get()));
+                EONSIM_PETSC(MatAXPY(predicted_B.get(),1.,b.get(),SUBSET_NONZERO_PATTERN));
+            }
+            EONSIM_PETSC(MatAXPY(predicted_B.get(),-1.,link_Q.get(),
+                                 first?DIFFERENT_NONZERO_PATTERN:SUBSET_NONZERO_PATTERN));
+        }
         const auto start=inverse_seconds?MPI_Wtime():0.;
         if(!keep_inverse) events.measure(events.invert,[&]{update_inverse(root,source);});
         if(inverse_seconds) *inverse_seconds+=MPI_Wtime()-start;
@@ -317,19 +332,29 @@ struct NodalSchur {
             // L = D_gamma H_gamma is also needed to project the pressure load.
             // Do not infer D_gamma from the transpose of the traction block.
             EONSIM_PETSC(MatMatMult(c.get(),h.get(),reuse,PETSC_DEFAULT,ch.put()));
-            EONSIM_PETSC(MatMatMult(ch.get(),b.get(),reuse,PETSC_DEFAULT,chb.put()));
+            EONSIM_PETSC(MatMatMult(ch.get(),forcing(),reuse,PETSC_DEFAULT,chb.put()));
             return;
         }
-        if(trace&&!keep_trace) trace->update_matrix(root,first);
+        const bool predict=trace&&response&&response->predict_level;
+        if(predict)
+            common_check(comm,!keep_trace&&!keep_inverse&&!native&&!trace->split_trace,
+                         "predictor requires one common M0 numeric generation");
+        if(trace&&!keep_trace&&!predict) trace->update_matrix(root,first);
         if(first&&trace&&trace->split_trace) low_order.read(comm);
         if(!low_order.scale) {
             events.measure(events.hb,[&]{update_backsolve();});
+            if(predict) {
+                EONSIM_PETSC(MatCreateSubMatrix(root,trace->first_block.get(),first_block.get(),reuse,
+                                               response->restricted_L.put()));
+                if(response->predict_level==2) trace->trace_Q=hb.get();
+                trace->update_matrix(root,first);
+            }
             events.measure(events.chb,[&]{
                 EONSIM_PETSC(MatMatMult(c.get(),hb.get(),reuse,PETSC_DEFAULT,chb.put()));
             });
         }
         events.measure(events.compose,[&]{compose(first);});
-        if(trace&&response&&!keep_trace) response->refresh(root,trace->b.get(),trace->c.get(),trace->h.get(),p.get());
+        if(trace&&response&&!keep_trace) response->refresh(root,trace->forcing(),trace->c.get(),trace->h.get(),p.get());
         if(first&&(velocity.lump||velocity.defect))
             EONSIM_PETSC(PetscPrintf(comm,"schur_velocity lump=%.12g defect=%.12g\n",
                                      double(velocity.lump),double(velocity.defect)));
@@ -406,7 +431,7 @@ struct NodalSchur {
             if(wall_response)
                 polynomial=wall_response->iterate(response->wall,root,first_block.get(),response->solid.get(),
                                                    split_trace,response->offsets,response->wall_groups);
-            response->scale(source?source:root,b.get(),c.get(),local);
+            response->scale(source?source:root,forcing(),c.get(),local);
             // Publish the same effective H to C H B, C H r and the audit.
             if(wall_response) {
                 const bool first=!h.get();
@@ -657,8 +682,8 @@ void SchurCache::set_preconditioner(MPI_Comm comm,PC pc,const PcBlock& node,Mat 
             PressureComplianceLayout compliance;
             compliance.fluid_groups=node.pressure_fluid_groups;
             compliance.structure_groups=node.pressure_structure_groups;
-            state=make_pressure_schur_state(comm,root_matrix,node.children.at(0).root_rows,
-                node.children.at(1).root_rows,kind,compliance);
+            state=make_pressure_schur_state(comm,root_matrix,node.split(0).root_rows,
+                node.split(1).root_rows,kind,compliance);
             updates->refreshers.push_back([state](Mat matrix){refresh_pressure_schur(state,matrix);});
         }
         EONSIM_PETSC(PCFieldSplitSetSchurPre(pc,PC_FIELDSPLIT_SCHUR_PRE_USER,pressure_schur_matrix(state)));

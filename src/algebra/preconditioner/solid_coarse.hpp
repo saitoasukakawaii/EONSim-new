@@ -827,9 +827,9 @@ inline void observe(KSP outer,KSP child,const PcBlock& plan,const SchurCache& ca
     auto* s=context(child);
     if(s&&s->options.modes==Modes::pressure) {
         common_check(s->comm,plan.nodal_trace,"pressure-induced solid modes require nodal_trace");
-        auto& fluid=plan.children.at(0);
+        auto& fluid=plan.child("fluid");
         s->pressure_samples=std::make_unique<PressureSamples>();
-        s->pressure_samples->bind(s->comm,cache.trace_pressure(fluid),fluid,plan.children.at(1));
+        s->pressure_samples->bind(s->comm,cache.trace_pressure(fluid),fluid,plan.child("solid"));
     }
     if(!s||s->options.type==Action::off||
        (s->options.policy!=Policy::growth&&s->options.policy!=Policy::work)) return;

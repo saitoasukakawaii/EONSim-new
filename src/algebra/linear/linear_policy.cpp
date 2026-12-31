@@ -12,7 +12,7 @@
 
 namespace eonsim::nonlinear_detail {
 namespace {
-constexpr PetscInt max_recycle=32;
+constexpr PetscInt max_recycle=KrylovSpace::capacity_limit;
 using VecHandles=std::array<Vec,max_recycle>;
 using DotValues=std::array<PetscScalar,max_recycle>;
 }
@@ -50,6 +50,26 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
         EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_max",&maximum_eta,nullptr));
         EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_gamma",&gamma,nullptr));
         EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nonlinear_forcing_alpha",&alpha,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_p0_ew",&early,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_early_low",&early_low,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_early_high",&early_high,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_stagnation",&stagnation,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_terminal_ratio",&terminal_ratio,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_stage_close",&stage_close,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_stage_slow",&stage_slow,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_stage_target",&stage_target,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_stage_cap",&stage_cap,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_history_good",&history_good,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_history_poor",&history_poor,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_history_reject",&history_reject,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_safeguard_floor",&safeguard_floor,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_budget_min",&budget_min,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_budget_max",&budget_max,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_budget_fraction",&budget_fraction,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_budget_low",&budget_low,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_budget_high",&budget_high,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_history_tighten",&history_tighten,nullptr));
+        EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-eon_budget_initial",&loose_budget,nullptr));
         EONSIM_PETSC(KSPGetTolerances(ksp,&base_rtol,&base_atol,&base_dtol,&maximum_iterations));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_step_predict_history",&history_depth,nullptr));
     });
@@ -58,11 +78,24 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
                            double(predict),double(prediction_depth),double(depth_set),
                            double(batched),double(prediction_ordinals),double(ordinals_set),double(spmm),
                            double(type&&std::strcmp(type,KSPPIPEFGMRES)==0),double(gram),double(guarded),double(staged),double(strategy),double(accel),
-                           double(bipn_history),double(bipn_mode),double(strict_depth)};
+                           double(bipn_history),double(bipn_mode),double(strict_depth),
+                           double(early),early_low,early_high,stagnation,terminal_ratio,stage_close,stage_slow,
+                           stage_target,stage_cap,history_good,history_poor,history_reject,safeguard_floor,
+                           budget_min,budget_max,budget_fraction,history_tighten,loose_budget,
+                           budget_low,budget_high,base_rtol};
     constexpr int n=sizeof(values)/sizeof(values[0]);
     double low[n]{},high[n]{};
     collective::check(comm,MPI_Allreduce(values,low,n,MPI_DOUBLE,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(values,high,n,MPI_DOUBLE,MPI_MAX,comm));
+    // BIPN and strict history use slots 22..24. Only the real thresholds
+    // following the EW switch are restricted to (0, 1].
+    constexpr int ew_switch=25;
+    if(!std::equal(low+ew_switch,low+n,high+ew_switch)||
+       !(budget_min<=loose_budget&&loose_budget<=budget_max&&budget_max<1&&
+         budget_low>0&&budget_low<budget_high&&std::isfinite(budget_high))||
+       !std::all_of(values+ew_switch+1,values+n-3,[](double v){return std::isfinite(v)&&v>0&&v<=1;})||
+       early_low>=early_high||stage_close>=stage_slow||history_good>=history_poor||history_poor>=history_reject)
+        throw std::runtime_error("Invalid or rank-inconsistent EW / history thresholds");
     if(low[21]!=high[21]||low[21]<0||high[21]>65535) throw std::runtime_error("Inconsistent -eon_fsi_accel [0,65535]");
     if(low[10]!=high[10]||low[10]<1||high[10]>max_history||(high[11]&&!low[9]))
         throw std::runtime_error("-nonlinear_krylov_history requires -nonlinear_krylov_predict and a consistent depth in 1..6");
@@ -124,7 +157,7 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
     valid=valid&&low[18]==high[18]&&low[19]==high[19]&&(!staged||guarded)&&
         (!guarded||(prediction_eligible&&requested));
     valid=valid&&low[20]==high[20]&&(!strategy||
-        (strategy>=7&&strategy<=9&&requested&&guarded&&staged&&initial_eta<=.01&&maximum_eta<=.01&&
+        (strategy>=7&&strategy<=9&&requested&&guarded&&staged&&initial_eta<=budget_max&&maximum_eta<=budget_max&&
          (strategy!=9||(predict&&batched))));
     if(requested) valid=valid&&base_rtol>0&&base_rtol<=initial_eta;
     if(predict) valid=valid&&prediction_eligible&&!capacity&&!deflation_capacity&&!predict_newton&&
@@ -154,8 +187,7 @@ void LinearPolicy::begin_solve(KSP ksp) {
     history_calls.fill(0);
     gram_batches=gram_fallbacks=spmm_calls=spmm_fallbacks=0;
     if(krylov_predict) for(auto& slot:recent) {
-        if(!slot.updated) slot.count=0; // No correction at this ordinal in the previous solve.
-        slot.updated=false;
+        slot.advance();
     }
     strict=false; terminal_guard=false; first_rhs=0;
     linear_cost=0; iteration_cost=0;
@@ -167,7 +199,7 @@ void LinearPolicy::invalidate_prediction() {
     depth_target.fill(4);
     writing_step=stored_step=0;
     can_predict=selected=keep_previous=have_pair=false;
-    for(auto& slot:recent) { slot.count=0; slot.updated=false; }
+    for(auto& slot:recent) slot.clear();
 }
 
 void LinearPolicy::begin_prediction(MPI_Comm comm,const NonlinearAssemblyPhases& phases,
@@ -223,10 +255,10 @@ void LinearPolicy::finish_cost(MPI_Comm comm,double assembly,double setup) {
     // An extra correction costs at least one residual/Jacobian and a
     // fraction of a solve. Ignore timing jitter inside the dead band.
     const double per_iteration=cost[2]/std::max<PetscInt>(1,iteration_cost);
-    const double extra=(cost[0]+cost[1]+.25*cost[2])/forcing_solves;
-    if(forcing_solves>2||terminal_guard||extra>12*per_iteration) loose_budget*=.5;
-    else if(extra<8*per_iteration) loose_budget*=2;
-    loose_budget=std::clamp(loose_budget,1.e-4,1.e-2);
+    const double extra=(cost[0]+cost[1]+budget_fraction*cost[2])/forcing_solves;
+    if(forcing_solves>2||terminal_guard||extra>budget_high*per_iteration) loose_budget*=.5;
+    else if(extra<budget_low*per_iteration) loose_budget*=2;
+    loose_budget=std::clamp(loose_budget,budget_min,budget_max);
 }
 
 void LinearPolicy::adapt_guess(KSP ksp,Vec x,bool accepted) {
@@ -235,18 +267,18 @@ void LinearPolicy::adapt_guess(KSP ksp,Vec x,bool accepted) {
     if(strategy!=9||ordinal<0||ordinal>=prediction_ordinals) return;
     int& goal=depth_target[ordinal];
     if(depth_used) {
-        if(!accepted||!std::isfinite(prediction_ratio)||prediction_ratio>=.97) {
+        if(!accepted||!std::isfinite(prediction_ratio)||prediction_ratio>=history_reject) {
             if(accepted) {
                 EONSIM_PETSC(KSPSetInitialGuessNonzero(ksp,PETSC_FALSE));
                 EONSIM_PETSC(VecSet(x,0.));
                 --projections;
             }
             goal=goal<=2?0:goal-2;
-        } else if(prediction_ratio<.35) goal=std::min<int>(prediction_depth,goal+2);
-        else if(prediction_ratio>.8) goal=std::max(2,goal-2);
+        } else if(prediction_ratio<history_good) goal=std::min<int>(prediction_depth,goal+2);
+        else if(prediction_ratio>history_poor) goal=std::max(2,goal-2);
     }
-    if(!strict&&ordinal==0&&(pc_changed||prediction_ratio>.8)) {
-        requested_rtol=std::clamp(requested_rtol*.25,base_rtol,maximum_eta);
+    if(!strict&&ordinal==0&&(pc_changed||prediction_ratio>history_poor)) {
+        requested_rtol=std::clamp(requested_rtol*history_tighten,base_rtol,maximum_eta);
         previous_eta=requested_rtol;
         tightening=pc_changed?"pc_change":"poor_history";
         EONSIM_PETSC(KSPSetTolerances(ksp,requested_rtol,base_atol,base_dtol,maximum_iterations));
@@ -270,13 +302,13 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
             // unusually successful Newton step; the original tolerance
             // is the lower bound, never a relaxed final acceptance gate.
             const double safeguard=gamma*std::pow(previous_eta,alpha);
-            if(safeguard>.1) eta=std::max(eta,safeguard);
+            if(safeguard>safeguard_floor) eta=std::max(eta,safeguard);
         }
         requested_rtol=std::clamp(eta,base_rtol,maximum_eta);
         tightening=previous_rhs>0?"ew2":"initial";
         if(!forcing_solves) first_rhs=rhs;
         if(guarded) {
-            if(previous_rhs>0&&rhs>=.9*previous_rhs) {
+            if(previous_rhs>0&&rhs>=stagnation*previous_rhs) {
                 strict=true;
                 invalidate_prediction();
                 tightening="stagnation";
@@ -288,19 +320,23 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
                 const double ratio=rhs/std::max(1.e-300,double(previous_rhs));
                 // EW-II plus a bound on the predicted remaining nonlinear defect.
                 // Avoid paying for a third assembly on already rapidly converging steps.
-                if(rhs<=.002*first_rhs||ratio>=.25||strategy==8) {
+                if(rhs<=stage_close*first_rhs||ratio>=stage_slow||strategy==8) {
                     strict=true;
                     tightening="close_or_cost";
                 } else {
-                    requested_rtol=std::clamp(std::min(requested_rtol,2.e-7/ratio),base_rtol,maximum_eta);
+                    requested_rtol=std::clamp(std::min(requested_rtol,stage_target/ratio),base_rtol,maximum_eta);
                     tightening="scaled_stage2";
                 }
             }
-            else if(ordinal>=2||(!staged&&ordinal>0&&rhs<=.02*first_rhs)) {
+            else if(ordinal==1&&!staged&&early&&(rhs<=early_low*first_rhs||rhs>=early_high*previous_rhs)) {
+                strict=true;
+                tightening="adaptive_strict";
+            }
+            else if(ordinal>=2||(!staged&&ordinal>0&&rhs<=terminal_ratio*first_rhs)) {
                 strict=true;
                 tightening="terminal";
             } else if(staged&&ordinal==1) {
-                requested_rtol=std::min(requested_rtol,std::max(base_rtol,1e-4));
+                requested_rtol=std::min(requested_rtol,std::max(base_rtol,stage_cap));
                 tightening="stage2";
             }
             if(strict) requested_rtol=base_rtol;
@@ -538,54 +574,10 @@ void LinearPolicy::project_batched(KSP ksp,Vec b,Vec x,const Recent& slot) {
 void LinearPolicy::project(KSP ksp,Vec b,Vec x,PetscReal rhs,const PetscOwner<Vec,VecDestroy>* history,
                            PetscInt count,double rank_tolerance) {
     Mat a=nullptr; EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
-    VecHandles u_basis{},c_basis{};
-    PetscInt used=0;
-    for(PetscInt i=0;i<count;++i) {
-        const auto& stored=history[i];
-        if(static_cast<std::size_t>(used)==directions.size()) {
-            directions.emplace_back(); images.emplace_back();
-            EONSIM_PETSC(VecDuplicate(x,directions.back().put()));
-            EONSIM_PETSC(VecDuplicate(x,images.back().put()));
-            vector_creations+=2;
-        }
-        const Vec u=directions[used].get(),c=images[used].get();
-        EONSIM_PETSC(VecCopy(stored.get(),u)); EONSIM_PETSC(MatMult(a,u,c));
-        PetscReal original=0; EONSIM_PETSC(VecNorm(c,NORM_2,&original));
-        // A past correction may be poorly scaled for the current Jacobian.
-        // Drop unusable predictor directions before normalizing either vector.
-        if(krylov_predict&&(!std::isfinite(original)||original<std::numeric_limits<PetscReal>::min())) continue;
-        if(!std::isfinite(original)) throw std::runtime_error("Nonfinite current recycled operator image");
-        subtract_projection(c,c_basis.data(),used,u,u_basis.data());
-        PetscReal norm=0; EONSIM_PETSC(VecNorm(c,NORM_2,&norm));
-        if(krylov_predict&&(!std::isfinite(norm)||norm<std::numeric_limits<PetscReal>::min())) continue;
-        if(!std::isfinite(norm)) throw std::runtime_error("Nonfinite orthogonalized recycled operator image");
-        if(norm<=rank_tolerance*original||norm==0) continue;
-        EONSIM_PETSC(VecScale(c,1./norm)); EONSIM_PETSC(VecScale(u,1./norm));
-        c_basis[used]=c; u_basis[used]=u; ++used;
-    }
-    if(used) {
-        DotValues coefficients{};
-        EONSIM_PETSC(VecMDot(b,used,c_basis.data(),coefficients.data()));
-        ++dot_batches; dot_products+=used;
-        EONSIM_PETSC(VecMAXPY(x,used,coefficients.data(),u_basis.data()));
-    }
+    const auto used=project_current(a,b,x,history,count,rank_tolerance,krylov_predict);
     // Reject a numerically harmful projection; this is only a starting
     // guess, so zero is always a safe fallback for the same equations.
     accept_guess(ksp,a,b,x,rhs,used>0);
-}
-
-// Twice-applied classical Gram-Schmidt batches all independent dot products in
-// each pass. Apply identical coefficients to paired directions to preserve A*u=c.
-void LinearPolicy::subtract_projection(Vec v,Vec* orthogonal,PetscInt count,Vec paired,Vec* partners) {
-    if(!count) return;
-    DotValues coefficients{};
-    for(int pass=0;pass<2;++pass) {
-        EONSIM_PETSC(VecMDot(v,count,orthogonal,coefficients.data()));
-        ++dot_batches; dot_products+=count;
-        for(PetscInt i=0;i<count;++i) coefficients[i]=-coefficients[i];
-        EONSIM_PETSC(VecMAXPY(v,count,coefficients.data(),orthogonal));
-        if(paired) EONSIM_PETSC(VecMAXPY(paired,count,coefficients.data(),partners));
-    }
 }
 
 void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
@@ -599,16 +591,7 @@ void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
             // this correction against max(atol, rtol*||b||). Avoid another SpMV.
             const auto start=std::chrono::steady_clock::now();
             auto& slot=recent[ordinal];
-            // Rotate handles only, reusing the oldest allocation at capacity.
-            slot.count=std::min<int>(slot.count+1,std::max(prediction_depth,strict_depth));
-            for(int i=slot.count-1;i>0;--i) std::swap(slot.corrections[i],slot.corrections[i-1]);
-            auto& newest=slot.corrections.front();
-            if(!newest.get()) {
-                EONSIM_PETSC(VecDuplicate(x,newest.put()));
-                ++vector_creations;
-            }
-            EONSIM_PETSC(VecCopy(x,newest.get()));
-            slot.updated=true;
+            if(slot.push(x,std::max(prediction_depth,strict_depth))) ++vector_creations;
             seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             return;
         }

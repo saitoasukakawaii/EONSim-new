@@ -1,5 +1,7 @@
 # EONSim
 
+[跨算例调参与精度回归](benchmarks/portable/README.md)提供独立流体、超弹性固体和 FSI 的配置示例，说明如何切换线程、校验原方程残差、按同轮实测成本筛选参数。
+
 可选的 [NVIDIA GPU 计算路径](docs/development/CUDA_COMPUTE.md)支持双精度 CG、FGMRES、Q2/Q3 六面体部分装配和单体 FSI 的四类一阶流体体积分。用 `release-cuda` 构建，求解时加 `-eon_gpu -eon_gpu_report`。默认构建及运行仍使用 CPU。
 
 单体流体及刚体、弹性 FSI 可以用 `-schur_pc -eon_gpu -eon_gpu_schur` 将 Schur 预条件的迭代应用放到设备上。弹性管道基准另加 `-schur_local_ilu -schur_fsi_sweep -fsi_coo -fsi_gpu_assembly`。PETSc 在主机建立预条件器，原方程和物理验收保留。见 [GPU Schur 运行与大网格对照](docs/development/CUDA_SCHUR.md)。

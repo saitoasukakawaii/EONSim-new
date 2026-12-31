@@ -26,7 +26,7 @@ inline void fetch(PetscSF sf,MPI_Datatype type,const std::vector<T>& local,std::
 inline Columns discover(MPI_Comm comm,Mat graph,const PcBlock& fluid,int axis) {
     const auto& x=fluid.trace_pressure_coordinates;
     const auto& vertex=fluid.trace_pressure_vertex;
-    const auto& pressure=fluid.children.at(1);
+    const auto& pressure=fluid.child("pressure");
     PetscInt begin,end,left,right,rows,cols;
     EONSIM_PETSC(MatGetOwnershipRange(graph,&begin,&end));
     EONSIM_PETSC(MatGetOwnershipRangeColumn(graph,&left,&right));
@@ -253,7 +253,7 @@ inline bool configure(MPI_Comm comm,KSP solver,Mat graph,const PcBlock& fluid,bo
     if(report) EONSIM_PETSC(PetscPrintf(comm,
         "pressure_gmg levels=%" PetscInt_FMT " axis=%" PetscInt_FMT " fine_rows=%" PetscInt_FMT
         " coarse_rows=%" PetscInt_FMT " axial_intervals=%" PetscInt_FMT "\n",
-        levels,axis,fluid.children[1].global,coarse_rows,grid.intervals));
+        levels,axis,fluid.child("pressure").global,coarse_rows,grid.intervals));
     return true;
 }
 } // namespace pressure_gmg

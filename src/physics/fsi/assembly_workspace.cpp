@@ -1,3 +1,4 @@
+#include "../../core/kernel_threads.hpp"
 #include "assembly.hpp"
 #ifdef EONSIM_HAVE_CUDA
 #include "gpu_volume.hpp"
@@ -74,7 +75,14 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
                 throw std::runtime_error("FSI weak-form export requires conforming dual-domain svFSI alpha, nHK/M94, "
                     "regular Tet, elastic ALE and pressure loading without inlet velocity, RCR or wall supports");
         }
-        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&o.threads,nullptr));
+        // Preserve the FSI diagnostic for an explicit legacy request. Portable
+        // settings still use the shared conflict and team fallback checks.
+        PetscBool portable_assembly=PETSC_FALSE;
+        EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-eon_threads_assembly",&portable_assembly));
+        if(portable_assembly) EONSIM_PETSC(kernel_threads("-eon_threads_assembly","-fsi_threads",&o.threads));
+        else EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&o.threads,nullptr));
+        if(o.threads<1||o.threads>256) throw std::runtime_error("-fsi_threads must be between 1 and 256");
+        EONSIM_PETSC(kernel_threads("-eon_threads_write","-eon_p0_write_threads",&o.writers,o.threads,true));
         if(o.coo_tiles) {
             PetscInt nest=0;
             EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest,nullptr));
@@ -93,7 +101,6 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         else if(o.failure_name=="worker_fatal") o.batch_failure=FsiBatchFailure::worker_fatal;
         else if(o.failure_name=="insert_fatal") o.batch_failure=FsiBatchFailure::insert_fatal;
         else if(!o.failure_name.empty()) throw std::runtime_error("Unknown -verify_fsi_batch_failure mode");
-        if(o.threads<1||o.threads>256) throw std::runtime_error("-fsi_threads must be between 1 and 256");
         if(o.batch_failure!=FsiBatchFailure::none&&o.threads==1)
             throw std::runtime_error("-verify_fsi_batch_failure requires multiple FSI threads");
 #ifndef _OPENMP
@@ -108,7 +115,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         !f.initial_field_file.empty(),static_cast<int>(f.solid_law),
         o.direct_vms,o.finite_difference,o.coo,o.coo_runs,o.coo_tiles,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
         o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
-        o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,static_cast<int>(o.batch_failure),
+        o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,o.writers,static_cast<int>(o.batch_failure),
         o.pcd,snes_mf,snes_mf_operator,mesh.general3d,o.high_order,mesh.reference_projection,f.elastic,config.inspect,
         static_cast<int>(config.time_integration.scheme),!config.restart.empty(),!config.checkpoint.empty(),
         config.stop_after,f.steps,config.time_control.max_retries,f.output_interval,f.checkpoint_interval,f.pressure_face_history,
@@ -184,6 +191,8 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
       workers(options.threads>1?options.threads:0),
       verify_worker_failure(options.batch_failure==FsiBatchFailure::worker||options.batch_failure==FsiBatchFailure::worker_fatal),
       verify_insert_failure(options.batch_failure==FsiBatchFailure::insert||options.batch_failure==FsiBatchFailure::insert_fatal) {
+    if(options.writers&&!assembly_plan.run_scatter)
+        EONSIM_PETSC(PetscPrintf(comm,"optimization_fallback kernel=write effective=standard reason=no contiguous COO runs\n"));
     const int dofs=FsiCellComponents::max_dofs;
 #ifdef EONSIM_HAVE_CUDA
     if(options.gpu.fsi_assembly)

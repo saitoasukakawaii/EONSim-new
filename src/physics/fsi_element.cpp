@@ -190,8 +190,9 @@ Tet4Flow::State<S> fluid_ale_residual(const FsiElementData& data,const Tet4Ale::
 // Without residual VMS, pressure is affine: neither the fixed nor current-metric
 // stabilization depends on p. Integrate its four columns directly, while its
 // primal values remain in the AD expression for every velocity/ALE derivative.
+template<class Matrix>
 void add_pressure_columns(const Tet4Geometry& geometry,const PressureColumnData& coefficients,
-                          Tet4Ale::Matrix<double>& tangent)
+                          Matrix& tangent)
 {
     for(int a=0;a<Tet4Topology::nodes;++a) {
         const auto& ga=geometry.gradients[a];
@@ -216,7 +217,7 @@ void add_pressure_columns(const Tet4Geometry& geometry,const PressureColumnData&
 }
 
 void add_mesh(const FsiElementData& data,const Tet4Ale::State<double>& x,
-              Tet4Ale::State<double>& r,Tet4Ale::Matrix<double>* tangent)
+              Tet4Ale::State<double>& r,double* tangent)
 {
     if(const auto* step=data.step_mesh_hyperelastic) {
         if(data.step_mesh_elasticity)throw std::runtime_error("Conflicting FSI mesh laws");
@@ -225,7 +226,7 @@ void add_mesh(const FsiElementData& data,const Tet4Ale::State<double>& x,
         for(int k=0;k<Tet4Vector::dofs;++k) {
             r[mesh_dof(k)]+=e.residual[k];
             if(tangent)for(int l=0;l<Tet4Vector::dofs;++l)
-                (*tangent)[Tet4Ale::matrix(mesh_dof(k),mesh_dof(l))]=e.tangent[Tet4Vector::matrix(k,l)];
+                tangent[Tet4Ale::matrix(mesh_dof(k),mesh_dof(l))]=e.tangent[Tet4Vector::matrix(k,l)];
         }
         return;
     }
@@ -238,7 +239,7 @@ void add_mesh(const FsiElementData& data,const Tet4Ale::State<double>& x,
         for(int k=0;k<Tet4Vector::dofs;++k) for(int l=0;l<Tet4Vector::dofs;++l) {
             const double stiffness=step->stiffness[Tet4Vector::matrix(k,l)];
             r[mesh_dof(k)]+=stiffness*increment[l];
-            if(tangent) (*tangent)[Tet4Ale::matrix(mesh_dof(k),mesh_dof(l))]=stiffness;
+            if(tangent) tangent[Tet4Ale::matrix(mesh_dof(k),mesh_dof(l))]=stiffness;
         }
         return;
     }
@@ -248,12 +249,12 @@ void add_mesh(const FsiElementData& data,const Tet4Ale::State<double>& x,
             const int column=Tet4Ale::dof(b,Tet4Ale::mesh_offset+c);
             const double stiffness=data.mesh_stiffness[Tet4Scalar::matrix(a,b)];
             r[row]+=stiffness*x[column];
-            if(tangent) (*tangent)[Tet4Ale::matrix(row,column)]=stiffness;
+            if(tangent) tangent[Tet4Ale::matrix(row,column)]=stiffness;
         }
     }
 }
 void add_inlet_pressure(const FsiElementData& data,const Tet4Topology::Nodal<Point>& current,
-                        Tet4Ale::State<double>& r,Tet4Ale::Matrix<double>* tangent)
+                        Tet4Ale::State<double>& r,double* tangent)
 {
     for(const auto& face:data.inlet_faces) {
         int opposite=0; while(opposite==face[0]||opposite==face[1]||opposite==face[2]) ++opposite;
@@ -287,7 +288,7 @@ void add_inlet_pressure(const FsiElementData& data,const Tet4Topology::Nodal<Poi
                 const double area_derivative=(dab*(k==j?ac[l]:0.)+dac*(k==l?ab[j]:0.)
                                              -dab*(k==l?ac[j]:0.)-dac*(k==j?ab[l]:0.))/2;
                 const double value=data.inlet_pressure*sign*area_derivative*Tri3Topology::mean_weight;
-                for(int a:face) (*tangent)[Tet4Ale::matrix(Tet4Ale::dof(a,c),column)]+=value;
+                for(int a:face) tangent[Tet4Ale::matrix(Tet4Ale::dof(a,c),column)]+=value;
             }
         }
     }
@@ -361,8 +362,9 @@ void fsi_detail::finish_volume(const FsiElementData& data,const Tet4Ale::State<d
                 (*tangent)[Tet4Ale::matrix(row,j)]+=correction[i].derivative[j];
         }
     }
-    add_mesh(data,x,residual,tangent);
-    if(!data.inlet_faces.empty()) add_inlet_pressure(data,current_coordinates(data,x),residual,tangent);
+    auto* jac=tangent?tangent->data():nullptr;
+    add_mesh(data,x,residual,jac);
+    if(!data.inlet_faces.empty()) add_inlet_pressure(data,current_coordinates(data,x),residual,jac);
 }
 #endif
 
@@ -461,9 +463,10 @@ namespace {
 // d_{bk}, dG_a = -G_ak G_b, dV = V G_bk. With h_b = s_b + rho N_b/dt_b,
 // ds_a = -G_ak h_b and df = -U[:,k] h_b. Thus all 12 displacement columns
 // use the same P1 moments, including the product of the SUPG test and f.
+template<class Output>
 void add_ale_columns(const FsiElementData& data,const Tet4Geometry& g,
                      const Tet4Flow::State<double>& fluid,const Tet4Topology::Nodal<Point>& velocity,
-                     FsiElementResult& result) {
+                     Output& result) {
     using Cell=Tet4Topology;
     constexpr double mean=Cell::mean_weight,off=Cell::mass_weight(0,1);
     const auto& G=g.gradients;
@@ -530,9 +533,9 @@ void add_ale_columns(const FsiElementData& data,const Tet4Geometry& g,
 
 // At fixed tau the fluid partials hold current geometry and mesh speed
 // constant. Only the full Jacobian needs the additional ALE columns.
-template<bool Mesh>
+template<bool Mesh,class Output>
 void add_affine_columns(const FsiElementData& data,const Tet4Ale::State<double>& x,
-                        const Tet4Geometry& g,FsiElementResult& result) {
+                        const Tet4Geometry& g,Output& result) {
     Tet4Flow::State<double> fluid;
     Tet4Topology::Nodal<Point> velocity{};
     for(int a=0;a<Tet4Topology::nodes;++a) {
@@ -554,9 +557,9 @@ void add_affine_columns(const FsiElementData& data,const Tet4Ale::State<double>&
 }
 
 // Current-metric and backflow laws require the complete chain even at zero relative flux.
-template<bool Mesh,bool Vms=false>
+template<bool Mesh,bool Vms=false,class Output>
 void add_active_columns(const FsiElementData& data,const Tet4Ale::State<double>& x,
-                        const Tet4Geometry& g,PressureColumnData& pressure,FsiElementResult& result)
+                        const Tet4Geometry& g,PressureColumnData& pressure,Output& result)
 {
     // Residual VMS is nonlinear in pressure and requires all 28 columns.
     static_assert(!Vms||Mesh);
@@ -586,15 +589,22 @@ void add_active_columns(const FsiElementData& data,const Tet4Ale::State<double>&
     for(int i=0;i<Tet4Flow::dofs;++i) {
         const int row=Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i));
         result.residual[row]=r[i].value;
+        // One derivative lane per independent tangent column.
+#ifdef _OPENMP
+#pragma omp simd
+#endif
         for(int j=0;j<width;++j) result.tangent[Tet4Ale::matrix(row,column(j))]=r[i].derivative[j];
     }
 }
 
-template<bool Mesh>
-FsiElementResult assemble_element(const FsiElementData& data,const Tet4Ale::State<double>& x) {
+struct BatchOutput {
+    Tet4Ale::State<double> residual{};
+    double* tangent;
+};
+template<bool Mesh,class Output>
+void assemble_into(const FsiElementData& data,const Tet4Ale::State<double>& x,Output& result) {
     const auto coordinates=current_coordinates(data,x);
     const auto g=current_geometry(data,coordinates);
-    FsiElementResult result;
     PressureColumnData pressure;
     const bool backflow=data.backflow_stabilization>0 &&
         (!data.inlet_faces.empty()||!data.rcr_backflow_faces.empty());
@@ -606,11 +616,29 @@ FsiElementResult assemble_element(const FsiElementData& data,const Tet4Ale::Stat
     } else {
         add_affine_columns<Mesh>(data,x,g,result);
     }
-    add_mesh(data,x,result.residual,&result.tangent);
-    add_inlet_pressure(data,coordinates,result.residual,Mesh?&result.tangent:nullptr);
+    add_mesh(data,x,result.residual,&result.tangent[0]);
+    add_inlet_pressure(data,coordinates,result.residual,Mesh?&result.tangent[0]:nullptr);
+}
+template<bool Mesh>
+FsiElementResult assemble_element(const FsiElementData& data,const Tet4Ale::State<double>& x) {
+    FsiElementResult result;
+    assemble_into<Mesh>(data,x,result);
     return result;
 }
 } // namespace
+Tet4Ale::State<double> fsi_element_into(const FsiElementData& data,const Tet4Ale::State<double>& x,
+                                        double* tangent,bool reduced) {
+    BatchOutput result{{},tangent};
+    // The worker owns one 28 x 28 slab. Fill in place without materializing
+    // or copying a second dense tangent on the stack.
+#ifdef _OPENMP
+#pragma omp simd
+#endif
+    for(int i=0;i<Tet4Ale::dofs*Tet4Ale::dofs;++i) tangent[i]=0.;
+    if(reduced&&!data.residual_vms) assemble_into<false>(data,x,result);
+    else assemble_into<true>(data,x,result);
+    return result.residual;
+}
 FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& x)
 {
     return assemble_element<true>(data,x);
@@ -643,7 +671,7 @@ FsiElementResult fsi_element_direct_vms(const FsiElementData& data,const Tet4Ale
             result.residual[row]=value.value;
             std::copy_n(value.derivative.data(),Tet4Ale::dofs,&result.tangent[Tet4Ale::matrix(row,0)]);
         }
-        add_mesh(data,x,result.residual,&result.tangent);
+        add_mesh(data,x,result.residual,result.tangent.data());
         return result;
     }
 #endif

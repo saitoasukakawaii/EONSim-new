@@ -602,7 +602,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(!workspace.outer_configured&&(!(schur||semantic)||workspace.pc_configured)) {
         configure_outer_fgmres(ksp,workspace.verify_true_residual&&!workspace.matrix_free&&
             !diagnostics.postsolve_gate&&!workspace.linear_policy.deflation_capacity,
-            workspace.linear_policy.bipn_fields);
+            workspace.linear_policy.bipn_fields,workspace.linear_policy.base_rtol);
         gpu::configure(ksp,workspace.gpu_options);
         workspace.outer_configured=true;
     }

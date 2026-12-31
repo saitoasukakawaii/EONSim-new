@@ -140,8 +140,8 @@ struct NativeFsiCoo {
         using Index=std::uint32_t;
         int bad=rows.size()!=cols.size()||rows.size()!=coefficients.size()||rows.size()<owned||
             rows.size()>std::numeric_limits<Index>::max()||(grouped&&rows.size()>std::numeric_limits<int>::max())||tree.begin!=lo;
-        const auto& fluid=tree.children[0];
-        const PcBlock* fields[]={&fluid.children[0],&fluid.children[1],&tree.children[1],&tree.children[2]};
+        const auto& fluid=tree.child("fluid");
+        const PcBlock* fields[]={&fluid.child("velocity"),&fluid.child("pressure"),&tree.child("solid"),&tree.child("mesh")};
         std::vector<Address> local;
         collective::local_stage(comm,"FSI MatNest owned addresses",[&] { local.resize(owned); });
         for(int k=0;k<4;++k) {
@@ -231,8 +231,8 @@ struct NativeFsiCoo {
             }
             auto& block=flat?outer[k]:k<4?inner[k]:outer[k-3];
             const auto& group=k<4?fluid:tree;
-            const auto& r=flat?*fields[k/4]:group.children[k<4?k/2:(k-3)/3];
-            const auto& c=flat?*fields[k%4]:group.children[k<4?k%2:(k-3)%3];
+            const auto& r=flat?*fields[k/4]:group.split(k<4?k/2:(k-3)/3);
+            const auto& c=flat?*fields[k%4]:group.split(k<4?k%2:(k-3)%3);
             EONSIM_PETSC(MatCreate(comm,block.put()));
             plan.matrix=block.get();
             EONSIM_PETSC(MatSetSizes(plan.matrix,r.root_rows.size(),c.root_rows.size(),r.global,c.global));

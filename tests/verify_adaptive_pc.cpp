@@ -340,6 +340,9 @@ void verify_compact_transfer(MPI_Comm comm) {
     PcBlock root;
     root.begin=std::min<PetscInt>(rank,active)*10;
     root.children.resize(3);
+    root.children[0].name="fluid";
+    root.children[1].name="solid";
+    root.children[2].name="mesh";
     for(PetscInt i=0;i<n;++i) root.children[i%3].root_rows.push_back(root.begin+i);
     PetscOwner<Mat,MatDestroy> a;
     PetscOwner<Vec,VecDestroy> rhs,x,ref;

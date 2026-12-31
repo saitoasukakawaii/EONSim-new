@@ -84,6 +84,8 @@ struct FsiElementResult {
 /// Direct AVX2 seeding is for interior VMS cells with passive history only.
 bool fsi_direct_vms_available() noexcept;
 FsiElementResult fsi_element_direct_vms(const FsiElementData& data,const Tet4Ale::State<double>& state);
+// Worker-private, contiguous Tet4Ale::dofs squared entries.
+Tet4Ale::State<double> fsi_element_into(const FsiElementData&,const Tet4Ale::State<double>&,double*,bool);
 FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& state);
 /// Same physical residual; P freezes current geometry/ALE transport while
 /// differentiating all u/p coefficients. Cell fluid/ALE entries are absent.

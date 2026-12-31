@@ -3,6 +3,8 @@
  * @brief 编译期几何拓扑、节点优先场布局与行优先张量索引；不依赖 MPI/PETSc。
  */
 #include <array>
+#include <stdexcept>
+#include <type_traits>
 namespace eonsim {
 /// 维数及二/四阶张量尺寸。模板只表达存储语义，不自动提供任意维数的物理模型。
 template<int Dimension> struct CartesianSpace {
@@ -77,9 +79,56 @@ template<int Nodes> struct MappedCell3D {
 using Pyramid5Topology=MappedCell3D<5>;
 using Prism6Topology=MappedCell3D<6>;
 using Hex8Topology=MappedCell3D<8>;
-using Tet4Scalar=NodalLayout<Tet4Topology,1>;
-using Tet4Vector=NodalLayout<Tet4Topology,Space3::dimension>;
-using Tet4Flow=FluidLayout<Tet4Topology>;
-using Tet4Ale=CoupledLayout<Tet4Topology,false>;
-using Tet4Elastic=CoupledLayout<Tet4Topology,true>;
+struct Quad4Topology {
+    static constexpr bool affine=false;
+    static constexpr int dimension=2,nodes=4;
+    template<class T> using Nodal=std::array<T,nodes>;
+};
+// Geometry and field interpolation have independent cardinalities. A P2
+// triangle has three geometry vertices but six scalar basis functions.
+template<class Cell,int Degree=1,int Dimension=Cell::dimension>
+struct FiniteElement {
+    static_assert(Dimension==Cell::dimension,"Cell dimension does not match the physical space");
+    static_assert(std::is_same_v<Cell,Tri3Topology>||std::is_same_v<Cell,Quad4Topology>||
+                  std::is_same_v<Cell,Tet4Topology>||std::is_same_v<Cell,Pyramid5Topology>||
+                  std::is_same_v<Cell,Prism6Topology>||std::is_same_v<Cell,Hex8Topology>,
+                  "Unsupported finite element geometry");
+    static_assert(Degree==1||(Degree==2&&std::is_same_v<Cell,Tri3Topology>),"Unsupported interpolation");
+    using Geometry=Cell;
+    using Space=CartesianSpace<Dimension>;
+    static constexpr int dimension=Dimension,degree=Degree,vertices=Cell::nodes;
+    static constexpr int nodes=Degree==2?6:vertices;
+    struct QuadraticTriangle {
+        static constexpr int dimension=2,nodes=6;
+        template<class T> using Nodal=std::array<T,nodes>;
+    };
+    using Basis=std::conditional_t<Degree==1,Cell,QuadraticTriangle>;
+    template<int Components> using Field=NodalLayout<Basis,Components>;
+    using Scalar=Field<1>;
+    using Vector=Field<dimension>;
+    using Flow=FluidLayout<Basis>;
+    template<bool Elastic> using Coupled=CoupledLayout<Basis,Elastic>;
+};
+template<int D,class Work>
+decltype(auto) visit_element(int vertices,int degree,Work&& work) {
+    static_assert(D==2||D==3);
+    if constexpr(D==2) {
+        if(vertices==3&&degree==1) return work(FiniteElement<Tri3Topology>{});
+        if(vertices==3&&degree==2) return work(FiniteElement<Tri3Topology,2>{});
+        if(vertices==4&&degree==1) return work(FiniteElement<Quad4Topology>{});
+    } else if(degree==1) {
+        switch(vertices) {
+        case 4:return work(FiniteElement<Tet4Topology>{});
+        case 5:return work(FiniteElement<Pyramid5Topology>{});
+        case 6:return work(FiniteElement<Prism6Topology>{});
+        case 8:return work(FiniteElement<Hex8Topology>{});
+        }
+    }
+    throw std::runtime_error("Unsupported scalar element: incompatible dimension, geometry or degree");
+}
+using Tet4Scalar=FiniteElement<Tet4Topology>::Scalar;
+using Tet4Vector=FiniteElement<Tet4Topology>::Vector;
+using Tet4Flow=FiniteElement<Tet4Topology>::Flow;
+using Tet4Ale=FiniteElement<Tet4Topology>::Coupled<false>;
+using Tet4Elastic=FiniteElement<Tet4Topology>::Coupled<true>;
 }

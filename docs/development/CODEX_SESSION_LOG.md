@@ -177,6 +177,14 @@ WSL2 Ubuntu 24.04，RTX 4060 Ti 8 GiB 一张，CUDA 12.9.86，GCC 15.3 和 NVCC 
 
 基于 00a6d87 的开发工作区。WSL Release、PETSc 3.23.7、OpenMP，bash local.sh rebuild 的 CTest 12/12。bash smoke.sh smoke2 两套参数各 17 组，双进程小网格独立 9 步均通过。Python 53 项通过、1 项跳过。修复了测试双向标签恢复和零余弦重启，另加 5 组筛选路径复验。目标主机通过脚本测试 8 项。 大网格结论待单次 Slurm 批次 fsi-bipn-00a6d87-1225 汇总。
 
+## 2026-12-26 | 跨算例求解器配置与回归
+
+在 5404665 的 PackSolo 工作树开发，保留另一工作树的 BIPN 修改。编译时修正 refresh 名称冲突及旧调用的默认容差来源。旧 Compact 合成测试未提供物理字段名，补齐名称并增加打乱分块与句柄顺序的测试。局部验证脚本曾在参考解生成前读取历史目录，改在独立临时目录使用同批参考解。
+
+PETSc 3.23.7 Release 的相关 CTest 共 13 项通过，涵盖 portable_solver、portable_profiles、scalar3d_element、scalar_p2_verification、pc_plan 和 adaptive_pc 各 1/2/4 rank、fsi_element_jacobian、arnoldi_simd、nest_simd。后续物理角色增量复验 12 项通过，配置测试扩至 8 项后再验通过。fsi_server Python 49 通过、1 跳过。双进程小网格专用验证中，常规 Opt / PackSolo / Ritz / Strong / Joint / Full 通过，Krylov 总数 255 / 255 / 255 / 248 / 255 / 256。改用 1e-10 和 1e-13 并改变 EW、Ritz 间隔、低秩能量及刷新条件后，Opt / PackSolo / Ritz / EW / Joint 通过，迭代数 275 / 275 / 274 / 275 / 277。
+
+[跨算例结果](../../benchmarks/portable/validation.csv)按同批空配置对照。单进程固体 recycle 配对退化触发阈值，保留结果并在相同门槛下复测七轮。无实际投影时禁止入选。未运行服务器长时程、独立历史版本全场对照或全量 CI。
+
 ## 2026-12-25 | P0 装配与三角求解分线程
 
 独立目录 `fsi-p0-split-7951cd7-1225`。本地 Release 选测 6 项、Python 50 项（其中历史报表交互用 Windows Node 补测）与双进程 26 组小算例通过。一组小算例出现 MPI 诊断日志交错，逐秩分流后重跑通过。Slurm 2574–2577 一次提交，验收 15,730 步、40,937 次线性校正，未放宽末次检查。峰值 RSS 取三轮最大值，34 万最快组合 6.243 GiB，257 万最快组合 33.973 GiB。并行物理验算每组 15 进程。逐项复核了运行配置哈希和汇总统计。
