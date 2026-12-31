@@ -115,11 +115,12 @@ def topology(piece, gids, ids, cells, points, star=False):
 
 
 def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_minima=None,
-           order=0, pressures=None):
+           order=0, pressures=None, stretches=None):
     points, cells = shape if isinstance(shape, tuple) else mesh(shape)
     grid = ET.parse(path).find("PUnstructuredGrid")
     for name, dtype in (("material_id", "Int32"), ("J_min", "Float64"),
-                        ("projection_order", "Int32"), ("pressure", "Float64")):
+                        ("projection_order", "Int32"), ("pressure", "Float64"),
+                        ("fiber_stretch", "Float64"), ("sheet_stretch", "Float64")):
         require(grid.find(f"PCellData/PDataArray[@Name='{name}'][@type='{dtype}']") is not None,
                 f"missing PVTU {name}")
     sources = [p.attrib["Source"] for p in grid.findall("Piece")]
@@ -138,6 +139,9 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
         require(orders == [order]*m, f"{src} unexpected projection order {orders}")
         expected = [pressures[i] for i in ids] if pressures is not None else [0]*m
         close(array(piece, "CellData", "pressure", m), expected, f"{src} pressure")
+        if stretches is not None:
+            for d, name in enumerate(("fiber_stretch", "sheet_stretch")):
+                close(array(piece, "CellData", name, m), [stretches[i][d] for i in ids], f"{src} {name}")
         topology(piece, gids, ids, cells, points, star=shape == "star")
         xyz = array(piece, "Points", "", n, 3)
         vectors = [array(piece, "PointData", name, n, 3) for name in POINT_FIELDS]
@@ -287,11 +291,12 @@ def fiber_layers(launch, case, order=0):
         return stretch, pressure-dev, energy
 
     output = launch(case, 2)
-    nodes, elements = fields(output, 2, 2, materials=(0, 1), order=order)
     for row in history(output, 3, 0):
         load = 120*row["time"]
         layers = [reference(load, a6) for a6 in (0, 200)]
         energies(row, min(x[0] for x in layers), sum(x[2] for x in layers))
+    nodes, elements = fields(output, 2, 2, materials=(0, 1), order=order,
+                             stretches=[(0, 0), (1, layers[1][0])])
     for cid, (stretch, lateral, _) in enumerate(layers):
         cell_check({cid: elements[cid]}, stretch, xx=load, yy=lateral, zz=lateral)
     for i, (x, y, z) in enumerate(mesh(2)[0]):
@@ -301,6 +306,80 @@ def fiber_layers(launch, case, order=0):
         node_check(nodes, i, (ux, 0, 0),
                    reaction=(-load/4 if x == 0 else 0, (2*y-1)*support, (2*z-1)*support))
     print(f"{case.stem} ranks=2 stretches={layers[0][0]:.9g},{layers[1][0]:.9g}", flush=True)
+
+
+def mixed_fiber_layers(launch, work):
+    # F=diag(J,1,1). Sum the two families analytically on this diagonal
+    # path. In HGO the off-diagonal parts cancel by reflection symmetry.
+    def response(j, modified):
+        mu, bulk = 500., 7000/3
+        bar = (j**(4/3), j**(-2/3), j**(-2/3))
+        if modified:  # M94 and full C invariants, directions z and x
+            pressure = -bulk*(1-1/j)
+            volume = bulk*(j-1-math.log(j))
+            families = ((.1, .1, .8), (.8, .1, .1))
+            c = (j*j, 1., 1.)
+        else:  # ST91 and isochoric invariants, directions (.8,+/-.6,0)
+            pressure = -.5*bulk*(j-1/j)
+            volume = .25*bulk*(j*j-1-2*math.log(j))
+            families = ((.548, .352, .1),)*2
+            c = bar
+        energy = volume+.5*mu*(sum(bar)-3)
+        stress = [mu*(b-sum(bar)/3)/j-pressure for b in bar]
+        for d in families:  # diagonal of kappa*I+(1-3*kappa)*outer(f,f)
+            stretch2 = sum(t*b for t, b in zip(d, c))
+            strain = stretch2-1
+            energy += 350/4*math.expm1(2*strain**2)
+            scale = 700*strain*math.exp(2*strain**2)/j
+            for i in range(3):
+                stress[i] += scale*(c[i]*d[i]-(0 if modified else stretch2/3))
+        return stress, pressure, energy
+
+    def solve(load, modified):
+        lo, hi = 1., 1.5
+        for _ in range(60):
+            j = (lo+hi)/2
+            if response(j, modified)[0][0] < load:
+                lo = j
+            else:
+                hi = j
+        return j, *response(j, modified)
+
+    source = CASES / "sfvem_fiber_layers.yaml"
+    shell = work / "fiber_shell.yaml"
+    shell.write_text(source.read_text()+"\nmatrix_free: true\n")
+    for case, ranks in ((source, 1), (shell, 2)):
+        path = launch(case, ranks)
+        rows = history(path, 3, 0, matrix_free=case == shell)
+        frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
+        require(len(frames) == len(rows), "missing mixed fiber step")
+        snapshots = {}
+        for step, (row, frame) in enumerate(zip(rows, frames), 1):
+            close([float(frame.get("timestep"))], [row["time"]], "fiber PVD load factor")
+            load = 300*row["time"]
+            layers = [solve(load, modified) for modified in (False, True)]
+            (j0, j1), stress, pressure, energy = zip(*layers)
+            energies(row, min(j0, j1), sum(energy))
+            # Both arrays are physical stretches, independent of kappa.
+            oblique = math.hypot(.8*j0, .6)
+            nodes, elements = fields(path.parent/frame.get("file"), ranks, 2, materials=(0, 1),
+                                     order=2, pressures=pressure, stretches=[(oblique, oblique), (1., j1)])
+            for cid, (j, sigma, _, _) in enumerate(layers):
+                cell_check({cid: elements[cid]}, j, *sigma)
+            for i, (x, y, z) in enumerate(mesh(2)[0]):
+                # P_yy and P_zz equal J times their Cauchy components.
+                incident = [k for k in range(2) if k <= x <= k+1]
+                ry, rz = (sum(layers[k][0]*stress[k][d] for k in incident)/4 for d in (1, 2))
+                ux = sum(t[0]-1 for t in layers[:x])
+                node_check(nodes, i, (ux, 0, 0),
+                           reaction=(-load/4 if x == 0 else 0, (2*y-1)*ry, (2*z-1)*rz))
+            snapshots[step] = (nodes, elements)
+        if ranks == 1:
+            serial = rows, snapshots
+        else:
+            compare(serial, (rows, snapshots))
+        print(f"{case.stem} ranks={ranks} J={j0:.9g},{j1:.9g} p={pressure[0]:.9g},{pressure[1]:.9g} "
+              f"actions={sum(r['matrix_free_actions'] for r in rows):g}", flush=True)
 
 
 def sfvem_twist(launch, ranks):
@@ -838,9 +917,10 @@ def main():
         layered_cases(launch, work)
         fiber = CASES / "fiber_layers.yaml"
         fiber_layers(launch, fiber)
-        projected = work / "sfvem_fiber_layers.yaml"
+        projected = work / "projected_fiber_layers.yaml"
         projected.write_text(fiber.read_text()+"\nformulation: sfvem\n")
         fiber_layers(launch, projected, order=2)
+        mixed_fiber_layers(launch, work)
         compare(sfvem_twist(launch, 1), sfvem_twist(launch, 2))
         compare(sfvem_shear(launch, 1), sfvem_shear(launch, 2))
         sfvem_mixed(launch, work)
