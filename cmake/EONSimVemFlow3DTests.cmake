@@ -59,6 +59,6 @@ eonsim_flow3d_mpi_test(vem_flow3d_petsc_mpi2 verify_vem_flow3d_petsc 2)
 add_test(NAME vem_flow3d_cli COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vem_flow3d.py"
     --executable $<TARGET_FILE:eonsim-vem-flow3d> --mpiexec "${MPIEXEC_EXECUTABLE}"
-    "--numproc-flag=${MPIEXEC_NUMPROC_FLAG}" --ranks 1 2 4)
+    "--numproc-flag=${MPIEXEC_NUMPROC_FLAG}" --ranks 1 2 4 --check-fieldsplit)
 set_tests_properties(vem_flow3d_cli PROPERTIES TIMEOUT 240 PROCESSORS 4
     LABELS "core;rank-1;rank-2;rank-4" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")

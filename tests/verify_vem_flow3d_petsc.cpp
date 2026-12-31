@@ -1,4 +1,4 @@
-#include "eonsim/vem_flow3d.hpp"
+#include "eonsim/vem_flow3d_transient2.hpp"
 #include "eonsim/vem_flow3d_petsc.hpp"
 #include <petscsys.h>
 #include <algorithm>
@@ -66,8 +66,38 @@ void verify_split(MPI_Comm comm,int rank,int size) {
     }
 }
 
+void verify_ale(MPI_Comm comm,int rank) {
+    Problem p;
+    p.mesh=box(2,2,2);
+    p.dt=.05;
+    p.steps=2;
+    p.motion=[](Point x,double t){x[1]+=.3*t;return x;};
+    p.initial=p.boundary=[](Point x,double)->Point{return {x[1],0,0};};
+    p.force=[](Point,double)->Point{return {1,-.5,.25};};
+    p.linear_tolerance=1e-11;
+    const auto result=solve_quadratic_transient(comm,p,make_petsc_fieldsplit_solver());
+    double error=0;
+    int krylov=0;
+    for(const auto& h:result.history) {
+        expect(comm,h.krylov_iterations>0&&h.jacobian_actions>0&&h.residual<p.tolerance&&
+            h.divergence_l2<p.tolerance&&std::abs(h.grid_power_defect)<1e-10,
+            "PETSc P2 translating mesh");
+        krylov+=h.krylov_iterations;
+    }
+    for(const auto& q:result.projections) {
+        const auto x=q.center;
+        const double pressure=x[0]-.5-.5*(x[1]-.5-.3*p.dt*p.steps)+.25*(x[2]-.5);
+        const auto u=q.velocity_at(x);
+        error=std::max({error,std::abs(q.pressure_at(x)-pressure),std::hypot(u[0]-x[1],u[1],u[2])});
+    }
+    MPI_Allreduce(MPI_IN_PLACE,&error,1,MPI_DOUBLE,MPI_MAX,comm);
+    expect(comm,error<1e-8,"FieldSplit P2 velocity or recovered pressure");
+    if(!rank) std::cout<<"FieldSplit P2 ALE krylov="<<krylov<<" error="<<error<<std::endl;
+}
+
 void verify(MPI_Comm comm,int rank,int size) {
     verify_split(comm,rank,size);
+    verify_ale(comm,rank);
     // One global row. The last rank submits the matrix and requests two
     // values. Rank zero owns the row but, for multiple ranks, requests none.
     std::vector<Entry> A;

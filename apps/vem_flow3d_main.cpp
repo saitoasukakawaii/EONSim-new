@@ -1,4 +1,8 @@
-#include "eonsim/vem_flow3d_stokes2.hpp"
+#include "eonsim/vem_flow3d_transient2.hpp"
+#ifdef EONSIM_VEM_WITH_PETSC
+#include "eonsim/vem_flow3d_petsc.hpp"
+#include <petscsys.h>
+#endif
 #include <charconv>
 #include <cmath>
 #include <filesystem>
@@ -15,9 +19,9 @@
 namespace {
 using namespace eonsim::flow3d;
 constexpr const char* usage =
-    "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex|quadratic|quadratic-ns|vessel}"
-    " output_prefix [n] [steps] [--matrix-free]\n"
-    "  n >= 3 (default 3, vessel uses 8 sectors). Quadratic flow always uses matrix-free GMRES.\n";
+    "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex|quadratic|quadratic-ns|vessel|quadratic-ale|quadratic-vessel}"
+    " output_prefix [n] [steps] [--matrix-free|--petsc-fieldsplit]\n"
+    "  n >= 3 (default 3, vessel uses 8 sectors). FieldSplit is for quadratic-ale and quadratic-vessel.\n";
 
 int positive(std::string_view arg) {
     int n=0;
@@ -30,15 +34,16 @@ int positive(std::string_view arg) {
 
 Problem example(std::string_view name,int n,int steps) {
     if(n<3) throw std::runtime_error("Use at least three cells per axis");
-    if(name=="vessel") {
+    if(name=="vessel"||name=="quadratic-vessel") {
         Problem p;
         p.mesh=tube(n,2,1,3,true);
         p.vessel=vessel(1,.15,3,1.1,2,4);
         p.dt=.04;
         p.steps=steps;
         p.viscosity=.15;
-        p.linear_tolerance=1e-10;
-        p.pressure_robust=p.rotational=p.energy_balanced_ale=true;
+        p.linear_tolerance=name=="quadratic-vessel"?1e-12:1e-10;
+        p.energy_balanced_ale=true;
+        p.pressure_robust=p.rotational=name=="vessel";
         p.boundary=[](Point x,double t)->Point {
             return {0,0,(1-x[0]*x[0]-x[1]*x[1])*(x[2]==0?.3*t:.1*t)};
         };
@@ -84,7 +89,7 @@ Problem example(std::string_view name,int n,int steps) {
             const double X=x*(1-x),Y=y*(1-y),w=256*X*Y*z*(1-z);
             return {w*X*(1-2*y),-w*Y*(1-2*x),0};
         };
-    } else if(name=="ale") {
+    } else if(name=="ale"||name=="quadratic-ale") {
         p.dt=.05;
         p.initial=p.boundary=[](Point,double) -> Point { return {.25,-.1,.2}; };
         p.motion=[](Point x,double t) {
@@ -180,10 +185,24 @@ void report(const Result& result) {
 } // namespace
 
 int main(int argc,char** argv) {
+    const bool split=argc>3&&std::string_view(argv[argc-1])=="--petsc-fieldsplit";
+#ifdef EONSIM_VEM_WITH_PETSC
+    if(split) {
+        --argc;
+        argv[argc]=nullptr;
+        if(PetscInitialize(&argc,&argv,nullptr,nullptr)) return 1;
+    } else
+#endif
     if(MPI_Init(&argc,&argv)!=MPI_SUCCESS) return 1;
+    const auto finish=[&]() {
+#ifdef EONSIM_VEM_WITH_PETSC
+        if(split) return PetscFinalize()==0;
+#endif
+        return MPI_Finalize()==MPI_SUCCESS;
+    };
     int rank=0,local=0,global=0;
     if(MPI_Comm_rank(MPI_COMM_WORLD,&rank)!=MPI_SUCCESS) {
-        MPI_Finalize();
+        finish();
         return 1;
     }
     Result result;
@@ -194,14 +213,21 @@ int main(int argc,char** argv) {
         const std::string_view name=argv[1];
         const auto prefix=std::filesystem::path(argv[2]).filename();
         if(prefix.empty()||prefix=="."||prefix=="..") throw std::runtime_error("Invalid output prefix");
-        const bool second_order=name=="quadratic" || name=="quadratic-ns";
-        const bool steady=second_order || name=="shear" || name=="centroid" || name=="gradient";
-        const auto p=example(name,argc>3?positive(argv[3]):(name=="vessel"?8:3),
+        const bool transient=name=="quadratic-ale"||name=="quadratic-vessel";
+        if(split&&(!transient||matrix_free)) throw std::runtime_error(usage);
+        const bool second_order=transient||name=="quadratic"||name=="quadratic-ns";
+        const bool steady=(second_order&&!transient) || name=="shear" || name=="centroid" || name=="gradient";
+        const auto p=example(name,argc>3?positive(argv[3]):((name=="vessel"||name=="quadratic-vessel")?8:3),
                              argc>4?positive(argv[4]):(steady?1:2));
         std::vector<QuadraticProjection> fields;
         if(second_order) {
-            auto solved=p.convection?solve_quadratic_navier_stokes(MPI_COMM_WORLD,p):
-                                      solve_quadratic_stokes(MPI_COMM_WORLD,p);
+            BlockSolver2 backend;
+#ifdef EONSIM_VEM_WITH_PETSC
+            if(split) backend=make_petsc_fieldsplit_solver();
+#endif
+            auto solved=transient?solve_quadratic_transient(MPI_COMM_WORLD,p,backend):
+                (p.convection?solve_quadratic_navier_stokes(MPI_COMM_WORLD,p):
+                              solve_quadratic_stokes(MPI_COMM_WORLD,p));
             fields=std::move(solved.projections);
             result=std::move(static_cast<Result&>(solved));
         } else result=matrix_free?solve_matrix_free(MPI_COMM_WORLD,p):solve(MPI_COMM_WORLD,p);
@@ -218,6 +244,6 @@ int main(int argc,char** argv) {
     }
     if(MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,MPI_COMM_WORLD)!=MPI_SUCCESS) global=1;
     if(!global && rank==0) report(result);
-    if(MPI_Finalize()!=MPI_SUCCESS) return 1;
+    if(!finish()) return 1;
     return global;
 }
