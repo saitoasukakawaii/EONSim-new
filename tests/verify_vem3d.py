@@ -222,6 +222,43 @@ def layered_cases(launch, work):
             print(f"{case.stem} ranks={ranks} strain={rows[-1]['strain_energy']:.10g}", flush=True)
 
 
+def fiber_layers(launch):
+    # F=diag(l,1,1). Nominal axial traction equals Cauchy stress. Only
+    # family 6 is stretched in layer 1, with the full (not isochoric) I6.
+    def reference(load, a6):
+        mu, bulk = 500., 2000/3
+        lo, hi = 1., 1.5
+        for _ in range(60):
+            stretch = (lo+hi)/2
+            strain = stretch**2-1
+            dev = mu/3*strain*stretch**(-5/3)
+            pressure = bulk*(stretch-1)
+            axial = pressure+2*dev+2*a6*stretch*strain*math.exp(2*strain**2)
+            if axial < load:
+                lo = stretch
+            else:
+                hi = stretch
+        energy = (.5*mu*((stretch**2+2)*stretch**(-2/3)-3)
+                  + .5*bulk*(stretch-1)**2 + a6/4*math.expm1(2*strain**2))
+        return stretch, pressure-dev, energy
+
+    output = launch(CASES / "fiber_layers.yaml", 2)
+    nodes, elements = fields(output, 2, 2, materials=(0, 1))
+    for row in history(output, 3, 0):
+        load = 120*row["time"]
+        layers = [reference(load, a6) for a6 in (0, 200)]
+        energies(row, min(x[0] for x in layers), sum(x[2] for x in layers))
+    for cid, (stretch, lateral, _) in enumerate(layers):
+        cell_check({cid: elements[cid]}, stretch, xx=load, yy=lateral, zz=lateral)
+    for i, (x, y, z) in enumerate(mesh(2)[0]):
+        ux = sum(layer[0]-1 for layer in layers[:x])
+        # Pyy=Pzz=J*sigma_yy. Both cells supply the transverse support at x=1.
+        support = sum(j*t for k, (j, t, _) in enumerate(layers) if k <= x <= k+1)/4
+        node_check(nodes, i, (ux, 0, 0),
+                   reaction=(-load/4 if x == 0 else 0, (2*y-1)*support, (2*z-1)*support))
+    print(f"fiber_layers ranks=2 stretches={layers[0][0]:.9g},{layers[1][0]:.9g}", flush=True)
+
+
 def contact(rows, nodes, elements):
     # For StVK, Pzz = E*stretch*(stretch²-1)/2. Balance it against
     # the pressure after subtracting the initial clearance.
@@ -438,6 +475,17 @@ def rejections(launch, work):
         case.write_text(json.dumps(dict(base, **change)))
         launch(case, ranks, why)
 
+    params = dict(fiber=[1, 0, 0], sheet=[0, 1, 0], a4=60, b4=1.5, a6=200, b6=2, kappa=0)
+    for label, model, bad, why in (
+        ("bad_fiber", "hgo", dict(params, fiber=[2, 0, 0]), "unit directions"),
+        ("bad_dispersion", "hgo_ma", dict(params, kappa=.4), "kappa"),
+        ("unexpected_coefficients", "linear", params, "material_parameters"),
+        ("unknown_coefficient", "hgo", dict(params, extra=1), "extra"),
+    ):
+        case = work / f"{label}.yaml"
+        case.write_text(json.dumps(dict(base, model=model, material_parameters=bad)))
+        launch(case, 1, why)
+
     material = dict(model="linear", young=1000, poisson=0)
     mixed = dict(points=points, cells=cells, dirichlet=base["dirichlet"],
                  materials=[material, dict(material, young=4000, density=6)], cell_materials=[0, 1])
@@ -488,6 +536,7 @@ def main():
             for ranks in extra_ranks:
                 compare(serial, run_case(launch, name, ranks, shape, steps, dt, verify))
         layered_cases(launch, work)
+        fiber_layers(launch)
         compressed_shaft(launch, work)
         rejections(launch, work)
 
