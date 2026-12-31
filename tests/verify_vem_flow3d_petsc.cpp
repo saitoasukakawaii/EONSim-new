@@ -15,7 +15,59 @@ void expect(MPI_Comm comm,bool ok,const char* message) {
         throw std::runtime_error(message);
 }
 
+void verify_split(MPI_Comm comm,int rank,int size) {
+    // Only one rank contributes local terms. Pressure IDs all belong to the
+    // last process on two ranks. A repeated request crosses the partition.
+    constexpr int velocity=96,n=velocity+4;
+    auto session=make_petsc_fieldsplit_solver();
+    for(int pass=0;pass<3;++pass) {
+        std::vector<Entry> p;
+        std::vector<int> ids;
+        if(rank==size-1) {
+            for(int i=0;i<n;++i) ids.push_back(i);
+            ids.push_back(0);
+            for(int i=0;i<velocity;++i) {
+                p.push_back({i,i,3.+pass});
+                if(i>0) p.push_back({i,i-1,-1.});
+                if(i+1<velocity) p.push_back({i,i+1,-1.});
+            }
+            for(int i=velocity;i<n;++i) {
+                int j=12*(i-velocity);
+                p.push_back({i,j,1.});
+                p.push_back({j,i,1.});
+                p.push_back({i,j+1,-1.});
+                p.push_back({j+1,i,-1.});
+            }
+            // Trigger a collective COO rebuild after a same-graph refresh.
+            if(pass==2) std::reverse(p.begin(),p.end());
+        }
+        int calls=0;
+        auto apply=[&](const std::vector<double>& x) {
+            ++calls;
+            std::vector<Term> y;
+            for(const auto& a:p) y.push_back({a.row,a.value*x.at(a.col)});
+            // Omit this nonsymmetric contribution from the preconditioner.
+            if(!p.empty()) y.push_back({3,(.25+pass)*x.at(n)});
+            return y;
+        };
+        std::vector<double> exact;
+        for(int id:ids) exact.push_back(1.+id*.01+pass);
+        const auto b=apply(exact);
+        const auto u=session(comm,n,velocity,apply,p,b,ids,1e-10);
+        bool ok=calls>1&&u.iterations>0&&u.residual<=1e-10&&u.values.size()==ids.size();
+        for(std::size_t i=0;i<ids.size();++i) ok=ok&&std::abs(u.values[i]-exact[i])<1e-8;
+        expect(comm,ok,"FieldSplit shell action, halo scatter or COO refresh");
+        bool rejected=false;
+        if(pass==2) {
+            try { session(comm,n,rank?velocity:-1,apply,p,b,ids,1e-10); }
+            catch(const std::runtime_error&) { rejected=true; }
+            expect(comm,rejected,"Invalid FieldSplit partition was accepted");
+        }
+    }
+}
+
 void verify(MPI_Comm comm,int rank,int size) {
+    verify_split(comm,rank,size);
     // One global row. The last rank submits the matrix and requests two
     // values. Rank zero owns the row but, for multiple ranks, requests none.
     std::vector<Entry> A;
