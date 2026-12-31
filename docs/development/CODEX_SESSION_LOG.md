@@ -4,6 +4,16 @@
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
 
+## 2026-12-31 | 瞬态二阶流体 VEM、ALE、实体壁与 FieldSplit
+
+基于 c27fca3，1d40bb7 复用迹编号和步内体积检查，fe02ab5 增加质量与对称应变投影，116b55e 构造 P₂ 扫掠输运，808cac0 引入 MatShell 和 FieldSplit 会话，65be476 联立瞬态虚元和三维实体壁，11beec4 接入命令行及 PETSc 对照，fa8f574 增加初值约束、时间加密和全部界面样点验证。
+
+- 旧二阶全梯度形式用于固定速度边界。对可运动壁，采用能消去六个刚体模态的对称应变形式，保留真实牵引对应的虚功。仅从此步残量反推上一步初场并不能保证离散无散，现已显式拒绝初始散度与给定边界净通量超限的输入。
+- 本地 GCC 14.2.0、C++17、Open MPI 5.0.7，单机直接编译，`-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，使用匹配的临时 MPI 头并链接 `libmpi.so.40`。在临时目录执行 `bash build/t2/regress.sh`，结果记录于 `build/t2/regress.log`、`build/t2/final-cli.log`。核测试 quadratic、transport2、ale2 通过。运行 `mpiexec --oversubscribe -n N build/t2/transient2`、`mpiexec --oversubscribe -n N build/t2/vessel2`，N 为 1、2、4，二进制为同名 verify_vem_flow3d 测试。扩展界面检查后以 `build/t2/vessel2_trace` 复测三个进程数，记录于 `build/t2/trace.log`。原稳态 ns2 和 stokes2 在 2 进程通过。
+- `python3 tests/test_ci_selection.py -k vem` 与 `python3 tests/verify_vem_flow3d.py --executable build/t2/flow3d --mpiexec mpiexec --ranks 1 2 4` 通过。13 个原生 MPI 算例共 39 次。变形匀速流、平移二次解、后向 Euler 时间加密、初态不相容、净通量不相容与步内塌缩均有覆盖。两单元直管逐列组装同一算子复核，最大解差 3.72e-12 以下。16 单元直管两步的界面位置和速度最大偏差低于 4e-16，结构力残差低于 6.49e-13。
+- 补充诊断 `mpiexec --oversubscribe -n 2 build/t2/jac` 在 11beec4 的 16 单元直管首步，以全局编号 i 生成试算量 `0.04*cos(1.1*i)`，方向为 `sin(2.3*i+0.123)`，体力为 (ty,0.3xz,y²)。用完整残量的中心差分复核作用，扰动 1e-5，流体速度、结构速度、压力与混合方向的相对误差依次为 3.46e-13、5.39e-12、2.45e-12、5.76e-13 以下，见本地 `build/t2/jac.log`。此为临时独立诊断，未列为 CTest。另在二次时间制造解上补跑 32 步，末步速度迹误差 4.19e-5 以下。
+- 本机缺少完整 PETSc 开发环境。用 3.23.7 头和临时配置执行 GCC `-fsyntax-only`，覆盖 FieldSplit、CLI 和 PETSc 验证程序。仓库[标准复现](../../cases/vem_flow3d/README.md)由 CMake 链接真实 PETSc。最终选测、PETSc 对照和证据收据见 [PR #239 检查](https://github.com/saitoasukakawaii/EONSim-new/pull/239/checks)，未手动运行 Debug、旧兼容版或多节点性能测试。
+
 ## 2026-12-31 | 二阶无散度 VEM、Matrix-Free 和三维实体壁
 
 在 b410c5a 上继续。b90c1f7 接入 MPI 算子作用，1fc0161 与 e5dcdec 完成二阶核及全局 Stokes，37d3342 接入三维实体血管壁，1bda63c 增加二阶稳态 Navier–Stokes，e77922e 将结构对角的逐列探测改为单遍积分。详见[方法依据](../../website/drafts/vem-flow3d-quadratic-vessel.md)。

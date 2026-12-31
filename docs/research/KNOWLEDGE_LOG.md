@@ -4,6 +4,10 @@
 
 [运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。
 
+## 2026-12-31 | 瞬态二阶流体 VEM、ALE、实体壁与 FieldSplit
+
+[二阶无散度虚元与三维实体壁的瞬态耦合](../../website/drafts/vem-flow3d-transient-schur.md)记录离散功率恒等式、对称应变投影、几何方向导数和 FieldSplit 预条件。源码 fa8f574，[复现命令](../../cases/vem_flow3d/README.md)和[本地数值证据](../development/CODEX_SESSION_LOG.md)。复核重点为一般形变时的空间误差和压力近似的适用范围，尚无规模性能结论。
+
 ## 2026-12-31 | 二阶无散度 VEM、Matrix-Free 和三维实体壁
 
 [三维流体虚元的二阶离散、无矩阵求解和弹性管壁](../../website/drafts/vem-flow3d-quadratic-vessel.md) 汇总面三角扇、散度矩约化、五次积分、无矩阵方向导数和实体壁虚功。代码 e77922e，见[运行说明](../../cases/vem_flow3d/README.md)和[测试记录](../development/CODEX_SESSION_LOG.md)。

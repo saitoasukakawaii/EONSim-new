@@ -1,6 +1,6 @@
 # 三维流体 VEM、Matrix-Free 与 NURBS 血管壁
 
-`eonsim-vem-flow3d` 独立求解常密度、常黏度的不可压缩流动。网格由程序构造，下面十一个小算例无需外部数据。使用仓库的 Release 依赖环境，在仓库根目录运行
+`eonsim-vem-flow3d` 独立求解常密度、常黏度的不可压缩流动。网格由程序构造，下面十三个小算例无需外部数据。使用仓库的 Release 依赖环境，在仓库根目录运行
 
 ```sh
 cmake --preset release -DBUILD_TESTING=ON
@@ -9,6 +9,7 @@ cmake --build --preset release --parallel 2 --target eonsim-vem-flow3d \
   verify_vem_flow3d_reconstruction verify_vem_flow3d_robust verify_vem_flow3d_rotation_ale \
   verify_vem_flow3d_matrix_free verify_vem_flow3d_quadratic verify_vem_flow3d_stokes2 \
   verify_vem_flow3d_transport2 verify_vem_flow3d_ns2 verify_vem_flow3d_vessel \
+  verify_vem_flow3d_ale2 verify_vem_flow3d_transient2 verify_vem_flow3d_vessel2 \
   verify_vem_flow3d_vessel_fsi verify_vem_flow3d_coupled verify_vem_flow3d_petsc
 ctest --test-dir build/release -R '^vem_flow3d_' --output-on-failure
 mkdir -p results
@@ -23,6 +24,9 @@ mpiexec -n 4 ./build/release/eonsim-vem-flow3d membrane-balanced results/balance
 mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic results/p2 3 1
 mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-ns results/ns2 3 1
 mpiexec -n 4 ./build/release/eonsim-vem-flow3d vessel results/vessel 8 2 --matrix-free
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-ale results/ale2 3 2
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-vessel results/tube2 8 2
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-vessel results/split2 8 2 --petsc-fieldsplit
 ```
 
 输出前缀之后的两个整数为网格分辨率和步数。立方体默认每方向 3 个单元，直管默认周向 8 个扇区、轴向固定两层。稳态只做一步，瞬态默认两步。时间步长为 0.05，涡流为 0.025，直管为 0.04。每个进程把末步归属单元写入 `<prefix>.rank<rank>.csv`。跨分区比较按 `cell_id` 对齐。进程 0 报告每步真实非线性残量、单元散度的全域 L² 范数、最大相对扫掠体积误差、总体积、界面功率差和膜壁控制变量。若 Newton 迭代或几何检查失败，程序返回非零状态。
@@ -39,7 +43,34 @@ mpiexec -n 4 ./build/release/eonsim-vem-flow3d vessel results/vessel 8 2 --matri
 | membrane-balanced | 与 membrane 同载荷，开启重构、旋转形式和能量修正 | 闭腔的流体、膜壁、外载和耗散收支 |
 | quadratic | 二次速度、一次压力、常体力 | 二阶 Stokes 约化求解、恢复单元压力 |
 | quadratic-ns | 同一解析场附加三次对流体力 | 二阶 Navier–Stokes 的 Newton 切线、非零对流功 |
-| vessel | 两端给定不同流速，无外加壁力 | 有限厚度实体壁双向耦合、三分量运动及界面传力 |
+| vessel | 两端给定不同流速，无外加壁力 | 低阶流体与实体壁双向耦合、三分量运动及界面传力 |
+| quadratic-ale | 匀速流，内部顶点移动 | 二阶质量、扫掠通量、常值保持 |
+| quadratic-vessel | 不等端面速度驱动实体壁 | 二阶瞬态 NS、ALE、压力恢复、界面功与 PETSc 对照 |
+
+## 二阶瞬态 ALE 和血管壁
+
+`quadratic-ale` 验证变形网格上的匀速流保持。初值已经满足残量时无需 Krylov 迭代。用 `quadratic-vessel` 验证实际流固分块求解。它与 `vessel` 共享几何、材料、端面速度函数和时间步长。低阶采用旋转形式，二阶采用直接投影对流和静压。两种离散的端面速度插值和流量不同，不能把它们的结果差直接当作离散误差。
+
+包含 `eonsim/vem_flow3d_transient2.hpp` 并调用 `solve_quadratic_transient(comm,p)`。给定 `dt>0`，支持固定网格、给定 `motion` 或三维 `vessel` 驱动的网格。给定速度时初始插值必须满足离散散度约束，压力归零体积均值。实体壁从静止启动，端面只在开口内部施加给定速度，两端边缘夹持，压力常数由耦合方程确定。管壁自由控制量和界面速度均由整体方程求解。该路径始终使用旧质量与扫掠输运配对，未支持低阶旋转形式、载荷重构和张力膜。
+
+两种求解方式都不组装完整 Jacobian。PETSc 方式在初始化后创建会话，在 `PetscFinalize` 之前销毁。链接 `EONSim::flow3d_petsc` 并额外包含 `eonsim/vem_flow3d_petsc.hpp`。
+
+```cpp
+using namespace eonsim::flow3d;
+Problem p;
+p.mesh = tube(8,2,1,3,true);
+p.vessel = vessel(1,.15,3,1.1,2,4);
+p.dt = .04;
+p.steps = 2;
+p.viscosity = .15;
+p.boundary = [](Point x,double t) -> Point {
+    return {0,0,(1-x[0]*x[0]-x[1]*x[1])*(x[2]==0?.3*t:.1*t)};
+};
+auto backend = make_petsc_fieldsplit_solver();
+const auto result = solve_quadratic_transient(PETSC_COMM_WORLD,p,backend);
+```
+
+`--petsc-fieldsplit` 位于命令末尾，适用于两个二阶瞬态算例。FGMRES 通过 MatShell 计算方向导数。预条件矩阵保留质量、对称应变、结构切线与散度耦合。FieldSplit 的第一组为流体速度和管壁控制速度，使用 GAMG。第二组为单元压力均值，使用 SELFP 近似 Schur 补上的 Jacobi。收敛以未缩放的完整方程残量为准。参见[算法与验证](../../website/drafts/vem-flow3d-transient-schur.md)。
 
 ## 二阶固定域流动
 
@@ -51,17 +82,17 @@ mpiexec -n 4 ./build/release/eonsim-vem-flow3d vessel results/vessel 8 2 --matri
 
 ## 分布式 Matrix-Free
 
-低阶算例可在命令末尾增加 `--matrix-free`，或调用 `solve_matrix_free(comm,p)`。该选项使用原生 MPI 分布式 GMRES。每次算子作用按需求取共享自由度，按单元计算后将贡献加回方程所属进程。`actions` 还包括重启时的真实残量复核。求解不存储全局 Jacobian，低阶单元仍保留局部质量、刚度和可选的网格输运矩阵。可注入的 PETSc 求解接口目前适用于低阶组装路径。
+低阶算例可在命令末尾增加 `--matrix-free`，或调用 `solve_matrix_free(comm,p)`。该选项使用原生 MPI 分布式 GMRES。每次算子作用按需求取共享自由度，按单元计算后将贡献加回方程所属进程。`actions` 还包括重启时的真实残量复核。求解不存储全局 Jacobian，低阶单元仍保留局部质量、刚度和可选的网格输运矩阵。低阶组装求解使用 `petsc_solve`，二阶瞬态可选上面的 FieldSplit 会话。
 
 ## 三维血管实体壁
 
 `tube(8,2,1,3,true)` 构造 16 个三棱柱。结构采用 `vessel(1,.15,3,1.1,2,4)`，参数顺序为内半径、厚度、长度、参考密度、剪切模量和第一 Lamé 参数。该算例使用验证参数。两端夹持，周向 8 个、厚度方向 2 层控制点的轴向中间排可动，共 48 个标量自由度。控制量按内层再外层排列，每层从正 x 方向逆时针编号，点内顺序为 x、y、z。
 
-两端轴向速度分别取 0.3t(1−r²) 和 0.1t(1−r²)，入口流量较大，壁面可以扩张。该短时测试不含生理脉搏波和自然出口。内表面的 NURBS 位移插值到流体顶点，侧面中心取角点均值。网格位移沿半径线性延拓，运动学约束被消入整体 Newton 系统，反力用同一映射的转置传回结构。普通 `solve` 与 `solve_matrix_free` 均可用。
+两端轴向速度分别取 0.3t(1−r²) 和 0.1t(1−r²)，入口流量较大，壁面可以扩张。该短时测试不含生理脉搏波和自然出口。内表面的 NURBS 位移插值到流体顶点，侧面中心取角点均值。网格位移沿半径线性延拓，运动学约束被消入整体 Newton 系统，反力用同一映射的转置传回结构。低阶使用 `solve` 或 `solve_matrix_free`。二阶使用 `solve_quadratic_transient`，三角片上的界面边中点随两端点作线性运动。
 
 `wall_strain_energy` 为实体应变能，`wall_energy` 还含结构动能。对非线性材料，`wall_be_dissipation` 包含端点内力做功与应变能增量之差，符号依赖变形。计算总收支时保留两端约束反力功及相对动能通量。推导、验证结果和文献见[二阶虚元与实体壁](../../website/drafts/vem-flow3d-quadratic-vessel.md)。
 
-## 怎样检验压力鲁棒性
+## 怎样检验低阶压力鲁棒性
 
 对照算例取势函数 φ=x³+2xy−z²，体力为其梯度，精确解为零速度和压力 φ−5/12。压力比较使用单元体积平均。每个坐标 s 按 s+c·s(1−s) 拉伸，三方向的 c 分别为 −0.52、0.32、−0.16。若直接使用均匀立方网格，体心采样的误差可能因对称性而抵消。用相同的进程数比较两次运行的 `kinetic_energy`，并按单元号对比 CSV 中的速度。
 
@@ -71,7 +102,7 @@ mpiexec -n 4 ./build/release/eonsim-vem-flow3d vessel results/vessel 8 2 --matri
 
 更详细的构造与文献见[三维压力鲁棒重构](../../website/drafts/vem-flow3d-pressure-robust.md)。
 
-## 怎样检验 ALE 能量平衡
+## 怎样检验低阶 ALE 能量平衡
 
 全离散修正需要正时间步、给定网格运动或膜壁，以及开启旋转形式。用以下设置复现 `membrane-balanced` 的输运方式。
 
@@ -105,7 +136,7 @@ const auto result = solve(MPI_COMM_WORLD, p);
 
 该例精确压力为 0.2(x−0.5)，速度为 (y²,0,0)。`CellState::mean_velocity` 和 `velocity_slope` 给出以体心为原点的线性 L² 投影。其梯度与平均梯度是两种不同的量。报告的散度从单元闭合通量得到。将 `convection` 设为 false 可求 Stokes 流，动网格下保留网格输运项。给定 `motion` 时返回参考点在指定时刻的物理位置，速度边界仍需单独指定。体力默认按当前单元体心取值。
 
-低阶默认线性求解采用分布式 CSR、双边缩放、重启 GMRES 和未缩放残量复核。还可链接 `EONSim::flow3d_petsc`，包含 `eonsim/vem_flow3d_petsc.hpp`，在 PETSc 初始化后调用 `solve(comm, p, petsc_solve)` 使用 COO、KSP 与按需散射。命令行十一个例子使用原生 MPI。所有进程提供相同的输入拓扑和确定性回调，各自计算归属单元，按行分配方程，保留需要的解分量。网格输入与结构控制量仍在进程间复制。
+低阶默认线性求解采用分布式 CSR、双边缩放、重启 GMRES 和未缩放残量复核。还可链接 `EONSim::flow3d_petsc`，包含 `eonsim/vem_flow3d_petsc.hpp`，在 PETSc 初始化后调用 `solve(comm, p, petsc_solve)` 使用 COO、KSP 与按需散射。命令行默认使用原生 MPI，二阶瞬态可另选 PETSc FieldSplit。所有进程提供相同的输入拓扑和确定性回调，各自计算归属单元，按行分配方程，保留需要的解分量。网格输入与结构控制量仍在进程间复制。
 
 ## 耦合及范围
 

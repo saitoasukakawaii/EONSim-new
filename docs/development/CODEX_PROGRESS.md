@@ -4,6 +4,10 @@
 
 [Womersley 与壁面运动](FSI_INITIAL_MOTION.md)支持匹配双域的同相位初始速度、壁面和 ALE 加速度以及检查点签名。4 套网格的 1D 校准、初场、128 核两步试跑已验证。长期周期性留待正式计算完成后检查。
 
+## 2026-12-31 | 瞬态二阶流体 VEM、ALE、实体壁与 FieldSplit
+
+fa8f574 的[二阶三维流体](../../cases/vem_flow3d/README.md)已把瞬态 P₂/P₁、ALE 与三维 NURBS 实体壁接入同一 Newton 系统。新增可复用的 PETSc MatShell、FieldSplit、GAMG 和 SELFP 分块接口。原生 MPI 单机 1、2、4 进程验证了时间加密、通量、功率及刚度反馈。PETSc 的实际链接与运行由 PR #239 的 Release 工作流检查，不能从本地语法检查推断。
+
 ## 2026-12-31 | 二阶无散度 VEM、Matrix-Free 和三维实体壁
 
 e77922e 的[三维流体 VEM](../../cases/vem_flow3d/README.md) 已支持固定域二阶无散度 Stokes 与稳态 Navier–Stokes、分布式 Matrix-Free GMRES、低阶瞬态 ALE 与三维 NURBS Neo-Hookean 直管壁的整体耦合。单机 1、2、4 进程上运行 11 个内置算例。二阶稳态和低阶瞬态仍为两条路径。
