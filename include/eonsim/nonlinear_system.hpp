@@ -109,7 +109,7 @@ struct NonlinearAssemblyPhases {
  */
 class NonlinearSystem {
 public:
-    enum class Storage { assembled, vector_jacobi };
+    enum class Storage { assembled, vector_jacobi, gamg };
     /** Consume an optional assembled AIJ pattern, without duplicating its graph.
      * Supply it on all ranks or none. Its communicator, row/column ownership and
      * global sizes must match layout; all later entries (including constraint
@@ -118,6 +118,9 @@ public:
      * vector_jacobi instead stores one distributed Vec for P, with no AIJ.
      * Requires jacobian_action and residual_and_diagonal on all ranks.
      * Incompatible with a pattern, COO, split assembly and block solves.
+     * gamg uses the exact shell with an AIJ preconditioner. Only P has
+     * constrained columns removed, preserving symmetry for aggregation.
+     * Attach block and near-null-space metadata via after_jacobian.
      */
     NonlinearSystem(MPI_Comm communicator,const AlgebraLayout& layout,
                     PetscOwner<Mat,MatDestroy> pattern={},Storage storage=Storage::assembled);
@@ -233,6 +236,7 @@ public:
 private:
     MPI_Comm communicator_;
     const AlgebraLayout layout_;
+    const Storage storage_;
     PetscOwner<Vec,VecDestroy> solution_,residual_,scratch_;
     PetscOwner<Vec,VecDestroy> pc_diagonal_; ///< Outlives its borrowing MatShell.
     PetscOwner<Mat,MatDestroy> matrix_;

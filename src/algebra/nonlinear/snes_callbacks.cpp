@@ -113,6 +113,10 @@ void Context::apply_constraints(Vec r,Mat j) {
         EONSIM_PETSC(VecGetArray(pc_diagonal,&entries));
         for(auto row:constraints) entries[row-layout.begin]=1.;
         EONSIM_PETSC(VecRestoreArray(pc_diagonal,&entries));
+    } else if(j&&symmetric_pc_constraints) {
+        // Only the preconditioner is modified here. The exact shell keeps
+        // the physical columns and replaces the essential rows as usual.
+        EONSIM_PETSC(MatZeroRowsColumns(j,constraints.size(),constraints.data(),1.,nullptr,nullptr));
     } else if(j) EONSIM_PETSC(MatZeroRows(j,constraints.size(),constraints.data(),1,nullptr,nullptr));
 }
 
