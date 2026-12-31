@@ -638,12 +638,65 @@ def incompressible(launch, work):
     row, = history(path, 1, 0)
     energies(row, 1, 0)
     fields(path, 2, 2, order=2, pressures=[-20, 0])
+    # Check that the pressure mass and symmetric constraint elimination
+    # preserve the pressure datum and do not regularize the physical system.
+    shell = work / "pressure_gauge_gamg.yaml"
+    shell.write_text(json.dumps(dict(problem, matrix_free=True, matrix_free_pc="gamg")))
+    target = launch(shell, 2)
+    mg, = history(target, 1, 0, matrix_free=True)
+    energies(mg, 1, 0)
+    fields(target, 2, 2, order=2, pressures=[-20, 0])
     for bc in fixed:
         if bc[0] >= 8 and bc[1] == 0:
             bc[2] = .01
     bad = work / "pressure_incompatible.yaml"
     bad.write_text(json.dumps(problem))
     launch(bad, 2, "volume constraint")
+
+
+def mixed_multilevel(launch, work):
+    # Nonuniform brick patch, traction-free lateral faces. Unlike a fully
+    # clamped box these symmetry conditions leave no pressure gauge.
+    grid = (0., .28, .61, 1.)
+    w = len(grid)
+    points, cells, fixed, faces = [], [], [], []
+    for k, z in enumerate(grid):
+        for j, y in enumerate(grid):
+            for i, x in enumerate(grid):
+                a = len(points)
+                points.append((x, y, z))
+                fixed.extend([a, d, .12 if not d else 0.] for d, v in enumerate((x, y, z)) if not v)
+                if max(i, j, k) == w-1:
+                    continue
+                lo = [a, a+1, a+w+1, a+w]
+                hi = [b+w*w for b in lo]
+                cells.append([lo, hi]+[[lo[t-1], lo[t], hi[t], hi[t-1]] for t in range(4)])
+                if i == w-2:
+                    faces.append([lo[1], lo[2], hi[2], hi[1]])
+    case = work / "mixed_multilevel.yaml"
+    case.write_text(json.dumps(dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5,
+               model="linear", formulation="sfvem_adaptive", incompressible=True, matrix_free=True,
+               matrix_free_pc="gamg", contact=dict(normal=[-1, 0, 0], offset=-1.03, penalty=1200, faces=faces))))
+    reports = []
+    path = launch(case, 2, options=("-ksp_gmres_restart", "180", "-ksp_rtol", "1e-12"), reports=reports)
+    row, = history(path, 1, 0, matrix_free=True)
+    stats, = reports
+    require(int(stats["gamg_levels"]) > 1 and int(stats["gamg_modes"]) == 6 and
+            int(stats["gamg_block_size"]) == 3 and int(stats["pressure_mass"]) == 1,
+            "missing mixed multilevel PC")
+    require(row["pressure_dofs"] == len(cells) and row["volume_constraint"] < 1.e-10,
+            "mixed multilevel constraint")
+    # Two equal stiffnesses in series absorb .09 m of imposed motion.
+    eps = -.045
+    j = (1+eps)*(1-eps/2)**2
+    energies(row, j, 600*eps**2, penalty=600*eps**2, force=54, active=w*w)
+    nodes, elements = fields(path, 2, (points, cells), order=2, pressures=[18]*len(cells))
+    cell_check(elements, j, xx=-54)
+    for i, (x, y, z) in enumerate(points):
+        close(nodes[i][0], (.12+eps*x, -.5*eps*y, -.5*eps*z), "mixed multilevel displacement", 1.e-9)
+    print(f"mixed_multilevel ranks=2 cells={len(cells)} levels={stats['gamg_levels']} "
+          f"iterations={row['linear_iterations']:g} actions={row['matrix_free_actions']:g} "
+          f"max_constraint={row['volume_constraint']:.3g}", flush=True)
 
 
 def sfvem_refinement(launch, work):
@@ -940,6 +993,9 @@ def rejections(launch, work):
         ("fixed_order", dict(formulation="sfvem", max_order=3), 1, "max_order"),
         ("standard_mixed", dict(model="linear", mixed_pressure=True), 1, "mixed_pressure"),
         ("bad_mixed_law", dict(formulation="sfvem", mixed_pressure=True), 1, "mixed_pressure"),
+        ("incompressible_diagonal", dict(formulation="sfvem", incompressible=True, matrix_free=True,
+                                          matrix_free_pc="jacobi"), 1, "zero diagonal"),
+        ("incompressible_dt", dict(formulation="sfvem", incompressible=True, dt=.01), 1, "statics"),
         ("bad_incompressible", dict(formulation="sfvem", incompressible=True), 1, "poisson"),
         ("unsupported_pin", dict(pressure_pin=1), 1, "pressure_pin"),
         ("contact_gamg", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="gamg",
@@ -1043,6 +1099,7 @@ def main():
         sfvem_octagon(launch, work)
         sfvem_star(launch)
         incompressible(launch, work)
+        mixed_multilevel(launch, work)
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

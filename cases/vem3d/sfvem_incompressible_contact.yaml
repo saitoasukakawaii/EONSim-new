@@ -1,0 +1,30 @@
+# Two incompressible Neo-Hookean cubes. The left end advances by 0.18 m
+# against a rigid stop at x = 2.07 m. The loaded right end is free in x.
+# The first increment keeps the gap open, the next two close it.
+formulation: sfvem_adaptive
+incompressible: true
+matrix_free: true
+matrix_free_pc: gamg
+model: nhk_quad
+young: 1200
+poisson: 0.5
+steps: 3
+output_interval: 1
+points:
+  [[0,0,0], [0,1,0], [0,1,1], [0,0,1],
+   [1,0,0], [1,1,0], [1,1,1], [1,0,1],
+   [2,0,0], [2,1,0], [2,1,1], [2,0,1]]
+cells:
+  - [[0,1,2,3], [4,5,6,7], [0,1,5,4], [1,2,6,5], [2,3,7,6], [3,0,4,7]]
+  - [[4,5,6,7], [8,9,10,11], [4,5,9,8], [5,6,10,9], [6,7,11,10], [7,4,8,11]]
+dirichlet:
+  [[0,0,0.18], [1,0,0.18], [2,0,0.18], [3,0,0.18],
+   [0,1,0], [3,1,0], [4,1,0], [7,1,0], [8,1,0], [11,1,0],
+   [0,2,0], [1,2,0], [4,2,0], [5,2,0], [8,2,0], [9,2,0]]
+traction:
+  - {face: [8,9,10,11], value: [-24,0,0]}
+contact:
+  normal: [-1,0,0]
+  offset: -2.07
+  penalty: 5000
+  faces: [[8,9,10,11]]

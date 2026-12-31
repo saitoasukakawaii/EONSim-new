@@ -310,6 +310,108 @@ def contact_shells(launch, work, impact):
             print(f"{case.stem} ranks={ranks} actions={calls:g}", flush=True)
 
 
+def sliding_patch():
+    # The right face penetrates the zero-gap stop by .025*t. Each corner
+    # can sustain a friction force of at most .2*50*t/4.
+    # Balance the Coulomb traction on three free corners to keep the
+    # displacement affine. The fourth lies on both symmetry planes.
+    points, cells = mesh(2)
+    fixed = [[i, d, .145 if d == 0 else 0] for i, point in enumerate(points)
+             for d, x in enumerate(point) if x == 0]
+    diag = 2.5/math.sqrt(2)
+    return dict(points=points, cells=cells, dirichlet=fixed, model="linear", young=1200, poisson=.5,
+                formulation="sfvem", incompressible=True, steps=3, output_interval=1,
+                traction=[dict(face=[8, 9, 10, 11], value=[-22, 0, 0])],
+                loads=[[9, 0, 2.5, 0], [10, 0, diag, diag], [11, 0, 0, 2.5]],
+                contact=dict(normal=[-1, 0, 0], offset=-2, penalty=2000, faces=[[8, 9, 10, 11]],
+                             friction=.2, tangential_penalty=1000))
+
+
+def mixed_frame(path, ranks, row, sliding):
+    t = row["time"]
+    require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10,
+            "expected two independent volume constraints")
+    if sliding:
+        # Linear incompressibility enforces div u = 0. J remains geometric.
+        drive, axial, lateral = .145*t, -.06*t, .03*t
+        normal, shear, stress = 50*t, 2.5*t, -72*t
+        j, energy = (1+axial)*(1+lateral)**2, stress*axial
+        # Each returned spring extends by .01*t. Dissipation uses slip
+        # in this increment, including the diagonal corner's longer path.
+        loss = shear*(.03*(2+math.sqrt(2))-3*.01)/3
+        friction_summary(row, 3*shear, loss, 3)
+        energies(row, j, energy, penalty=.5*(normal*.025*t+3*shear*.01*t), force=normal, active=4)
+    else:
+        # Neo-Hookean nominal traction plus the stop force balances the
+        # applied traction. The two free sides set the pressure datum.
+        drive, shear, j = .18*t, 0., 1.
+        lo, hi = .5, 1.
+        for _ in range(60):
+            stretch = .5*(lo+hi)
+            normal = 5000*max(0., drive+2*(stretch-1)-.07)
+            if 400*(stretch-stretch**-2)+normal < -24*t:
+                lo = stretch
+            else:
+                hi = stretch
+        axial, lateral = stretch-1, stretch**(-.5)-1
+        stress = -stretch*(24*t+normal)
+        energy = 400*(stretch**2+2/stretch-3)
+        friction_summary(row)
+        energies(row, 1., energy, penalty=normal**2/10000, force=normal, active=4 if normal else 0)
+    nodes, elements = fields(path, ranks, 2, order=2, pressures=[-stress/3]*2)
+    cell_check(elements, j, xx=stress)
+    support = (22 if sliding else 24)*t+normal
+    for i, (x, y, z) in enumerate(mesh(2)[0]):
+        tangential = shear/math.hypot(y, z) if y or z else 0.
+        node_check(nodes, i, (drive+axial*x, lateral*y, lateral*z),
+                   reaction=(support/4 if x == 0 else 0, 0, 0),
+                   contact=(-normal/4, -tangential*y, -tangential*z) if x == 2 else ZERO)
+    return nodes, elements
+
+
+def mixed_contact(launch, work):
+    source = CASES / "sfvem_incompressible_contact.yaml"
+    for sliding in (False, True):
+        name = "mixed_sliding" if sliding else source.stem
+        for mode in ("reference", "assembled", "gamg"):
+            shell = mode != "reference"
+            ranks = 2 if shell else 1
+            case = work / f"{name}_{mode}.yaml"
+            if sliding:
+                data = sliding_patch()
+                if shell:
+                    data.update(matrix_free=True, matrix_free_pc=mode)
+                case.write_text(json.dumps(data))
+            elif mode == "gamg":
+                case = source
+            else:
+                text = source.read_text()
+                if shell:
+                    text = text.replace("matrix_free_pc: gamg", "matrix_free_pc: assembled")
+                else:
+                    text = "\n".join(line for line in text.splitlines() if not line.startswith("matrix_free"))
+                case.write_text(text)
+            reports = []
+            output = launch(case, ranks, reports=reports if mode == "gamg" else None)
+            rows = history(output, 3, 0, shell)
+            frames = ET.parse(output.with_suffix(".pvd")).findall("Collection/DataSet")
+            require(len(frames) == len(rows), "missing mixed contact frame")
+            states = {i: mixed_frame(output.parent/frame.get("file"), ranks, row, sliding)
+                      for i, (row, frame) in enumerate(zip(rows, frames), 1)}
+            if mode == "gamg":
+                require(len(reports) == len(rows) and all(
+                    int(s["gamg_levels"]) >= 1 and int(s["gamg_modes"]) > 0 and
+                    int(s["gamg_block_size"]) == 3 and int(s["pressure_mass"]) == 1 for s in reports),
+                    "missing displacement GAMG or pressure mass block")
+            if shell:
+                compare(reference, (rows, states))
+            else:
+                reference = rows, states
+            print(f"{case.stem} ranks={ranks} actions={sum(r['matrix_free_actions'] for r in rows):g} "
+                  f"normal={rows[-1]['contact_force']:.10g} sliding={rows[-1]['sliding_nodes']:g} "
+                  f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
+
+
 def rejections(launch, work, impact):
     base = impact["contact"]
     invalid = (
@@ -344,9 +446,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vem3d-interfaces-") as tmp:
         work = Path(tmp)
 
-        def launch(case, ranks, reject=False):
+        def launch(case, ranks, reject=False, reports=None):
             output = work / f"{case.stem}_{ranks}.pvtu"
             cmd = [args.executable.resolve(), case, output]
+            if reports is not None:
+                cmd.append("-solver_report")
             if ranks > 1:
                 cmd = [args.mpiexec, "-n", str(ranks), *cmd]
             result = subprocess.run(cmd, cwd=work, text=True, timeout=60,
@@ -357,6 +461,9 @@ def main():
                 print(f"rejected {case.stem}", flush=True)
             else:
                 require(result.returncode == 0, f"{case} failed: {result.stdout}")
+                if reports is not None:
+                    reports.extend(dict(item.split("=", 1) for item in line.split()[1:] if "=" in item)
+                                   for line in result.stdout.splitlines() if line.startswith("solver_report "))
             return output
 
         impact = impact_case()
@@ -395,6 +502,7 @@ def main():
         verify(launch, heterogeneous, blocks(), 8, lambda *data: compression(*data, upper_modulus=2000),
                2, materials=(0, 0, 1, 1))
         contact_shells(launch, work, impact)
+        mixed_contact(launch, work)
         rejections(launch, work, impact)
 
 
