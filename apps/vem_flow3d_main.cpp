@@ -1,4 +1,4 @@
-#include "eonsim/vem_flow3d.hpp"
+#include "eonsim/vem_flow3d_stokes2.hpp"
 #include <charconv>
 #include <cmath>
 #include <filesystem>
@@ -10,13 +10,14 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace {
 using namespace eonsim::flow3d;
 constexpr const char* usage =
-    "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex}"
-    " output_prefix [n=3] [steps]\n"
-    "  n >= 3, shear/centroid/gradient use one steady step. Other cases default to two steps.\n";
+    "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex|quadratic|vessel}"
+    " output_prefix [n] [steps] [--matrix-free]\n"
+    "  n >= 3 (default 3, vessel uses 8 sectors). Quadratic Stokes always uses matrix-free GMRES.\n";
 
 int positive(std::string_view arg) {
     int n=0;
@@ -29,6 +30,20 @@ int positive(std::string_view arg) {
 
 Problem example(std::string_view name,int n,int steps) {
     if(n<3) throw std::runtime_error("Use at least three cells per axis");
+    if(name=="vessel") {
+        Problem p;
+        p.mesh=tube(n,2,1,3,true);
+        p.vessel=vessel(1,.15,3,1.1,2,4);
+        p.dt=.04;
+        p.steps=steps;
+        p.viscosity=.15;
+        p.linear_tolerance=1e-10;
+        p.pressure_robust=p.rotational=p.energy_balanced_ale=true;
+        p.boundary=[](Point x,double t)->Point {
+            return {0,0,(1-x[0]*x[0]-x[1]*x[1])*(x[2]==0?.3*t:.1*t)};
+        };
+        return p;
+    }
     const long double m=n;
     const auto nodes=(m+1)*(m+1)*(m+1)+3*m*m*(m+1);
     if(3*nodes+m*m*m+4>std::numeric_limits<int>::max())
@@ -36,7 +51,17 @@ Problem example(std::string_view name,int n,int steps) {
     Problem p;
     p.viscosity=.1;
     p.steps=steps;
-    if(name=="shear") {
+    if(name=="quadratic") {
+        if(steps!=1) throw std::runtime_error("Quadratic Stokes takes one steady step");
+        p.viscosity=.2;
+        p.density=1.25;
+        p.convection=false;
+        p.boundary=[](Point x,double)->Point {
+            const auto [a,b,c]=x;
+            return {a*a,-2*a*b+c*c,b*b};
+        };
+        p.force=[](Point,double)->Point {return {.8,-1.1,1.9};};
+    } else if(name=="shear") {
         if(steps!=1) throw std::runtime_error("Steady shear takes one step");
         p.boundary=[](Point x,double) -> Point { return {x[1],0,0}; };
     } else if(name=="centroid" || name=="gradient") {
@@ -94,20 +119,34 @@ Problem example(std::string_view name,int n,int steps) {
     return p;
 }
 
-void write_owned(const std::string& prefix,int rank,const Result& result,bool bernoulli) {
+void write_owned(const std::string& prefix,int rank,const Result& result,bool bernoulli,
+                 const std::vector<QuadraticProjection>& fields,bool quadratic_output) {
     std::ofstream file;
     file.exceptions(std::ios::badbit|std::ios::failbit);
     file.open(prefix+".rank"+std::to_string(rank)+".csv");
     file.imbue(std::locale::classic());
     file<<std::setprecision(std::numeric_limits<double>::max_digits10)
         <<"cell_id,x,y,z,volume,"<<(bernoulli?"bernoulli_pressure":"pressure")
-        <<",divergence,mean_ux,mean_uy,mean_uz"<<(bernoulli?",static_pressure":"")<<'\n';
+        <<",divergence,mean_ux,mean_uy,mean_uz"<<(bernoulli?",static_pressure":"");
+    if(quadratic_output) {
+        file<<",h,p_X,p_Y,p_Z";
+        for(char d:std::string("xyz")) for(auto term:{"1","X","Y","Z","XX","XY","XZ","YY","YZ","ZZ"})
+            file<<",u"<<d<<"_"<<term;
+    }
+    file<<'\n';
+    std::size_t idx=0;
     for(const auto& c:result.local) {
         file<<c.id;
         for(double a:c.center) file<<','<<a;
         file<<','<<c.volume<<','<<c.pressure<<','<<c.divergence;
         for(double a:c.mean_velocity) file<<','<<a;
         if(bernoulli) file<<','<<c.static_pressure;
+        if(quadratic_output) {
+            const auto& field=fields.at(idx++);
+            file<<','<<field.h;
+            for(int j=1;j<4;++j) file<<','<<field.pressure[j];
+            for(double a:field.velocity) file<<','<<a;
+        }
         file<<'\n';
     }
     file.close();
@@ -118,14 +157,14 @@ void report(const Result& result) {
     std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);
     for(const auto& s:result.history) {
         std::cout<<"time="<<s.time<<" newton="<<s.iterations<<" krylov="<<s.krylov_iterations
-                 <<" residual="<<s.residual<<" divergence_l2="<<s.divergence_l2
+                 <<" actions="<<s.jacobian_actions<<" residual="<<s.residual<<" divergence_l2="<<s.divergence_l2
                  <<" gcl="<<s.gcl<<" volume="<<s.volume<<" power_defect="<<s.power_defect
                  <<" viscous_dissipation="<<s.viscous_dissipation<<" be_dissipation="<<s.be_dissipation
                  <<" kinetic_energy="<<s.kinetic_energy<<" convective_power="<<s.convective_power
                  <<" rotation_power="<<s.rotation_power<<" mesh_power="<<s.mesh_power
                  <<" boundary_power="<<s.boundary_power<<" mesh_boundary_power="<<s.mesh_boundary_power
                  <<" mass_change_power="<<s.mass_change_power<<" grid_power_defect="<<s.grid_power_defect
-                 <<" wall_energy="<<s.wall_energy<<" wall_be_dissipation="<<s.wall_be_dissipation
+                 <<" wall_strain_energy="<<s.wall_strain_energy<<" wall_energy="<<s.wall_energy<<" wall_be_dissipation="<<s.wall_be_dissipation
                  <<" wall_load_power="<<s.wall_load_power<<" body_power="<<s.body_power
                  <<" prescribed_power="<<s.prescribed_power<<" pressure_power="<<s.pressure_power
                  <<" energy_residual="<<s.energy_residual<<'\n';
@@ -145,21 +184,28 @@ int main(int argc,char** argv) {
     }
     Result result;
     try {
+        const bool matrix_free=argc>3 && std::string_view(argv[argc-1])=="--matrix-free";
+        if(matrix_free) --argc;
         if(argc<3||argc>5) throw std::runtime_error(usage);
         const std::string_view name=argv[1];
         const auto prefix=std::filesystem::path(argv[2]).filename();
         if(prefix.empty()||prefix=="."||prefix=="..") throw std::runtime_error("Invalid output prefix");
-        const bool steady=name=="shear" || name=="centroid" || name=="gradient";
-        const auto p=example(name,argc>3?positive(argv[3]):3,
+        const bool steady=name=="quadratic" || name=="shear" || name=="centroid" || name=="gradient";
+        const auto p=example(name,argc>3?positive(argv[3]):(name=="vessel"?8:3),
                              argc>4?positive(argv[4]):(steady?1:2));
-        result=solve(MPI_COMM_WORLD,p);
+        std::vector<QuadraticProjection> fields;
+        if(name=="quadratic") {
+            auto solved=solve_quadratic_stokes(MPI_COMM_WORLD,p);
+            fields=std::move(solved.projections);
+            result=std::move(static_cast<Result&>(solved));
+        } else result=matrix_free?solve_matrix_free(MPI_COMM_WORLD,p):solve(MPI_COMM_WORLD,p);
         if(result.history.size()!=static_cast<std::size_t>(p.steps))
             throw std::runtime_error("Incomplete flow history");
         for(const auto& step:result.history)
             if(step.wall_displacement.size()!=step.wall_velocity.size()||
                step.wall_displacement.size()!=step.fluid_on_wall.size())
-                throw std::runtime_error("Incomplete membrane response");
-        write_owned(argv[2],rank,result,p.rotational);
+                throw std::runtime_error("Incomplete wall response");
+        write_owned(argv[2],rank,result,p.rotational,fields,name=="quadratic");
     } catch(const std::exception& error) {
         std::cerr<<"eonsim-vem-flow3d rank "<<rank<<": "<<error.what()<<'\n';
         local=1;

@@ -26,6 +26,10 @@ add_executable(verify_vem_flow3d_robust tests/verify_vem_flow3d_robust.cpp)
 target_link_libraries(verify_vem_flow3d_robust PRIVATE EONSim::flow3d)
 eonsim_flow3d_mpi_test(vem_flow3d_robust_mpi2 verify_vem_flow3d_robust 2)
 
+add_executable(verify_vem_flow3d_stokes2 tests/verify_vem_flow3d_stokes2.cpp)
+target_link_libraries(verify_vem_flow3d_stokes2 PRIVATE EONSim::flow3d)
+eonsim_flow3d_mpi_test(vem_flow3d_stokes2_mpi2 verify_vem_flow3d_stokes2 2)
+
 add_executable(verify_vem_flow3d_vessel_fsi tests/verify_vem_flow3d_vessel_fsi.cpp)
 target_link_libraries(verify_vem_flow3d_vessel_fsi PRIVATE EONSim::flow3d)
 eonsim_flow3d_mpi_test(vem_flow3d_vessel_fsi_mpi2 verify_vem_flow3d_vessel_fsi 2)
