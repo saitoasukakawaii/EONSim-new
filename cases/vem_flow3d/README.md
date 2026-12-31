@@ -1,26 +1,43 @@
 # 三维多面体流体 VEM 与 NURBS 膜壁
 
-`eonsim-vem-flow3d` 独立求解常密度、常黏度的不可压缩流动。网格由程序构造，下面三个小算例无需外部数据。使用仓库的 Release 依赖环境，在仓库根目录运行
+`eonsim-vem-flow3d` 独立求解常密度、常黏度的不可压缩流动。网格由程序构造，下面六个小算例无需外部数据。使用仓库的 Release 依赖环境，在仓库根目录运行
 
 ```sh
 cmake --preset release -DBUILD_TESTING=ON
 cmake --build --preset release --parallel 2 --target eonsim-vem-flow3d \
   verify_vem_flow3d_element verify_vem_flow3d_wall verify_vem_flow3d_mpi \
+  verify_vem_flow3d_reconstruction verify_vem_flow3d_robust \
   verify_vem_flow3d_coupled verify_vem_flow3d_petsc
 ctest --test-dir build/release -R '^vem_flow3d_' --output-on-failure
 mkdir -p results
 mpiexec -n 1 ./build/release/eonsim-vem-flow3d shear results/shear
 mpiexec -n 2 ./build/release/eonsim-vem-flow3d ale results/ale 3 2
 mpiexec -n 4 ./build/release/eonsim-vem-flow3d membrane results/wall 3 2
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d centroid results/centroid
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d gradient results/gradient
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d vortex results/vortex 3 4
 ```
 
-最后两项参数是每方向单元数和步数。默认每方向 3 个单元，稳态只做一步，瞬态默认两步，时间步长 0.05。每个进程把末步归属单元写入 `<prefix>.rank<rank>.csv`。跨分区比较按 `cell_id` 对齐。进程 0 报告每步真实非线性残量、单元散度的全域 L² 范数、最大相对扫掠体积误差、总体积、界面功率差和膜壁控制变量。若 Newton 迭代或几何检查失败，程序返回非零状态。
+最后两项参数是每方向单元数和步数。默认每方向 3 个单元，稳态只做一步，瞬态默认两步，时间步长为 0.05，涡流算例为 0.025。每个进程把末步归属单元写入 `<prefix>.rank<rank>.csv`。跨分区比较按 `cell_id` 对齐。进程 0 报告每步真实非线性残量、单元散度的全域 L² 范数、最大相对扫掠体积误差、总体积、界面功率差和膜壁控制变量。若 Newton 迭代或几何检查失败，程序返回非零状态。
 
 | 算例 | 驱动 | 检验内容 |
 |---|---|---|
 | shear | 单位立方体全边界给定水平速度 y | 仿射速度再现、零均值压力 |
 | ale | 内点沿 x 正弦运动，外表面固定 | 匀速流保持，逐元体积与解析几何相符 |
 | membrane | 顶面四个内部控制量受不同的广义力，其余壁面固定 | 流体反力、非零位移、闭腔体积、功率传递 |
+| centroid | 非均匀网格，纯梯度体力，体心采样 | 复现虚假流速，作为对照 |
+| gradient | 相同网格和体力，BDM1 检验函数重构 | 静止流体与正确的单元平均压力 |
+| vortex | 固定域无滑移边界、零体力、初始涡 | 旋转形式对流零功与动能收支 |
+
+## 怎样检验压力鲁棒性
+
+对照算例取势函数 φ=x³+2xy−z²，体力为其梯度，精确解为零速度和压力 φ−5/12。压力比较使用单元体积平均。每个坐标 s 按 s+c·s(1−s) 拉伸，三方向的 c 分别为 −0.52、0.32、−0.16。若直接使用均匀立方网格，体心采样的误差可能因对称性而抵消。用相同的进程数比较两次运行的 `kinetic_energy`，并按单元号对比 CSV 中的速度。
+
+- `Problem::pressure_robust=true` 以保持法向迹和散度的分片线性场代替体力积分中的虚检验函数。固定网格缓存重构矩阵，ALE 或膜壁运动时按试算构形重建。积分规则对二次多项式体力与线性重构的乘积精确。更复杂的体力仍会有积分误差。默认为 false，延用原有的体心采样。
+- `Problem::rotational=true` 配合 `pressure_robust=true` 和 `convection=true` 启用旋转形式，仅支持固定网格。压力列名为 `bernoulli_pressure`，对应 p+ρ|u|²/2 的单元常数近似，采用全域零均值规范。常规和 ALE 形式仍输出物理压力 `pressure`。
+- 在固定网格无外力无滑移的涡流中，相邻步动能损失除以步长，应等于 `viscous_dissipation` 和 `be_dissipation` 之和，`convective_power` 应接近零。其他边界、体力或移动几何还需计入相应功率与质量矩阵变化。黏度和时间步长分别为 0.08 和 0.025。
+
+更详细的构造与文献见[三维压力鲁棒重构](../../website/drafts/vem-flow3d-pressure-robust.md)。
 
 ## 更换算例
 
@@ -36,9 +53,9 @@ p.boundary = [](Point x, double) -> Point { return {x[1]*x[1], 0, 0}; };
 const auto result = solve(MPI_COMM_WORLD, p);
 ```
 
-该例精确压力为 0.2(x−0.5)，速度为 (y²,0,0)。`CellState::mean_velocity` 和 `velocity_slope` 给出以体心为原点的线性 L² 投影。其梯度与平均梯度是两种不同的量。报告的散度从单元闭合通量得到。将 `convection` 设为 false 可求 Stokes 流，动网格下保留网格输运项。给定 `motion` 时返回参考点在指定时刻的物理位置，速度边界仍需单独指定。体力按当前单元体心取值。
+该例精确压力为 0.2(x−0.5)，速度为 (y²,0,0)。`CellState::mean_velocity` 和 `velocity_slope` 给出以体心为原点的线性 L² 投影。其梯度与平均梯度是两种不同的量。报告的散度从单元闭合通量得到。将 `convection` 设为 false 可求 Stokes 流，动网格下保留网格输运项。给定 `motion` 时返回参考点在指定时刻的物理位置，速度边界仍需单独指定。体力默认按当前单元体心取值。
 
-默认线性求解采用分布式 CSR、双边缩放、重启 GMRES 和未缩放残量复核。还可链接 `EONSim::flow3d_petsc`，包含 `eonsim/vem_flow3d_petsc.hpp`，在 PETSc 初始化后调用 `solve(comm, p, petsc_solve)` 使用 COO、KSP 与按需散射。命令行三个例子使用原生 MPI。所有进程提供相同的输入拓扑和确定性回调，各自计算归属单元，按行分配方程，保留需要的解分量。网格输入与少量膜壁控制量仍在进程间复制。
+默认线性求解采用分布式 CSR、双边缩放、重启 GMRES 和未缩放残量复核。还可链接 `EONSim::flow3d_petsc`，包含 `eonsim/vem_flow3d_petsc.hpp`，在 PETSc 初始化后调用 `solve(comm, p, petsc_solve)` 使用 COO、KSP 与按需散射。命令行六个例子使用原生 MPI。所有进程提供相同的输入拓扑和确定性回调，各自计算归属单元，按行分配方程，保留需要的解分量。网格输入与少量膜壁控制量仍在进程间复制。
 
 ## 耦合及范围
 

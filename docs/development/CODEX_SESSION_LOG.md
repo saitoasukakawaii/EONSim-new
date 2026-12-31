@@ -4,6 +4,14 @@
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
 
+## 2026-12-31 | 三维压力鲁棒重构与旋转形式
+
+在已通过 [Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52915567860) 的 a591626 上继续开发，代码 1612574，命令见[三维算例](../../cases/vem_flow3d/README.md)。首次用规则网格时体心采样与重构都给出近零速度，误差因对称性抵消。改用同一非均匀网格比较，保留体心采样对照，并用解析体积平均值核验压力。
+
+- GCC 14.2.0、C++17、`-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，沿用上次的 Open MPI 5.0.7 运行库与临时匹配头。直接编译流体、重构、单元、膜壁和 MPI 源码。运行 `verify_vem_flow3d_reconstruction`、`verify_vem_flow3d_element`、`verify_vem_flow3d_wall` 通过。重构核另以 `-O1 -g -fsanitize=address,undefined` 验证，`ASAN_OPTIONS=detect_leaks=0`，未做泄漏检测。
+- 以 `mpiexec --oversubscribe -n N` 分别运行 `verify_vem_flow3d_robust`、`verify_vem_flow3d_coupled` 和 `verify_vem_flow3d_mpi`，N 取 1、2、4。重构静水速度小于 3.51e-13，旋转剪切加百倍势梯度的速度误差小于 8.70e-14。变形 ALE 和顶面零表压膜壁静水平衡通过。四步涡流对流功率绝对值小于 3.89e-20，相邻步动能收支误差小于 2.61e-13。非零对流制造解的速度投影与伯努利压力观测阶分别约 2.00、0.93。
+- `python3 tests/verify_vem_flow3d.py --mpiexec mpiexec --executable build/robust/flow3d --ranks 1 2 4` 的六个算例、18 次运行通过，跨进程数比较量最大差异 3.97e-15。新旧 VEM 的三个选测策略测试通过。新增 PETSc 旋转剪切检查由仓库 Release 执行，本地无 PETSc 开发环境。
+
 ## 2026-12-31 | 三维流体 VEM、ALE 与 NURBS 膜壁
 
 从 ecd8d8e 独立开发。edbbec7 加入局部核、MPI、PETSc 适配器与 ALE–膜壁求解，991a0e6 补步内几何检查和 CTest，4784112 补五边形共享面与抛物线流加密。修正了重复使用固定网格时的黏性项累加，以及后续 Newton 迭代中遗漏的结构切线。详见[运行说明](../../cases/vem_flow3d/README.md)。

@@ -4,6 +4,10 @@
 
 [运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。
 
+## 2026-12-31 | 三维压力鲁棒重构与旋转形式
+
+[无散度与虚假流速](../../website/drafts/vem-flow3d-pressure-robust.md)整理二维 VEM、三维 HHO 与通量修正的文献依据，说明三维局部 BDM1 重构、积分精度、压力约定和动能平衡。代码 1612574，见[测试记录](../development/CODEX_SESSION_LOG.md)。
+
 ## 2026-12-31 | 三维流体 VEM、ALE 与 NURBS 膜壁
 
 [面通量、扫掠体积和界面功率](../../website/drafts/vem-flow3d-ale-membrane.md)解释增强矩、ALE 剪切试验、保留闭腔压力常数的条件和转置反力映射。代码 4784112，[算例](../../cases/vem_flow3d/README.md)与[验证记录](../development/CODEX_SESSION_LOG.md)限定为小规模线性张力膜耦合。
