@@ -6,6 +6,7 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <string>
 #if defined(__linux__)
@@ -174,20 +175,82 @@ struct Grid {
         for(int b=0;b<8;++b) for(int d=0;d<3;++d) y[indices[b]+d]+=r[3*b+d];
     }
 
-    double action(SolidLaw law,bool affine,bool check) {
-        std::fill(y.begin(),y.end(),0.);
+    struct Timing { double halo=0.,wait=0.; };
+
+    Timing action(SolidLaw law,bool affine,bool check,bool overlap) {
         const auto halo=(hi-lo)*stride;
-        double start=MPI_Wtime();
-        MPI_Sendrecv(x.data(),plane,MPI_DOUBLE,prev,1,x.data()+halo,plane,MPI_DOUBLE,next,1,
-                     MPI_COMM_WORLD,MPI_STATUS_IGNORE);
-        double elapsed=MPI_Wtime()-start;
+        const auto layer=[&](int k) {
+            for(int j=0;j<n;++j) for(int i=0;i<n;++i) cell(i,j,k,law,affine,check);
+        };
+        Timing timing;
         local_work=0;
-        for(int k=lo;k<hi;++k) for(int j=0;j<n;++j) for(int i=0;i<n;++i) cell(i,j,k,law,affine,check);
+        double start;
+        if(!overlap) {
+            std::fill(y.begin(),y.end(),0.);
+            start=MPI_Wtime();
+            MPI_Sendrecv(x.data(),plane,MPI_DOUBLE,prev,1,x.data()+halo,plane,MPI_DOUBLE,next,1,
+                         MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+            timing.wait=MPI_Wtime()-start;
+            for(int k=lo;k<hi;++k) layer(k);
+            start=MPI_Wtime();
+            MPI_Sendrecv(y.data()+halo,plane,MPI_DOUBLE,next,2,incoming.data(),plane,MPI_DOUBLE,prev,2,
+                         MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+            timing.wait+=MPI_Wtime()-start;
+            timing.halo=timing.wait;
+        } else {
+            // Only the highest local cell layer reads the upper halo and
+            // contributes to its reaction. Keep both receive buffers private
+            // until completion. The lower input plane is read-only throughout.
+            MPI_Request forward,pending[3];
+            start=MPI_Wtime();
+            MPI_Irecv(x.data()+halo,plane,MPI_DOUBLE,next,1,MPI_COMM_WORLD,&forward);
+            MPI_Irecv(incoming.data(),plane,MPI_DOUBLE,prev,2,MPI_COMM_WORLD,&pending[0]);
+            MPI_Isend(x.data(),plane,MPI_DOUBLE,prev,1,MPI_COMM_WORLD,&pending[1]);
+            timing.halo=MPI_Wtime()-start;
+            std::fill(y.begin(),y.end(),0.);
+            // Hide the forward exchange behind one independent layer when
+            // available, leaving the others for the reverse exchange.
+            int first=lo;
+            if(next!=MPI_PROC_NULL&&hi-lo>=3) layer(first++);
+            start=MPI_Wtime();
+            MPI_Wait(&forward,MPI_STATUS_IGNORE);
+            timing.wait=MPI_Wtime()-start;
+            timing.halo+=timing.wait;
+            if(next!=MPI_PROC_NULL) layer(hi-1);
+            start=MPI_Wtime();
+            MPI_Isend(y.data()+halo,plane,MPI_DOUBLE,next,2,MPI_COMM_WORLD,&pending[2]);
+            timing.halo+=MPI_Wtime()-start;
+            const int stop=next==MPI_PROC_NULL?hi:hi-1;
+            for(int k=first;k<stop;++k) layer(k);
+            start=MPI_Wtime();
+            MPI_Waitall(3,pending,MPI_STATUSES_IGNORE);
+            const double wait=MPI_Wtime()-start;
+            timing.wait+=wait;
+            timing.halo+=wait;
+        }
         start=MPI_Wtime();
-        MPI_Sendrecv(y.data()+halo,plane,MPI_DOUBLE,next,2,incoming.data(),plane,MPI_DOUBLE,prev,2,
-                     MPI_COMM_WORLD,MPI_STATUS_IGNORE);
         if(lo) for(std::size_t i=0;i<plane;++i) y[i]+=incoming[i];
-        return elapsed+(MPI_Wtime()-start);
+        timing.halo+=MPI_Wtime()-start;
+        return timing;
+    }
+
+    // Compare all owned rows before timing. Poison receive buffers to
+    // prevent a missed transfer being masked by the previous invocation.
+    double compare_exchange(SolidLaw law,bool affine) {
+        action(law,affine,false,false);
+        const std::vector<double> expected(y.begin(),y.begin()+owned);
+        const auto poison=std::numeric_limits<double>::quiet_NaN();
+        std::fill(x.begin()+owned,x.end(),poison);
+        std::fill(incoming.begin(),incoming.end(),poison);
+        action(law,affine,true,true);
+        double error=0.;
+        for(std::size_t i=0;i<owned;++i) {
+            const double delta=std::abs(y[i]-expected[i])/std::max(1.,std::abs(expected[i]));
+            if(!(delta<1.e-10)) throw std::runtime_error("Overlapped halo disagrees with blocking Jv");
+            error=std::max(error,delta);
+        }
+        MPI_Allreduce(MPI_IN_PLACE,&error,1,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
+        return error;
     }
 
     std::array<double,3> verify() const {
@@ -204,14 +267,16 @@ struct Grid {
     }
 };
 
-void run(int n,int repeats,const std::string& mode,int rank,int ranks) {
+void run(int n,int repeats,const std::string& mode,int rank,int ranks,bool overlap) {
     const bool follower=mode=="follower"||mode=="follower_affine";
     const bool affine=mode=="nhk_affine"||mode=="follower_affine";
     if(n<3||n<ranks||n>2048||repeats<1||(mode!="linear"&&mode!="nhk"&&!follower&&!affine))
         throw std::runtime_error("Expected 3 <= n <= 2048, n >= ranks, repeats >= 1, linear, nhk, nhk_affine, follower or follower_affine");
     const auto law=mode=="linear"?SolidLaw::linear:SolidLaw::nhk_quad;
     Grid grid(n,rank,ranks,follower);
-    grid.action(law,affine,true);
+    double component_error=0.;
+    if(overlap) component_error=grid.compare_exchange(law,affine);
+    else grid.action(law,affine,true,false);
     auto reference=grid.verify();
     double error=0.;
     int checked=0;
@@ -227,15 +292,16 @@ void run(int n,int repeats,const std::string& mode,int rank,int ranks) {
         // On each axis a cell touches the lower boundary, neither, or the upper.
         if(checked!=27) throw std::runtime_error("Incomplete comparison of affine fan patterns");
     }
-    std::vector<double> times,communication;
+    std::vector<double> times,communication,waits;
     for(int i=0;i<repeats;++i) {
         MPI_Barrier(MPI_COMM_WORLD);
         double start=MPI_Wtime();
-        double halo=grid.action(law,affine,false);
-        double data[2]={MPI_Wtime()-start,halo},peak[2];
-        MPI_Allreduce(data,peak,2,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
+        const auto t=grid.action(law,affine,false,overlap);
+        double data[3]={MPI_Wtime()-start,t.halo,t.wait},peak[3];
+        MPI_Allreduce(data,peak,3,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
         times.push_back(peak[0]);
         communication.push_back(peak[1]);
+        waits.push_back(peak[2]);
     }
     double rss=0,maxrss;
 #if defined(__linux__)
@@ -254,6 +320,8 @@ void run(int n,int repeats,const std::string& mode,int rank,int ranks) {
              <<",\"dofs\":"<<dofs<<",\"repeats\":"<<repeats<<",\"median_s\":"<<median(times)
              <<",\"min_s\":"<<times.front()<<",\"max_s\":"<<times.back()
              <<",\"halo_median_s\":"<<median(communication)<<",\"rank_peak_MiB\":"<<maxrss
+             <<",\"exchange\":\""<<(overlap?"overlap":"blocking")<<"\",\"wait_median_s\":"<<median(waits)
+             <<",\"checked_components\":"<<(overlap?dofs:0)<<",\"component_error\":"<<component_error
              <<",\"work\":"<<reference[0]<<",\"norm\":"<<reference[1]
              <<",\"checked_masks\":"<<checked<<",\"quadrature_error\":"<<error
              <<",\"work_relative_error\":"<<reference[2]<<"}\n";
@@ -266,8 +334,10 @@ int main(int argc,char** argv) {
     MPI_Comm_rank(MPI_COMM_WORLD,&rank);
     MPI_Comm_size(MPI_COMM_WORLD,&ranks);
     try {
-        if(argc!=4) throw std::runtime_error("Usage: normal_action n repeats linear|nhk|nhk_affine|follower|follower_affine");
-        run(std::stoi(argv[1]),std::stoi(argv[2]),argv[3],rank,ranks);
+        const std::string exchange=argc==5?argv[4]:"blocking";
+        if((argc!=4&&argc!=5)||(exchange!="blocking"&&exchange!="overlap"))
+            throw std::runtime_error("Usage: normal_action n repeats linear|nhk|nhk_affine|follower|follower_affine [blocking|overlap]");
+        run(std::stoi(argv[1]),std::stoi(argv[2]),argv[3],rank,ranks,exchange=="overlap");
     } catch(const std::exception& error) {
         std::cerr<<"rank "<<rank<<": "<<error.what()<<std::endl;
         MPI_Abort(MPI_COMM_WORLD,1);
