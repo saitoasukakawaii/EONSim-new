@@ -136,7 +136,8 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
         expected = [materials[i] for i in ids] if materials is not None else [0]*m
         require(array(piece, "CellData", "material_id", m, dtype=int) == expected, f"{src} material IDs")
         orders = array(piece, "CellData", "projection_order", m, dtype=int)
-        require(orders == [order]*m, f"{src} unexpected projection order {orders}")
+        expected_orders = [order[i] for i in ids] if isinstance(order, list) else [order]*m
+        require(orders == expected_orders, f"{src} unexpected projection order {orders}")
         expected = [pressures[i] for i in ids] if pressures is not None else [0]*m
         close(array(piece, "CellData", "pressure", m), expected, f"{src} pressure")
         if stretches is not None:
@@ -654,6 +655,40 @@ def incompressible(launch, work):
     launch(bad, 2, "volume constraint")
 
 
+def mixed_voronoi(launch, work, executable):
+    # Clipped Voronoi cells, not a tensor product. The prescribed boundary
+    # shear has div u = 0. Fix the hydrostatic gauge only for the solve.
+    case = CASES / "sfvem_incompressible_voronoi.yaml"
+    data = json.loads("".join(s for s in case.read_text().splitlines() if not s.startswith("#")))
+    run = subprocess.run([executable, case, "--pressure-spectrum"], cwd=work, text=True, timeout=30,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    require(run.returncode == 0, run.stdout)
+    line, = [s for s in run.stdout.splitlines() if s.startswith("sfvem_pressure_spectrum ")]
+    stats = dict(item.split("=", 1) for item in line.split()[1:])
+    require(stats["constant_modes"] == "1" and stats["extra_null"] == "0" and
+            .3522 < float(stats["beta"]) < .3523, "Voronoi pressure space")
+    del data["matrix_free"], data["matrix_free_pc"]
+    direct = work / "voronoi_direct.yaml"
+    direct.write_text(json.dumps(data))
+    for ranks, source in ((1, direct), (2, case)):
+        path = launch(source, ranks, options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
+        row, = history(path, 1, 0, matrix_free=ranks == 2)
+        require(row["pressure_dofs"] == 8 and row["volume_constraint"] < 1.e-10, "Voronoi constraints")
+        energies(row, 1, .08)
+        nodes, elements = fields(path, ranks, (data["points"], data["cells"]),
+                                 order=[2, 2, 2, 2, 2, 2, 1, 2], pressures=[0]*8)
+        for i, (_, y, _) in enumerate(data["points"]):
+            close(nodes[i][0], (.02*y, 0, 0), "Voronoi displacement", 1.e-9)
+        for i, cell in elements.items():
+            close(cell, (1, 0, 8, 0, 8, 0, 0, 0, 0, 0), f"Voronoi stress {i}")
+        if ranks == 1:
+            reference = [row], {1: (nodes, elements)}
+        else:
+            compare(reference, ([row], {1: (nodes, elements)}))
+    print(f"mixed_voronoi ranks=2 beta={stats['beta']} actions={row['matrix_free_actions']:g} "
+          f"max_constraint={row['volume_constraint']:.3g}", flush=True)
+
+
 def mixed_multilevel(launch, work, executable):
     # Nonuniform brick patch, traction-free lateral faces. Unlike a fully
     # clamped box these symmetry conditions leave no pressure gauge.
@@ -1117,6 +1152,7 @@ def main():
         sfvem_star(launch)
         incompressible(launch, work)
         mixed_multilevel(launch, work, args.executable.resolve())
+        mixed_voronoi(launch, work, args.executable.resolve())
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

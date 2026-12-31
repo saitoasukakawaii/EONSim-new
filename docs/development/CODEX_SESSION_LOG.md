@@ -375,6 +375,9 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 - 把 `3fc4a3f` 的测试谱例程提升为按实际掩码逐分量装配的单进程诊断。优化编译重跑谱与单元测试。另用正式 YAML、MPI 单进程入口和替代 PETSc 初始化的辅助程序核对 `--pressure-spectrum`。27 个非均匀单元三面对称约束时自由分量 144、β=0.434252，改全边界固定位移后自由分量 24、常压力核 1、额外核 7，退出码 3。PETSc 3.23.7 的 `PCGAMGSetType` 会清理聚合数据，重复数值更新时仅在聚合类型确需变化时设置。
 
+- `17e1ebb` 的 PETSc 3.23.7 Release [数值检查](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52928664394)执行 68 项全部通过。两进程 27 单元联合算例实际两层，90 次线性迭代，92 次方向作用，最大约束残差 4.02e−14。两进程 GAMG 下挡板接触力 40.48328707 N、库仑滑移三节点合力 50 N、双体压力传递合力 40 N。上述记录早于命令行诊断和 Voronoi 算例。
+- `6c759ee` 提供 `--pressure-spectrum`。单进程辅助检查以每轴 2、3、4 个分层随机站点生成单位立方体裁剪 Voronoi 网格，NumPy default_rng 种子 7、42、1001，每格偏移区间 [0.23,0.77)，SciPy 半空间求交。九组全边界固定位移均只有一个常压力核，β 范围 0.302431–0.352236。仓库保留 2³、种子 7 的坐标、面环和站点，不依赖 SciPy 运行。仅此算例接入正式联合求解测试，其余为临时谱抽查。
+
 ## 2026-12-31 | SFVEM 独立压力与接触
 
 基于 `f5d134a`。`f75e596` 接触切线作用与对角，`58f4d27` 独立压力单元，`6a01d48` GAMG，`c860ac7` MPI 鞍点，`ab90c93` 接入算例与诊断。[算法草稿](../../website/drafts/vem3d-pressure-gamg-contact.md)。

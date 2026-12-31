@@ -140,7 +140,7 @@ FGMRES 对精确混合 MatShell 迭代。方向作用保留压力及其几何切
 #### 检查自有网格的压力谱
 
 ```bash
-./build/release/eonsim-vem3d cases/vem3d/sfvem_incompressible_contact.yaml --pressure-spectrum
+./build/release/eonsim-vem3d cases/vem3d/sfvem_incompressible_voronoi.yaml --pressure-spectrum
 ```
 
 把算例路径换成待检查的 `incompressible: true` 算例。此命令按 YAML 的投影方式、顶点约束分量和原始单元连接计算参考构形压力谱，不启动 Newton，也不写解文件。仅限单进程、最多 128 个单元、8192 个顶点和 1200 个自由位移分量。诊断采用单位剪切模量和未变形线性切线，忽略载荷、接触活动集及 `pressure_pin`，用于检查离散空间。它不能判定加载后材料是否稳定。
@@ -148,6 +148,8 @@ FGMRES 对精确混合 MatShell 迭代。方向作用保留压力及其几何切
 - `constant_modes` 逐个连通体检查常压力是否确为零模态，自由面可能使压力唯一。
 - `extra_null` 为扣除上述基准后的数值零模态数，按质量归一化特征值 ≤10⁻¹⁰ 判定。大于 0 时退出码为 3，`beta=0`。不会自动添加压力稳定项。
 - `beta` 为商空间最小特征值的平方根。商空间为空时输出 `undefined`。`eigenvalues` 按升序给出全谱。若位移应变范数奇异，先检查刚体约束。
+
+[Voronoi 剪切算例](../../cases/vem3d/sfvem_incompressible_voronoi.yaml)有八个单元，每个单元 8 至 16 个顶点。自适应选取 P₁ 和 P₂，β 约 0.352236。外边界给定 uₓ=0.02 y，解析剪应力 8 Pa、应变能 0.08 J。单元 0 的基准只在求解时使用。
 
 对同一非均匀 27 单元网格，三面对称约束下 β 约 0.434252，全边界固定位移时有一个常压力和 7 个额外零模态。三档全约束边界规则六面体有 4、7、10 个额外零模态，相同单元数的内面分片星形多面体未发现额外零模态。见[离散范数和压力谱](../../website/drafts/vem3d-saddle-contact-spectrum.md)。
 

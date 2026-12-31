@@ -4,7 +4,7 @@ description: "用接触算例和压力谱分辨离散稳定性、线性求解与
 contentStatus: draft
 algorithm: "SFVEM P0 saddle action, auxiliary elasticity GAMG and pressure inf-sup tests"
 sourceReferences: ["https://www.vemhub.com/167.html", "https://www.vemhub.com/1309.html", "https://doi.org/10.1007/s00466-024-02558-1", "https://petsc.org/release/manualpages/PC/PCFIELDSPLIT/"]
-eonsimCommit: "189489de2249cceb319316c68322135bbb6ce776"
+eonsimCommit: "6c759ee0c4dbff1b71392af8aaeee198c410dcc8"
 ---
 
 # 完全不可压缩 SFVEM 的分块预条件与压力谱
@@ -55,7 +55,9 @@ $$
 
 ## 从算例直接检查
 
-在单进程执行 `eonsim-vem3d case.yaml --pressure-spectrum`。`apps/vem3d_main.cpp` 从实际分区读入面环和约束掩码，在每个连通体上单独检查常压力。压力基准、摩擦或接触罚刚度均不改变该诊断。检测到额外数值零模态时返回 3。稠密谱只用于小网格，规模上限见开发文档。
+自 `6c759ee` 起，在单进程执行 `eonsim-vem3d case.yaml --pressure-spectrum`。`apps/vem3d_main.cpp` 从实际分区读入面环和约束掩码，在每个连通体上单独检查常压力。压力基准、摩擦或接触罚刚度均不改变该诊断。检测到额外数值零模态时返回 3。稠密谱只用于小网格，规模上限见开发文档。
+
+单位立方体裁剪的八单元 Voronoi 剪切算例在全边界给定位移，剩余 21 个自由位移分量。单进程参考谱的常数核维数为 1，其余七个特征值均正，`beta=0.352236`。实体求解中固定第一个单元的压力为零，解析解为均匀剪切。算例文件给出所有站点和顶点，无需安装网格生成器。
 
 ## 复核
 
