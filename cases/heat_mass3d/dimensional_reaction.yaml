@@ -1,0 +1,33 @@
+# SI coefficients chosen to test equation scaling, not a calibrated material.
+# Initial T=300 K, C=4 mol/m^3. No external heat or mass exchange.
+# For a uniform solution T + (200000/4180000)*C is invariant.
+mesh: ../scalar3d/hex_prism.msh
+output: dimensional_reaction.vtu
+solver: {relative_tolerance: 1.0e-13, absolute_tolerance: 1.0e-13}
+heat_mass3d:
+  mode: transient
+  dt: 0.125
+  steps: 4
+  initial_temperature: 300
+  initial_concentration: 4
+  heat_capacity: 4180000
+  conductivity: 0.6
+  diffusivity: 1.0e-9
+  rate: 2
+  heat_release: 200000
+  equilibrium_offset: 0.5
+  equilibrium_slope: 0.0025
+  temperature_boundaries:
+    - {region: x_min, type: neumann, value: 0}
+    - {region: x_max, type: neumann, value: 0}
+    - {region: y_min, type: neumann, value: 0}
+    - {region: y_max, type: neumann, value: 0}
+    - {region: z_min, type: neumann, value: 0}
+    - {region: z_max, type: neumann, value: 0}
+  concentration_boundaries:
+    - {region: x_min, type: neumann, value: 0}
+    - {region: x_max, type: neumann, value: 0}
+    - {region: y_min, type: neumann, value: 0}
+    - {region: y_max, type: neumann, value: 0}
+    - {region: z_min, type: neumann, value: 0}
+    - {region: z_max, type: neumann, value: 0}
