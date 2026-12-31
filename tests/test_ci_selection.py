@@ -509,6 +509,15 @@ class SelectionTests(unittest.TestCase):
             self.assertTrue({'eonsim-vem', 'verify_vem_element'} <=
                             set(s.targets_for(selected, POLICY['tests'])))
 
+    def test_polygon_flow_checks(self):
+        for path in ('apps/vem_flow_main.cpp', 'src/fem/vem_flow_element.cpp',
+                     'src/physics/vem_flow.cpp', 'src/core/vem_yaml.hpp',
+                     'cases/vem/flow_cavity.yaml', 'src/algebra/vem_flow_petsc.cpp'):
+            selected = s.classify([path], POLICY)['tests']
+            self.assertTrue({'vem_flow_element', 'vem_flow_reference', 'vem_flow_petsc',
+                             'vem_flow_cli'} <= set(selected))
+            self.assertIn('eonsim-vem-flow', s.targets_for(selected, POLICY['tests']))
+
     def test_declared_targets_and_ranks(self):
         self.assertEqual(s.targets_for(['poisson_verification'],POLICY['tests']),['eonsim'])
         self.assertEqual(s.targets_for(['pc_plan_mpi1','pc_plan_mpi2'],POLICY['tests']),['verify_pc_plan'])
@@ -520,6 +529,7 @@ class SelectionTests(unittest.TestCase):
                 # verification executables subject to the existing source check.
                 applications = {'eonsim': 'src/main.cpp',
                                 'eonsim-vem': 'apps/vem_main.cpp',
+                                'eonsim-vem-flow': 'apps/vem_flow_main.cpp',
                                 'eonsim-meshopt': 'apps/meshopt_main.cpp',
                                 'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
                                 'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',

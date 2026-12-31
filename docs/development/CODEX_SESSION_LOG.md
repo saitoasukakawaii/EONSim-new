@@ -6,6 +6,8 @@
 
 凹 L 形单元重心位于域外，初版体力求积可越界。改用原有几何验证得到的可见核点。大坐标平移后物理点逆变换损失精度，改为直接保存无量纲求积点。两个回归均通过。用 yaml-cpp 0.8 和临时稠密参考驱动串接 read_case、solve、write_vtu，运行 python3 tests/verify_vem_flow_cli.py build/reference，通道、稳态及两步非稳态方腔、无效输入均通过。原 poisson.yaml 解析通过。python3 tests/test_ci_async_selection.py 通过 6 项。此环境缺少 PETSc 与 CMake，未执行仓库完整构建、正式 PETSc CLI、CTest 或 MPI。
 
+PR #238 的首次选测在 test_declared_targets_and_ranks 中因缺少 eonsim-vem-flow 到 apps/vem_flow_main.cpp 的映射失败，尚未启动 PETSc 编译。补上真实路径并增加四项流体测试的选测回归，保留文件存在性与 rank 检查。
+
 ## 2026-12-28 | 运动初场和四套主动脉网络
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
