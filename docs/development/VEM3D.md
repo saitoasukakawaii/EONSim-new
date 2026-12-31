@@ -32,10 +32,10 @@ ctest --preset release -R '^vem3d_.*$' -V
 | `formulation` | 整个网格统一取 `standard`（默认）、`sfvem`（固定 P₂）或 `sfvem_adaptive`（逐单元选阶）。全局未知量为顶点位移或加速度，完全不可压缩静力另含每单元一个压力。 |
 | `max_order` | 仅限 `sfvem_adaptive`，整数 1 至 6，默认 6。控制梯度投影的最高次数。 |
 | `mixed_pressure` | 默认 false。两种 SFVEM 均可开启单元 P₀ 压力静态凝聚，支持 `linear`、`nhk_quad`、`nhk_m94`、`nhk_st91` 和下表中全部六种带参数模型。材料表中的每一项都须符合此条件。 |
-| `incompressible` | 默认 false。true 时自动启用 `mixed_pressure`，每种材料必须有 ν=0.5。限组装、无接触静力 SFVEM。 |
+| `incompressible` | 默认 false。true 时自动启用 `mixed_pressure`，每种材料必须有 ν=0.5。限静力 SFVEM，可与接触和 Matrix-Free 联用。 |
 | `pressure_pin` | 仅完全不可压缩时可选，指定置零的单元压力，输入原始单元编号，从 0 开始。 |
 | `matrix_free` | 默认 false。两种 SFVEM 的位移系统支持静力和 Newmark 的切线作用，含接触。 |
-| `matrix_free_pc` | 仅在 `matrix_free: true` 时设置。`assembled`（默认）组装预条件矩阵，`jacobi` 只归并分布式切线对角，`gamg` 对组装 P 做平滑聚合多重网格，仅限无接触。 |
+| `matrix_free_pc` | 仅在 `matrix_free: true` 时设置。`assembled`（默认）组装预条件矩阵，`jacobi` 只归并分布式切线对角，`gamg` 使用位移多重网格，含接触时要求独立压力。独立压力不支持标量 `jacobi`。 |
 | `model`、`young`、`poisson`、`material_parameters` | 均匀材料在顶层给定。E > 0，通常 −1 < ν < 0.5。模型及参数见下表。 |
 | `materials`、`cell_materials` | 多材料时同时给出非空材料表和编号数组。按 `cells` 顺序每单元一个零基材料编号。禁止混用顶层模型、模量、泊松比、密度或本构参数。 |
 | `steps`、`max_iterations` | 正整数，默认分别为 1 和 40。静力步 s 的位移和外力乘以 s/steps；罚面固定。SNES 绝对和相对容差均为 10⁻¹⁰，另做物理场验收。 |
@@ -105,7 +105,7 @@ poisson: 0.25
 
 `matrix_free: true` 令 PETSc MatShell 在冻结的 Newton 状态上计算精确 Jv，非线性混合计算包含余子式导数与凝聚压力的变化。纤维材料和 Mooney–Rivlin 的切线作用直接用单方向自动微分计算，无需形成积分点 9×9 本构切线。Newmark 加速度方程使用 Mv + Δt² Kv/4。接触项按当前扇区和粘滑分支收缩，摩擦历史只在接受步提交。
 
-默认采用 FGMRES 和组装预条件矩阵，配合 SuperLU_DIST。要省去单元刚度矩阵与全局 AIJ 矩阵，在算例中设置以下两项。
+默认采用 FGMRES 和组装预条件矩阵，配合 SuperLU_DIST。对不含独立压力的系统，要省去单元刚度矩阵与全局 AIJ 矩阵，在算例中设置以下两项。
 
 ```yaml
 matrix_free: true
@@ -125,6 +125,19 @@ mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_incompressible.yaml 
 ```
 
 自由表面或已知牵引能确定压力时保留全部压力方程。仅在压力差唯一、压力常数不定时指定 `pressure_pin`。所有单元包括指定单元都要通过约束复核。网格、支承必须允许独立压力约束。暂未处理多余的压力零模态或证明任意网格上的混合稳定性。
+
+### 联合求解与压力谱
+
+[两单元刚性挡板压缩](../../cases/vem3d/sfvem_incompressible_contact.yaml)同时启用 `incompressible: true`、`matrix_free: true`、`matrix_free_pc: gamg`。加载三步，第一步保留间隙。末步单轴解析接触合力为 40.483287 N，压缩压力为 20.399252 Pa。
+
+```bash
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_incompressible_contact.yaml results/stop.pvtu -solver_report
+./build/release/verify_vem3d_element
+```
+
+FGMRES 对精确混合 MatShell 迭代。方向作用保留压力及其几何切线、当前接触和粘滑分支。组装的 P 仅含参考弹性位移块和按 E·V^(1/3) 缩放的压力质量，分别由 GAMG 和对角逆处理。`pressure_mass=1` 表示本步实际使用质量块。去掉 `matrix_free_pc` 可改用完整组装切线预条件。两项一起去掉可用直接组装解进行核对。独立压力模式暂不支持动力学。
+
+`verify_vem3d_element` 中的 `mixed_spectrum` 用给定多面体顶点、面环、自由节点编号计算压力谱。适用于小型全边界固定位移的连通网格，先验证常压力确为零模态。三档规则六面体有 4、7、10 个额外零模态，相同单元数的内面分片星形多面体未发现额外零模态。此项为测试工具，求解器不自动检测或修复任意输入的伪压力。见[离散范数和压力谱](../../website/drafts/vem3d-saddle-contact-spectrum.md)。
 
 ### GAMG 和接触切线
 

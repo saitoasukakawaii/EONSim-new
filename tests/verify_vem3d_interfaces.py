@@ -412,6 +412,61 @@ def mixed_contact(launch, work):
                   f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
 
 
+def mixed_bodies(launch, work):
+    # A 2 x 2 master and a 1 x 1 slave have different pressures. Doubling
+    # the slave modulus keeps their centres aligned under lateral expansion.
+    unit, cells = mesh(1)
+    points, cells = pair(([(2*x, 2*y, z) for x, y, z in unit], cells),
+                         ([(.5+x, .5+y, 1.02+z) for x, y, z in unit], cells))
+    fixed = [[i, k, 0] for i, p in enumerate(points) for k in (0, 1) if p[k] == (0 if i < 8 else .5)]
+    fixed += [[i, 2, -.065 if z > 2 else 0] for i, (_, _, z) in enumerate(points) if z == 0 or z > 2]
+    problem = dict(points=points, cells=cells, dirichlet=fixed, steps=4, output_interval=1,
+                   formulation="sfvem_adaptive", incompressible=True, cell_materials=[0, 1],
+                   materials=[dict(model="linear", young=e, poisson=.5) for e in (1200, 2400)],
+                   contact=dict(type="deformable", search_distance=.2, penalty=2000,
+                                faces=[[8, 9, 13, 12]], master_faces=[[2, 3, 7, 6]]))
+    for mode in ("reference", "assembled", "gamg"):
+        shell = mode != "reference"
+        ranks = 2 if shell else 1
+        case = work / f"mixed_bodies_{mode}.yaml"
+        config = dict(problem, matrix_free=True, matrix_free_pc=mode) if shell else problem
+        case.write_text(json.dumps(config))
+        path = launch(case, ranks)
+        rows = history(path, 4, 0, shell)
+        frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
+        require(len(frames) == len(rows), "missing two-body frame")
+        states = {}
+        for step, (row, frame) in enumerate(zip(rows, frames), 1):
+            require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10, "mixed body constraints")
+            approach = .065*row["time"]
+            force = max(0., approach-.02)/(1/4800+1/2400+1/2000)
+            strain = (force/4800, force/2400)
+            jac = [(1-e)*(1+e/2)**2 for e in strain]
+            energies(row, min(jac), .5*force*sum(strain), penalty=force**2/4000,
+                     force=force, active=4 if force else 0)
+            friction_summary(row)
+            nodes, elements = fields(path.parent/frame.get("file"), ranks, (points, cells), (0, 1),
+                                     order=2, pressures=[force/12, force/3])
+            for k, stress in enumerate((-force/4, -force)):
+                cell_check({k: elements[k]}, jac[k], zz=stress)
+            for i, (x, y, z) in enumerate(points):
+                top = i >= 8
+                e, origin = strain[top], .5 if top else 0
+                uz = -approach+e*(2.02-z) if top else -e*z
+                held = z == 0 or z > 2
+                f = force/4 if top else -force/4
+                node_check(nodes, i, (e*(x-origin)/2, e*(y-origin)/2, uz),
+                           reaction=(0, 0, -f if held else 0), contact=(0, 0, 0 if held else f))
+            states[step] = nodes, elements
+        if shell:
+            compare(reference, (rows, states))
+        else:
+            reference = rows, states
+        print(f"{case.stem} ranks={ranks} actions={sum(r['matrix_free_actions'] for r in rows):g} "
+              f"normal={rows[-1]['contact_force']:.10g} "
+              f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
+
+
 def rejections(launch, work, impact):
     base = impact["contact"]
     invalid = (
@@ -503,6 +558,7 @@ def main():
                2, materials=(0, 0, 1, 1))
         contact_shells(launch, work, impact)
         mixed_contact(launch, work)
+        mixed_bodies(launch, work)
         rejections(launch, work, impact)
 
 
