@@ -1,0 +1,7 @@
+-fsi_matnest 3
+-fsi_matnest_report true
+-eon_refresh_report true
+-eon_velocity_refresh_interval 1
+-eon_pressure_refresh_interval 2
+-eon_solid_refresh_interval 3
+-eon_ale_refresh_interval 5

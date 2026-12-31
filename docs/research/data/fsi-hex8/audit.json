@@ -1,0 +1,262 @@
+{
+  "main": {
+    "runs": 16,
+    "steps": 64,
+    "checks": 128,
+    "worst_fraction": 0.9853346380621338,
+    "errors": {
+      "max_mass_error": 4.426190317041723e-14,
+      "max_force_error": 2.2111327525886626e-14,
+      "max_power_error": 5.567378155713065e-17,
+      "max_inlet_error": 2.740863092043355e-16
+    }
+  },
+  "extra": {
+    "runs": 7,
+    "steps": 28,
+    "checks": 56,
+    "worst_fraction": 0.998046457953534,
+    "errors": {
+      "max_mass_error": 4.426190317041723e-14,
+      "max_force_error": 1.843111167160183e-14,
+      "max_power_error": 8.44593492366208e-17,
+      "max_inlet_error": 2.740863092043355e-16
+    }
+  },
+  "precision": {
+    "runs": 6,
+    "steps": 24,
+    "checks": 48,
+    "worst_fraction": 0.9900697567865907,
+    "errors": {
+      "max_mass_error": 2.949029909160572e-16,
+      "max_force_error": 3.354928097484833e-16,
+      "max_power_error": 1.4094628242311558e-17,
+      "max_inlet_error": 2.740863092043355e-16
+    }
+  },
+  "action": {
+    "runs": 1,
+    "steps": 4,
+    "checks": 8,
+    "worst_fraction": 0.9940907186959856,
+    "errors": {
+      "max_mass_error": 2.893518757929314e-14,
+      "max_force_error": 5.441000839982724e-15,
+      "max_power_error": 4.217546450968612e-17,
+      "max_inlet_error": 5.377642775528102e-17
+    },
+    "fields": {
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 28160,
+          "vtk_types": {
+            "12": 28160
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 1.7674750552032492e-13,
+              "reference_max": 6.0,
+              "l2": 1.7374531198396965e-11,
+              "relative_l2": 2.8394044807429486e-14
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 2.6562113619732486e-11,
+              "reference_max": 1.1460742984251695,
+              "l2": 5.834545057311973e-10,
+              "relative_l2": 1.6812618616392087e-11
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 9.315698819105638e-07,
+              "reference_max": 0.5875494859020464,
+              "l2": 7.388368555287895e-05,
+              "relative_l2": 6.77988611594944e-06
+            },
+            "mesh_displacement": {
+              "max_abs": 1.7613159949730289e-13,
+              "reference_max": 1.5030079659692434e-05,
+              "l2": 1.7374271793925064e-11,
+              "relative_l2": 7.335535552083079e-08
+            },
+            "mesh_velocity": {
+              "max_abs": 8.875035894366736e-10,
+              "reference_max": 0.004135766835253915,
+              "l2": 7.121508811745558e-08,
+              "relative_l2": 9.467386959707955e-07
+            },
+            "pressure": {
+              "max_abs": 5.9384719364175e-12,
+              "reference_max": 0.5559697286241538,
+              "l2": 3.270047591439039e-10,
+              "relative_l2": 2.2983952635872246e-11
+            },
+            "velocity": {
+              "max_abs": 1.5243882545146192e-14,
+              "reference_max": 0.008931265863726692,
+              "l2": 3.241298362656463e-13,
+              "relative_l2": 1.2473822039865527e-12
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 5120,
+          "vtk_types": {
+            "12": 5120
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 1.6469159369592035e-11,
+              "reference_max": 0.7054409385356704,
+              "l2": 3.1492962787743746e-10,
+              "relative_l2": 2.7437895250408058e-11
+            },
+            "coordinates": {
+              "max_abs": 2.220446049250313e-16,
+              "reference_max": 6.0,
+              "l2": 2.410062588712328e-15,
+              "relative_l2": 7.49653297211954e-18
+            },
+            "displacement": {
+              "max_abs": 3.653591914686699e-17,
+              "reference_max": 1.5030079659692434e-05,
+              "l2": 6.840407292670928e-16,
+              "relative_l2": 4.2484608296946344e-12
+            },
+            "velocity": {
+              "max_abs": 1.5243882545146192e-14,
+              "reference_max": 0.004135766835253915,
+              "l2": 2.9184109465289487e-13,
+              "relative_l2": 5.401216868312422e-12
+            }
+          }
+        }
+      },
+      "reference": "main/run-1/hex-base",
+      "max_abs": 9.315698819105638e-07,
+      "passed": false
+    }
+  },
+  "strict-pairs": {
+    "runs": 8,
+    "steps": 32,
+    "checks": 64,
+    "worst_fraction": 0.954533536212814,
+    "errors": {
+      "max_mass_error": 2.949029909160572e-16,
+      "max_force_error": 3.354928097484833e-16,
+      "max_power_error": 1.3227266504323154e-17,
+      "max_inlet_error": 2.740863092043355e-16
+    }
+  },
+  "action-check": {
+    "runs": 1,
+    "steps": 4,
+    "checks": 8,
+    "worst_fraction": 0.892583724481874,
+    "errors": {
+      "max_mass_error": 2.706168622523819e-16,
+      "max_force_error": 2.7779970164509837e-16,
+      "max_power_error": 1.7889335846010823e-18,
+      "max_inlet_error": 5.377642775528102e-17
+    },
+    "fields": {
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 28160,
+          "vtk_types": {
+            "12": 28160
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 8.881784197001252e-16,
+              "reference_max": 6.0,
+              "l2": 4.3626222129523045e-14,
+              "relative_l2": 7.129544341540674e-17
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 2.5091040356528538e-14,
+              "reference_max": 1.1460742984251695,
+              "l2": 5.167602464123159e-13,
+              "relative_l2": 1.489078043561001e-14
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 1.3647460496771235e-09,
+              "reference_max": 0.5875494859084052,
+              "l2": 8.436837042051866e-08,
+              "relative_l2": 7.742005450363064e-09
+            },
+            "mesh_displacement": {
+              "max_abs": 7.090936400657437e-16,
+              "reference_max": 1.5030079659682154e-05,
+              "l2": 3.3003612218762796e-14,
+              "relative_l2": 1.393434932163932e-10
+            },
+            "mesh_velocity": {
+              "max_abs": 1.0283028802646286e-12,
+              "reference_max": 0.004135766835257684,
+              "l2": 6.419844807756872e-11,
+              "relative_l2": 8.534589625855612e-10
+            },
+            "pressure": {
+              "max_abs": 4.9960036108132044e-15,
+              "reference_max": 0.5559697286285654,
+              "l2": 2.4491034642008506e-13,
+              "relative_l2": 1.7213840608302032e-14
+            },
+            "velocity": {
+              "max_abs": 2.108773225484306e-17,
+              "reference_max": 0.008931265863726692,
+              "l2": 3.9943982497659905e-16,
+              "relative_l2": 1.537205383434296e-15
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 5120,
+          "vtk_types": {
+            "12": 5120
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 1.6181500583911657e-14,
+              "reference_max": 0.7054409385320537,
+              "l2": 2.401274951880632e-13,
+              "relative_l2": 2.092084223408864e-14
+            },
+            "coordinates": {
+              "max_abs": 3.1603344957573236e-21,
+              "reference_max": 6.0,
+              "l2": 1.3169711413046043e-20,
+              "relative_l2": 4.096456926205705e-23
+            },
+            "displacement": {
+              "max_abs": 1.6940658945086007e-20,
+              "reference_max": 1.5030079659682154e-05,
+              "l2": 2.1088106233977136e-19,
+              "relative_l2": 1.3097464737731017e-15
+            },
+            "velocity": {
+              "max_abs": 1.3010426069826053e-17,
+              "reference_max": 0.004135766835257684,
+              "l2": 1.70537426683316e-16,
+              "relative_l2": 3.1562026135304115e-15
+            }
+          }
+        }
+      },
+      "reference": "precision/run-1/hex-base",
+      "max_abs": 1.3647460496771235e-09,
+      "passed": true
+    }
+  }
+}

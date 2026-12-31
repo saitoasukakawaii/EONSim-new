@@ -2,6 +2,7 @@
 #include "pc_internal.hpp"
 #include "trace_model.hpp"
 #include "schur_delta.hpp"
+#include "schur_wall.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -20,16 +21,22 @@ struct TraceResponse {
     std::function<void(Mat)> after_projection;
     Mat shared_b=nullptr,shared_c=nullptr,shared_h=nullptr;
     std::function<void(Mat,bool)> refresh_children;
+    PcSchurUpdates::BlockSource native_block;
     MPI_Comm comm=MPI_COMM_NULL;
     bool coarse=false,report=false,active=false,prepared=false;
     PetscReal impedance=1.;
     PetscInt generation=0;
     PetscInt audit_interval=0;
     bool request_load=false,have_load=false;
-    Vector measured_load;
+    Vector measured_load,measured_output;
+    WallOptions wall;
+    std::vector<std::vector<PetscInt>> wall_groups;
     PetscOwner<IS,ISDestroy> solid;
     std::vector<PetscInt> offsets;
     PetscOwner<Mat,MatDestroy> structure;
+    // This experiment is restricted to the M0 compact LOWER path.
+    PetscInt predict_level=0;
+    PetscOwner<Mat,MatDestroy> restricted_L;
     PetscOwner<KSP,KSPDestroy> auxiliary;
     // Entries local to one solid/trace/pressure ownership partition.
     Vector rhs,solution,residual,probe,load,exact,error;
@@ -52,13 +59,18 @@ struct TraceResponse {
         RefreshPolicy policy;
         policy.read(comm);
         const bool share=policy.share;
-        PetscInt interval=0;
+        PetscInt interval=0,predict=0;
+        ok&=!PetscOptionsGetInt(nullptr,nullptr,"-pc_trace_predict_level",&predict,nullptr);
         ok&=!PetscOptionsGetInt(nullptr,nullptr,"-pc_trace_audit_interval",&interval,nullptr);
         common_check(comm,!policy.errors||interval>0,"-eon_pressure_error_report requires -pc_trace_audit_interval");
-        if(choice==2||config.enabled||interval||policy.enabled()||share) ok&=!PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&projection,nullptr);
+        WallOptions wall;
+        PetscBool joint=PETSC_FALSE;
+        ok&=wall.read();
+        ok&=!PetscOptionsHasName(nullptr,nullptr,"-eon_joint_audit",&joint);
+        if(choice==2||config.enabled||interval||policy.enabled()||share||wall.steps||predict) ok&=!PetscOptionsGetBool(nullptr,nullptr,"-nodal_pressure_projection",&projection,nullptr);
         if(share) {
             const bool compact=compact_trace_requested(comm);
-            common_check(comm,plan.nodal_trace&&plan.children.size()==3&&plan.children[1].solid_modes==7&&
+            common_check(comm,plan.nodal_trace&&plan.children.size()==3&&plan.child("solid").solid_modes==7&&
                          compact&&!projection&&choice!=2&&!config.keep&&!policy.enabled(),
                          "shared trace requires compact coarse solid without another pressure correction or local refresh");
         }
@@ -71,18 +83,39 @@ struct TraceResponse {
         ok=ok&&choice>=0&&std::isfinite(factor)&&factor>=std::numeric_limits<PetscReal>::min()&&
             (!scale_set||choice>0)&&
             (!projection||(choice!=2&&!config.enabled))&&(!(choice||supplied||report)||plan.nodal_trace);
-        const double local[4]={ok?static_cast<double>(choice):-1.,ok?factor:0.,static_cast<double>(report),double(interval)};
-        double lo[4]{},hi[4]{};
-        if(MPI_Allreduce(local,lo,4,MPI_DOUBLE,MPI_MIN,comm)!=MPI_SUCCESS||
-           MPI_Allreduce(local,hi,4,MPI_DOUBLE,MPI_MAX,comm)!=MPI_SUCCESS)
+        const double local[9]={ok?static_cast<double>(choice):-1.,ok?factor:0.,static_cast<double>(report),double(interval),
+                               double(wall.steps),double(wall.omega),double(wall.weight),double(joint),double(predict)};
+        double lo[9]{},hi[9]{};
+        if(MPI_Allreduce(local,lo,9,MPI_DOUBLE,MPI_MIN,comm)!=MPI_SUCCESS||
+           MPI_Allreduce(local,hi,9,MPI_DOUBLE,MPI_MAX,comm)!=MPI_SUCCESS)
             throw std::runtime_error("trace response option communication failed");
-        if(lo[0]<0||!std::equal(lo,lo+4,hi))
+        if(lo[0]<0||!std::equal(lo,lo+9,hi))
             throw std::runtime_error("PC plan: -pc_trace_response requires nodal_trace and unanimous nodal, "
                 "impedance, coarse, adaptive or subspace with positive impedance, "
                 "no competing pressure projection for coarse, and unanimous nonnegative "
-                "-pc_trace_audit_interval (positive requires nodal_trace without coarse/projection)");
-        if(!choice&&!report&&!interval&&!policy.enabled()&&!share) return {};
+                "-pc_trace_audit_interval (positive requires nodal_trace without coarse/projection), "
+                "unanimous -pc_trace_predict_level and -eon_schur_wall_steps 0/1/2/4, omega in (0,1] and weight in [0,1]");
+        if(policy.live_audit) common_check(comm,!joint&&!config.keep&&!share&&choice!=2&&plan.nodal_trace,
+                  "live Schur audit requires nodal_trace without joint replay or secondary corrections");
+        if(joint) common_check(comm,policy.errors&&!wall.steps,
+                               "-eon_joint_audit requires -eon_pressure_error_report and baseline wall response");
+        if(wall.steps) {
+            const bool compact=compact_trace_requested(comm);
+            common_check(comm,compact&&plan.nodal_trace&&choice!=2&&!config.keep&&!projection&&!share,
+                         "wall iterations require compact nodal_trace without secondary interface correction");
+        }
+        if(!choice&&!report&&!interval&&!policy.enabled()&&!share&&!wall.enabled()&&!predict) return {};
         auto s=std::make_shared<TraceResponse>();
+        s->wall=wall;
+        if(wall.steps>1||joint) s->wall_groups=plan.child("fluid").wall_groups;
+        s->predict_level=predict;
+        if(s->predict_level) {
+            const bool compact=compact_trace_requested(comm);
+            common_check(comm,s->predict_level>=1&&s->predict_level<=2&&plan.nodal_trace&&
+                         (choice==1||choice==3||choice==4)&&!interval&&!policy.enabled()&&
+                         !share&&!projection&&!config.history&&compact,
+                         "predictor requires fixed-generation compact M0 with no competing pressure hooks");
+        }
         s->delta.policy=policy;
         if(share) s->shared=std::make_unique<TraceWoodbury>();
         s->comm=comm;
@@ -93,13 +126,13 @@ struct TraceResponse {
         if(config.enabled) {
             s->model=std::make_unique<TraceModel>();
             s->model->opt=config;
-            s->model->setup(comm,plan.children.at(0),factor,report);
+            s->model->setup(comm,plan.child("fluid"),factor,report);
         }
-        if(!s->coarse&&!s->report&&!s->model&&!interval&&!share) return s;
-        const auto& rows=plan.children.at(1).root_rows;
+        if(!s->coarse&&!s->report&&!s->model&&!interval&&!share&&wall.steps<2) return s;
+        const auto& rows=plan.child("solid").root_rows;
         bool valid=std::is_sorted(rows.begin(),rows.end())&&
             std::adjacent_find(rows.begin(),rows.end())==rows.end();
-        if(valid) for(const auto row:plan.children.at(0).trace_rows) {
+        if(valid) for(const auto row:plan.child("fluid").trace_rows) {
             const auto pos=std::lower_bound(rows.begin(),rows.end(),row);
             valid=valid&&pos!=rows.end()&&*pos==row;
             s->offsets.push_back(static_cast<PetscInt>(pos-rows.begin()));
@@ -115,8 +148,15 @@ struct TraceResponse {
         local_force=0.;
         force_status=PETSC_SUCCESS;
         ++generation;
-        EONSIM_PETSC(MatCreateSubMatrix(root,solid.get(),solid.get(),first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,
-                                        structure.put()));
+        PetscBool split=PETSC_FALSE;
+        EONSIM_PETSC(PetscObjectTypeCompare((PetscObject)root,MATNEST,&split));
+        if(split) {
+            Mat block;
+            EONSIM_PETSC(MatNestGetSubMat(root,2,2,&block));
+            if(first) EONSIM_PETSC(MatDuplicate(block,MAT_COPY_VALUES,structure.put()));
+            else EONSIM_PETSC(MatCopy(block,structure.get(),SAME_NONZERO_PATTERN));
+        } else EONSIM_PETSC(MatCreateSubMatrix(root,solid.get(),solid.get(),first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,
+                                               structure.put()));
         if(first) {
             EONSIM_PETSC(MatCreateVecs(structure.get(),solution.put(),rhs.put()));
             EONSIM_PETSC(VecDuplicate(rhs.get(),residual.put()));
@@ -324,7 +364,10 @@ struct TraceResponse {
             // history size. Do not score a load about to enter training.
             const bool in_training=s.model&&s.model->opt.history&&s.model->collected>0&&
                 s.model->collected<static_cast<int>(s.model->previous.size());
-            if(!in_training) PetscCall(VecCopy(rhs,s.measured_load.get()));
+            if(!in_training) {
+                PetscCall(VecCopy(rhs,s.measured_load.get()));
+                if(s.measured_output.get()) PetscCall(VecCopy(y,s.measured_output.get()));
+            }
             s.request_load=false;
             s.have_load=!in_training;
         }

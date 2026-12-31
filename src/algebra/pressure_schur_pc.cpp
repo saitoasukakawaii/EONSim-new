@@ -1,4 +1,5 @@
 #include "eonsim/pressure_schur_pc.hpp"
+#include "gamg_defaults.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -47,11 +48,6 @@ void sum_matrix(Mat first,double a,Mat second,double b,PetscOwner<Mat,MatDestroy
         EONSIM_PETSC(MatAXPY(output.get(),a,first,SUBSET_NONZERO_PATTERN));
         EONSIM_PETSC(MatAXPY(output.get(),b,second,SUBSET_NONZERO_PATTERN));
     }
-}
-void option_default(const std::string& name,const char* value) {
-    PetscBool found=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,name.c_str(),&found));
-    if(!found) EONSIM_PETSC(PetscOptionsSetValue(nullptr,name.c_str(),value));
 }
 std::pair<bool,double> pcd_mass_options(MPI_Comm comm) {
     PetscBool enhanced=PETSC_FALSE,blend_set=PETSC_FALSE;
@@ -626,12 +622,8 @@ void configure_pressure_schur_pc(MPI_Comm comm,KSP pressure,const PressureSchurH
     PC auxiliary_pc=nullptr; EONSIM_PETSC(KSPGetPC(action->auxiliary.get(),&auxiliary_pc));
     EONSIM_PETSC(PCSetType(auxiliary_pc,PCGAMG));
     EONSIM_PETSC(PCSetUseAmat(auxiliary_pc,PETSC_FALSE));
-    option_default("-"+aux+"mg_coarse_ksp_type","gmres");
-    option_default("-"+aux+"mg_coarse_pc_type","jacobi");
-    option_default("-"+aux+"mg_coarse_ksp_rtol","1e-10");
-    option_default("-"+aux+"mg_coarse_ksp_max_it","200");
-    option_default("-"+aux+"mg_coarse_ksp_norm_type","unpreconditioned");
     EONSIM_PETSC(KSPSetFromOptions(action->auxiliary.get()));
+    pc_detail::set_gamg_coarse_defaults(auxiliary_pc);
     EONSIM_PETSC(MatCreateVecs(state->p.get(),action->first.put(),nullptr));
     EONSIM_PETSC(VecDuplicate(action->first.get(),action->second.put()));
     PC pc=nullptr; EONSIM_PETSC(KSPGetPC(pressure,&pc));

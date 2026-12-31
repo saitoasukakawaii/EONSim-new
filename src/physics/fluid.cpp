@@ -1,3 +1,4 @@
+#include "../core/kernel_threads.hpp"
 #include "eonsim/fluid.hpp"
 #include "flow_heat.hpp"
 #include "eonsim/fluid_pressure_correction.hpp"
@@ -636,7 +637,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if(ranks!=1) throw std::runtime_error("-fluid_aij_slots requires one MPI rank");
             if(coo_set) throw std::runtime_error("-fluid_aij_slots cannot be combined with -fluid_coo");
         }
-        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fluid_threads",&threads,nullptr));
+        EONSIM_PETSC(kernel_threads("-eon_threads_assembly","-fluid_threads",&threads));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fluid_matrix_cache_mb",&matrix_cache_mb,nullptr));
         if(matrix_cache_mb<0||static_cast<std::uintmax_t>(matrix_cache_mb)>std::numeric_limits<std::size_t>::max()/mib)
             throw std::runtime_error("-fluid_matrix_cache_mb requires a nonnegative, addressable size");

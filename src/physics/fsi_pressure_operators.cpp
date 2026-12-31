@@ -1,4 +1,5 @@
 #include "eonsim/fsi_pressure_operators.hpp"
+#include "fsi/mapped_assembly.hpp"
 #include "eonsim/pressure_schur_pc.hpp"
 #include "eonsim/quadrature.hpp"
 #include <algorithm>
@@ -19,7 +20,7 @@ FsiPressureOperators::FsiPressureOperators(MPI_Comm comm,const MeshPartition& me
     const std::vector<int>& traction_tags,const std::vector<int>& inlet_tags):
     comm_(comm),mesh_(mesh),reduced_(reduced),fluid_cells_(fluid_cells) {
     const auto& layout=reduced.algebra;
-    common_check(comm,fluid_cells.size()==mesh.cells.size(),"PCD fluid-cell layout mismatch");
+    common_check(comm,fluid_cells.size()==volume_size(mesh),"PCD fluid-cell layout mismatch");
     PetscBool robin=PETSC_FALSE,velocity_mass=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_pcd_robin",&robin,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_pcd_velocity_mass",&velocity_mass,nullptr));
@@ -32,9 +33,9 @@ FsiPressureOperators::FsiPressureOperators(MPI_Comm comm,const MeshPartition& me
         common_check(comm,!inlet_tags.empty(),"PCD Robin correction requires an explicit velocity/flow inlet tag");
         bool valid=true;
         try {
-            const auto facets=build_boundary_facets(mesh);
-            for(std::size_t i=0;i<mesh.boundary.size();++i)
-                if(std::find(inlet_tags.begin(),inlet_tags.end(),mesh.boundary[i].physical_tag)!=inlet_tags.end()) {
+            const auto facets=volume_boundary_incidence(mesh);
+            for(std::size_t i=0;i<facets.size();++i)
+                if(std::find(inlet_tags.begin(),inlet_tags.end(),exterior_face(mesh,i).physical_tag)!=inlet_tags.end()) {
                     valid=valid&&fluid_cells[facets[i].cell];
                     if(fluid_cells[facets[i].cell]) robin_faces_.push_back(facets[i]);
                 }
@@ -48,7 +49,7 @@ FsiPressureOperators::FsiPressureOperators(MPI_Comm comm,const MeshPartition& me
     // node_boundary_tags is owner/ghost-complete even when the owner has no
     // local traction face, so boundary rows are imposed exactly once.
     for(std::size_t n=0;n<mesh.owned_nodes;++n) {
-        const auto row=reduced.global[reduced.components*n+Tet4Flow::pressure];
+        const auto row=reduced.global[reduced.components*n+AleComponents::pressure];
         if(row<layout.begin||row>=layout.begin+layout.owned) continue;
         const auto& tags=mesh.node_boundary_tags[n];
         if(std::any_of(traction_tags.begin(),traction_tags.end(),[&](int tag) {
@@ -71,22 +72,38 @@ FsiPressureOperators::FsiPressureOperators(MPI_Comm comm,const MeshPartition& me
     }
 }
 void FsiPressureOperators::update(const std::vector<double>& full,
-    const std::vector<FsiElementData>& data,Mat jacobian) {
+    const std::vector<FsiElementData>& data,Mat jacobian,const fsi_detail::FsiVolumeStorage* volumes) {
     const int nc=reduced_.components;
-    common_check(comm_,data.size()==mesh_.cells.size()&&full.size()==mesh_.nodes.size()*nc,
+    const auto cells=volume_size(mesh_);
+    const bool ready=mesh_.general3d?(volumes&&volumes->offsets.size()==cells):data.size()==cells;
+    common_check(comm_,ready&&full.size()==mesh_.nodes.size()*nc,
                  "PCD trial/data layout mismatch");
+    const auto coefficients=[&](std::size_t e,const auto& apply) {
+        const auto cell=volume_cell(mesh_,e);
+        on_volume(cell.nodes.size(),[&](auto tag) {
+            using T=decltype(tag);
+            if constexpr(T::affine) {
+                const auto& d=data.at(mesh_.general3d?volumes->tet_slot(e):e);
+                apply(tag,d.fluid,d.reference,d.previous_mesh,[&](int a){return 1./d.mesh_velocity_dt(a);});
+            } else {
+                const auto& d=std::get<fsi_detail::MappedBatch<T>>(volumes->batches).flow.at(volumes->offsets[e].flow);
+                apply(tag,d.fluid,d.reference.coordinates,d.old_mesh,[&](int a){return d.inverse_mesh_dt[a];});
+            }
+        });
+    };
     // The BRM2 identity contribution is mu Mp^-1. The current FSI producer
     // supplies one spatially constant viscosity; do not silently extend that
     // factorization to regional materials. Empty fluid owners still take part.
     double local_min=std::numeric_limits<double>::infinity(),local_max=0.;
     bool valid_viscosity=true;
-    for(std::size_t e=0;e<data.size();++e) if(fluid_cells_[e]) {
-        const double mu=data[e].fluid.viscosity;
-        valid_viscosity=valid_viscosity&&std::isfinite(mu)&&mu>0.;
-        if(std::isfinite(mu)&&mu>0.) {
-            local_min=std::min(local_min,mu); local_max=std::max(local_max,mu);
-        }
-    }
+    try {
+        for(std::size_t e=0;e<cells;++e) if(fluid_cells_[e])
+            coefficients(e,[&](auto,const auto& fluid,const auto&...) {
+                const double mu=fluid.viscosity;
+                if(!std::isfinite(mu)||mu<=0.)valid_viscosity=false;
+                else {local_min=std::min(local_min,mu);local_max=std::max(local_max,mu);}
+            });
+    } catch(const std::exception&) {valid_viscosity=false;}
     double mu_min=0.,mu_max=0.;
     EONSIM_PETSC(MPI_Allreduce(&local_min,&mu_min,1,MPI_DOUBLE,MPI_MIN,comm_));
     EONSIM_PETSC(MPI_Allreduce(&local_max,&mu_max,1,MPI_DOUBLE,MPI_MAX,comm_));
@@ -99,98 +116,90 @@ void FsiPressureOperators::update(const std::vector<double>& full,
     int failed=0;
     std::string error;
     try {
-        for(std::size_t e=0;e<mesh_.cells.size();++e) {
-            if(!fluid_cells_[e]) continue;
-            const auto& cell=mesh_.cells[e]; const auto& coefficients=data[e];
-            const double rho=coefficients.fluid.density,mu=coefficients.fluid.viscosity;
-            const double dt=coefficients.fluid.dt;
-            const double mesh_dt=coefficients.mesh_dt>0?coefficients.mesh_dt:dt;
-            if(!(rho>0&&mu>0&&dt>0&&mesh_dt>0)) throw std::runtime_error("Invalid PCD material/time coefficients");
-            Tet4Topology::Nodal<Point> xyz,relative;
-            std::array<PetscInt,4> rows{};
-            for(int a=0;a<4;++a) {
-                const auto n=cell.nodes[a];
-                rows[a]=reduced_.global[nc*n+Tet4Flow::pressure];
-                if(rows[a]<0) throw std::runtime_error("PCD requires active nodal fluid pressure");
-                for(int c=0;c<3;++c) {
-                    const double displacement=full[nc*n+Tet4Ale::mesh_offset+c];
-                    xyz[a][c]=coefficients.reference[a][c]+displacement;
-                    relative[a][c]=full[nc*n+c]-(displacement-coefficients.previous_mesh[a][c])/coefficients.mesh_velocity_dt(a);
+        const auto assemble=[&](std::size_t e,int face) {
+            const auto cell=volume_cell(mesh_,e);
+            coefficients(e,[&](auto tag,const FluidParameters& fluid,const auto& reference,
+                               const auto& old_mesh,const auto& inverse_dt) {
+                using T=decltype(tag);
+                constexpr int n=T::nodes;
+                const double rho=fluid.density,mu=fluid.viscosity,dt=fluid.dt;
+                if(!(rho>0&&mu>0&&dt>0))throw std::runtime_error("Invalid PCD material/time coefficients");
+                std::array<Point,n> xyz{},relative{};
+                std::array<PetscInt,n> rows{};
+                for(int a=0;a<n;++a) {
+                    const auto node=cell.nodes[a];
+                    rows[a]=reduced_.global[nc*node+AleComponents::pressure];
+                    if(rows[a]<0)throw std::runtime_error("PCD requires active nodal fluid pressure");
+                    for(int c=0;c<3;++c) {
+                        const double d=full[nc*node+AleComponents::mesh_offset+c];
+                        xyz[a][c]=reference[a][c]+d;
+                        relative[a][c]=full[nc*node+c]-(d-old_mesh[a][c])*inverse_dt(a);
+                    }
                 }
-            }
-            const auto geometry=tet4_geometry(xyz);
-            std::array<double,16> k{},f{};
-            for(int a=0;a<4;++a) {
-                const double lump=geometry.volume/4.;
-                EONSIM_PETSC(MatSetValue(mass_.get(),rows[a],rows[a],lump,ADD_VALUES));
-                if(velocity_mass_enabled_) for(int component=0;component<3;++component) {
-                    // Fluid traces at the interface share their independent
-                    // structural velocity row. Inactive/fixed components have
-                    // no reduced row and cannot contribute to its L2 mass.
-                    const auto velocity_row=reduced_.global[nc*cell.nodes[a]+component];
-                    if(velocity_row>=0)
-                        EONSIM_PETSC(MatSetValue(velocity_mass_.get(),velocity_row,velocity_row,lump,ADD_VALUES));
+                const auto finite=[](const auto& values) {
+                    return std::all_of(values.begin(),values.end(),[](double v){return std::isfinite(v);});
+                };
+                if(face>=0) {
+                    if(!fluid.convection)return;
+                    const auto& top=cell_topology3d(n);
+                    const auto& ids=top.face_nodes[face];
+                    const int m=top.face_vertices[face];
+                    std::array<Point,4> x{};
+                    std::array<PetscInt,4> trace{};
+                    for(int a=0;a<m;++a) {x[a]=xyz[ids[a]];trace[a]=rows[ids[a]];}
+                    std::array<double,16> robin{};
+                    // Oriented vector area includes the current surface measure.
+                    // A quadratic triangle rule misses the third wind factor.
+                    fsi_detail::surface_rule<true>(m,x,[&](const fsi_detail::SurfaceSample& q) {
+                        double flux=0.;
+                        for(int a=0;a<m;++a)flux+=q.value[a]*volume_dot(relative[ids[a]],q.area);
+                        for(int a=0;a<m;++a)for(int b=0;b<m;++b)
+                            robin[m*a+b]-=rho*q.weight*flux*q.value[a]*q.value[b];
+                    });
+                    if(!finite(robin))throw std::runtime_error("Nonfinite PCD inlet Robin operator");
+                    EONSIM_PETSC(MatSetValues(transport_.get(),m,trace.data(),m,trace.data(),robin.data(),ADD_VALUES));
+                    return;
                 }
-                for(int b=0;b<4;++b) {
-                    double dot=0.;
-                    for(int c=0;c<3;++c) dot+=geometry.gradients[a][c]*geometry.gradients[b][c];
-                    k[4*a+b]=geometry.volume*dot;
-                    f[4*a+b]=rho/dt*geometry.volume*(a==b?2.:1.)/20.+mu*k[4*a+b];
+                VolumeGeometry<T> geometry;
+                if constexpr(T::affine)geometry=tet4_geometry(xyz);
+                else {
+                    validate_volume_geometry<T>(xyz);
+                    geometry.coordinates=xyz;
                 }
-            }
-            // q * (u-w) dot grad(p) is quadratic for P1 q,u,w: the symmetric
-            // four-point Tet4 rule integrates it exactly on this affine cell.
-            if(coefficients.fluid.convection) for(const auto& point:SimplexGauss<Tet4Topology,4>::points) {
-                Point velocity{};
-                for(int a=0;a<4;++a) for(int c=0;c<3;++c) velocity[c]+=point.shape[a]*relative[a][c];
-                for(int a=0;a<4;++a) for(int b=0;b<4;++b) {
-                    double advection=0.;
-                    for(int c=0;c<3;++c) advection+=velocity[c]*geometry.gradients[b][c];
-                    f[4*a+b]+=geometry.volume*point.weight*rho*point.shape[a]*advection;
+                std::array<double,n> lump{};
+                std::array<double,n*n> k{},f{};
+                for_each_volume_point<T>(geometry,[&](const auto& q) {
+                    Point velocity{};
+                    if(fluid.convection)for(int a=0;a<n;++a)for(int c=0;c<3;++c)
+                        velocity[c]+=q.value[a]*relative[a][c];
+                    for(int a=0;a<n;++a) {
+                        lump[a]+=q.weight*q.value[a];
+                        const double transport=rho*(q.value[a]/dt+volume_dot(velocity,q.gradient[a]));
+                        for(int b=0;b<n;++b) {
+                            const double diff=q.weight*volume_dot(q.gradient[b],q.gradient[a]);
+                            k[n*b+a]+=diff;
+                            f[n*b+a]+=mu*diff+q.weight*q.value[b]*transport;
+                        }
+                    }
+                });
+                if(!finite(f))throw std::runtime_error("Nonfinite PCD pressure transport operator");
+                for(int a=0;a<n;++a) {
+                    EONSIM_PETSC(MatSetValue(mass_.get(),rows[a],rows[a],lump[a],ADD_VALUES));
+                    // Fluid traces at the interface share the structural velocity row.
+                    if(velocity_mass_enabled_)for(int c=0;c<3;++c) {
+                        const auto row=reduced_.global[nc*cell.nodes[a]+c];
+                        if(row>=0)EONSIM_PETSC(MatSetValue(velocity_mass_.get(),row,row,lump[a],ADD_VALUES));
+                    }
                 }
-            }
-            if(!std::all_of(f.begin(),f.end(),[](double value){return std::isfinite(value);}))
-                throw std::runtime_error("Nonfinite PCD pressure transport operator");
-            EONSIM_PETSC(MatSetValues(laplace_.get(),4,rows.data(),4,rows.data(),k.data(),ADD_VALUES));
-            EONSIM_PETSC(MatSetValues(transport_.get(),4,rows.data(),4,rows.data(),f.data(),ADD_VALUES));
-        }
-        for(const auto& face:robin_faces_) {
-            const auto& cell=mesh_.cells[face.cell]; const auto& coefficients=data[face.cell];
-            if(!coefficients.fluid.convection) continue;
-            const double rho=coefficients.fluid.density;
-            Tet4Topology::Nodal<Point> xyz{},relative{};
-            for(int a=0;a<4;++a) for(int component=0;component<3;++component) {
-                const auto node=cell.nodes[a];
-                const double displacement=full[nc*node+Tet4Ale::mesh_offset+component];
-                xyz[a][component]=coefficients.reference[a][component]+displacement;
-                relative[a][component]=full[nc*node+component]-
-                    (displacement-coefficients.previous_mesh[a][component])/coefficients.mesh_velocity_dt(a);
-            }
-            Tri3Topology::Nodal<Point> points{};
-            std::array<PetscInt,3> rows{};
-            for(int a=0;a<3;++a) {
-                points[a]=xyz[face.local_nodes[a]];
-                rows[a]=reduced_.global[nc*cell.nodes[face.local_nodes[a]]+Tet4Flow::pressure];
-            }
-            const auto surface=triangle_geometry(points,xyz[face.opposite]);
-            std::array<double,3> normal_velocity{};
-            for(int a=0;a<3;++a) for(int component=0;component<3;++component)
-                normal_velocity[a]+=relative[face.local_nodes[a]][component]*surface.normal[component];
-            std::array<double,9> robin{};
-            for(int a=0;a<3;++a) for(int b=0;b<3;++b) for(int q=0;q<3;++q) {
-                // Integral of three barycentric factors: A/10 (all equal),
-                // A/30 (two equal), A/60 (all distinct). A degree-two face
-                // quadrature is insufficient for the linearly varying wind.
-                const int multiplicity=a==b&&b==q?6:(a==b||a==q||b==q?2:1);
-                robin[3*a+b]-=rho*normal_velocity[q]*surface.area*multiplicity/60.;
-            }
-            if(!std::all_of(robin.begin(),robin.end(),[](double value){return std::isfinite(value);}))
-                throw std::runtime_error("Nonfinite PCD inlet Robin operator");
-            EONSIM_PETSC(MatSetValues(transport_.get(),3,rows.data(),3,rows.data(),robin.data(),ADD_VALUES));
-        }
+                EONSIM_PETSC(MatSetValues(laplace_.get(),n,rows.data(),n,rows.data(),k.data(),ADD_VALUES));
+                EONSIM_PETSC(MatSetValues(transport_.get(),n,rows.data(),n,rows.data(),f.data(),ADD_VALUES));
+            });
+        };
+        for(std::size_t e=0;e<cells;++e)if(fluid_cells_[e])assemble(e,-1);
+        for(const auto& face:robin_faces_)assemble(face.cell,face.local_face);
         if(velocity_mass_enabled_) {
             for(std::size_t node=0;node<mesh_.owned_nodes;++node) {
-                const auto row=reduced_.global[nc*node+Tet4Flow::pressure];
+                const auto row=reduced_.global[nc*node+AleComponents::pressure];
                 if(row>=reduced_.algebra.begin&&row<reduced_.algebra.begin+reduced_.algebra.owned)
                     EONSIM_PETSC(MatSetValue(viscosity_.get(),row,row,mu_min,ADD_VALUES));
             }

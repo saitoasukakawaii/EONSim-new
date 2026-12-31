@@ -1,4 +1,7 @@
+#include "../linear/linear_policy.hpp"
 #include "snes_callbacks.hpp"
+#include "fsi_nest.hpp"
+#include "../linear/block_operator.hpp"
 #include "../../core/collective_stage.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
 #include "eonsim/pc_plan.hpp"
@@ -68,17 +71,28 @@ void Context::refresh_user_schur(Mat j) {
 }
 
 void Context::prepare_preconditioner(SNES snes,Mat j,bool user_current) {
+    const auto start=MPI_Wtime();
     if(progress) progress->stage("preconditioner setup");
     bool refresh=true;
     if(adaptive_pc&&adaptive_pc->enabled) {
         // A rejected trial cannot authorize retaining its prior factors.
         if(domain_rejections) adaptive_pc->force=true;
-        refresh=adaptive_pc->decide(j);
+        if(nest&&nest->mode!=5&&!nest->aij_current) {
+            refresh=adaptive_pc->decide(j,[&] {
+                EONSIM_PETSC(MatSetValuesCOO(j,coo_values->data(),INSERT_VALUES));
+                apply_constraints(nullptr,j);
+                nest->aij_current=true;
+            });
+        } else refresh=adaptive_pc->decide(j);
         EONSIM_PETSC(SNESSetLagPreconditioner(snes,refresh?1:-1));
     }
+    if(nest&&nest->mode!=5) nest->refresh(refresh,user_current);
     if(refresh&&!user_current) refresh_user_schur(j);
     if(pc_updates&&pc_updates->advance) pc_updates->advance(j,refresh);
+    if(pc_updates&&pc_updates->advance_split) pc_updates->advance_split(refresh,user_current);
     if(pc_updates&&pc_updates->inspect) pc_updates->inspect(j);
+    if(nest) nest->record(refresh);
+    refresh_seconds+=MPI_Wtime()-start;
 }
 
 void Context::apply_constraints(Vec r,Mat j) {
@@ -94,7 +108,16 @@ void Context::apply_constraints(Vec r,Mat j) {
         }
         EONSIM_PETSC(VecRestoreArray(r,&entries));
     }
-    if(j) EONSIM_PETSC(MatZeroRows(j,constraints.size(),constraints.data(),1,nullptr,nullptr));
+    if(j&&pc_diagonal) {
+        PetscScalar* entries;
+        EONSIM_PETSC(VecGetArray(pc_diagonal,&entries));
+        for(auto row:constraints) entries[row-layout.begin]=1.;
+        EONSIM_PETSC(VecRestoreArray(pc_diagonal,&entries));
+    } else if(j&&symmetric_pc_constraints) {
+        // Only the preconditioner is modified here. The exact shell keeps
+        // the physical columns and replaces the essential rows as usual.
+        EONSIM_PETSC(MatZeroRowsColumns(j,constraints.size(),constraints.data(),1.,nullptr,nullptr));
+    } else if(j) EONSIM_PETSC(MatZeroRows(j,constraints.size(),constraints.data(),1,nullptr,nullptr));
 }
 
 void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual) {
@@ -112,7 +135,13 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
     std::fill_n(residual,layout.owned,0.);
     EONSIM_PETSC(VecRestoreArrayWrite(r,&residual));
     if(residual_coo_values) std::fill(residual_coo_values->begin(),residual_coo_values->end(),0.);
-    if(j) {
+    const bool diagonal=j&&pc_diagonal;
+    if(diagonal) {
+        PetscScalar* entries;
+        EONSIM_PETSC(VecGetArrayWrite(pc_diagonal,&entries));
+        std::fill_n(entries,layout.owned,0.);
+        EONSIM_PETSC(VecRestoreArrayWrite(pc_diagonal,&entries));
+    } else if(j) {
         if(coo_values) std::fill(coo_values->begin(),coo_values->end(),0.);
         else EONSIM_PETSC(MatZeroEntries(j));
     }
@@ -158,7 +187,10 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
     } else {
         local_values(x,values);
         ghost_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-ghost_begin).count();
-        call_local(assemble);
+        if(diagonal) call_local([&](const auto& state,Vec residual,Mat) {
+            phases->residual_and_diagonal(state,residual,pc_diagonal);
+        });
+        else call_local(assemble);
     }
     const auto sync_begin=std::chrono::steady_clock::now();
     collective::check(comm,MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm));
@@ -169,9 +201,11 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
         // Independent Vec/Mat stashes can communicate concurrently. Keep
         // the same Begin/End order on every rank, including rejected trials.
         EONSIM_PETSC(VecAssemblyBegin(r));
-        if(j&&!coo_values) EONSIM_PETSC(MatAssemblyBegin(j,MAT_FINAL_ASSEMBLY));
+        if(diagonal) EONSIM_PETSC(VecAssemblyBegin(pc_diagonal));
+        else if(j&&!coo_values) EONSIM_PETSC(MatAssemblyBegin(j,MAT_FINAL_ASSEMBLY));
         EONSIM_PETSC(VecAssemblyEnd(r));
-        if(j&&!coo_values) EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
+        if(diagonal) EONSIM_PETSC(VecAssemblyEnd(pc_diagonal));
+        else if(j&&!coo_values) EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
     } else {
         if(!any_failed&&publish_residual) {
             // A line search may supply its own VecDuplicate of the residual;
@@ -187,7 +221,15 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
         }
     }
     // COO publication is collective and only follows successful callbacks.
-    if(j&&coo_values&&!any_failed) EONSIM_PETSC(MatSetValuesCOO(j,coo_values->data(),INSERT_VALUES));
+    // Initial setup, physical observers and diagnostic parity always see a
+    // fresh AIJ. Only a Jacobian-only callback may defer it to the PC probe.
+    const bool lazy=j&&coo_values&&defer_root&&!publish_residual;
+    const bool split=nest&&nest->mode==5;
+    if(j&&nest) nest->aij_current=!lazy&&!split;
+    if(j&&coo_values&&!lazy&&!any_failed) {
+        if(split) nest->publish_split();
+        else EONSIM_PETSC(MatSetValuesCOO(j,coo_values->data(),INSERT_VALUES));
+    }
     const auto constraint_begin=std::chrono::steady_clock::now();
     const double assembly_time=std::chrono::duration<double>(constraint_begin-assembly_begin).count();
     if(any_failed) {
@@ -201,7 +243,13 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
         if(any_failed==1) { recoverable=true; throw StepRejected(error); }
         throw std::runtime_error(error);
     }
-    if(constrain) apply_constraints(publish_residual?r:nullptr,j);
+    if(constrain) apply_constraints(publish_residual?r:nullptr,(lazy||split)?nullptr:j);
+    if(diagonal) {
+        // Advance the shell state only after successful reduction and constraints.
+        // PETSc's Jacobi setup must see a new diagonal at every requested refresh.
+        EONSIM_PETSC(MatAssemblyBegin(j,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
+    }
     if(j&&phases&&phases->after_jacobian) phases->after_jacobian(values,j);
     const auto end=std::chrono::steady_clock::now();
     // These phase totals cover only evaluations that completed successfully, like assembly_seconds.
@@ -216,7 +264,8 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
         if(progress->profiling()) (j?jacobian_seconds:residual_seconds)+=elapsed;
         progress->stage("nonlinear solve");
     }
-    if(j) ++jacobian_assemblies;
+    if(diagonal) ++diagonal_updates;
+    else if(j) ++jacobian_assemblies;
 }
 
 PetscErrorCode function(SNES snes,Vec x,Vec r,void* pointer)
@@ -259,6 +308,17 @@ PetscErrorCode jacobian(SNES snes,Vec x,Mat j,Mat p,void* pointer)
             EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
             return PETSC_SUCCESS;
         }
+        if(c.nest) {
+            if(j!=c.nest->a()||p!=c.nest->p()) throw std::runtime_error("Unexpected FSI operator substitution");
+            j=c.nest->source;
+        } else if(c.blocked_action) {
+            if(j!=c.blocked_action||j==p) throw std::runtime_error("Unexpected blocked SNES operator");
+            const bool startup=c.consume_initial_jacobian(x,p);
+            if(!startup) c.evaluate(x,c.scratch,p,true,false);
+            blocked::refresh(j,p);
+            c.prepare_preconditioner(snes,p,startup);
+            return PETSC_SUCCESS;
+        }
         if(c.consume_initial_jacobian(x,j)) {
             c.prepare_preconditioner(snes,j,true);
             return PETSC_SUCCESS;
@@ -287,6 +347,13 @@ PetscErrorCode convergence(SNES snes,PetscInt iteration,PetscReal xnorm,PetscRea
             Vec r; EONSIM_PETSC(SNESGetFunction(snes,&r,nullptr,nullptr));
             c.acceptance.measure(r);
             if(!c.acceptance.passes()) *reason=SNES_CONVERGED_ITERATING;
+            else if(iteration>0&&c.forcing&&c.forcing->strategy&&
+                    c.forcing->requested_rtol>c.forcing->base_rtol) {
+                // The next normal Newton pass must recompute the exact tangent
+                // and pass the original-equation guard. Never relabel a loose step.
+                c.forcing->terminal_guard=c.forcing->strict=true;
+                *reason=SNES_CONVERGED_ITERATING;
+            }
         }
         return PETSC_SUCCESS;
     } catch(const std::exception& e) { c.error=e.what(); return PETSC_ERR_LIB; }

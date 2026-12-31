@@ -102,6 +102,20 @@ def main():
             if rank_reference is None:
                 rank_reference = modes[False]
             max_delta = max(max_delta, compare(rank_reference, modes[True]))
+            if name == 'rotated_channel' and ranks == 2:
+                for coo in (False, True):
+                    label = stem+('-bsr-coo' if coo else '-bsr-values')
+                    output = work/(label+'.vtu')
+                    text = run(base+['-fluid_coo', str(coo).lower(), '-output', output,
+                                     '-eon_matrix_format', 'bsr', '-eon_matrix_report', '-solver_report',
+                                     '-ksp_type', 'fgmres', '-ksp_rtol', '1e-11', '-ksp_atol', '1e-14',
+                                     '-nonlinear_true_residual'], label)
+                    check_plan(text, ranks, coo)
+                    require(any(r['format'] == 'bsr' and int(r['block_size']) == 4
+                                for r in records(text, 'eon_matrix')), 'Expected automatic four-wide BSR')
+                    require(any(int(r['linear_iterations']) > 0 for r in records(text, 'solver_report')),
+                            'BSR test did not iterate')
+                    max_delta = max(max_delta, compare(modes[coo], fields(output, ranks)))
             if name in ('rotated_channel', 'transient'):
                 output = work/(stem+'-schur.vtu')
                 text = run(base+['-fluid_coo', '-schur_pc', '-linear_report', '-output', output], stem+'-schur')

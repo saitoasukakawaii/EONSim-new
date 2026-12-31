@@ -316,7 +316,7 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
     if(node.monolithic_mg) { validate_monolithic_fsi_mg_options(comm,prefix); return; }
     if(node.interface_patch) {
         validate_interface_patch_options(comm,prefix,patch_options(node));
-        validate_options(comm,node.children.at(0),prefix+"interface_bulk_",tokens,options);
+        validate_options(comm,node.split(0),prefix+"interface_bulk_",tokens,options);
         return;
     }
     if(node.rcr_ports) {
@@ -326,7 +326,7 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
         common_check(comm,!set||std::string(value)==PCSHELL,"RCR port correction requires a shell PC at "+prefix);
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,(base+"rcr_bulk_ksp_type").c_str(),value,sizeof(value),&set));
         common_check(comm,!set||std::string(value)==KSPPREONLY,"RCR bulk must use one PREONLY response at "+prefix);
-        validate_options(comm,node.children.at(0),prefix+"rcr_bulk_",tokens,options);
+        validate_options(comm,node.split(0),prefix+"rcr_bulk_",tokens,options);
         return;
     }
     if(node.children.empty()) {
@@ -431,7 +431,7 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,(base+"pc_fieldsplit_schur_precondition").c_str(),value,sizeof(value),&set));
         common_check(comm,!set||std::string(value)=="user","nodal Schur conflicts with a different Schur preconditioner at "+prefix);
         for(const auto& token:tokens)
-            if(token==base+"fieldsplit_"+node.children[1].name+"_mat_schur_complement_ainv_type")
+            if(token==base+"fieldsplit_"+node.split(1).name+"_mat_schur_complement_ainv_type")
                 valid=false;
         common_check(comm,valid,"nodal Schur conflicts with PETSc native A-inverse approximation at "+prefix);
     }
@@ -443,8 +443,8 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
     for(const auto& child:node.children) validate_options(comm,child,prefix+"fieldsplit_"+child.name+"_",tokens,options);
     if(node.pressure_schur) validate_pressure_schur_options(comm,prefix+"fieldsplit_pressure_");
     if(node.schur) {
-        const auto auxiliary=validate_schur_auxiliary_options(comm,prefix,node.children.at(1).name);
-        const auto second=prefix+"fieldsplit_"+node.children.at(1).name;
+        const auto auxiliary=validate_schur_auxiliary_options(comm,prefix,node.split(1).name);
+        const auto second=prefix+"fieldsplit_"+node.split(1).name;
         if(node.nodal_trace) {
             // Only the USER matrix includes the interface term. An inner
             // Krylov solve would target the implicit fluid-only Schur operator.
@@ -475,8 +475,8 @@ void validate_options(MPI_Comm comm,const PcBlock& node,const std::string& prefi
             const auto error=PetscOptionsGetBool(options,upper.c_str(),"-ksp_diagonal_scale",&scale,nullptr);
             common_check(comm,!error&&!scale,"nodal_upper rejects scaled upper solve at "+upper);
         }
-        if(auxiliary.inner) validate_options(comm,node.children.at(0),second+"_inner_",tokens,options);
-        if(auxiliary.upper) validate_options(comm,node.children.at(0),second+"_upper_",tokens,options);
+        if(auxiliary.inner) validate_options(comm,node.split(0),second+"_inner_",tokens,options);
+        if(auxiliary.upper) validate_options(comm,node.split(0),second+"_upper_",tokens,options);
     }
 }
 }

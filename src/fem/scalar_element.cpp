@@ -1,4 +1,5 @@
 #include "eonsim/scalar_element.hpp"
+#include "eonsim/discretization.hpp"
 #include "eonsim/element2d.hpp"
 #include "eonsim/quadrature.hpp"
 #include "eonsim/tri_p2.hpp"
@@ -20,10 +21,7 @@ void check_basis(const ScalarBasis2D& basis) {
 } // namespace
 
 int scalar_dof_count(ScalarElementSpec spec) {
-    if(spec.vertices==3&&spec.degree==1)return 3;
-    if(spec.vertices==3&&spec.degree==2)return 6;
-    if(spec.vertices==4&&spec.degree==1)return 4;
-    throw std::runtime_error("Unsupported scalar element: expected Tri3/P1, Tri3/P2 or Quad4/Q1");
+    return visit_element<2>(spec.vertices,spec.degree,[](auto fe){return fe.nodes;});
 }
 
 ScalarBasis2D tabulate_scalar_basis(ScalarElementSpec spec,double r,double s) {
@@ -54,21 +52,21 @@ ScalarTraceBasis tabulate_scalar_trace(ScalarElementSpec spec,double t) {
     return result;
 }
 
-ScalarCellQuadrature make_scalar_cell_quadrature(const std::array<Point,4>& coordinates,
-                                                ScalarElementSpec spec) {
-    ScalarCellQuadrature result;result.dofs=scalar_dof_count(spec);
-    for(int i=0;i<spec.vertices;++i)for(double x:coordinates[i])finite(x,"Non-finite scalar geometry");
+template<class FE>
+static ScalarCellQuadrature integrate_scalar_cell(const std::array<Point,4>& coordinates) {
+    ScalarCellQuadrature result;result.dofs=FE::nodes;
+    for(int i=0;i<FE::vertices;++i)for(double x:coordinates[i])finite(x,"Non-finite scalar geometry");
     // A bilinear determinant is affine on the reference square. Its corner
     // bounds detect folded cells that could pass every interior Gauss point.
-    if(spec.vertices==4)validate2d(coordinates,spec.vertices);
+    if constexpr(FE::vertices==4)validate2d(coordinates,FE::vertices);
     for(int i=0;i<4;++i)for(int j=0;j<4;++j) {
         double r=GaussLegendre<4>::points[i],s=GaussLegendre<4>::points[j];
         double weight=GaussLegendre<4>::weights[i]*GaussLegendre<4>::weights[j];
-        if(spec.vertices==3){weight*=1-r;s*=1-r;}
-        const auto map=map2d(coordinates,spec.vertices,r,s);
+        if constexpr(FE::vertices==3){weight*=1-r;s*=1-r;}
+        const auto map=map2d(coordinates,FE::vertices,r,s);
         auto& point=result.points[4*i+j];point.position=map.position;point.weight=weight*map.determinant;
-        if(spec.degree==2) {
-            auto basis=tabulate_scalar_basis(spec,r,s);
+        if constexpr(FE::degree==2) {
+            auto basis=tabulate_scalar_basis({FE::vertices,FE::degree},r,s);
             for(auto& gradient:basis.gradient) {
                 const double dr=gradient[0],ds=gradient[1];
                 gradient={dr*map.gradient[1][0]+ds*map.gradient[2][0],
@@ -76,7 +74,7 @@ ScalarCellQuadrature make_scalar_cell_quadrature(const std::array<Point,4>& coor
             }
             point.value=basis.value;point.gradient=basis.gradient;
         } else {
-            for(int a=0;a<spec.vertices;++a){point.value[a]=map.shape[a];point.gradient[a]=map.gradient[a];}
+            for(int a=0;a<FE::vertices;++a){point.value[a]=map.shape[a];point.gradient[a]=map.gradient[a];}
         }
         finite(point.weight,"Non-finite scalar quadrature weight");
         for(double x:point.position)finite(x,"Non-finite scalar quadrature position");
@@ -86,6 +84,13 @@ ScalarCellQuadrature make_scalar_cell_quadrature(const std::array<Point,4>& coor
         }
     }
     return result;
+}
+
+ScalarCellQuadrature make_scalar_cell_quadrature(const std::array<Point,4>& coordinates,
+                                                ScalarElementSpec spec) {
+    return visit_element<2>(spec.vertices,spec.degree,[&](auto fe) {
+        return integrate_scalar_cell<decltype(fe)>(coordinates);
+    });
 }
 
 ScalarBoundaryQuadrature make_scalar_boundary_quadrature(const std::array<Point,2>& coordinates,

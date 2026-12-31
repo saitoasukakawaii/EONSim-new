@@ -9,16 +9,18 @@ namespace eonsim::pc_detail {
 // All ages count accepted linearizations within the current parent PC
 // generation. A forced parent rebuild always supersedes the local schedules.
 struct RefreshPolicy {
-    PetscInt pressure=0,solid=0,mesh=0,rank=0,limit=0;
+    PetscInt pressure=0,solid=0,mesh=0,rank=0,limit=0,velocity=0;
     PetscReal tolerance=0;
     PetscBool report=PETSC_FALSE,share=PETSC_FALSE,errors=PETSC_FALSE;
-    bool enabled() const { return pressure||solid||mesh; }
+    PetscBool output_monitor=PETSC_FALSE,live_audit=PETSC_FALSE;
+    bool enabled() const { return pressure||solid||mesh||velocity; }
     void read(MPI_Comm comm) {
         bool ok=true;
         auto integer=[&](const char* key,PetscInt& value) {
             ok&=!PetscOptionsGetInt(nullptr,nullptr,key,&value,nullptr);
             ok&=value>=0;
         };
+        integer("-eon_velocity_refresh_interval",velocity);
         integer("-eon_pressure_refresh_interval",pressure);
         integer("-eon_solid_refresh_interval",solid);
         integer("-eon_ale_refresh_interval",mesh);
@@ -28,16 +30,21 @@ struct RefreshPolicy {
         ok&=!PetscOptionsGetBool(nullptr,nullptr,"-eon_refresh_report",&report,nullptr);
         ok&=!PetscOptionsGetBool(nullptr,nullptr,"-eon_trace_share_solid_basis",&share,nullptr);
         ok&=!PetscOptionsGetBool(nullptr,nullptr,"-eon_pressure_error_report",&errors,nullptr);
+        ok&=!PetscOptionsGetBool(nullptr,nullptr,"-eon_pressure_output_monitor",&output_monitor,nullptr);
+        ok&=!PetscOptionsGetBool(nullptr,nullptr,"-eon_pressure_live_audit",&live_audit,nullptr);
+        ok&=(!output_monitor||(pressure&&tolerance>0.&&!rank))&&(!live_audit||(errors&&!rank&&!share));
         ok&=rank<=8&&std::isfinite(tolerance)&&tolerance>=0.&&
             (pressure||(!rank&&!limit&&!tolerance))&&(!limit||limit>=pressure);
         const double local[]={double(pressure),double(solid),double(mesh),double(rank),
-                              double(limit),ok?tolerance:-1.,double(report),double(share),double(errors)};
-        double lo[9],hi[9];
-        EONSIM_PETSC(MPI_Allreduce(local,lo,9,MPI_DOUBLE,MPI_MIN,comm));
-        EONSIM_PETSC(MPI_Allreduce(local,hi,9,MPI_DOUBLE,MPI_MAX,comm));
-        if(lo[5]<0.||!std::equal(lo,lo+9,hi))
+                              double(limit),ok?tolerance:-1.,double(report),double(share),double(errors),double(velocity),double(output_monitor),double(live_audit)};
+        constexpr int entries=sizeof(local)/sizeof(local[0]);
+        double lo[entries],hi[entries];
+        EONSIM_PETSC(MPI_Allreduce(local,lo,entries,MPI_DOUBLE,MPI_MIN,comm));
+        EONSIM_PETSC(MPI_Allreduce(local,hi,entries,MPI_DOUBLE,MPI_MAX,comm));
+        if(lo[5]<0.||!std::equal(lo,lo+entries,hi))
             throw std::runtime_error("inconsistent refresh options: nonnegative intervals, tolerance >= 0, "
-                "pressure rank 0..8 and max age 0 or >= pressure interval; rank/tolerance/age require pressure interval");
+                "pressure rank 0..8 and max age 0 or >= pressure interval; rank/tolerance/age require pressure interval; "
+                "output monitoring needs positive tolerance and zero delta rank; live audit needs errors without low rank");
     }
 };
 
@@ -66,7 +73,8 @@ struct SchurDelta {
     }
     PetscErrorCode apply(Vec rhs,Vec y) {
         PetscFunctionBeginUser;
-        if(!seen) PetscCall(VecCopy(rhs,monitor.get()));
+        // Sample the actual pressure direction before history updates.
+        if(!seen) PetscCall(VecCopy(policy.output_monitor?y:rhs,monitor.get()));
         if(dim) {
             Vec basis[cap],images[cap];
             for(int j=0;j<dim;++j) {basis[j]=z[j].get();images[j]=w[j].get();}

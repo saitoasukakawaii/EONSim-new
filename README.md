@@ -1,6 +1,20 @@
 # EONSim
 
-独立流体、固体、给定运动的 ALE、Poisson 和一阶三维标量可直接读取 Tet4、Pyramid5、Prism6、Hex8 纯网格或共形混合网格。方程和边界条件由算例指定，单元类型从 Gmsh 文件自动识别。见[同一混合网格的四个算例](docs/development/VOLUME_FE.md)和[六面体直管与受拉直杆](docs/development/HEX8_MECHANICS.md)。单体 FSI 仍要求 Tet4。
+[三维热弹性](cases/thermoelastic/README.md)支持稳态热应力和瞬态双向耦合。位移与温度共同求解，可用 `-block_pc` 分块预条件。随仓库提供自由升温、完全约束和非均匀换热三个可直接运行的算例。
+
+[三维结构拓扑优化](cases/topopt/README.md)可直接运行 `./build/release/eonsim -case cases/topopt/cantilever.yaml`。在静力线弹性固体中按指定材料用量优化柔度，输出密度场、灵敏度和迭代历史。
+
+[二维多边形虚拟元](cases/vem/README.md)提供独立的 C++17 入口 `eonsim-vem`，支持一阶泊松、平面应力、平面应变与稳态导热驱动的平面应力。附[研究资料与示例核对](docs/research/VEMHUB.md)。
+
+[跨算例调参与精度回归](benchmarks/portable/README.md)提供独立流体、超弹性固体和 FSI 的配置示例，说明如何切换线程、校验原方程残差、按同轮实测成本筛选参数。
+
+可选的 [NVIDIA GPU 计算路径](docs/development/CUDA_COMPUTE.md)支持双精度 CG、FGMRES、Q2/Q3 六面体部分装配和单体 FSI 的四类一阶流体体积分。用 `release-cuda` 构建，求解时加 `-eon_gpu -eon_gpu_report`。默认构建及运行仍使用 CPU。
+
+单体流体及刚体、弹性 FSI 可以用 `-schur_pc -eon_gpu -eon_gpu_schur` 将 Schur 预条件的迭代应用放到设备上。弹性管道基准另加 `-schur_local_ilu -schur_fsi_sweep -fsi_coo -fsi_gpu_assembly`。PETSc 在主机建立预条件器，原方程和物理验收保留。见 [GPU Schur 运行与大网格对照](docs/development/CUDA_SCHUR.md)。
+
+已装配算子可以用 `-eon_gpu -eon_gpu_sell` 开启 [SELL-C-σ](docs/development/CUDA_SELL.md)。与 `-eon_gpu_schur` 组合时，主矩阵和预条件内的稀疏乘法一起切换。用 `-eon_gpu_sell_c` 和 `-eon_gpu_sell_sigma` 指定每片行数与排序窗口。
+
+独立流体、固体、给定运动的 ALE、共形单体 FSI、Poisson 和一阶三维标量可直接读取 Tet4、Pyramid5、Prism6、Hex8 纯网格或共形混合网格。方程和边界条件由算例指定，单元类型从 Gmsh 文件自动识别。见[同一混合网格的四个算例](docs/development/VOLUME_FE.md)和[六面体直管与受拉直杆](docs/development/HEX8_MECHANICS.md)。[混合网格 FSI 圆管](docs/development/FSI_VOLUME_ELEMENTS.md)给出三棱柱边界层、纯 Hex8 和四类单元共形过渡的生成与对比命令。
 
 长算例可用 [Slurm 批量运行与 Agent 交接](docs/development/ASYNC_01_12.md)规划计算、分段恢复和核验。首次接入可先回放历史 CSV。
 
@@ -35,6 +49,8 @@ C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体
 
 ## 新增能力与说明
 
+- [三维传热传质](docs/development/HEAT_MASS_3D.md) 支持给定速度下的稳态或瞬态温度、浓度联立求解，含线性反应热、两场独立边界和 MPI 分区。[稳态算例](cases/heat_mass3d/steady_patch.yaml)和[封闭反应算例](cases/heat_mass3d/closed_reaction.yaml)可直接运行。
+
 - [FEM-GEN-13：规定时程的非负反应](docs/development/FEM_GEN_13_TIME_REACTION.md)：既有 P1/Q1/mixed/P2 支持共同 stage 反应矩阵、区域时程、自动事件与完整恢复身份；[PR #108](https://github.com/saitoasukakawaii/EONSim-new/pull/108) 跟踪最终交付。
 
 - 20 mm 弹性直管提供两套可直接运行的网格、80 Pa 升压输入、PETSc 场分块选项和各步真实线性残量。[输入、运行命令与对照结果](docs/research/data/fsi-linear-transient-2026-11-24/arterial-solvers.md)
@@ -49,6 +65,19 @@ C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体
 需要 CMake ≥ 3.21、Ninja、C/C++17 编译器、实数双精度 PETSc、匹配的 MPI、
 BLAS/LAPACK、METIS、HDF5 和 yaml-cpp（当前验证版本 0.8.0）。运行已保存的算例不需要 Gmsh 或 Python；
 重新生成网格及可选验证脚本需要 Python 3。
+
+### 编译期 SIMD 选择
+
+`EONSIM_SIMD` 默认为 `AUTO`。本机 x86 构建时，CMake 检查配置主机的 CPU、操作系统和编译器，按 AVX-512F、AVX2、工具链默认目标的顺序选择。交叉编译时 AUTO 保留工具链目标。`PORTABLE` 不追加 ISA 参数，已有的 `-march` 等参数仍有效。构建后没有运行时分派。登录节点和计算节点型号不同时，请显式指定所有运行节点都支持的指令集。依赖库也必须兼容这些节点。
+
+```bash
+cmake -S . -B build/avx2 -DCMAKE_BUILD_TYPE=Release -DEONSIM_SIMD=AVX2
+cmake -S . -B build/avx512 -DCMAKE_BUILD_TYPE=Release -DEONSIM_SIMD=AVX512
+cmake --build build/avx2 --target eonsim --parallel 2
+cmake --build build/avx512 --target eonsim --parallel 2
+```
+
+配置输出中的 `EONSim C++ SIMD` 显示最终选择。指令集不会自动改变求解算法。跨单元作用需要 `-fsi_matrix_free -fsi_partial_assembly -fsi_matrix_free_simd`，用 `-fsi_assembly_report` 核对满批数。M5 的跨场乘法需要四场 MatNest 及 `-eon_fsi_accel` 的位值 4，配合 `-fsi_matnest_report` 核对乘法计数。外层分块 Arnoldi 通过 `-eon_outer_report` 查看向量宽度。M5 与 Matrix-free 需分开测试。单元内的 28 列 VMS Pack4 仍为四列路径。
 
 云端主验证环境固定PETSc 3.23.7、OpenMPI 5.0.8及GCC15.3，另保留PETSc3.19.6手动故障兼容专项，不进入日常CI。
 完整版本/来源见[依赖锁](environments/README.md)，干净恢复及证据查看见[构建与验证](docs/development/BUILD_AND_VALIDATION.md)。
@@ -328,6 +357,26 @@ solver:
 
 每个因子默认最多复用 16 次，可用 `-nonlinear_pc_max_reuse N` 限制。矩阵变化、时间系数改变或迭代次数增长会提前触发重建。查看 `solver_report` 的 `pc_refreshes`、`pc_reuses` 和 `true_residual_checks`，并结合 `-log_view` 检查后端实际分解次数。限已装配的整体 LU，不与 `-ksp_type preonly`、分块预条件、手动滞后、对角缩放或关闭真实残差检查混用。小问题或快速变化的系统应按实际总耗时选择。
 
+## 稀疏矩阵的装配与乘法
+
+现有逐项装配、COO 和流体 Block COO 均先生成 PETSc AIJ。边界约束处理完成后，`-eon_matrix_format` 决定线性求解和 Newton 校正中用哪个矩阵做乘法。预条件器继续使用 AIJ，装配开关保持原义。
+
+| 参数 | 块的划分 | 推荐用法 |
+| --- | --- | --- |
+| `csr`（默认） | 保留原 AIJ | 现有算例、标量问题和内存受限的运行 |
+| `bsr` | PETSc BAIJ 固定方块 | 规则节点布局自动使用每节点分量数，如三维位移 3、速度和压力 4。也可显式给出 `-eon_block_size N` |
+| `vbr` | 连续同域、同顶点、同空间和模态的分量成组 | 混合 FSI、约化界面、刚体标量。缺少语义时按已知节点宽度分组，宽度未知时逐行存储 |
+
+```bash
+./build/release/eonsim -case cases/solid/static.yaml -eon_matrix_format bsr -eon_block_size 3 -ksp_type fgmres -eon_matrix_report
+./build/release/eonsim -case cases/fluid/rotated_channel.yaml -fluid_coo -eon_matrix_format bsr -ksp_type fgmres -eon_matrix_report
+./build/release/eonsim -case cases/fsi/domains/case.yaml -fsi_coo -eon_matrix_format vbr -ksp_type fgmres -eon_matrix_report
+```
+
+`-eon_matrix_report` 报告格式和固定块宽，VBR 的 `block_size=0` 表示宽度可变。用 `-fluid_coo false` 或 `-fsi_coo false` 可单独切换装配。`coo` 是装配选项，不能用作 `-eon_matrix_format` 的值。纯 `preonly` 求解可能只应用预条件器，比较乘法时应使用迭代法并查看 `-solver_report`。
+
+两种块格式都额外存储一份算子，CPU 实双精度 AIJ 保留。BSR 要求块宽整除全局行数和各进程的本地行数，且起始行对齐。块布局不合法、跨进程选项不一致、与 matrix-free、有限差分 Jacobian、`-ksp_diagonal_scale` 或 `-eon_outer_spmv` 同时启用时会报错。要求求解算子和预条件矩阵是同一对象的 LU 精化，以及需要逐行读取 VBR 的算子导出，均应切回默认格式。
+
 ## P2 独立流体
 
 ### 速度与压力如何求解
@@ -500,6 +549,17 @@ E=100、nu=.3、入口压力 1：dt=.02 的 10 步后界面平均位移 0.002232
 `P*thickness/(lambda+2*mu)=0.001857142857` 则在 200 步后以 1e-8 误差阈值验证。
 Debug/Release 的共享界面几何/速度、全局 Jacobian、1/2 rank、零压力与刚体回归通过。
 
+## 三维多面体固体 VEM
+
+独立的 `eonsim-vem3d` 与下文固体 FEM 并列。支持凸多面体上的一阶虚拟元、超弹性和隐式 Newmark 动力学。单组接触可选刚性平面、两个可变形体或同一物体的两个分离面片，均可启用库仑摩擦。MPI 按单元分区，输出 PVTU、时间序列和 CSV。
+
+```bash
+cmake --build --preset release --target eonsim-vem3d
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sliding_impact.yaml results/slide.pvtu
+```
+
+[双体斜撞](cases/vem3d/sliding_impact.yaml)包含两个自由运动的 Neo-Hookean 块。打开 `results/slide.pvd`，按 `displacement` 显示变形。接触面选择和输出字段见[三维 VEM 手册](docs/development/VEM3D.md)，强弱扩展测试见[MPI 基准](docs/development/VEM3D_SCALING.md)。
+
 ## 独立固体求解与应力输出
 
 [随动压力算例](cases/solid/follower_pressure.yaml)把单位立方体沿三个方向均匀压缩。用下列命令运行，检查输出的三个 `support_reaction` 分量。压强为 10 Pa 时，变形后每个受压面的面积约为 0.927231 m²，对应反力约为 9.27231 N。
@@ -557,13 +617,15 @@ solid:
 | `growth`、`reduction` | 1.2、0.5 | 成功后放大，拒绝后缩小。前者至少为 1，后者在 (0,1) 内 |
 | `steps`、`max_retries` | 20、8 | 接受点数和每个点的重试上限 |
 
+校正前从单位切线起点的自由结构行计算参考力二范数，含指定位移的刚度贡献。乘上已接受与预测载荷因子绝对值中的较大者，作为本次校正的力尺度。零尺度退回 1。也可显式设置 `solver.fields.structure.residual_scale` 替代自动值。结构残量、切线和矩阵向量积用同一尺度归一化，线搜索和 `solid_arc_step` 中的 `residual` 使用归一化后的增广方程。输出的支座反力和 VTU 动量残量仍用 N。
+
 结构残量和无量纲弧长残量分别验收。后者默认绝对容差为 `min(solver.absolute_tolerance, 1e-10)`，可用 `solver.fields.arc_length` 与 `solver.fields.structure` 指定各场尺度和容差。拒绝试探点时保留上一平衡和方向。达到重试上限或无法继续缩小时报错，不发布本次部分曲线。线性求解、配置和 I/O 故障直接报告。
 
 `<输出文件主名>_arc.csv` 按接受顺序记录载荷因子、半径、总位移的节点均方根、相对半径误差、应变能、残量、迭代数与重试数。无标签单位块还包含 `tip_displacement` 和 `reaction_x`。示例在第 8 至第 9 步跨过极限点，随后继续压缩。该算例用于检验平衡路径，不能据此判断物理稳定性。当前没有自动分支切换、弧长中途重启或大规模性能验证。
 
 ## 三维固体材料
 
-在 `solid`、每个 `solid.regions[]` 条目或 `fsi` 下指定 `material`。弹性 FSI 还需 `body: elastic`。省略材料名时使用 `linear`。配置区域后每个体标签都要有对应条目，各条目独立给出 `young`、`poisson`、`density` 和本构参数。独立固体支持 Tet4、Hex8、Prism6、Pyramid5 和共形混合网格，单体 FSI 仍使用 Tet4。
+在 `solid`、每个 `solid.regions[]` 条目或 `fsi` 下指定 `material`。弹性 FSI 还需 `body: elastic`。省略材料名时使用 `linear`。配置区域后每个体标签都要有对应条目，各条目独立给出 `young`、`poisson`、`density` 和本构参数。独立固体和共形单体 FSI 的实体壁支持 Tet4、Hex8、Prism6、Pyramid5 和共形混合网格。
 
 [双纤维拉伸算例](cases/solid/hgo.yaml)可用 `./build/release/eonsim -case cases/solid/hgo.yaml` 运行。以下为其材料部分。方向在参考构形下给定，数值仅用于演示。
 
@@ -643,6 +705,8 @@ Debug/Release、1/2 rank、全局 Jacobian 和界面力平衡检查通过。
 恢复要求相同 rank 数、网格/分区、物理参数和 dt；可以延长总步数或更换求解器选项。
 流体保存 accepted 场；固体保存位移/速度/加速度与能量；FSI 还保存有效未知量、
 原始物理场、固体位移、刚体位置/速度和网格历史；BDF2与generalized-alpha保存各自完整历史，
+时间事件按当前时刻与局部步长判断，延长结束时间不会改变已有事件的二阶历史重置。独立固体从检查点恢复时验证事件历史和支座位移、速度，BDF2 同时验证有效的前一步支座数据。旧检查点若保留了与事件冲突的历史，请从更早的有效检查点重算。
+
 格式/启动/事件及兼容规则见[时间离散](docs/development/TIME_INTEGRATION.md)。无额外不可逆材料内部变量。
 缺失文件、参数/分区不匹配或非有限字段会失败退出；不支持跨 rank 重分区恢复。
 `-stop_after N` 按累计 accepted 步数主动结束本次运行，恢复的物理时间必须早于请求的结束时间。
@@ -743,6 +807,8 @@ solid:
 速度/位移边界可加 `components: [0, 2]`，仅约束全局笛卡尔 x/z 分量；默认约束全部分量。
 固体用 `type: displacement` 和三分量 `value`，牵引用 `type: traction`。每个标签仍只有一条条件；
 共享节点按分量合并，冲突报错。未约束的分量为自然条件；不提供任意方向的多点约束。
+独立固体的初始静力求解按节点连通体检查六个刚体模态。约束不足会报告代表节点及约束秩，多个不连通的固体需要各自支撑。该检查不能排除机构运动或材料失稳。采用显式 `solid.boundaries` 时，删除内置算例的标量 `solid.traction`，把实际面力写到对应标签。以前误用的 `type: velocity` 应改为 `type: displacement`，数值单位为 m。
+
 固体当前支持静载与撤载，边界不接受时间 ramp。显式标签模式为每个标签输出
 `solid_boundary_tag`、`reference_area`、`mean_displacement_x/y/z` 和 `mean_velocity_x/y/z`。
 均值按参考面积积分，单位依次为 m²、m、m/s；每个面的贡献只由相邻单元 owner 积分。
