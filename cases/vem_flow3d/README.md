@@ -1,6 +1,6 @@
 # 三维流体 VEM、Matrix-Free 与 NURBS 血管壁
 
-`eonsim-vem-flow3d` 独立求解常密度、常黏度的不可压缩流动。网格由程序构造，下面十三个小算例无需外部数据。使用仓库的 Release 依赖环境，在仓库根目录运行
+`eonsim-vem-flow3d` 独立求解常密度、常黏度的不可压缩流动。网格由程序构造，下面十四个小算例无需外部数据。使用仓库的 Release 依赖环境，在仓库根目录运行
 
 ```sh
 cmake --preset release -DBUILD_TESTING=ON
@@ -48,14 +48,34 @@ mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-vessel results/bdf 8 3 
 | vessel | 两端给定不同流速，无外加壁力 | 低阶流体与实体壁双向耦合、三分量运动及界面传力 |
 | quadratic-ale | 匀速流，内部顶点移动 | 二阶质量、扫掠通量、常值保持 |
 | quadratic-vessel | 不等端面速度驱动实体壁 | 二阶瞬态 NS、ALE、压力恢复、界面功与 PETSc 对照 |
+| quadratic-rcr | 脉动入口与三元 Windkessel 出口 | 有符号流量、绝对压力、储能、回流功和管壁反馈 |
+
+## 脉动入口与 RCR 出口
+
+`quadratic-rcr` 在三维实体直管上给定抛物线入口，中心速度为 $0.012(1-\cos(2\pi t/0.32))$。出口牵引由流量及下游状态确定。按开头步骤构建后，以下命令在每周期 8 步的时间网格上推进 10 周期，输出每周期的极值和相邻周期同相位最大绝对差。
+
+```sh
+mkdir -p results
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-rcr results/pulse 8 80 --bdf2 > results/pulse.log
+python3 cases/vem_flow3d/rcr_cycles.py results/pulse.log > results/cycles.csv
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-rcr results/split 8 3 --bdf2 --step-sizes=.04,.032,.048 --rcr=.35,1.4,.2,0,0 --backflow=.5 --petsc-schur-gmres
+```
+
+- `--rcr=Rp,Rd,C` 可追加两个值 `,reference,initial`，依次为近端阻力、远端阻力（Pa·s/m³）、顺应性（m³/Pa）、恒定远端参考压力和相对参考值的初始电容压力（Pa）。算例默认取 0.35、1.4、0.2、0、0。前三项须为正。这些是验证参数。
+- `--backflow` 是非负无量纲牵引系数，算例默认 0.5，设为 0 可关闭。局部反向速度影响牵引，仍以有符号净流量更新电容。两个额外选项仅用于 `quadratic-rcr`。C++ 直接设置 `p.outlet=RCR{.35,1.4,.2}`，`p.backflow` 默认 0。
+- `outlet_flow` 以流出为正。压力输出包含出口总压力 `outlet_pressure` 和电容相对压力 `capacitor_pressure`。`outlet_residual` 是压力关系偏差的绝对值（Pa）。求解器的出口方程采用流量单位，阻抗较大时还须单独核查压力误差。
+- `outlet_power` 为压力乘流量，`outlet_energy` 为储能。能量导数、阻性损失和有符号离散余项分别见 `outlet_energy_rate`、`outlet_loss`、`outlet_time_remainder`。三项加上参考压力乘流量可与出口功率核对。`energy_residual` 计入出口功率及额外的 `backflow_power`，`energy_rate` 仅含三维流体和管壁。
+- 周期统计要求完整日志且每周期的时间网格重复。CSV 中 `delta_q`、`delta_p`、`delta_d` 分别比较出口流量、压力和全部管壁控制位移分量。首周期没有比较值。只检查末步或方程残量无法判断周期稳态。
+
+仅支持最高 z 平面上单个连通的静止出口。固定网格可直接使用。管壁运动时出口环必须夹持，出口面随时间不动。其余端面和边缘保留速度约束。详见[离散推导、回流与验证](../../website/drafts/vem-flow3d-rcr.md)。
 
 ## 二阶瞬态 ALE 和血管壁
 
 `quadratic-ale` 验证变形网格上的匀速流保持。初值已经满足残量时无需 Krylov 迭代。用 `quadratic-vessel` 验证实际流固分块求解。它与 `vessel` 共享几何、材料、端面速度函数和时间步长。低阶采用旋转形式，二阶采用直接投影对流和静压。两种离散的端面速度插值和流量不同，不能把它们的结果差直接当作离散误差。
 
-包含 `eonsim/vem_flow3d_transient2.hpp` 并调用 `solve_quadratic_transient(comm,p)`。支持固定网格、给定 `motion` 或三维 `vessel` 驱动的网格。给定速度时初始插值必须满足离散散度约束，压力归零体积均值。实体壁从静止启动，端面只在开口内部施加给定速度，两端边缘夹持，压力常数由耦合方程确定。管壁自由控制量和界面速度均由整体方程求解。该路径未支持低阶旋转形式、载荷重构和张力膜。
+包含 `eonsim/vem_flow3d_transient2.hpp` 并调用 `solve_quadratic_transient(comm,p)`。支持固定网格、给定 `motion` 或三维 `vessel` 驱动的网格。初始插值必须满足离散散度约束。仅在无管壁且无 RCR 的全速度边界下将压力体积均值归零。实体壁从静止启动，端面只在开口内部施加给定速度，两端边缘夹持，压力常数由耦合方程确定。管壁自由控制量和界面速度均由整体方程求解。该路径未支持低阶旋转形式、载荷重构和张力膜。
 
-两个二阶瞬态算例默认用后向 Euler 和固定步长。指定 `--bdf2` 后首步仍用后向 Euler，从第二步起对流体速度、网格运动、结构速度和位移采用相同的变步长 BDF2。后向 Euler 在惯性项用旧质量，BDF2 使用当前质量和两段扫掠历史。轴向拉伸时网格输运单独处理一次和二次项的交叉作用，两种时间格式均采用这一修正。
+三个二阶瞬态算例默认用后向 Euler 和固定步长。指定 `--bdf2` 后首步仍用后向 Euler，从第二步起对流体速度、网格运动、结构速度和位移采用相同的变步长 BDF2。后向 Euler 在惯性项用旧质量，BDF2 使用当前质量和两段扫掠历史。轴向拉伸时网格输运单独处理一次和二次项的交叉作用，两种时间格式均采用这一修正。
 
 - C++ 中可设 `p.bdf2=true`。给出正的 `p.dt` 或用 `p.step_sizes` 覆盖它。步长表长度须等于 `p.steps`。命令行 `--step-sizes` 可单独用于变步长后向 Euler，省略步数时从列表推断。
 - 各进程须给出相同的步数、格式和步长，BDF2 相邻步长比不得超过 2。求解器拒绝无效输入，当前不做自动调步。两个时间选项仅供二阶瞬态使用。
@@ -78,7 +98,7 @@ auto backend = make_petsc_fieldsplit_solver();
 const auto result = solve_quadratic_transient(PETSC_COMM_WORLD,p,backend);
 ```
 
-`--petsc-fieldsplit` 位于命令末尾，适用于两个二阶瞬态算例。FGMRES 通过 MatShell 计算方向导数。预条件矩阵保留质量、对称应变、结构切线与散度耦合。FieldSplit 的第一组为流体速度和管壁控制速度，使用 GAMG。第二组为单元压力均值，默认使用 SELFP 近似 Schur 补上的 Jacobi。用 `--petsc-schur-gmres` 替换 `--petsc-fieldsplit` 可对显式 SELFP 做左 Jacobi 预条件的 GMRES，内层相对容差 0.01，最多 12 次。每步的 `krylov` 和最终 `pressure_iterations` 分别统计外层和累计内层工作量。收敛以未缩放的完整方程残量为准。C++ 接口为 `make_petsc_fieldsplit_solver(PressurePC::gmres, stats)`，其中 `stats` 由 `std::make_shared<FieldSplitStats>()` 构造。参见[整体耦合](../../website/drafts/vem-flow3d-transient-schur.md)和[变步长推导与验证](../../website/drafts/vem-flow3d-bdf2.md)。
+`--petsc-fieldsplit` 位于命令末尾，适用于三个二阶瞬态算例。FGMRES 通过 MatShell 计算方向导数。预条件矩阵保留质量、对称应变、结构切线与散度耦合。FieldSplit 的第一组为流体速度和管壁控制速度，使用 GAMG。第二组为单元压力均值，默认使用 SELFP 近似 Schur 补上的 Jacobi。用 `--petsc-schur-gmres` 替换 `--petsc-fieldsplit` 可对显式 SELFP 做左 Jacobi 预条件的 GMRES，内层相对容差 0.01，最多 12 次。每步的 `krylov` 和最终 `pressure_iterations` 分别统计外层和累计内层工作量。收敛以未缩放的完整方程残量为准。C++ 接口为 `make_petsc_fieldsplit_solver(PressurePC::gmres, stats)`，其中 `stats` 由 `std::make_shared<FieldSplitStats>()` 构造。参见[整体耦合](../../website/drafts/vem-flow3d-transient-schur.md)和[变步长推导与验证](../../website/drafts/vem-flow3d-bdf2.md)。
 
 ## 二阶固定域流动
 
@@ -96,7 +116,7 @@ const auto result = solve_quadratic_transient(PETSC_COMM_WORLD,p,backend);
 
 `tube(8,2,1,3,true)` 构造 16 个三棱柱。结构采用 `vessel(1,.15,3,1.1,2,4)`，参数顺序为内半径、厚度、长度、参考密度、剪切模量和第一 Lamé 参数。该算例使用验证参数。两端夹持，周向 8 个、厚度方向 2 层控制点的轴向中间排可动，共 48 个标量自由度。控制量按内层再外层排列，每层从正 x 方向逆时针编号，点内顺序为 x、y、z。
 
-两端轴向速度分别取 0.3t(1−r²) 和 0.1t(1−r²)，入口流量较大，壁面可以扩张。该短时测试不含生理脉搏波和自然出口。内表面的 NURBS 位移插值到流体顶点，侧面中心取角点均值。网格位移沿半径线性延拓，运动学约束被消入整体 Newton 系统，反力用同一映射的转置传回结构。低阶使用 `solve` 或 `solve_matrix_free`。二阶使用 `solve_quadratic_transient`，三角片上的界面边中点随两端点作线性运动。
+在双端速度算例中，两端轴向速度分别取 0.3t(1−r²) 和 0.1t(1−r²)，入口流量较大，壁面可以扩张。该短时测试不含生理脉搏波和自然出口。内表面的 NURBS 位移插值到流体顶点，侧面中心取角点均值。网格位移沿半径线性延拓，运动学约束被消入整体 Newton 系统，反力用同一映射的转置传回结构。低阶使用 `solve` 或 `solve_matrix_free`。二阶使用 `solve_quadratic_transient`，三角片上的界面边中点随两端点作线性运动。
 
 `wall_strain_energy` 为实体应变能，`wall_energy` 还含结构动能。对非线性材料，`wall_be_dissipation` 包含端点内力做功与应变能增量之差，符号依赖变形。计算总收支时保留两端约束反力功及相对动能通量。推导、验证结果和文献见[二阶虚元与实体壁](../../website/drafts/vem-flow3d-quadratic-vessel.md)。
 

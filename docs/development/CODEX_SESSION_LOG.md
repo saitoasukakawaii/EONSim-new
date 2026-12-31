@@ -4,6 +4,16 @@
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
 
+## 2026-12-31 | 三维流体 VEM 的 RCR 出口与回流
+
+基于 5a0752a，702bd9b 给出离散 RCR 阻抗及功率分解，816a2b1 保留主分支 #237 的固体修改及双方记录，013fe1a 开放二次面迹，71b91ea 引入整体压力行，71da7f4 增加回流稳定项及分块对照，92b2c2b 补足解析解和周期后处理。详见[推导和验证](../../website/drafts/vem-flow3d-rcr.md)。
+
+- 原双端速度模型无法测量阻抗反馈。新出口释放内部二次迹，保留端环约束并在流量中计入给定值。固定管有自然出口时也需保留全部压力均值。计算中观察到净回流，另加可关闭的局部回流耗散与切线，保留有符号净通量。
+- 本地 GCC 14.2、Open MPI 5.0.7，直接编译 `-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，使用匹配的临时 MPI 头并链接 `libmpi.so.40`。执行 `build/rcrlaw/ale2` 和 `mpiexec -n 2 build/rcrverify/verify_vem_flow3d_vessel2`，固定与弹性入口、出口及运动壁净通量误差分别为 1.94e-15 和 2.10e-15。另以 1、2、4 进程运行该出口子集，通过空分区检查。双进程完整日志在本地临时目录 `build/rcrverify/verify_vem_flow3d_vessel2.log`。
+- `mpiexec -n 2 build/rcr2/bdf2` 验证常加速流绝对压力、正反面序、回流功与方向导数及既有时间加密，日志 `build/rcr2/bdf2.log`。独立局部切线抽查在扰动 1e-6 时最大绝对差 1.66e-11。符号切换发生在片内时未作精确分片积分。用临时配置的 PETSc 3.23.7 头执行 CLI、后端和 PETSc 回归的 GCC 语法检查通过，运行依赖仓库 Release CI。
+- `python3 tests/test_ci_selection.py -k vem` 通过 3 项。`python3 tests/verify_vem_flow3d.py --executable build/rcr2/flow3d --mpiexec mpiexec --ranks 1 2 4` 共 44 次通过，RCR 全部物理输出与诊断量跨进程数最大绝对差为 8.87e-12，见 `build/rcr2/cli.log`。
+- `mpiexec -n 2 build/rcr2/flow3d quadratic-rcr build/rcr2/pulse 8 80 --bdf2 > build/rcr2/pulse.log` 后运行 `python3 cases/vem_flow3d/rcr_cycles.py build/rcr2/pulse.log`。十周期均完成，最大离散散度 L² 为 8.14e-13。第 9 与第 10 周期同相位壁位移分量最大差 1.29e-3 m，未达到周期稳态。此处为合成验证参数。
+
 ## 2026-12-31 | 流体 VEM 的变步长 BDF2 与压力 Schur 预条件
 
 从 5f59dd9 起，29b6f98 与 03e6b10 加入统一时间系数和双段扫掠，7a0e1ec 提供 SELFP 的可选内迭代，5dd49ce 将流体和管壁历史接入整体残量与切线，0a5742c 提供命令行选项及独立平衡检验，7af3620 修正交叉项，129ad7a 加入四级流固时间自收敛。复现参见[算例入口](../../cases/vem_flow3d/README.md)与[算法记录](../../website/drafts/vem-flow3d-bdf2.md)。
