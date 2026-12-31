@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 /** @file
  * @brief 通用 assembled SNES 驱动；不依赖物理与网格。 */
 #include "eonsim/linear_system.hpp"
@@ -113,19 +114,22 @@ public:
     /// Collective preflight of the same field tolerances and owned constraint
     /// rows used for nonlinear acceptance. Does not create SNES or evaluate a residual.
     void validate_constraints(const SolverConfig& config,const std::vector<PetscInt>& constraints) const;
+    using CooRemap=std::function<void(const std::vector<std::uint32_t>&)>;
     /** Opt in to a fixed COO Jacobian before the first solve (collective, once).
      * rows/columns are global indices in contribution order, including duplicates and remote rows.
      * Each rank may supply no entries. Invalid indices/sizes fail collectively before changing the matrix.
      * Owned diagonal slots are added internally so constraint-only rows remain representable.
      * The pattern, layout and partition are immutable for this system's lifetime.
+     * M5 invokes remap once before the first assembly. It maps the original
+     * coordinates (including appended diagonals) into contiguous leaf slices.
      */
-    void set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns);
-    /** Borrowed, fixed-size buffer in the original COO contribution order (nullptr when disabled).
+    void set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns,CooRemap remap={});
+    /** Borrowed, fixed-size buffer in original or explicitly remapped COO order (nullptr when disabled).
      * During a callback with non-null Mat, fill these values instead of calling MatSetValues.
      * The driver zeros the buffer each evaluation and performs the collective COO update only
      * after all local callbacks succeed. Do not insert matrix values or call collective COO APIs
      * inside the callback. Residual Vec insertion and final constraint/reaction semantics are unchanged.
-     * The pointer stays valid until destruction; callers must not write past their pattern size.
+     * The pointer stays valid until destruction. Only write physical slots supplied by the plan.
      */
     PetscScalar* jacobian_coo_values() noexcept { return coo_enabled_?coo_values_.data():nullptr; }
     /** Opt in to a fixed residual COO plan before the first solve (collective, once).
@@ -223,6 +227,10 @@ private:
     std::vector<double> local_trial_;
     bool coo_enabled_=false,residual_coo_enabled_=false,solve_started_=false,solving_=false;
     std::vector<PetscScalar> coo_values_;
+    // Original producer numbering for opt-in native MatNest workspaces.
+    std::vector<PetscInt> nest_rows_,nest_columns_;
+    CooRemap coo_remap_;
+    bool split_only_=false;
     std::vector<PetscInt> residual_coo_rows_;
     std::vector<PetscScalar> residual_coo_values_;
     std::vector<PetscObjectId> residual_coo_vectors_; ///< IDs only; never retains borrowed Vec handles.

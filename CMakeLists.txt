@@ -13,10 +13,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(BUILD_TESTING "Build numerical and distributed verification" OFF)
 option(EONSIM_VERIFY_LOCKED_RUNTIME "Verify the cloud lock's OpenMPI/int32 ABI" OFF)
 option(EONSIM_ENABLE_OPENMP "Enable optional threaded FSI element batches when available" ON)
+option(EONSIM_ENABLE_CUDA "Enable CUDA Krylov solvers and FSI volume assembly" OFF)
+if(EONSIM_ENABLE_CUDA)
+    enable_language(CUDA)
+    find_package(CUDAToolkit 11.4 REQUIRED)
+endif()
 option(EONSIM_ENABLE_ELEMENT_SIMD "Enable SIMD on independent element derivative lanes" ON)
 option(EONSIM_ENABLE_VMS_PACK4 "Use four-column ALE/VMS tangents when targeting AVX2 with GCC or Clang" ON)
 option(EONSIM_VMS_CROSSCHECK "Check the AVX2 VMS kernel against all 28 reference derivatives" OFF)
-# Keep the target ISA under toolchain control. Switching kernels only rebuilds the FSI element.
+include(EONSimSIMD)
 if(EONSIM_ENABLE_ELEMENT_SIMD AND EONSIM_ENABLE_VMS_PACK4)
     set_property(SOURCE src/physics/fsi_element.cpp APPEND PROPERTY COMPILE_DEFINITIONS EONSIM_VMS_PACK4=1)
 endif()
@@ -58,6 +63,9 @@ add_library(EONSimPartitionDeps INTERFACE)
 target_link_libraries(EONSimPartitionDeps INTERFACE EONSimMetis EONSimHDF5)
 
 add_library(eonsim_build_options INTERFACE)
+foreach(flag IN LISTS EONSIM_SIMD_FLAGS)
+    target_compile_options(eonsim_build_options INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:${flag}>")
+endforeach()
 target_compile_definitions(eonsim_build_options INTERFACE
     MHPC_DEBUG=$<IF:$<CONFIG:Debug>,1,0>
     EONSIM_BUILD_TYPE="$<CONFIG>"

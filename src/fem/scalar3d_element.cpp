@@ -36,6 +36,45 @@ Mapped map_point(const std::array<Point,8>& x,int vertices,const Point& referenc
     return mapped;
 }
 
+// Each Hex8 or Prism6 Jacobian column is a convex combination of its
+// oriented parallel reference edges. Multilinearity then encloses det J by
+// the triple products of all choices of one edge from each family. A failed
+// sufficient test falls through to the tighter subdivided interval proof.
+// For the collapsed pyramid the *scaled* determinant is bilinear on the
+// base, so just the four corner triples suffice.
+bool positive_edge_hull(const std::array<Point,8>& x,int n) {
+    double scale=0.;
+    for(int a=1;a<n;++a)for(int i=0;i<3;++i)
+        scale=std::max(scale,std::abs(x[a][i]-x[0][i]));
+    // Edges have magnitude <= 2*scale per coordinate. Six triple products,
+    // each with three edge subtractions, two products and <=5 sums, give
+    // absolute error <= 48 * gamma(10) * scale^3. Leave an extra factor
+    // for rounding the scale/threshold and for the pyramid resolution test.
+    // Extreme ranges use outward-rounded intervals as before.
+    if(!(scale>1.e-90&&scale<1.e90))return false;
+    const double limit=1024.*std::numeric_limits<double>::epsilon()*scale*scale*scale;
+    const auto edge=[&](int a,int b)->Point {
+        return {x[b][0]-x[a][0],x[b][1]-x[a][1],x[b][2]-x[a][2]};
+    };
+    if(n==5) {
+        for(int a=0;a<4;++a)
+            if(!(dot(cross(edge(a,(a+1)%4),edge(a,(a+3)%4)),edge(a,4))>limit))return false;
+        return true;
+    }
+    const auto positive=[&](const auto& r,const auto& s,const auto& t) {
+        for(const auto& u:r)for(const auto& v:s) {
+            const auto normal=cross(u,v);
+            for(const auto& w:t)if(!(dot(normal,w)>limit))return false;
+        }
+        return true;
+    };
+    if(n==6)return positive(std::array{edge(0,1),edge(3,4)},std::array{edge(0,2),edge(3,5)},
+                            std::array{edge(0,3),edge(1,4),edge(2,5)});
+    return positive(std::array{edge(0,1),edge(3,2),edge(4,5),edge(7,6)},
+                    std::array{edge(0,3),edge(1,2),edge(4,7),edge(5,6)},
+                    std::array{edge(0,4),edge(1,5),edge(2,6),edge(3,7)});
+}
+
 // Outward-rounded arithmetic encloses the derivatives of the exact map of the
 // supplied floating point coordinates. A component of the Hex Jacobian is
 // bilinear on a reference box; Prism derivatives are affine in t or in (r,s).
@@ -190,6 +229,7 @@ void validate_scalar3d_geometry(const std::array<Point,8>& x,int vertices) {
     const auto& topology=cell_topology3d(vertices);
     for(int a=0;a<vertices;++a)for(double value:x[a])if(!std::isfinite(value))
         throw std::runtime_error("Scalar 3D geometry requires finite coordinates");
+    if(vertices!=4&&positive_edge_hull(x,vertices))return;
     if(vertices==5) {
         certify_pyramid(x);
         // The apex has a single nodal value but no unique physical gradient.

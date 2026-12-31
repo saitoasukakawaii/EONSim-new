@@ -1,0 +1,9 @@
+# Overlay after 34.opts and native-split.opts, calibrated on the linear tube.
+-eon_nest_block_spmv true
+-eon_pressure_low_order 1.35
+-eon_schur_velocity_lump 1
+-eon_fsi_accel 39947
+-ksp_gmres_preallocate true
+-nonlinear_krylov_ordinals 3
+-fieldsplit_fluid_fieldsplit_pressure_pc_hypre_boomeramg_no_CF true
+-fieldsplit_fluid_fieldsplit_pressure_pc_hypre_boomeramg_max_coarse_size 32

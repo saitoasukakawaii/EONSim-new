@@ -1,0 +1,93 @@
+{
+  "input_sha256": "72e02ef11cff66674a02988529fb1405fe78dc3ceebd23d0d6cb37fb8990b045",
+  "ranks": 8,
+  "steps": 4,
+  "domains": {
+    "fluid": {
+      "nodes": 29889,
+      "cells": 168960,
+      "vtk_types": {
+        "10": 168960
+      },
+      "fields": {
+        "coordinates": {
+          "max_abs": 1.1102230246251565e-16,
+          "reference_max": 6.0,
+          "l2": 1.3526515422130565e-16,
+          "relative_l2": 2.210548765117505e-19
+        },
+        "fluid_algorithmic_acceleration": {
+          "max_abs": 2.1760371282653068e-14,
+          "reference_max": 1.1460742984251842,
+          "l2": 5.011475319595865e-13,
+          "relative_l2": 1.4337883669704653e-14
+        },
+        "mesh_algorithmic_acceleration": {
+          "max_abs": 1.0083470516897286e-13,
+          "reference_max": 0.6159855959860838,
+          "l2": 7.101879411756924e-12,
+          "relative_l2": 6.378403732702598e-13
+        },
+        "mesh_displacement": {
+          "max_abs": 2.0328790734103208e-19,
+          "reference_max": 1.4400988632648395e-05,
+          "l2": 5.8226274819866715e-18,
+          "relative_l2": 2.4348617681843225e-14
+        },
+        "mesh_velocity": {
+          "max_abs": 1.5095143559608337e-16,
+          "reference_max": 0.004000217500902712,
+          "l2": 9.486384187796361e-15,
+          "relative_l2": 1.2482120480057901e-13
+        },
+        "pressure": {
+          "max_abs": 8.326672684688674e-15,
+          "reference_max": 0.5607862186863073,
+          "l2": 2.013648315342923e-13,
+          "relative_l2": 1.3976189658007357e-14
+        },
+        "velocity": {
+          "max_abs": 1.231653667943533e-16,
+          "reference_max": 0.008931265863726803,
+          "l2": 3.567797238673769e-15,
+          "relative_l2": 1.3742816038186773e-14
+        }
+      }
+    },
+    "solid": {
+      "nodes": 7776,
+      "cells": 30720,
+      "vtk_types": {
+        "10": 30720
+      },
+      "fields": {
+        "algorithmic_acceleration": {
+          "max_abs": 1.1102230246251565e-14,
+          "reference_max": 0.7637558327283293,
+          "l2": 1.6280360637034116e-13,
+          "relative_l2": 1.373983434774386e-14
+        },
+        "coordinates": {
+          "max_abs": 2.7755575615628914e-17,
+          "reference_max": 6.0,
+          "l2": 2.775558045711633e-17,
+          "relative_l2": 8.633411636550737e-20
+        },
+        "displacement": {
+          "max_abs": 2.0328790734103208e-19,
+          "reference_max": 1.4400988632648395e-05,
+          "l2": 2.2142197476276107e-18,
+          "relative_l2": 1.3693980683792205e-14
+        },
+        "velocity": {
+          "max_abs": 5.551115123125783e-17,
+          "reference_max": 0.004000217500902712,
+          "l2": 7.473522033658854e-16,
+          "relative_l2": 1.3707370806566496e-14
+        }
+      }
+    }
+  },
+  "reference": "main/run-4/legacy",
+  "candidate": "main/run-4/tet"
+}
