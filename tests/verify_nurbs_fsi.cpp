@@ -141,6 +141,48 @@ Patch slab(bool solid) {
     return p;
 }
 
+// A uniform velocity increment transverse to a shear translates the
+// whole ALE slab. At fixed relative velocity there is no incremental
+// convection. Summing momentum rows removes test gradients and leaves
+// only the integrated fluid and solid inertia, even on the shared trace.
+void moving_shear_action() {
+    const auto fluid=slab(false);
+    const FsiPatch pair(fluid,slab(true),4);
+    constexpr int nf=48,nt=16,inner=nf-nt;
+    FsiParameters p;
+    p.fluid_density=1.2;
+    p.solid_density=1.7;
+    for(double dt:{.07,.00025}) {
+        p.dt=dt;
+        auto old=pair.rest();
+        Vector x(pair.size()),v(x.size());
+        for(int a=0;a<nf;++a) {
+            const double shear=fluid.control[a][1];
+            x[4*a]=old.state[4*a]=shear;
+            v[4*a+1]=1.;
+            const int row=4*nf+3*a;
+            if(a<inner) {
+                x[row]=dt*shear;
+                v[row+1]=dt;
+            } else {
+                x[row]=old.state[row]=shear;
+                v[row+1]=1.;
+            }
+        }
+        const auto jv=pair.linearize(p,old,x).apply(v);
+        std::array<double,3> force{};
+        for(int a=0;a<nf;++a) for(int d=0;d<3;++d) {
+            force[d]+=jv[4*a+d];
+            const double other=jv[4*nf+3*a+d];
+            if(a<inner) check(std::abs(other)<1.e-12,"Mesh reacted to rigid translation");
+            else force[d]+=other;
+        }
+        check(std::abs(force[0])+std::abs(force[2])<1.e-10 &&
+              std::abs(force[1]*dt-(p.fluid_density+.5*p.solid_density))<1.e-12,
+              "Incorrect co-moving inertia or spurious shear convection");
+    }
+}
+
 void flow_time_scale() {
     const auto f=slab(false);
     const FsiPatch pair(f,slab(true));
@@ -250,6 +292,7 @@ double shear_history() {
 
 int main() {
     const auto error=std::max(tangent_check(0),tangent_check(4));
+    moving_shear_action();
     flow_time_scale();
     const auto response=shear_history();
     std::cout<<"NURBS FSI max relative Jv error="<<error<<" peak shear velocity="<<response<<'\n';

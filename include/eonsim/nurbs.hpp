@@ -41,6 +41,9 @@ public:
     /// Tensor Gauss weights including knot-interval scaling, without geometry det.
     const std::vector<double>& weights() const { return gauss_; }
     const std::array<double,3>& lengths() const { return lengths_; }
+    /// Overwrite out with rational values only, skipping all derivative channels.
+    /// Input and output vectors must be distinct.
+    void evaluate_values(const std::vector<double>& local, std::vector<double>& out) const;
     /// Overwrite out with rational values and derivatives at all Gauss points.
     void evaluate(const std::vector<double>& local, std::vector<Sample>& out) const;
     /// Also overwrite hessian with knot-coordinate second derivatives ordered

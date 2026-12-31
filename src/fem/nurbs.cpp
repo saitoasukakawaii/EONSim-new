@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 namespace eonsim::iga {
@@ -37,17 +38,22 @@ void sweep(const Table& a, int groups, int stride, const Point* src, Point* dst)
                 for(int k=0; k<inputs; ++k) {
                     const auto& s = src[(group*inputs+k)*stride+offset];
                     const int q = transpose ? k : j, i = transpose ? j : k;
-                    const double b = a.basis[q][i], g = a.derivative[q][i];
-                    v.value += b*s.value;
-                    for(int l=0; l<d; ++l) v.grad[l] += b*s.grad[l];
-                    if constexpr(transpose) v.value += g*s.grad[d];
-                    else v.grad[d] += g*s.value;
-                    if constexpr(second) {
-                        v.h[d] += a.second[q][i]*s.value;
-                        for(int l=0; l<d; ++l) {
-                            v.h[component(d,l)] += g*s.grad[l];
-                            for(int m=0; m<=l; ++m)
-                                v.h[component(l,m)] += b*s.h[component(l,m)];
+                    const double b = a.basis[q][i];
+                    if constexpr(std::is_same_v<Point,double>) {
+                        v += b*s;
+                    } else {
+                        const double g = a.derivative[q][i];
+                        v.value += b*s.value;
+                        for(int l=0; l<d; ++l) v.grad[l] += b*s.grad[l];
+                        if constexpr(transpose) v.value += g*s.grad[d];
+                        else v.grad[d] += g*s.value;
+                        if constexpr(second) {
+                            v.h[d] += a.second[q][i]*s.value;
+                            for(int l=0; l<d; ++l) {
+                                v.h[component(d,l)] += g*s.grad[l];
+                                for(int m=0; m<=l; ++m)
+                                    v.h[component(l,m)] += b*s.h[component(l,m)];
+                            }
                         }
                     }
                 }
@@ -60,7 +66,11 @@ void forward(const Axes& axes, const std::vector<double>& local,
              const std::vector<double>& weights, Point* out) {
     Point tmp[max_points];
     const int n = static_cast<int>(local.size());
-    for(int i=0; i<n; ++i) tmp[i].value = weights.empty() ? local[i] : weights[i]*local[i];
+    for(int i=0; i<n; ++i) {
+        const double value = weights.empty() ? local[i] : weights[i]*local[i];
+        if constexpr(std::is_same_v<Point,double>) tmp[i] = value;
+        else tmp[i].value = value;
+    }
     const int nv=axes[1]->width, nw=axes[2]->width;
     const int qu=axes[0]->points, qv=axes[1]->points;
     sweep<0,false,second>(*axes[0],nv*nw,1,tmp,out);
@@ -290,6 +300,14 @@ std::vector<Span> make_spans(const Patch& patch, int minimum_rule) {
         spans.push_back(std::move(span));
     }
     return spans;
+}
+
+void Span::evaluate_values(const std::vector<double>& local, std::vector<double>& out) const {
+    if(&local==&out) throw std::invalid_argument("NURBS values require distinct input and output");
+    if(local.size()!=indices_.size()) throw std::invalid_argument("NURBS local size mismatch");
+    out.resize(gauss_.size());
+    forward<false>(axes_,local,rational_,out.data());
+    for(std::size_t q=0; q<inverse_.size(); ++q) out[q] *= inverse_[q].value;
 }
 
 void Span::evaluate(const std::vector<double>& local, std::vector<Sample>& out) const {

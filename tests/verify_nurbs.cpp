@@ -104,14 +104,15 @@ void compare(Patch p, bool rational, std::size_t expected, int minimum_rule=0) {
     double volume=0.;
     std::vector<Sample> y, second;
     std::vector<Hessian> h;
-    std::vector<double> back;
+    std::vector<double> back, values;
     for(const auto& s:spans) {
         check(s.indices().size()==nc && s.weights().size()==nq,"Incorrect control or Gauss extent");
         std::vector<double> x;
         for(auto i:s.indices()) x.push_back(p.control[i][0]);
+        s.evaluate_values(x,values);
         s.evaluate(x,y);
         s.evaluate_second(x,second,h);
-        check(y.size()==s.weights().size() && y.size()==h.size() && y.size()==second.size(),
+        check(y.size()==nq && values.size()==nq && h.size()==nq && second.size()==nq,
               "Incorrect output extent");
         const auto len = s.lengths();
         const auto measure = std::accumulate(s.weights().begin(),s.weights().end(),0.);
@@ -131,6 +132,7 @@ void compare(Patch p, bool rational, std::size_t expected, int minimum_rule=0) {
                 index/=count;
             }
             moment+=term;
+            near(values[q],second[q].value,"Value-only contraction mismatch");
             near(y[q].value,second[q].value,"Forward value mismatch");
             test[q].value = std::cos(0.39*q);
             lhs += y[q].value*test[q].value;
@@ -145,8 +147,10 @@ void compare(Patch p, bool rational, std::size_t expected, int minimum_rule=0) {
         check(back.size()==x.size(),"Transpose output size");
         near(std::inner_product(x.begin(),x.end(),back.begin(),0.),lhs,"Adjoint identity");
         std::fill(x.begin(),x.end(),1.);
+        s.evaluate_values(x,values);
         s.evaluate_second(x,second,h);
         for(std::size_t q=0; q<second.size(); ++q) {
+            near(values[q],1.,"Value-only partition of unity");
             near(second[q].value,1.,"Partition of unity");
             for(double g:second[q].grad) near(g,0.,"Constant gradient");
             for(double v:h[q]) near(v,0.,"Constant Hessian");
@@ -269,6 +273,11 @@ void invalid_inputs() {
     reject([&]{ make_spans(p,-1); });
     reject([&]{ make_spans(p,5); });
     const auto rectangular=make_spans(p,4).at(0);
+    std::vector<double> local(rectangular.indices().size(),2.);
+    const auto saved=local;
+    reject([&]{ rectangular.evaluate_values(local,local); });
+    reject([&]{ rectangular.evaluate_values(std::vector<double>(rectangular.weights().size()),local); });
+    check(local==saved,"Invalid value-only call changed vector");
     reject([&]{ rectangular.evaluate(std::vector<double>(rectangular.weights().size()),y); });
     reject([&]{ rectangular.transpose(std::vector<Sample>(rectangular.indices().size()),x); });
     reject([&]{ s.evaluate(x,y); });

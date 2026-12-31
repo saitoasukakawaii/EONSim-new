@@ -39,17 +39,28 @@ struct Motion {
 
 // One reusable workspace per application. No point-by-basis tables or row pairs.
 struct Work {
-    Vector local;
+    Vector local,scalar;
     std::vector<Sample> values;
     std::vector<Hessian> h;
     std::array<std::vector<Sample>,7> flux;
     std::array<std::vector<Sample>,3> scaling; // velocity, pressure, mesh
     template<class Get>
-    void gather(const Span& span,Get get,bool second=false) {
+    double center(const Span& span,Get get) {
         const auto& ids=span.indices();
         const double offset=get(ids.front());
         local.resize(ids.size());
         for(std::size_t a=0;a<ids.size();++a) local[a]=get(ids[a])-offset;
+        return offset;
+    }
+    template<class Get>
+    void gather_values(const Span& span,Get get) {
+        const double offset=center(span,get);
+        span.evaluate_values(local,scalar);
+        for(auto& v:scalar) v+=offset;
+    }
+    template<class Get>
+    void gather(const Span& span,Get get,bool second=false) {
+        const double offset=center(span,get);
         if(second) span.evaluate_second(local,values,h);
         else span.evaluate(local,values);
         for(auto& v:values) v.value+=offset;
@@ -66,11 +77,11 @@ struct Work {
 
 // On the common trace the BE mesh velocity is the fluid velocity. Avoid
 // recovering it by subtracting two nearly identical displacements.
-double relative(const PatchPair& g,const FsiParameters& p,const FsiHistory* old,
+double relative(const PatchPair& g,const FsiParameters& p,const FsiHistory& old,
                 const Vector& x,std::size_t a,int i) {
     if(a>=g.inner) return 0.;
     const auto slot=g.mesh(a)+i;
-    return x[4*a+i]-(x[slot]-(old?old->state[slot]:0.))/p.dt;
+    return x[4*a+i]-(x[slot]-old.state[slot])/p.dt;
 }
 
 // One first-derivative sweep after convergence only. Use the current
@@ -92,10 +103,10 @@ FsiFlowNorms measure(const PatchPair& g,const FsiParameters& p,const FsiHistory&
             for(std::size_t q=0;q<n;++q)
                 for(int j=0;j<3;++j)
                     jac[q][i][j]=g.fluid.reference[start+q].jac[i][j]+w.values[q].grad[j];
-            w.gather(span,[&](auto a){return (x[4*a+i]-old.state[4*a+i])/p.dt;});
-            for(std::size_t q=0;q<n;++q) squares[q].acceleration2+=w.values[q].value*w.values[q].value;
-            w.gather(span,[&](auto a){return relative(g,p,&old,x,a,i);});
-            for(std::size_t q=0;q<n;++q) squares[q].relative2+=w.values[q].value*w.values[q].value;
+            w.gather_values(span,[&](auto a){return (x[4*a+i]-old.state[4*a+i])/p.dt;});
+            for(std::size_t q=0;q<n;++q) squares[q].acceleration2+=w.scalar[q]*w.scalar[q];
+            w.gather_values(span,[&](auto a){return relative(g,p,old,x,a,i);});
+            for(std::size_t q=0;q<n;++q) squares[q].relative2+=w.scalar[q]*w.scalar[q];
         }
         for(std::size_t q=0;q<n;++q) {
             const double dv=span.weights()[q]*Map<double>(jac[q]).det;
@@ -218,22 +229,38 @@ void fluid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
             for(std::size_t q=0;q<n;++q) {
                 points[q].du[i]=w.values[q].grad;
                 points[q].ddu[i]=w.h[q];
+                if constexpr(action) {
+                    // BE increments share the velocity interpolant. Use mesh
+                    // rate coefficients below so a pure shared trace gives
+                    // identical values in the two interpolations.
+                    points[q].acceleration[i]=(p.fluid_density/p.dt)*w.values[q].value;
+                    points[q].relative[i]=w.values[q].value;
+                }
+            }
+            if constexpr(!action) {
+                // Subtract histories on controls before interpolation.
+                w.gather_values(span,[&](auto a){
+                    return (x[4*a+i]-old->state[4*a+i])*(p.fluid_density/p.dt);
+                });
+                for(std::size_t q=0;q<n;++q) points[q].acceleration[i]=w.scalar[q];
+                w.gather_values(span,[&](auto a){return relative(g,p,*old,x,a,i);});
+                for(std::size_t q=0;q<n;++q) points[q].relative[i]=w.scalar[q];
             }
             w.gather(span,[&](auto a){
-                return (x[4*a+i]-(old?old->state[4*a+i]:0.))*(p.fluid_density/p.dt);
-            });
-            for(std::size_t q=0;q<n;++q) points[q].acceleration[i]=w.values[q].value;
-            w.gather(span,[&](auto a){return relative(g,p,old,x,a,i);});
-            for(std::size_t q=0;q<n;++q) points[q].relative[i]=w.values[q].value;
-            w.gather(span,[&](auto a){
-                if constexpr(action) return a<g.inner?x[g.mesh(a)+i]:p.dt*x[4*a+i];
+                if constexpr(action) return a<g.inner?x[g.mesh(a)+i]/p.dt:x[4*a+i];
                 else return motion.fluid[a][i];
             },true);
             displacement_grad[i].resize(n);
             for(std::size_t q=0;q<n;++q) {
                 auto& geom=points[q].x;
-                displacement_grad[i][q]=geom.jac[i]=w.values[q].grad;
+                geom.jac[i]=w.values[q].grad;
                 geom.curvature[i]=w.h[q];
+                if constexpr(action) {
+                    points[q].relative[i]-=w.values[q].value;
+                    for(auto& v:geom.jac[i]) v*=p.dt;
+                    for(auto& v:geom.curvature[i]) v*=p.dt;
+                }
+                displacement_grad[i][q]=geom.jac[i];
                 if constexpr(!action) {
                     const auto& ref=g.fluid.reference[start+q];
                     for(int a=0;a<3;++a) geom.jac[i][a]+=ref.jac[i][a];
@@ -293,15 +320,23 @@ void solid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
         for(int i=0;i<3;++i) {
             w.flux[i].resize(n);
             w.gather(span,[&](auto b){
-                if constexpr(action) return p.dt*x[g.velocity(b)+i];
+                if constexpr(action) return x[g.velocity(b)+i];
                 else return motion.solid[b][i];
             });
-            for(std::size_t q=0;q<n;++q) grad[q][i]=w.values[q].grad;
-            w.gather(span,[&](auto b){
-                const auto row=g.velocity(b)+i;
-                return (x[row]-(old?old->state[row]:0.))*(p.solid_density/p.dt);
-            });
-            for(std::size_t q=0;q<n;++q) w.flux[i][q]={w.values[q].value,{}};
+            for(std::size_t q=0;q<n;++q) {
+                grad[q][i]=w.values[q].grad;
+                if constexpr(action) {
+                    for(auto& v:grad[q][i]) v*=p.dt;
+                    w.flux[i][q]={(p.solid_density/p.dt)*w.values[q].value,{}};
+                }
+            }
+            if constexpr(!action) {
+                w.gather_values(span,[&](auto b){
+                    const auto row=g.velocity(b)+i;
+                    return (x[row]-old->state[row])*(p.solid_density/p.dt);
+                });
+                for(std::size_t q=0;q<n;++q) w.flux[i][q]={w.scalar[q],{}};
+            }
         }
         for(std::size_t q=0;q<n;++q) {
             const auto& ref=g.solid->maps[start+q];
