@@ -105,12 +105,41 @@ VemMesh grid(std::size_t n) {
     return mesh;
 }
 
+VemMesh polygons(std::size_t n) {
+    VemMesh mesh;
+    // Octagons with diamonds inside, triangles along the walls.
+    std::map<std::pair<int,int>,std::size_t> labels;
+    auto push=[&](int x,int y){
+        auto [it,fresh]=labels.emplace(std::make_pair(x,y),mesh.points.size());
+        if(fresh)mesh.points.push_back({x/(4.*n),y/(4.*n)});
+        return it->second;
+    };
+    int L=int(4*n);
+    for(int j=0;j<L;j+=4)for(int i=0;i<L;i+=4) {
+        mesh.cells.push_back({push(i+1,j),push(i+3,j),push(i+4,j+1),push(i+4,j+3),
+            push(i+3,j+4),push(i+1,j+4),push(i,j+3),push(i,j+1)});
+    }
+    for(int j=0;j<=L;j+=4)for(int i=0;i<=L;i+=4) {
+        VemCell c;
+        if(i<L) c.push_back(push(i+1,j));
+        if(j<L) c.push_back(push(i,j+1));
+        if(i>0) c.push_back(push(i-1,j));
+        if(j>0) c.push_back(push(i,j-1));
+        if(c.size()==2) {
+            c.push_back(push(i,j));
+        }
+        if(mesh.cells.size()%2)std::reverse(c.begin(),c.end());
+        mesh.cells.push_back(c);
+    }
+    return mesh;
+}
+
 constexpr double pi = 3.14159265358979323846;
 VemPoint exact(VemPoint x) { return {1+std::sin(pi*x[1]),std::cos(pi*x[0])}; }
 
 // With p=cos(pi*x) the convection has nonzero curl, so omitting it
 // cannot be compensated by a pressure change.
-void convergence(const LinearSolve& linear) {
+void convergence(const LinearSolve& linear,bool mixed) {
     Problem p;
     p.density = .8;
     p.viscosity = 1.3;
@@ -122,8 +151,9 @@ void convergence(const LinearSolve& linear) {
                 mu*pi*pi*u[1] - rho*pi*sx*u[0]};
     };
     double prev_u=0, prev_p=0;
-    for (std::size_t n : {2,4,8}) {
-        p.mesh = grid(n);
+    for (std::size_t level=0;level<3;++level) {
+        const std::size_t n=(mixed?1u:2u)<<level;
+        p.mesh=mixed ? polygons(n) : grid(n);
         const auto r = solve(p,linear);
         check(p,r);
         double eu=0, ep=0, mean=0;
@@ -152,16 +182,52 @@ void convergence(const LinearSolve& linear) {
         }
         eu=std::sqrt(eu);
         ep=std::sqrt(ep);
-        std::cout << "NS n=" << n << " velocity_L2=" << eu << " pressure_L2=" << ep
+        std::cout << (mixed?"NS mixed n=":"NS square n=") << n << " velocity_L2=" << eu << " pressure_L2=" << ep
                   << " div=" << r.divergence_l2 << " residual=" << r.residual << '\n';
         require(std::abs(mean)<1e-10, "pressure gauge");
         require(eu>0 && ep>0, "invalid L2 error");
-        if (n==8) {
+        if (level==2) {
             require(std::log2(prev_u/eu)>2.3, "projected velocity convergence");
             require(std::log2(prev_p/ep)>1.5, "pressure convergence");
-        } else if (n==4) require(eu<prev_u && ep<prev_p, "mesh refinement");
+        } else if (level==1) require(eu<prev_u && ep<prev_p, "mesh refinement");
         prev_u=eu;
         prev_p=ep;
+    }
+}
+
+// Self-convergence in the trace vector at a common final time. The fixed
+// mesh isolates the temporal error without assuming an exact PDE solution.
+void decay(const LinearSolve& linear) {
+    Problem p;
+    p.mesh=grid(4);
+    p.viscosity=.1;
+    p.tolerance=1e-11;
+    p.boundary=[](VemPoint) { return VemPoint{}; };
+    p.initial=[](VemPoint a) {
+        const double x=pi*a[0], y=pi*a[1];
+        return VemPoint{std::sin(x)*std::sin(x)*std::sin(2*y),
+                       -std::sin(2*x)*std::sin(y)*std::sin(y)};
+    };
+    Vector previous;
+    double delta=0;
+    for(std::size_t steps : {8,16,32,64}) {
+        p.steps=steps;
+        p.dt=.1/steps;
+        const auto r=solve(p,linear);
+        check(p,r);
+        Vector current;
+        for(const auto& v:r.velocity) current.insert(current.end(),v.begin(),v.end());
+        for(const auto& [edge,v]:r.midpoints) current.insert(current.end(),v.begin(),v.end());
+        double d=0;
+        for(std::size_t i=0;i<previous.size();++i) d=std::hypot(d,current[i]-previous[i]);
+        if(!previous.empty()) require(d>0 && std::isfinite(d),"time refinement");
+        if(delta>0) {
+            const double order=std::log2(delta/d);
+            std::cout<<"BE steps="<<steps<<" order="<<order<<'\n';
+            require(order>.90 && order<1.10,"backward Euler convergence order");
+        }
+        previous=std::move(current);
+        delta=d;
     }
 }
 } // namespace
@@ -169,7 +235,9 @@ void convergence(const LinearSolve& linear) {
 int verify_vem_flow(const eonsim::vem_flow::LinearSolve& linear) {
     try {
         channel(linear);
-        convergence(linear);
+        convergence(linear,false);
+        convergence(linear,true);
+        decay(linear);
         return 0;
     } catch (const std::exception& e) {
         std::cerr << "verify_vem_flow: " << e.what() << '\n';

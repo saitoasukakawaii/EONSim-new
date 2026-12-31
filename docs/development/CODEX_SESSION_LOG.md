@@ -8,6 +8,8 @@
 
 PR #238 的首次选测在 test_declared_targets_and_ranks 中因缺少 eonsim-vem-flow 到 apps/vem_flow_main.cpp 的映射失败，尚未启动 PETSc 编译。补上真实路径并增加四项流体测试的选测回归，保留文件存在性与 rank 检查。
 
+af55c00 的选测和网站构建通过。随后沿用 0b69db9 的算子和稠密主元后端，将混合网格与时间自收敛加入 verify_vem_flow.cpp。按同一单进程命令复验，41 个多边形时速度投影误差 0.00223311，压力误差 0.0246377，散度范数 1.71839e-15。固定 4×4 网格的无外力方腔在终时刻 0.1 s 的速度迹向量差给出后向欧拉观测阶 0.9624 和 0.9809。
+
 ## 2026-12-28 | 运动初场和四套主动脉网络
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
