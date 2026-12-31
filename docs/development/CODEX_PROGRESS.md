@@ -112,6 +112,10 @@ M0 支持可选固定邻居通信及双线程 ICC 按工作量切分。M5 修正
 
 [5335fb3](https://github.com/saitoasukakawaii/EONSim-new/commit/5335fb374d90cdae5385b5dfb407a1a231b9a04f) 新增单进程 eonsim_valve，复用 Tet4 ALE 残量 VMS 及实体单元，接入壳、无摩擦接触、移动浸入界面、五种压力驱动算例、六项回归和 VTK。见[入口、度量与局限](VALVE.md)和[会话证据](CODEX_SESSION_LOG.md)。稠密 LU 仅面向小规模，三叶接触不能代替反流量验证。
 
+## 2026-12-26 | 三维线弹性结构拓扑优化
+
+`0984ab5` 接入静力固体、SIMP、体积加权滤波、跨分区转置和 OC 更新。`5fcbb81` 补充独立差分及混合单元验证。[250 单元悬臂梁](../../cases/topopt/README.md)在 45% 体积分数下更新 88 次，柔度降低 68.46%。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。

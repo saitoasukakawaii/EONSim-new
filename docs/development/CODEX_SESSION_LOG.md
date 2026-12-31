@@ -275,6 +275,14 @@ python3 -B tests/test_ci_selection.py SelectionTests.test_extracted_modules_keep
 - 对原 6 分区根部执行共享面邻接检查能复现重叠。主因是环向首尾壁层对角线选择导致棱柱翻折。重排之前检查符号，修复后 11 个周向分区均通过。先前正弦压力在一周期末未完全释放，采用双谐波压差并保留压力偏置参数。零偏置下刚壁三瓣第二周期可能不再接触。两周期对照显式使用偏置 0.05。
 - 五种动态算例用同一源码的 OpenBLAS LP64 运行，动态批量检查本地以 `-Ddgesv_=scipy_dgesv_` 指向运行环境的 OpenBLAS 符号。静态验证和六分区耦合另使用系统 LAPACK。三瓣在 96 步内有一次缩步，记录末子步时间并同时输出瞬时通量及体积差商。该测试未覆盖极薄膜或分布式预条件。5335fb3 新增运动中面有符号与绝对穿流。复算七组共 720 个名义步，原 23 列与 d0c807e 一致。VTK 9.3.1 回读三档步长 14 组体网格和瓣叶帧，时刻、分区、尖点坐标与 CSV 一致。
 
+## 2026-12-26 | 结构拓扑优化与跨分区方向导数
+
+基线 `0afe92d`，固体接口 `b965dcc`，滤波及 OC `c6ecef9`，驱动和算例 `0984ab5`，独立复算 `5fcbb81`。GCC 14.2、Open MPI 5.0.7、PETSc 3.22.5 实双精度，Release -O2，单线程。仓库指定的 3.23.7 未在本地运行。
+
+- `cmake --build build --target eonsim topopt_density topopt_halo -j 3`。用 `ctest --test-dir build -R '^(topopt_|generic_solid_verification$)' --output-on-failure` 选测，四项新增检查及既有混合固体回归通过。更新验证脚本后另跑 `ctest --test-dir build -V -R '^topopt_verification$'` 通过。单独的 4 进程滤波转置对照通过。
+- `build/eonsim -case cases/topopt/cantilever.yaml` 和[双进程命令](../../cases/topopt/README.md)均在第 88 次更新停止，整条柔度历史最大相对差 2.10e-13 以内。串行最大体积分数绝对偏差 1.43e-14 以内。独立中心差分通过，见[推导草稿](../../website/drafts/solid-topology-optimization.md)。
+- 初次检查发现验证目标名与源文件名不符，且构建入口与模块的选测集合有差异。统一目标名，补全入口映射并区分静力拓扑优化与标量时程的依赖。补齐稀疏检出缺失的检查文件后，`python3 tests/test_ci_selection.py` 51 项、`python3 tests/test_case_schema.py` 7 项均通过。一次 MPI 启动因共享临时目录已存在而中断，改用独立 TMPDIR 和 PRTE_MCA_prte_tmpdir_base 后通过。
+
 ## 2026-12-23 | 独立压力更新与完整消元核验
 
 计算源码 d95ad85。两种 WSL Release 构建各通过 9 项选测。66 轮正式生产试验共 15,600 步，真残差验收通过。修复显式 hypre 类型切换、病态共享投影和 CI 头文件映射。8,000 步尝试的内存采样遇到进程退出，父脚本终止后 MPI 仍运行。停止残留启动器并排除该轮和受干扰的确认轮，修正采样及善后，未再复测。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
