@@ -125,6 +125,82 @@ template<std::size_t N> std::array<double,N> static_polynomial(const YAML::Node&
     for(double value:values)if(!std::isfinite(value))throw std::runtime_error(location+" coefficients must be finite");
     return values;
 }
+std::vector<ScalarBoundary3D> read_boundaries3d(const YAML::Node& data,const std::string& location,
+                                               bool manufactured=false) {
+    if(!data||!data.IsSequence()||!data.size())throw std::runtime_error(location+" must be nonempty");
+    std::vector<ScalarBoundary3D> result;
+    std::set<std::string> seen;
+    for(const auto& b:data) {
+        keys(b,{"region","type","value","coefficient"},location);
+        if(!b["region"]||!b["region"].IsScalar()||!b["type"]||!b["type"].IsScalar())
+            throw std::runtime_error(location+" requires a region and a type");
+        ScalarBoundary3D bc;
+        bc.region=b["region"].as<std::string>();
+        if(bc.region.empty()||!seen.insert(bc.region).second)
+            throw std::runtime_error("Duplicate or empty scalar3d boundary region in "+location);
+        const auto type=b["type"].as<std::string>();
+        if(type=="neumann")bc.type=ScalarBoundary3D::Type::neumann;
+        else if(type=="robin")bc.type=ScalarBoundary3D::Type::robin;
+        else if(type!="dirichlet")throw std::runtime_error("Unknown scalar3d boundary type in "+location);
+        if(bc.type==ScalarBoundary3D::Type::robin) {
+            if(b["coefficient"])bc.coefficient=b["coefficient"].as<double>();
+            if(!(bc.coefficient>0)||!std::isfinite(bc.coefficient))
+                throw std::runtime_error("scalar3d Robin coefficient must be positive and finite in "+location);
+        } else if(b["coefficient"])throw std::runtime_error("scalar3d coefficient requires Robin boundary in "+location);
+        if(!manufactured) {
+            if(!b["value"])throw std::runtime_error(location+" requires a value");
+            bc.value.polynomial=static_polynomial<10>(b["value"],location+".value");
+        } else if(b["value"])throw std::runtime_error("Manufactured scalar3d supplies boundary values");
+        result.push_back(bc);
+    }
+    return result;
+}
+HeatMass3DConfig read_heat_mass3d(const YAML::Node& f) {
+    keys(f,{"mode","heat_capacity","conductivity","diffusivity","velocity","rate","heat_release",
+            "equilibrium_slope","equilibrium_offset","heat_source","mass_source","dt","steps",
+            "initial_temperature","initial_concentration","temperature_boundaries","concentration_boundaries"},
+         "heat_mass3d");
+    HeatMass3DConfig c;
+    const auto positive=[&](const char* key) {
+        const auto field=f[key];
+        if(!field||!field.IsScalar())throw std::runtime_error(std::string("heat_mass3d requires ")+key);
+        const double value=field.as<double>();
+        if(!(value>0)||!std::isfinite(value))
+            throw std::runtime_error(std::string("heat_mass3d.")+key+" must be positive and finite");
+        return value;
+    };
+    c.heat_capacity=positive("heat_capacity");
+    c.conductivity=positive("conductivity");
+    c.diffusivity=positive("diffusivity");
+    if(f["velocity"])c.velocity=vector3(f["velocity"],"heat_mass3d.velocity");
+    if(f["rate"])c.rate=f["rate"].as<double>();
+    if(f["heat_release"])c.heat_release=f["heat_release"].as<double>();
+    if(f["equilibrium_slope"])c.equilibrium_slope=f["equilibrium_slope"].as<double>();
+    if(f["equilibrium_offset"])c.equilibrium_offset=f["equilibrium_offset"].as<double>();
+    if(!std::isfinite(c.rate)||c.rate<0||!std::isfinite(c.heat_release)||c.heat_release<0||
+       !std::isfinite(c.equilibrium_slope)||c.equilibrium_slope<0||!std::isfinite(c.equilibrium_offset))
+        throw std::runtime_error("heat_mass3d requires finite reaction parameters and nonnegative rate, heat_release and equilibrium_slope");
+    if(f["heat_source"])c.heat_source.polynomial=static_polynomial<10>(f["heat_source"],"heat_mass3d.heat_source");
+    if(f["mass_source"])c.mass_source.polynomial=static_polynomial<10>(f["mass_source"],"heat_mass3d.mass_source");
+    const auto mode=f["mode"]?f["mode"].as<std::string>():"steady";
+    if(mode!="steady"&&mode!="transient")throw std::runtime_error("heat_mass3d.mode must be steady or transient");
+    c.transient=mode=="transient";
+    if(c.transient) {
+        c.dt=positive("dt");
+        if(!f["steps"]||!f["initial_temperature"]||!f["initial_concentration"])
+            throw std::runtime_error("Transient heat_mass3d requires steps, initial_temperature and initial_concentration");
+        c.steps=f["steps"].as<int>();
+        if(c.steps<=0||!std::isfinite(c.steps*c.dt)||!std::isfinite(1/c.dt))
+            throw std::runtime_error("Invalid heat_mass3d steps or time range");
+        c.initial_temperature.polynomial=static_polynomial<10>(f["initial_temperature"],"heat_mass3d.initial_temperature");
+        c.initial_concentration.polynomial=static_polynomial<10>(f["initial_concentration"],"heat_mass3d.initial_concentration");
+    } else if(f["dt"]||f["steps"]||f["initial_temperature"]||f["initial_concentration"]) {
+        throw std::runtime_error("heat_mass3d time steps and initial fields require transient mode");
+    }
+    c.temperature_boundaries=read_boundaries3d(f["temperature_boundaries"],"heat_mass3d.temperature_boundaries");
+    c.concentration_boundaries=read_boundaries3d(f["concentration_boundaries"],"heat_mass3d.concentration_boundaries");
+    return c;
+}
 std::shared_ptr<const ScalarTimeSeries> read_scalar_time_series(const YAML::Node& samples,
                                                               const std::string& location,bool nonnegative=false) {
     if(!samples.IsSequence()||samples.size()<2)
@@ -328,6 +404,38 @@ PressureTime read_pressure_time(const YAML::Node& node,const std::string& locati
         profile.offset_samples=read_periodic_samples(node["offset_samples"],profile.period,location+".offset_samples","pressure");
     return profile;
 }
+TopologyOptimization read_topology_optimization(const YAML::Node& node) {
+    keys(node,{"volume_fraction","filter_radius","penalty","minimum_stiffness","move_limit",
+        "change_tolerance","max_iterations","solid_tags","void_tags"},"solid.topology_optimization");
+    TopologyOptimization o;
+    if(!node["volume_fraction"]||!node["filter_radius"])
+        throw std::runtime_error("solid.topology_optimization requires volume_fraction and filter_radius");
+    o.volume_fraction=node["volume_fraction"].as<double>();
+    o.filter_radius=node["filter_radius"].as<double>();
+    if(node["penalty"]) o.penalty=node["penalty"].as<double>();
+    if(node["minimum_stiffness"]) o.minimum_stiffness=node["minimum_stiffness"].as<double>();
+    if(node["move_limit"]) o.move_limit=node["move_limit"].as<double>();
+    if(node["change_tolerance"]) o.change_tolerance=node["change_tolerance"].as<double>();
+    if(node["max_iterations"]) o.max_iterations=node["max_iterations"].as<int>();
+    if(!(o.volume_fraction>0&&o.volume_fraction<=1&&o.filter_radius>=0&&std::isfinite(o.filter_radius)))
+        throw std::runtime_error("Invalid topology volume_fraction or filter_radius");
+    if(!(o.penalty>=1&&std::isfinite(o.penalty)&&o.minimum_stiffness>0&&o.minimum_stiffness<1))
+        throw std::runtime_error("Invalid SIMP penalty or minimum_stiffness");
+    if(!(o.max_iterations>0&&o.move_limit>0&&o.move_limit<=1&&
+         o.change_tolerance>0&&o.change_tolerance<o.move_limit))
+        throw std::runtime_error("Expected positive max_iterations and 0 < change_tolerance < move_limit <= 1");
+    std::set<int> seen;
+    auto tags=[&](const char* key,std::vector<int>& dest) {
+        if(!node[key]) return;
+        dest=node[key].as<std::vector<int>>();
+        for(int tag:dest) if(tag<=0||!seen.insert(tag).second)
+            throw std::runtime_error("Topology solid_tags and void_tags must be positive, unique and disjoint");
+    };
+    tags("solid_tags",o.solid_tags);
+    tags("void_tags",o.void_tags);
+    return o;
+}
+
 SolidLoadControl read_solid_load_control(const YAML::Node& c)
 {
     keys(c,{"initial_increment","minimum_increment","maximum_increment","growth","reduction",
@@ -372,6 +480,84 @@ SolidArcLength read_solid_arc_length(const YAML::Node& c)
         throw std::runtime_error("Invalid solid.arc_length growth, reduction, steps or max_retries");
     return v;
 }
+FluidHeatConfig read_fluid_heat(const YAML::Node& node)
+{
+    keys(node,{"specific_heat","conductivity","source","initial_temperature","supg","lump_capacity","boundaries"},"fluid.heat");
+    FluidHeatConfig heat;
+    if(!node["specific_heat"]||!node["conductivity"])
+        throw std::runtime_error("fluid.heat requires specific_heat and conductivity");
+    heat.specific_heat=node["specific_heat"].as<double>();
+    heat.conductivity=node["conductivity"].as<double>();
+    if(node["source"])heat.source=node["source"].as<double>();
+    if(node["initial_temperature"])heat.initial_temperature=node["initial_temperature"].as<double>();
+    if(node["supg"])heat.supg=node["supg"].as<bool>();
+    if(node["lump_capacity"])heat.lump_capacity=node["lump_capacity"].as<bool>();
+    if(const auto boundaries=node["boundaries"]) {
+        if(!boundaries.IsMap())throw std::runtime_error("fluid.heat.boundaries must map physical tags to conditions");
+        for(const auto& entry:boundaries) {
+            const auto tag=entry.first.as<int>();
+            const auto& wall=entry.second;
+            keys(wall,{"temperature","heat_flux","coefficient","ambient_temperature"},"fluid.heat.boundaries");
+            FluidHeatBoundary b;
+            if(wall.size()==1&&wall["temperature"]) {
+                b.value=wall["temperature"].as<double>();
+            } else if(wall.size()==1&&wall["heat_flux"]) {
+                b.type=FluidHeatBoundary::Type::heat_flux;
+                b.value=wall["heat_flux"].as<double>();
+            } else if(wall.size()==2&&wall["coefficient"]&&wall["ambient_temperature"]) {
+                b.type=FluidHeatBoundary::Type::convection;
+                b.coefficient=wall["coefficient"].as<double>();
+                b.ambient_temperature=wall["ambient_temperature"].as<double>();
+            } else throw std::runtime_error("Expected temperature, heat_flux, or coefficient and ambient_temperature on a fluid.heat boundary");
+            if(!heat.boundaries.emplace(tag,b).second)
+                throw std::runtime_error("Invalid or duplicate fluid.heat boundary tag");
+        }
+    }
+    return heat;
+}
+
+void validate_fluid_heat(const Config& config)
+{
+    const auto& f=config.fluid;
+    const auto& heat=*f.heat;
+    if(!config.is(PhysicsModel::fluid))throw std::runtime_error("fluid.heat requires standalone 3D fluid");
+    if(heat.lump_capacity&&f.mode!=FluidConfig::Mode::transient)
+        throw std::runtime_error("fluid.heat.lump_capacity requires transient fluid");
+    if(!(heat.specific_heat>0)||!std::isfinite(heat.specific_heat))
+        throw std::runtime_error("fluid.heat.specific_heat must be finite and positive");
+    if(!(heat.conductivity>0)||!std::isfinite(heat.conductivity))
+        throw std::runtime_error("fluid.heat.conductivity must be finite and positive");
+    if(!std::isfinite(heat.source)||!std::isfinite(heat.initial_temperature))
+        throw std::runtime_error("fluid.heat source and initial_temperature must be finite");
+    const auto check_capacity=[&](double density) {
+        const double capacity=density*heat.specific_heat;
+        if(!(capacity>0)||!std::isfinite(capacity))
+            throw std::runtime_error("fluid.heat volumetric heat capacity must be finite and positive");
+    };
+    if(f.regions.empty())check_capacity(f.density);
+    for(const auto& region:f.regions)check_capacity(region.second.density);
+
+    bool anchored=false;
+    for(const auto& [tag,b]:heat.boundaries) {
+        if(tag<=0)throw std::runtime_error("Invalid or duplicate fluid.heat boundary tag");
+        using Type=FluidHeatBoundary::Type;
+        switch(b.type) {
+        case Type::temperature: case Type::heat_flux:
+            if(!std::isfinite(b.value))throw std::runtime_error("Nonfinite fluid.heat boundary value");
+            if(b.type==Type::temperature)anchored=true;
+            break;
+        case Type::convection:
+            if(!(b.coefficient>0)||!std::isfinite(b.coefficient)||!std::isfinite(b.ambient_temperature))
+                throw std::runtime_error("fluid.heat requires finite positive coefficient and finite ambient_temperature");
+            anchored=true;
+            break;
+        default:throw std::runtime_error("Unknown fluid.heat boundary type");
+        }
+    }
+    if(!anchored&&f.mode!=FluidConfig::Mode::transient)
+        throw std::runtime_error("Steady fluid.heat requires a temperature or convection boundary");
+}
+
 FsiFlowRate read_inlet_profile(const YAML::Node& q,FluidBoundary& inlet) {
     keys(q,{"mean","amplitude","period","samples","axis","direction","lower","upper","profile","center","radius"},"fsi.inlet.flow_rate");
     FsiFlowRate flow;
@@ -433,7 +619,8 @@ RcrOutlet read_rcr(const YAML::Node& r) {
 void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
 {
     const auto boundaries=f["boundaries"];
-    if(!boundaries.IsSequence()||boundaries.size()==0) throw std::runtime_error("fluid.boundaries must be a nonempty sequence");
+    const std::string where=solid?"solid.boundaries":"fluid.boundaries";
+    if(!boundaries.IsSequence()||boundaries.size()==0) throw std::runtime_error(where+" must be a nonempty sequence");
     if(f["pressure_drop"]||f["outlet"]||f["ramp_time"]) throw std::runtime_error("Tagged boundaries cannot use benchmark pressure_drop/outlet/ramp_time");
     std::map<int,std::set<int>> tag_components; bool natural=false,velocity=false;
     for(const auto& entry:boundaries) {
@@ -453,7 +640,7 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
             b.pressure=entry["value"].as<double>();
             if(!std::isfinite(b.pressure)) throw std::runtime_error("Follower pressure must be finite");
         } else if(type=="pressure") {
-            keys(entry,{"tag","type","value","ramp_time","components","pressure_time"},"fluid.boundaries.pressure");
+            keys(entry,{"tag","type","value","ramp_time","components","pressure_time"},where+".pressure");
             b.type=FluidBoundary::Type::pressure; b.pressure=entry["value"].as<double>();
             if(!std::isfinite(b.pressure)) throw std::runtime_error("Boundary pressure must be finite");
             if(const auto profile=entry["pressure_time"]) {
@@ -464,9 +651,10 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
                 b.pressure_time=read_pressure_time(profile,"fluid.boundaries.pressure_time");
             }
         } else {
-            keys(entry,{"tag","type","value","origin","gradient","ramp_time","components"},"fluid.boundaries");
-            if(type=="velocity"|| (solid&&type=="displacement")) b.type=FluidBoundary::Type::velocity;
+            keys(entry,{"tag","type","value","origin","gradient","ramp_time","components"},where);
+            if(type==(solid?"displacement":"velocity")) b.type=FluidBoundary::Type::velocity;
             else if(type=="traction") b.type=FluidBoundary::Type::traction;
+            else if(solid) throw std::runtime_error("Solid boundary type must be displacement, traction, pressure or follower_pressure");
             else throw std::runtime_error("Boundary type must be velocity, traction or pressure");
             b.value=vector3(entry["value"],"boundary value");
             if(entry["origin"]) b.origin=vector3(entry["origin"],"boundary origin");
@@ -494,7 +682,8 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
         natural|=b.type!=FluidBoundary::Type::velocity; velocity|=b.type==FluidBoundary::Type::velocity;
         config.boundaries.push_back(b);
     }
-    if(!velocity) throw std::runtime_error("At least one velocity boundary is required");
+    if(!velocity) throw std::runtime_error(solid?"At least one displacement boundary is required":
+                                                "At least one velocity boundary is required");
     if(const auto gauge=f["pressure_gauge"]) {
         keys(gauge,{"node","value"},"fluid.pressure_gauge");
         config.pressure_gauge=PressureGauge{gauge["node"].as<std::int64_t>(),gauge["value"].as<double>()};
@@ -513,6 +702,80 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
         return a.tag!=b.tag?a.tag<b.tag:a.components<b.components;
     });
 }
+ThermoelasticConfig read_thermoelastic(const YAML::Node& node)
+{
+    keys(node,{"mode","young","poisson","conductivity","expansion","heat_capacity","source",
+               "reference_temperature","dt","steps","boundaries","thermal_boundaries"},"thermoelastic");
+    ThermoelasticConfig c;
+    const auto mode=node["mode"]?node["mode"].as<std::string>():"steady";
+    if(mode!="steady"&&mode!="transient")
+        throw std::runtime_error("thermoelastic.mode must be steady or transient");
+    c.transient=mode=="transient";
+    auto& m=c.material;
+    m.young=node["young"].as<double>();
+    m.poisson=node["poisson"].as<double>();
+    m.conductivity=node["conductivity"].as<double>();
+    m.expansion=node["expansion"].as<double>();
+    c.reference_temperature=node["reference_temperature"].as<double>();
+    if(node["source"]) m.source=node["source"].as<double>();
+    if(c.transient||node["heat_capacity"]) m.heat_capacity=node["heat_capacity"].as<double>();
+    if(!(m.young>0&&m.poisson>-1&&m.poisson<.5&&m.conductivity>0&&m.heat_capacity>0&&c.reference_temperature>0)
+       ||!std::isfinite(m.young)||!std::isfinite(m.conductivity)||!std::isfinite(m.heat_capacity)
+       ||!std::isfinite(m.expansion)||!std::isfinite(m.source)||!std::isfinite(c.reference_temperature))
+        throw std::runtime_error("Invalid thermoelastic material or reference temperature");
+    if(c.transient) {
+        c.dt=node["dt"].as<double>();
+        c.steps=node["steps"].as<int>();
+        if(!(c.dt>0&&c.steps>0&&std::isfinite(c.dt*c.steps)))
+            throw std::runtime_error("Invalid thermoelastic dt or steps");
+    } else if(node["dt"]||node["steps"]) {
+        throw std::runtime_error("thermoelastic dt and steps require transient mode");
+    }
+
+    // Reuse the solid component masks, affine displacement and traction convention.
+    const auto mechanical=node["boundaries"];
+    if(!mechanical.IsSequence()||!mechanical.size())
+        throw std::runtime_error("thermoelastic.boundaries must be a nonempty sequence");
+    for(const auto& entry:mechanical) {
+        const auto type=entry["type"].as<std::string>();
+        if((type!="displacement"&&type!="traction"&&type!="pressure")||entry["ramp_time"]||entry["pressure_time"])
+            throw std::runtime_error("thermoelastic.boundaries requires constant displacement, traction or pressure");
+    }
+    FluidConfig mechanical_config;
+    fluid_boundaries(node,mechanical_config,true);
+    c.boundaries=std::move(mechanical_config.boundaries);
+
+    bool anchored=false;
+    std::set<int> tags;
+    if(const auto thermal=node["thermal_boundaries"]) {
+        if(!thermal.IsSequence()) throw std::runtime_error("thermoelastic.thermal_boundaries must be a sequence");
+        for(const auto& entry:thermal) {
+            keys(entry,{"tag","type","value","coefficient"},"thermoelastic.thermal_boundaries");
+            ThermalBoundary b;
+            b.tag=entry["tag"].as<int>();
+            if(b.tag<=0||!tags.insert(b.tag).second)
+                throw std::runtime_error("Thermal boundary tags must be distinct and positive");
+            const auto type=entry["type"].as<std::string>();
+            if(type=="temperature") b.type=ThermalBoundary::Type::temperature;
+            else if(type=="heat_flux") b.type=ThermalBoundary::Type::heat_flux;
+            else if(type=="convection") b.type=ThermalBoundary::Type::convection;
+            else throw std::runtime_error("Unknown thermal boundary type: "+type);
+            b.value=entry["value"].as<double>();
+            if(!std::isfinite(b.value)||(b.type!=ThermalBoundary::Type::heat_flux&&b.value<=0))
+                throw std::runtime_error("Thermal boundaries require finite heat flux or positive absolute temperature");
+            if(b.type==ThermalBoundary::Type::convection) {
+                b.coefficient=entry["coefficient"].as<double>();
+                if(!(b.coefficient>0&&std::isfinite(b.coefficient)))
+                    throw std::runtime_error("Convection coefficient must be positive and finite");
+            } else if(entry["coefficient"]) throw std::runtime_error("coefficient requires convection");
+            anchored|=b.type!=ThermalBoundary::Type::heat_flux;
+            c.thermal_boundaries.push_back(b);
+        }
+    }
+    if(!c.transient&&!anchored)
+        throw std::runtime_error("Steady thermoelasticity requires a temperature or convection boundary");
+    return c;
+}
 // Register the YAML selector once. Coupling sub-blocks do not select a
 // second entry model. Reject duplicates before any model-specific parsing.
 PhysicsModel select_model(const YAML::Node& root) {
@@ -521,7 +784,7 @@ PhysicsModel select_model(const YAML::Node& root) {
         {"solid",PhysicsModel::solid},{"motion",PhysicsModel::motion},
         {"fsi",PhysicsModel::fsi},{"fixed_interface",PhysicsModel::fixed_interface},
         {"scalar2d",PhysicsModel::scalar2d},{"stokes2d",PhysicsModel::stokes2d},
-        {"scalar3d",PhysicsModel::scalar3d}};
+        {"scalar3d",PhysicsModel::scalar3d},{"thermoelastic",PhysicsModel::thermoelastic},{"heat_mass3d",PhysicsModel::heat_mass3d}};
     static const std::set<std::string> common{"schema_version","mesh","output","solver","time_control","time","layout"};
     if(!root.IsMap()) throw std::runtime_error("case must be a YAML mapping");
     std::set<std::string> seen;
@@ -556,6 +819,7 @@ void validate_fluid_coupling(const Config& config)
 {
     using Coupling=FluidConfig::Coupling;
     const auto& f=config.fluid;
+    if(f.heat)validate_fluid_heat(config);
     const FluidConfig defaults;
     check_coupling_options(f.coupling,f.piso_correctors!=defaults.piso_correctors,
                            f.pressure_relaxation!=defaults.pressure_relaxation,!config.solver.pc_recipe.empty());
@@ -669,7 +933,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         const auto f=root["fluid"];
         keys(f,{"mode","coupling","piso_correctors","pressure_relaxation","density","viscosity","pressure_drop",
                 "dt","steps","ramp_time","outlet","boundaries","pressure_gauge","pressure_normalization","regions",
-                "stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval",
+                "stabilization_tau","grad_div_viscosity","stabilization_time_scale","checkpoint_interval","heat",
                 "stabilization_model","svfsi_grad_div","backflow_stabilization","backflow_on_rcr","rcr_integration","svfsi_time_integration","initial_field_file"},"fluid");
         const auto mode=f["mode"].as<std::string>();
         if(mode=="stokes") config.fluid.mode=FluidConfig::Mode::stokes;
@@ -711,6 +975,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         }
         if(f["checkpoint_interval"]) v.checkpoint_interval=f["checkpoint_interval"].as<int>();
         if(v.checkpoint_interval<=0) throw std::runtime_error("fluid.checkpoint_interval must be positive");
+        if(f["heat"])v.heat=read_fluid_heat(f["heat"]);
         if(f["boundaries"]) fluid_boundaries(f,v);
         else if(f["pressure_gauge"]||f["pressure_normalization"]) throw std::runtime_error("Pressure normalization requires tagged boundaries");
         if(const auto initial=f["initial_field_file"]) {
@@ -768,10 +1033,16 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             !std::isfinite(v.density+v.viscosity+v.pressure_drop+v.dt+v.ramp_time))
             throw std::runtime_error("Invalid fluid material/time configuration");
     }
+    if(config.is(PhysicsModel::thermoelastic)) {
+        config.thermoelastic=read_thermoelastic(root["thermoelastic"]);
+        if(root["time_control"]||(!config.transient()&&root["time"])||
+           config.time_integration.scheme!=TimeScheme::backward_euler)
+            throw std::runtime_error("Thermoelasticity supports only fixed-step backward Euler in transient mode");
+    }
     if(config.is(PhysicsModel::solid)) {
         const auto s=root["solid"];
         keys(s,{"mode","young","poisson","density","traction","dt","steps","material","material_parameters","boundaries","regions",
-                "load_control","arc_length","matrix_free","cell_fields"},"solid");
+                "load_control","arc_length","matrix_free","cell_fields","topology_optimization"},"solid");
         auto& v=config.solid;
         const auto mode=s["mode"].as<std::string>();
         if(mode!="static" && mode!="unload") throw std::runtime_error("Solid mode must be static or unload");
@@ -783,9 +1054,15 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             v.arc_length=read_solid_arc_length(arc);
         }
         if(s["load_control"]) v.load_control=read_solid_load_control(s["load_control"]);
+        if(const auto opt=s["topology_optimization"]) {
+            if(v.transient||v.arc_length||v.load_control||!s["boundaries"]||s["traction"])
+                throw std::runtime_error("Topology optimization requires static solid with explicit boundaries and no continuation");
+            v.topology_optimization=read_topology_optimization(opt);
+        }
         if(s["matrix_free"]) v.matrix_free=s["matrix_free"].as<bool>();
         if(s["cell_fields"]) v.cell_fields=s["cell_fields"].as<bool>();
         if(s["boundaries"]) {
+            if(s["traction"]) throw std::runtime_error("solid.traction and solid.boundaries are mutually exclusive");
             FluidConfig boundary_config; fluid_boundaries(s,boundary_config,true); v.boundaries=boundary_config.boundaries;
             for(const auto& b:v.boundaries) if(b.ramp_time!=0)
                 throw std::runtime_error("Solid static/unload requires constant-in-time displacement and load");
@@ -1035,8 +1312,15 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             if(!groups.IsSequence()||groups.size()==0||groups.size()>4096)
                 throw std::runtime_error("fsi.young_groups requires 1..4096 groups");
             for(const auto& entry:groups){
-                keys(entry,{"value","cells"},"fsi.young_groups");
+                keys(entry,{"value","cells","density","poisson","material"},"fsi.young_groups");
                 FsiConfig::YoungGroup g;g.value=entry["value"].as<double>();
+                if(entry["density"])g.density=entry["density"].as<double>();
+                if(entry["poisson"])g.poisson=entry["poisson"].as<double>();
+                if(entry["material"]){
+                    SolidCoefficients unused{};
+                    g.law=read_solid_material(entry,"fsi.young_groups",unused);
+                }
+                g.validate_overrides();
                 auto cells=entry["cells"];
                 if(!cells.IsSequence()||cells.size()==0||cells.size()>100000)
                     throw std::runtime_error("young group requires nonempty bounded cell IDs");
@@ -1183,24 +1467,12 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             throw std::runtime_error("Unknown or unsupported scalar3d manufactured solution for the selected degree");
         if(!c.manufactured.empty()&&f["source"])throw std::runtime_error("Manufactured scalar3d supplies its own source");
         if(f["source"])c.source.polynomial=static_polynomial<10>(f["source"],"scalar3d.source");
-        if(!f["boundaries"].IsSequence()||!f["boundaries"].size())throw std::runtime_error("scalar3d.boundaries must be nonempty");
-        std::set<std::string> seen;
-        for(const auto& b:f["boundaries"]) {
-            keys(b,{"region","type","value","coefficient"},"scalar3d.boundaries");
-            ScalarBoundary3D bc;bc.region=b["region"].as<std::string>();
-            if(bc.region.empty()||!seen.insert(bc.region).second)throw std::runtime_error("Duplicate or empty scalar3d boundary region");
-            const auto type=b["type"].as<std::string>();
-            if(type=="neumann")bc.type=ScalarBoundary3D::Type::neumann;
-            else if(type=="robin")bc.type=ScalarBoundary3D::Type::robin;
-            else if(type!="dirichlet")throw std::runtime_error("Unknown scalar3d boundary type");
-            if(bc.type==ScalarBoundary3D::Type::robin) {
-                bc.coefficient=b["coefficient"].as<double>();
-                if(!(bc.coefficient>0)||!std::isfinite(bc.coefficient))throw std::runtime_error("scalar3d Robin coefficient must be positive and finite");
-            } else if(b["coefficient"])throw std::runtime_error("scalar3d coefficient requires Robin boundary");
-            if(c.manufactured.empty())bc.value.polynomial=static_polynomial<10>(b["value"],"scalar3d.boundaries.value");
-            else if(b["value"])throw std::runtime_error("Manufactured scalar3d supplies boundary values");
-            c.boundaries.push_back(bc);
-        }
+        c.boundaries=read_boundaries3d(f["boundaries"],"scalar3d.boundaries",!c.manufactured.empty());
+    }
+    if(const auto f=root["heat_mass3d"]) {
+        if(root["time"]||root["time_control"])
+            throw std::runtime_error("heat_mass3d uses fixed backward Euler steps without time/time_control");
+        config.heat_mass3d=read_heat_mass3d(f);
     }
     if(const auto f=root["scalar2d"]) {
         keys(f,{"degree","mode","diffusivity","capacity","reaction","dt","steps","manufactured","manufactured_rate","source","initial","boundaries","regions","capacity_regions","reaction_regions","source_regions"},"scalar2d");
@@ -1302,6 +1574,8 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
     }
     if (const auto solver = root["solver"]) {
         keys(solver, {"relative_tolerance", "absolute_tolerance", "maximum_iterations", "fields", "pc_recipe"}, "solver");
+        if(config.is(PhysicsModel::heat_mass3d)&&solver["pc_recipe"])
+            throw std::runtime_error("heat_mass3d does not support solver.pc_recipe");
         if (solver["pc_recipe"]) config.solver.pc_recipe = solver["pc_recipe"].as<std::string>();
         if(!config.solver.pc_recipe.empty()) {
             const auto& recipe=config.solver.pc_recipe;
@@ -1316,6 +1590,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         if(const auto fields=solver["fields"]) {
             if(!fields.IsMap()||fields.size()==0) throw std::runtime_error("solver.fields must be a nonempty mapping");
             if(!(config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||config.is(PhysicsModel::fsi)||
+                config.is(PhysicsModel::thermoelastic)||
                 (config.is(PhysicsModel::motion)&&config.motion.mode!=MotionConfig::Mode::rigid)))
                 throw std::runtime_error("solver.fields requires a nonlinear solver entry");
             for(const auto& entry:fields) {
@@ -1337,6 +1612,9 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
                     throw std::runtime_error("Invalid field tolerance or scale: "+name);
                 if(!config.solver.fields.emplace(name,t).second) throw std::runtime_error("Duplicate solver field: "+name);
             }
+            if(config.is(PhysicsModel::thermoelastic)&&(config.solver.fields.size()!=2||
+               !config.solver.fields.count("structure")||!config.solver.fields.count("temperature")))
+                throw std::runtime_error("Thermoelastic solver.fields must specify structure and temperature");
         }
     }
     const auto& solver = config.solver;

@@ -4,8 +4,10 @@
 
 #include "eonsim/discretization.hpp"
 #include "eonsim/hyperelastic.hpp"
+#include "eonsim/thermoelastic_material.hpp"
 #include "eonsim/scalar_material.hpp"
 #include "eonsim/stokes2d_config.hpp"
+#include "eonsim/heat_mass3d_config.hpp"
 #include "eonsim/scalar3d_config.hpp"
 #include <algorithm>
 #include <array>
@@ -95,6 +97,24 @@ struct FluidBoundary {
 struct PressureGauge { std::int64_t node; double value; }; // 原始网格 ID，非 PETSc 编号
 
 struct FluidMaterial { double density=1,viscosity=1; };
+
+/// 外法向 n。heat_flux 以流入为正，k ∇T·n = value。对流换热时 k ∇T·n = h (T∞ - T)。
+struct FluidHeatBoundary {
+    enum class Type { temperature, heat_flux, convection };
+    Type type=Type::temperature;
+    double value=0; ///< 定温 [K] 或向内热流密度 [W/m²]。
+    double coefficient=0,ambient_temperature=0; ///< h [W/(m² K)]，T∞ [K]。
+};
+
+/// 固定网格单向传热。密度沿用各流体单元材料，热物性全域一致。
+struct FluidHeatConfig {
+    double specific_heat=0,conductivity=0; ///< 比热容 [J/(kg K)]，导热系数 [W/(m K)]。
+    double source=0,initial_temperature=0; ///< 体热源 [W/m³]，初温 [K]。
+    bool supg=true;
+    bool lump_capacity=false; ///< 瞬态时对 Galerkin 热容矩阵做行和集中，保留 SUPG 时间项。
+    std::map<int,FluidHeatBoundary> boundaries; ///< 按物理面标签指定，省略的面为零导热通量。
+};
+
 struct SolidMaterial {
     double young=100,poisson=.3,density=1;
     SolidLaw law=SolidLaw::linear;
@@ -122,6 +142,7 @@ struct FluidConfig {
     double grad_div_viscosity=0; ///< Optional spatially uniform grad-div coefficient, Pa s.
     double density=1, viscosity=1, pressure_drop=1, dt=.05, ramp_time=.1;
     int steps=10;
+    std::optional<FluidHeatConfig> heat; ///< 仅启用时跟随收敛速度场求解温度。
     std::filesystem::path initial_field_file;
     std::vector<RcrOutlet> rcr_outlets;
     bool regular_tet_stabilization=false,residual_vms=false,svfsi_grad_div=false;
@@ -142,6 +163,15 @@ struct SolidArcLength {
     int steps=20,max_retries=8;
 };
 
+/// SIMP compliance minimization. Radii use reference mesh coordinates. Tags
+/// identify volume regions held at unit or zero density, including in the budget.
+struct TopologyOptimization {
+    double volume_fraction=.5, filter_radius=0, penalty=3, minimum_stiffness=1.e-6;
+    double move_limit=.2, change_tolerance=.001;
+    int max_iterations=100;
+    std::vector<int> solid_tags, void_tags;
+};
+
 struct SolidConfig {
     std::vector<FluidBoundary> boundaries; // velocity 类型在此表示位移 Dirichlet
     std::map<int,SolidMaterial> regions;
@@ -153,6 +183,26 @@ struct SolidConfig {
     bool cell_fields=false,matrix_free=false;
     std::optional<SolidLoadControl> load_control;
     std::optional<SolidArcLength> arc_length;
+    std::optional<TopologyOptimization> topology_optimization;
+};
+
+struct ThermalBoundary {
+    enum class Type { temperature, heat_flux, convection };
+    int tag=0;
+    Type type=Type::temperature;
+    double value=0; ///< Prescribed or ambient temperature (K), or inward heat flux (W/m²).
+    double coefficient=0; ///< Convection heat transfer coefficient (W/(m² K)).
+};
+
+/// Linear thermoelasticity, with quasi-static mechanics and optional backward Euler heat evolution.
+struct ThermoelasticConfig {
+    ThermoelasticMaterial material;
+    double reference_temperature=0; ///< Absolute, stress-free initial temperature (K).
+    bool transient=false;
+    double dt=0;
+    int steps=1;
+    std::vector<FluidBoundary> boundaries; ///< Same displacement/traction/pressure convention as solid.
+    std::vector<ThermalBoundary> thermal_boundaries; ///< Unlisted exterior faces are insulated.
 };
 
 struct MotionConfig {
@@ -231,7 +281,20 @@ struct FsiConfig {
     // Optional bounded piecewise-constant material parameter basis, on
     // stable JOINED mesh Tet4 global IDs (not raw independent Gmsh IDs).
     // A cell belongs to at most one group. Unassigned cells use young.
-    struct YoungGroup {double value=100;std::vector<std::int64_t> cells;};
+    struct YoungGroup {
+        double value=100;
+        std::vector<std::int64_t> cells;
+        std::optional<double> density{},poisson{};
+        std::optional<SolidLaw> law{};
+        void validate_overrides() const {
+            if(density&&(!std::isfinite(*density)||*density<=0))
+                throw std::runtime_error("Invalid group density, expected finite positive kg/m3");
+            if(poisson&&!(*poisson>-1.&&*poisson<.5))
+                throw std::runtime_error("Invalid group poisson, expected -1 < nu < 0.5");
+            if(law&&*law!=SolidLaw::linear&&*law!=SolidLaw::neo_hookean&&*law!=SolidLaw::stvk)
+                throw std::runtime_error("Group material requires linear, neo_hookean or stvk");
+        }
+    };
     std::vector<YoungGroup> young_groups;
     double dt=.02, mass=2, damping=.3, stiffness=5, pressure=1, density=1, viscosity=1;
     int steps=5;
@@ -324,7 +387,7 @@ struct Scalar2DConfig {
 
 /// A case has one entry model. Coupled FSI may still contain both sets of
 /// material parameters, without enabling the standalone fluid/solid drivers.
-enum class PhysicsModel { poisson, fluid, solid, motion, fsi, scalar2d, stokes2d, scalar3d, fixed_interface };
+enum class PhysicsModel { poisson, fluid, solid, motion, fsi, scalar2d, stokes2d, scalar3d, fixed_interface, thermoelastic, heat_mass3d };
 
 struct Config {
     PhysicsModel model=PhysicsModel::poisson;
@@ -332,8 +395,10 @@ struct Config {
     bool transient() const noexcept {
         switch(model) {
         case PhysicsModel::scalar2d: return scalar2d.transient;
+        case PhysicsModel::heat_mass3d: return heat_mass3d.transient;
         case PhysicsModel::fluid: return fluid.mode==FluidConfig::Mode::transient;
         case PhysicsModel::solid: return solid.transient;
+        case PhysicsModel::thermoelastic: return thermoelastic.transient;
         case PhysicsModel::fsi: return true;
         case PhysicsModel::motion: return motion.mode!=MotionConfig::Mode::rigid;
         default: return false;
@@ -357,6 +422,7 @@ struct Config {
     Scalar2DConfig scalar2d;
     Stokes2DConfig stokes2d;
     Scalar3DConfig scalar3d;
+    HeatMass3DConfig heat_mass3d;
     TimeIntegration time_integration;
     TimeControl time_control;
     std::filesystem::path checkpoint, restart;
@@ -368,6 +434,7 @@ struct Config {
     FsiConfig fsi;
     MotionConfig motion;
     SolidConfig solid;
+    ThermoelasticConfig thermoelastic;
     FluidConfig fluid;
     std::filesystem::path mesh;
     std::filesystem::path output;
@@ -383,7 +450,7 @@ Config read_config(const std::filesystem::path& path);
 std::string read_case_yaml(const std::filesystem::path& path);
 /// Parse one immutable case snapshot. The origin still anchors relative paths.
 Config parse_config(const std::filesystem::path& origin,const std::string& yaml);
-/// Shared by the YAML reader and direct calls to the standalone flow driver.
+/// Validate flow coupling and optional heat transport for both YAML and direct driver calls.
 void validate_fluid_coupling(const Config& config);
 
 } // namespace eonsim

@@ -1,0 +1,3976 @@
+{
+  "metadata": {
+    "launch": [
+      "mpiexec",
+      "--bind-to",
+      "core",
+      "-n",
+      "8"
+    ],
+    "ranks": 8,
+    "options": {
+      "tet": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-split.opts",
+        "-fsi_coo",
+        "-fsi_direct_vms",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500"
+      ],
+      "hex-fast": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-split.opts",
+        "-fsi_coo",
+        "-fsi_direct_vms",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-tube.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-tube-blocks.opts"
+      ],
+      "tet-fast": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-split.opts",
+        "-fsi_coo",
+        "-fsi_direct_vms",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-tube.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-tube-blocks.opts"
+      ]
+    },
+    "order": [
+      "tet",
+      "hex-fast",
+      "tet-fast"
+    ],
+    "steps": 4,
+    "warmup": 1,
+    "repeat": 4,
+    "environment": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    },
+    "files_sha256": {
+      "benchmarks/kernels/fsi_server/34.opts": "ef6fd0313ec0130c0cd59104fae9c7e512363ad0ddbd29da381cfbd2b565c849",
+      "benchmarks/kernels/fsi_server/native-split.opts": "dc25f03d337e00cb821c7a6a8714bbe2762c4ef3f32f24c947ba8a981f88b25f",
+      "benchmarks/kernels/fsi_server/native-tube-blocks.opts": "38786f3079ac3e9b014b076e6485e5b158d2940e6a4d003352afbeaa7c462d93",
+      "benchmarks/kernels/fsi_server/native-tube.opts": "d84ef674914335a3ae6c537ee2d33d8bdfbce962bb5fc1ecce9ff90d1b886f61",
+      "benchmarks/solvers/benchmark_fsi_hex8.py": "5498f3a867f65dbf27622da2b5dc351945b646dfd797a5ddae435d38625f8809",
+      "benchmarks/solvers/benchmark_fsi_volumes.py": "a4922fb2c7862668f2ed5d5daa280913df36fd67224a3611645b41a42c9d9c7f",
+      "benchmarks/solvers/compare_fsi_volume_fields.py": "8ac421445f2badd18698d19dea584331121689e2c7315c83404294bdfb1de512",
+      "cases/fsi/generate_mixed_tube.py": "12530a67521fcd33881930517c17a4e99bdbd76fdf99f689adc3a7907a7a618e"
+    },
+    "exe_sha256": "3e4288926a46f33e035907e662727d93e6c6b958b2728b361347703349028e4c",
+    "source_sha256": "06c69044c8969fc3cd3d91557882c0a369e4621d2a686589998e540adfc1c9f0",
+    "platform": "6.6.87.1-microsoft-standard-WSL2",
+    "cpu": "12th Gen Intel(R) Core(TM) i9-12900K",
+    "mpi": "mpiexec (Open MPI) 5.0.8"
+  },
+  "case": {
+    "mesh": "fluid.msh",
+    "output": "tube.vtu",
+    "fsi": {
+      "body": "elastic",
+      "material": "linear",
+      "domains": {
+        "solid_mesh": "solid.msh",
+        "fluid_region": 10,
+        "solid_region": 20,
+        "fluid_interface": 3,
+        "solid_interface": 13,
+        "pressure_tags": [
+          2
+        ],
+        "fluid_constraints": [],
+        "mesh_constraints": [
+          {
+            "tag": 1,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 2,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ],
+        "solid_constraints": [
+          {
+            "tag": 11,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 12,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "pressure": 0,
+      "density": 1.0,
+      "viscosity": 0.04,
+      "young": 1000.0,
+      "poisson": 0.3,
+      "solid_density": 1.0,
+      "dt": 0.002,
+      "steps": 4,
+      "output_interval": 1,
+      "pressure_face_history": true,
+      "stabilization_model": "svfsi_vms",
+      "inlet": {
+        "tag": 1,
+        "ramp_time": 0.01,
+        "flow_rate": {
+          "profile": "circle",
+          "axis": 0,
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "radius": 1.0,
+          "mean": 0.01,
+          "amplitude": 0.005,
+          "period": 0.04
+        }
+      }
+    },
+    "time": {
+      "scheme": "generalized_alpha",
+      "rho_infinity": 0.5
+    },
+    "solver": {
+      "relative_tolerance": 1e-09,
+      "absolute_tolerance": 1e-12,
+      "maximum_iterations": 20
+    }
+  },
+  "meshes": {
+    "tet": {
+      "kind": "tet",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Tet4": 168960
+        },
+        "faces": {
+          "1": 704,
+          "3": 5120,
+          "2": 704
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Tet4": 30720
+        },
+        "faces": {
+          "11": 128,
+          "13": 5120,
+          "14": 5120,
+          "12": 128
+        }
+      },
+      "cells": 199680,
+      "nodes": 35073,
+      "input_sha256": "72e02ef11cff66674a02988529fb1405fe78dc3ceebd23d0d6cb37fb8990b045",
+      "prepare": {
+        "generate_s": 1.3244980999999996,
+        "partition_s": 2.966332400000013,
+        "rss_bytes": 58183680
+      },
+      "fluid_points": 675840
+    },
+    "hex-fast": {
+      "kind": "hex",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Hex8": 28160
+        },
+        "faces": {
+          "1": 352,
+          "3": 2560,
+          "2": 352
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Hex8": 5120
+        },
+        "faces": {
+          "11": 64,
+          "13": 2560,
+          "14": 2560,
+          "12": 64
+        }
+      },
+      "cells": 33280,
+      "nodes": 35073,
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "prepare": {
+        "generate_s": 0.2928722999999991,
+        "partition_s": 2.002675400000001,
+        "rss_bytes": 122261504
+      },
+      "fluid_points": 225280
+    },
+    "tet-fast": {
+      "kind": "tet",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Tet4": 168960
+        },
+        "faces": {
+          "1": 704,
+          "3": 5120,
+          "2": 704
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Tet4": 30720
+        },
+        "faces": {
+          "11": 128,
+          "13": 5120,
+          "14": 5120,
+          "12": 128
+        }
+      },
+      "cells": 199680,
+      "nodes": 35073,
+      "input_sha256": "72e02ef11cff66674a02988529fb1405fe78dc3ceebd23d0d6cb37fb8990b045",
+      "prepare": {
+        "generate_s": 1.3244980999999996,
+        "partition_s": 2.966332400000013,
+        "rss_bytes": 58183680
+      },
+      "fluid_points": 675840
+    }
+  },
+  "order": [
+    [
+      1,
+      "tet"
+    ],
+    [
+      1,
+      "hex-fast"
+    ],
+    [
+      1,
+      "tet-fast"
+    ],
+    [
+      2,
+      "tet-fast"
+    ],
+    [
+      2,
+      "hex-fast"
+    ],
+    [
+      2,
+      "tet"
+    ],
+    [
+      3,
+      "tet"
+    ],
+    [
+      3,
+      "hex-fast"
+    ],
+    [
+      3,
+      "tet-fast"
+    ],
+    [
+      4,
+      "tet-fast"
+    ],
+    [
+      4,
+      "hex-fast"
+    ],
+    [
+      4,
+      "tet"
+    ]
+  ],
+  "runs": {
+    "tet": [
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.2788097,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9517453243856878,
+        "max_residual": 9.517453012845948e-14,
+        "min_fluid_j": 0.9999999999507002,
+        "min_solid_j": 0.9999139899631955,
+        "max_mass_error": 6.3245849529769416e-15,
+        "max_power_error": 4.911435841359335e-17,
+        "max_force_error": 8.705167663103364e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          4.1673697,
+          3.1213773,
+          3.1075996999999997,
+          2.1467540000000014
+        ],
+        "assembly_s": [
+          0.74698,
+          0.45623810000000004,
+          0.5177181000000001,
+          0.4307344
+        ],
+        "linear_s": [
+          2.19851,
+          2.0659918999999998,
+          2.3198882999999997,
+          1.431994
+        ],
+        "nonlinear_s": [
+          4.0105037,
+          2.8225240000000005,
+          2.973146,
+          2.0218121
+        ],
+        "commit_s": [
+          0.020739500000000355,
+          0.02635639999999917,
+          0.02309539999999899,
+          0.019093899999999664
+        ],
+        "output_s": [
+          0.12198059999999966,
+          0.2627657999999986,
+          0.10385619999999918,
+          0.09610830000000092
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "endpoint_outlet": 6.349393146282206e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025343455e-07,
+        "stage_interface_power": 0.0010147069824107935,
+        "stage_wall_flux": 0.01246258949364103,
+        "endpoint_mean_pressure": 3.4925376450300206e-09,
+        "spmv_s": [
+          0.6377347,
+          0.6718384,
+          0.7357577,
+          0.4767099
+        ],
+        "pressure_s": [
+          0.4695306,
+          0.4659247,
+          0.5705458,
+          0.2627091
+        ],
+        "pc_applications": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "velocity_s": [
+          0.2030424,
+          0.1979487,
+          0.1828621,
+          0.1238407
+        ],
+        "ale_s": [
+          0.1663733,
+          0.134691,
+          0.1536769,
+          0.0898084
+        ],
+        "solid_s": [
+          0.2114506,
+          0.1872567,
+          0.1701366,
+          0.1139871
+        ],
+        "coupling_s": [
+          0.2151372,
+          0.2109924,
+          0.2185777,
+          0.1366118
+        ],
+        "callback_s": [
+          0.364355,
+          0.3127928,
+          0.36427400000000004,
+          0.2949059
+        ],
+        "assembly_finalize_s": [
+          0.342532,
+          0.1095837,
+          0.10760330000000001,
+          0.08710079999999999
+        ],
+        "failure_sync_s": [
+          0.0762328,
+          0.0485476,
+          0.06274829999999999,
+          0.0432305
+        ],
+        "ghost_s": [
+          0.0082351,
+          0.0116855,
+          0.0100538,
+          0.009046100000000001
+        ],
+        "constraint_s": [
+          8e-06,
+          8.900000000000001e-06,
+          6.5000000000000004e-06,
+          8.1e-06
+        ],
+        "cache_s": [
+          0.0351416,
+          0.0311067,
+          0.0435821,
+          0.0286843
+        ],
+        "wait_s": [
+          0.1566454,
+          0.1486903,
+          0.1789778,
+          0.1026531
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0484108,
+          0.0392196,
+          0.0367936,
+          0.0401497,
+          0.0465358,
+          0.0372514,
+          0.0337737,
+          0.023469
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.163201"
+          }
+        ],
+        "max_matnest_error": 2.4356912018e-16,
+        "block_rank0": [],
+        "gmg": [],
+        "pressure_nnz": 1829879,
+        "pressure_scale": 0.0,
+        "wall_s": 14.873863099999994,
+        "rss_bytes": 3466448896,
+        "started_utc": "2026-12-28T06:14:43.981853+00:00",
+        "log_sha256": "a2d83c8bd1364a67303403e9275b6486a8a86fb36fe4e3659df46c8303745f08",
+        "history_sha256": "2088fbe8f2d97701c99f848026b9b9124bdc6410774dd3c75ffdc8d6426996a6"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.3385175,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9517453243856878,
+        "max_residual": 9.517453012845948e-14,
+        "min_fluid_j": 0.9999999999507002,
+        "min_solid_j": 0.9999139899631955,
+        "max_mass_error": 6.3245849529769416e-15,
+        "max_power_error": 4.911435841359335e-17,
+        "max_force_error": 8.705167663103364e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          3.6343464999999995,
+          2.517963,
+          2.319639200000001,
+          2.533163
+        ],
+        "assembly_s": [
+          0.641395,
+          0.4534246,
+          0.4037334,
+          0.4827257
+        ],
+        "linear_s": [
+          1.6973,
+          1.6707381000000001,
+          1.6814352000000001,
+          1.7572463
+        ],
+        "nonlinear_s": [
+          3.4669012000000006,
+          2.3826,
+          2.197534299999999,
+          2.3963580999999987
+        ],
+        "commit_s": [
+          0.024090799999999746,
+          0.0192186999999997,
+          0.02222640000000098,
+          0.026458299999999824
+        ],
+        "output_s": [
+          0.12523229999999952,
+          0.10456120000000002,
+          0.09327730000000045,
+          0.10175010000000029
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "endpoint_outlet": 6.349393146282206e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025343455e-07,
+        "stage_interface_power": 0.0010147069824107935,
+        "stage_wall_flux": 0.01246258949364103,
+        "endpoint_mean_pressure": 3.4925376450300206e-09,
+        "spmv_s": [
+          0.536943,
+          0.5751488,
+          0.5579237,
+          0.6100646
+        ],
+        "pressure_s": [
+          0.309488,
+          0.3481795,
+          0.3438719,
+          0.3406734
+        ],
+        "pc_applications": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "velocity_s": [
+          0.1502624,
+          0.1537934,
+          0.1518758,
+          0.1461075
+        ],
+        "ale_s": [
+          0.1263063,
+          0.11543,
+          0.1097788,
+          0.1103361
+        ],
+        "solid_s": [
+          0.1656539,
+          0.1478139,
+          0.1410917,
+          0.1445348
+        ],
+        "coupling_s": [
+          0.1535321,
+          0.1595622,
+          0.167215,
+          0.1596737
+        ],
+        "callback_s": [
+          0.326231,
+          0.31518250000000003,
+          0.26540179999999997,
+          0.3331891
+        ],
+        "assembly_finalize_s": [
+          0.270214,
+          0.10078609999999999,
+          0.0808823,
+          0.0996742
+        ],
+        "failure_sync_s": [
+          0.039901,
+          0.0765505,
+          0.0717568,
+          0.0817459
+        ],
+        "ghost_s": [
+          0.0080229,
+          0.0100372,
+          0.0089927,
+          0.0109752
+        ],
+        "constraint_s": [
+          8.3e-06,
+          6.9e-06,
+          5.1e-06,
+          6.9e-06
+        ],
+        "cache_s": [
+          0.0301362,
+          0.0256247,
+          0.0285687,
+          0.0297903
+        ],
+        "wait_s": [
+          0.1239447,
+          0.1309272,
+          0.1340439,
+          0.1398752
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0369579,
+          0.0394523,
+          0.0433207,
+          0.0314198,
+          0.0335205,
+          0.0255304,
+          0.0306132,
+          0.0361964
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.1099497"
+          }
+        ],
+        "max_matnest_error": 2.4356912018e-16,
+        "block_rank0": [],
+        "gmg": [],
+        "pressure_nnz": 1829879,
+        "pressure_scale": 0.0,
+        "wall_s": 13.235905499999944,
+        "rss_bytes": 3466047488,
+        "started_utc": "2026-12-28T06:15:38.564444+00:00",
+        "log_sha256": "cb9121157b193fc75e00486c82f099bb8221ae962a6087e02dc7aeabfdb5098f",
+        "history_sha256": "2088fbe8f2d97701c99f848026b9b9124bdc6410774dd3c75ffdc8d6426996a6"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.3207904,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9517453243856878,
+        "max_residual": 9.517453012845948e-14,
+        "min_fluid_j": 0.9999999999507002,
+        "min_solid_j": 0.9999139899631955,
+        "max_mass_error": 6.3245849529769416e-15,
+        "max_power_error": 4.911435841359335e-17,
+        "max_force_error": 8.705167663103364e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          3.3555374000000002,
+          2.0900808,
+          2.0935969000000005,
+          2.1805547999999995
+        ],
+        "assembly_s": [
+          0.59387,
+          0.4195616,
+          0.409067,
+          0.3998435
+        ],
+        "linear_s": [
+          1.677,
+          1.2932251,
+          1.4568925,
+          1.4996654999999999
+        ],
+        "nonlinear_s": [
+          3.2149338,
+          1.9500919000000003,
+          1.9785274999999993,
+          2.0440526000000006
+        ],
+        "commit_s": [
+          0.02002259999999989,
+          0.023298999999999737,
+          0.016508100000001136,
+          0.028103200000000328
+        ],
+        "output_s": [
+          0.10273779999999988,
+          0.10999110000000023,
+          0.09155080000000027,
+          0.1008665999999998
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "endpoint_outlet": 6.349393146282206e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025343455e-07,
+        "stage_interface_power": 0.0010147069824107935,
+        "stage_wall_flux": 0.01246258949364103,
+        "endpoint_mean_pressure": 3.4925376450300206e-09,
+        "spmv_s": [
+          0.5269034,
+          0.4400162,
+          0.4986176,
+          0.489157
+        ],
+        "pressure_s": [
+          0.2995144,
+          0.2460303,
+          0.2733104,
+          0.2566736
+        ],
+        "pc_applications": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "velocity_s": [
+          0.1528844,
+          0.1242644,
+          0.1286323,
+          0.1236435
+        ],
+        "ale_s": [
+          0.1273838,
+          0.0837254,
+          0.0923485,
+          0.0984312
+        ],
+        "solid_s": [
+          0.1649452,
+          0.1111623,
+          0.1242356,
+          0.1260849
+        ],
+        "coupling_s": [
+          0.152849,
+          0.1289486,
+          0.1437903,
+          0.1404876
+        ],
+        "callback_s": [
+          0.295301,
+          0.2885473,
+          0.277694,
+          0.2668224
+        ],
+        "assembly_finalize_s": [
+          0.267402,
+          0.09989440000000001,
+          0.093726,
+          0.08600630000000001
+        ],
+        "failure_sync_s": [
+          0.0567965,
+          0.058653699999999996,
+          0.0494897,
+          0.0627002
+        ],
+        "ghost_s": [
+          0.0068143,
+          0.0075986000000000005,
+          0.0119966,
+          0.0087355
+        ],
+        "constraint_s": [
+          6.4e-06,
+          6.7e-06,
+          5.0999999999999995e-06,
+          7.6e-06
+        ],
+        "cache_s": [
+          0.0288711,
+          0.0246364,
+          0.024061,
+          0.027913
+        ],
+        "wait_s": [
+          0.1182716,
+          0.1042037,
+          0.1082659,
+          0.1079543
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0379212,
+          0.0440874,
+          0.0484077,
+          0.0233987,
+          0.0408521,
+          0.0251477,
+          0.0274251,
+          0.0350803
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.1060424"
+          }
+        ],
+        "max_matnest_error": 2.4356912018e-16,
+        "block_rank0": [],
+        "gmg": [],
+        "pressure_nnz": 1829879,
+        "pressure_scale": 0.0,
+        "wall_s": 11.8847485,
+        "rss_bytes": 3467698176,
+        "started_utc": "2026-12-28T06:15:51.852401+00:00",
+        "log_sha256": "8f756f23bc023c341c4a7b706225d5d5ef980a76147918b76d7afbf683a8fe60",
+        "history_sha256": "2088fbe8f2d97701c99f848026b9b9124bdc6410774dd3c75ffdc8d6426996a6"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.5552133,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9517453243856878,
+        "max_residual": 9.517453012845948e-14,
+        "min_fluid_j": 0.9999999999507002,
+        "min_solid_j": 0.9999139899631955,
+        "max_mass_error": 6.3245849529769416e-15,
+        "max_power_error": 4.911435841359335e-17,
+        "max_force_error": 8.696927726592474e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          3.5628321000000005,
+          2.398146699999999,
+          3.267891500000001,
+          2.8919189000000003
+        ],
+        "assembly_s": [
+          0.58897,
+          0.41158169999999994,
+          0.47377719999999995,
+          0.5742302000000001
+        ],
+        "linear_s": [
+          1.72664,
+          1.5971761,
+          2.4243505,
+          2.0174651
+        ],
+        "nonlinear_s": [
+          3.4204831000000007,
+          2.2363353000000004,
+          3.0623801000000004,
+          2.753934599999999
+        ],
+        "commit_s": [
+          0.02101919999999957,
+          0.026586500000000513,
+          0.021066499999999877,
+          0.018602100000000732
+        ],
+        "output_s": [
+          0.10433550000000036,
+          0.12867419999999896,
+          0.17719409999999947,
+          0.10589890000000146
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "endpoint_outlet": 6.349393146282206e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025343457e-07,
+        "stage_interface_power": 0.0010147069824107935,
+        "stage_wall_flux": 0.01246258949364103,
+        "endpoint_mean_pressure": 3.492537645030023e-09,
+        "spmv_s": [
+          0.5117862,
+          0.5268168,
+          0.7242787,
+          0.6589835
+        ],
+        "pressure_s": [
+          0.3327033,
+          0.3298266,
+          0.5885414,
+          0.4277945
+        ],
+        "pc_applications": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "velocity_s": [
+          0.1564044,
+          0.1663161,
+          0.1978334,
+          0.1714468
+        ],
+        "ale_s": [
+          0.1361511,
+          0.1023217,
+          0.1736625,
+          0.1299957
+        ],
+        "solid_s": [
+          0.1711353,
+          0.1347935,
+          0.2136672,
+          0.162198
+        ],
+        "coupling_s": [
+          0.1570819,
+          0.1557817,
+          0.2454453,
+          0.1848942
+        ],
+        "callback_s": [
+          0.271971,
+          0.28390480000000007,
+          0.32197919999999997,
+          0.40666480000000005
+        ],
+        "assembly_finalize_s": [
+          0.287989,
+          0.09029179999999999,
+          0.10369869999999999,
+          0.114016
+        ],
+        "failure_sync_s": [
+          0.0603065,
+          0.0425335,
+          0.06597270000000001,
+          0.065464
+        ],
+        "ghost_s": [
+          0.0056491,
+          0.0088463,
+          0.009080900000000001,
+          0.011462899999999998
+        ],
+        "constraint_s": [
+          6.4e-06,
+          5.4e-06,
+          5.7e-06,
+          9e-06
+        ],
+        "cache_s": [
+          0.0259675,
+          0.0243456,
+          0.0311318,
+          0.0288669
+        ],
+        "wait_s": [
+          0.1250756,
+          0.137876,
+          0.1671166,
+          0.1534713
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0430755,
+          0.0270801,
+          0.0286008,
+          0.0299743,
+          0.0418226,
+          0.0302092,
+          0.0430814,
+          0.0336479
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.1372373"
+          }
+        ],
+        "max_matnest_error": 2.4356912018e-16,
+        "block_rank0": [],
+        "gmg": [],
+        "pressure_nnz": 1829879,
+        "pressure_scale": 0.0,
+        "wall_s": 14.657465800000068,
+        "rss_bytes": 3465252864,
+        "started_utc": "2026-12-28T06:16:54.593827+00:00",
+        "log_sha256": "7dabe392bf1f3ba3e9691ba16f564c175e18e4eb3b23775e07cb732bccd90395",
+        "history_sha256": "be679769170b481f627236bf3b2f47cfefcb1cbb5f402e2b723f7d12b66d05d4"
+      }
+    ],
+    "hex-fast": [
+      {
+        "dofs": 213390,
+        "nnz": 24196813,
+        "setup_s": 0.2305686,
+        "coo_entries": 25085048,
+        "coo_contributions": 57866624,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9457138456206633,
+        "max_residual": 9.457231370610123e-14,
+        "min_fluid_j": 0.9999999999667106,
+        "min_solid_j": 0.9999179301354523,
+        "max_mass_error": 2.7264648871927477e-14,
+        "max_power_error": 1.336821278674627e-16,
+        "max_force_error": 1.4175306436471635e-14,
+        "max_inlet_error": 5.377642775528102e-17,
+        "step_s": [
+          3.1775601,
+          1.9758512000000001,
+          1.9228284999999996,
+          1.9436353000000004
+        ],
+        "assembly_s": [
+          0.548498,
+          0.3487737,
+          0.3646958,
+          0.44207609999999997
+        ],
+        "linear_s": [
+          1.32634,
+          1.3190257,
+          1.3523732,
+          1.2662271
+        ],
+        "nonlinear_s": [
+          3.0707199000000003,
+          1.8696275,
+          1.8262431000000001,
+          1.8489293
+        ],
+        "commit_s": [
+          0.017472599999999616,
+          0.02105390000000007,
+          0.017535799999999213,
+          0.019812800000000408
+        ],
+        "output_s": [
+          0.08742990000000006,
+          0.08259609999999995,
+          0.07615790000000011,
+          0.07247860000000017
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          36,
+          36,
+          37,
+          36
+        ],
+        "endpoint_outlet": 6.287624431918273e-08,
+        "endpoint_inlet": 0.013900656614356747,
+        "endpoint_position": 9.017952497513217e-08,
+        "stage_interface_power": 0.0009920241844145077,
+        "stage_wall_flux": 0.012462590050661911,
+        "endpoint_mean_pressure": 1.0317063527818044e-08,
+        "spmv_s": [
+          0.5506629,
+          0.5803905,
+          0.6046791,
+          0.5534491
+        ],
+        "pressure_s": [
+          0.078898,
+          0.0857134,
+          0.0831617,
+          0.0751956
+        ],
+        "pc_applications": [
+          36,
+          36,
+          37,
+          36
+        ],
+        "velocity_s": [
+          0.1100995,
+          0.1145571,
+          0.1156098,
+          0.106466
+        ],
+        "ale_s": [
+          0.0706647,
+          0.0749808,
+          0.0703304,
+          0.0610069
+        ],
+        "solid_s": [
+          0.179094,
+          0.1632254,
+          0.1319515,
+          0.1203503
+        ],
+        "coupling_s": [
+          0.1627286,
+          0.1750934,
+          0.1692738,
+          0.1536131
+        ],
+        "callback_s": [
+          0.185134,
+          0.1850163,
+          0.20166740000000002,
+          0.24314729999999998
+        ],
+        "assembly_finalize_s": [
+          0.320806,
+          0.11063620000000002,
+          0.1119199,
+          0.1423389
+        ],
+        "failure_sync_s": [
+          0.0317352,
+          0.0487566,
+          0.062149499999999996,
+          0.07768259999999999
+        ],
+        "ghost_s": [
+          0.0110576,
+          0.0107135,
+          0.010716700000000001,
+          0.011485599999999999
+        ],
+        "constraint_s": [
+          7.8e-06,
+          7.3e-06,
+          5.2e-06,
+          6e-06
+        ],
+        "cache_s": [
+          6.05999999994e-05,
+          2.90000000005e-05,
+          3.06000000005e-05,
+          3.27000000002e-05
+        ],
+        "wait_s": [
+          0.1310841,
+          0.1065923,
+          0.1261796,
+          0.1061711
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0609058,
+          0.0550604,
+          0.0504384,
+          0.0503073,
+          0.0485654,
+          0.0553046,
+          0.0794744,
+          0.051704
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.1809132"
+          }
+        ],
+        "max_matnest_error": 3.22410202974e-16,
+        "borrowed_rank0": {
+          "enabled": "1",
+          "rank": "0",
+          "avoided_cache_bytes": "23975416"
+        },
+        "velocity_block": {
+          "block_size": "3",
+          "levels": "0",
+          "ordering": "natural"
+        },
+        "ale_shared": {
+          "rows": "79869",
+          "scalar_rows": "26623",
+          "overlap": "1",
+          "icc": "1",
+          "ordering": "rcm"
+        },
+        "ale_checks": [
+          {
+            "max_relative_difference": "2.2041192400646503e-16",
+            "tolerance": "7.1054273576010019e-15"
+          }
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "2894896",
+            "shared_nnz": "2861672",
+            "groups4": "11390",
+            "groups3": "960",
+            "shifted": "3690",
+            "triples": "8660"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "102031",
+            "shared_nnz": "101743",
+            "groups4": "1139",
+            "groups3": "96",
+            "shifted": "369",
+            "triples": "770"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 938113,
+        "pressure_scale": 1.35,
+        "wall_s": 15.650337600000057,
+        "rss_bytes": 3716706304,
+        "started_utc": "2026-12-28T06:14:58.915308+00:00",
+        "log_sha256": "5ec014f43787d6e275316c23752a5f0b008215ccca53069900278f459e303519",
+        "history_sha256": "2dac3286ab2e94b43eb045bdffd79bf84f8d6d6cfe7032d438cdcb57c05e62dc"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 24196813,
+        "setup_s": 0.3919322,
+        "coo_entries": 25085048,
+        "coo_contributions": 57866624,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9457138456206633,
+        "max_residual": 9.457231370610123e-14,
+        "min_fluid_j": 0.9999999999667106,
+        "min_solid_j": 0.9999179301354523,
+        "max_mass_error": 2.7264648871927477e-14,
+        "max_power_error": 1.336821278674627e-16,
+        "max_force_error": 1.4175306436471635e-14,
+        "max_inlet_error": 5.377642775528102e-17,
+        "step_s": [
+          3.8942385,
+          3.0061245999999997,
+          2.5761521,
+          2.4277817000000006
+        ],
+        "assembly_s": [
+          0.613277,
+          0.5335269,
+          0.5052264,
+          0.4881323
+        ],
+        "linear_s": [
+          1.78574,
+          2.0060082,
+          1.7856332,
+          1.6503761
+        ],
+        "nonlinear_s": [
+          3.7542174,
+          2.8702568999999993,
+          2.4486399,
+          2.314538500000001
+        ],
+        "commit_s": [
+          0.018526399999999832,
+          0.024634300000000664,
+          0.025555300000000614,
+          0.020989699999999445
+        ],
+        "output_s": [
+          0.1178290999999998,
+          0.10926119999999884,
+          0.0998903999999996,
+          0.09004879999999993
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          36,
+          36,
+          37,
+          36
+        ],
+        "endpoint_outlet": 6.287624431918273e-08,
+        "endpoint_inlet": 0.013900656614356747,
+        "endpoint_position": 9.017952497513217e-08,
+        "stage_interface_power": 0.0009920241844145077,
+        "stage_wall_flux": 0.012462590050661911,
+        "endpoint_mean_pressure": 1.0317063527818044e-08,
+        "spmv_s": [
+          0.7103008,
+          0.8383327,
+          0.7544849,
+          0.6773316
+        ],
+        "pressure_s": [
+          0.1343385,
+          0.1642912,
+          0.1368486,
+          0.1128458
+        ],
+        "pc_applications": [
+          36,
+          36,
+          37,
+          36
+        ],
+        "velocity_s": [
+          0.144586,
+          0.1723994,
+          0.1487333,
+          0.1368478
+        ],
+        "ale_s": [
+          0.1005678,
+          0.1252396,
+          0.1075701,
+          0.0881926
+        ],
+        "solid_s": [
+          0.2392311,
+          0.2423098,
+          0.1932368,
+          0.1784741
+        ],
+        "coupling_s": [
+          0.2308416,
+          0.2777371,
+          0.2386151,
+          0.2128348
+        ],
+        "callback_s": [
+          0.26777,
+          0.3126295,
+          0.29333659999999995,
+          0.27249219999999996
+        ],
+        "assembly_finalize_s": [
+          0.30299,
+          0.17052630000000002,
+          0.1650766,
+          0.16379529999999998
+        ],
+        "failure_sync_s": [
+          0.0496832,
+          0.043941600000000004,
+          0.061559899999999994,
+          0.0523631
+        ],
+        "ghost_s": [
+          0.0080017,
+          0.0106234,
+          0.0116874,
+          0.0130525
+        ],
+        "constraint_s": [
+          7.1e-06,
+          1.13e-05,
+          7.899999999999999e-06,
+          6.6e-06
+        ],
+        "cache_s": [
+          5.10000000005e-05,
+          0.000117599999999,
+          3.70000000007e-05,
+          4.49000000007e-05
+        ],
+        "wait_s": [
+          0.1221024,
+          0.1458935,
+          0.156401,
+          0.1110982
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0558562,
+          0.0824416,
+          0.0846398,
+          0.0732698,
+          0.0856112,
+          0.0671694,
+          0.0676323,
+          0.0792324
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.1355231"
+          }
+        ],
+        "max_matnest_error": 3.22410202974e-16,
+        "borrowed_rank0": {
+          "enabled": "1",
+          "rank": "0",
+          "avoided_cache_bytes": "23975416"
+        },
+        "velocity_block": {
+          "block_size": "3",
+          "levels": "0",
+          "ordering": "natural"
+        },
+        "ale_shared": {
+          "rows": "79869",
+          "scalar_rows": "26623",
+          "overlap": "1",
+          "icc": "1",
+          "ordering": "rcm"
+        },
+        "ale_checks": [
+          {
+            "max_relative_difference": "2.2041192400646503e-16",
+            "tolerance": "7.1054273576010019e-15"
+          }
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "2894896",
+            "shared_nnz": "2861672",
+            "groups4": "11390",
+            "groups3": "960",
+            "shifted": "3690",
+            "triples": "8660"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "102031",
+            "shared_nnz": "101743",
+            "groups4": "1139",
+            "groups3": "96",
+            "shifted": "369",
+            "triples": "770"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 938113,
+        "pressure_scale": 1.35,
+        "wall_s": 14.188975099999993,
+        "rss_bytes": 3717115904,
+        "started_utc": "2026-12-28T06:15:24.305524+00:00",
+        "log_sha256": "4955b3687cd67f911c8bc4c9d023afca6215a0c9970c918d2cc688faf47664e2",
+        "history_sha256": "2dac3286ab2e94b43eb045bdffd79bf84f8d6d6cfe7032d438cdcb57c05e62dc"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 24196813,
+        "setup_s": 0.2115389,
+        "coo_entries": 25085048,
+        "coo_contributions": 57866624,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9457138456206633,
+        "max_residual": 9.457231370610123e-14,
+        "min_fluid_j": 0.9999999999667106,
+        "min_solid_j": 0.9999179301354523,
+        "max_mass_error": 2.7264648871927477e-14,
+        "max_power_error": 1.336821278674627e-16,
+        "max_force_error": 1.4175306436471635e-14,
+        "max_inlet_error": 5.377642775528102e-17,
+        "step_s": [
+          3.32006,
+          2.2261761,
+          2.1210627000000004,
+          2.2874274000000003
+        ],
+        "assembly_s": [
+          0.524126,
+          0.3583484,
+          0.42655509999999996,
+          0.42092589999999996
+        ],
+        "linear_s": [
+          1.43666,
+          1.5150746,
+          1.4616859,
+          1.6128819
+        ],
+        "nonlinear_s": [
+          3.226745,
+          2.1185628999999997,
+          2.0280915999999998,
+          2.1849720999999995
+        ],
+        "commit_s": [
+          0.00932780000000033,
+          0.01890000000000036,
+          0.0189117999999997,
+          0.025905899999999704
+        ],
+        "output_s": [
+          0.0816536999999995,
+          0.0857947999999995,
+          0.07223499999999916,
+          0.07488580000000056
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          36,
+          36,
+          37,
+          36
+        ],
+        "endpoint_outlet": 6.287624431918273e-08,
+        "endpoint_inlet": 0.013900656614356747,
+        "endpoint_position": 9.017952497513217e-08,
+        "stage_interface_power": 0.0009920241844145077,
+        "stage_wall_flux": 0.012462590050661911,
+        "endpoint_mean_pressure": 1.0317063527818044e-08,
+        "spmv_s": [
+          0.5758658,
+          0.6472153,
+          0.6211804,
+          0.679231
+        ],
+        "pressure_s": [
+          0.0913306,
+          0.1077854,
+          0.0995213,
+          0.1070173
+        ],
+        "pc_applications": [
+          36,
+          36,
+          37,
+          36
+        ],
+        "velocity_s": [
+          0.1195151,
+          0.1412818,
+          0.1198765,
+          0.1294315
+        ],
+        "ale_s": [
+          0.0751276,
+          0.0918829,
+          0.0818197,
+          0.0920899
+        ],
+        "solid_s": [
+          0.1915889,
+          0.1888292,
+          0.1521162,
+          0.1603734
+        ],
+        "coupling_s": [
+          0.1730178,
+          0.2110364,
+          0.1868772,
+          0.2011365
+        ],
+        "callback_s": [
+          0.228719,
+          0.1840327,
+          0.2384096,
+          0.2411865
+        ],
+        "assembly_finalize_s": [
+          0.261074,
+          0.12815310000000002,
+          0.140098,
+          0.1356403
+        ],
+        "failure_sync_s": [
+          0.0420898,
+          0.051536,
+          0.040438999999999996,
+          0.0487957
+        ],
+        "ghost_s": [
+          0.0093128,
+          0.009937,
+          0.013478400000000001,
+          0.007724699999999999
+        ],
+        "constraint_s": [
+          4.3e-06,
+          5.500000000000001e-06,
+          6.7e-06,
+          6.300000000000001e-06
+        ],
+        "cache_s": [
+          0.0001331,
+          4.26000000004e-05,
+          4.59999999993e-05,
+          3.43000000012e-05
+        ],
+        "wait_s": [
+          0.1205518,
+          0.1579824,
+          0.1426431,
+          0.1316211
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0499953,
+          0.0629686,
+          0.0591595,
+          0.0585468,
+          0.0693493,
+          0.0595538,
+          0.0661184,
+          0.0550895
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.120473"
+          }
+        ],
+        "max_matnest_error": 3.22410202974e-16,
+        "borrowed_rank0": {
+          "enabled": "1",
+          "rank": "0",
+          "avoided_cache_bytes": "23975416"
+        },
+        "velocity_block": {
+          "block_size": "3",
+          "levels": "0",
+          "ordering": "natural"
+        },
+        "ale_shared": {
+          "rows": "79869",
+          "scalar_rows": "26623",
+          "overlap": "1",
+          "icc": "1",
+          "ordering": "rcm"
+        },
+        "ale_checks": [
+          {
+            "max_relative_difference": "2.2041192400646503e-16",
+            "tolerance": "7.1054273576010019e-15"
+          }
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "2894896",
+            "shared_nnz": "2861672",
+            "groups4": "11390",
+            "groups3": "960",
+            "shifted": "3690",
+            "triples": "8660"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "102031",
+            "shared_nnz": "101743",
+            "groups4": "1139",
+            "groups3": "96",
+            "shifted": "369",
+            "triples": "770"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 938113,
+        "pressure_scale": 1.35,
+        "wall_s": 11.91458840000007,
+        "rss_bytes": 3718635520,
+        "started_utc": "2026-12-28T06:16:13.922909+00:00",
+        "log_sha256": "135b3598e50007a7c985822dbf1fb3d8e674a4ce2f39b84f2aad44e09238e83c",
+        "history_sha256": "2dac3286ab2e94b43eb045bdffd79bf84f8d6d6cfe7032d438cdcb57c05e62dc"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 24196813,
+        "setup_s": 0.3460401,
+        "coo_entries": 25085048,
+        "coo_contributions": 57866624,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9457138456206633,
+        "max_residual": 9.457231370610123e-14,
+        "min_fluid_j": 0.9999999999667106,
+        "min_solid_j": 0.9999179301354523,
+        "max_mass_error": 2.7264648871927477e-14,
+        "max_power_error": 1.336821278674627e-16,
+        "max_force_error": 1.4175306436471635e-14,
+        "max_inlet_error": 5.377642775528102e-17,
+        "step_s": [
+          3.5178414000000005,
+          2.699417499999999,
+          3.3196303,
+          2.8480773
+        ],
+        "assembly_s": [
+          0.536546,
+          0.43820149999999997,
+          0.599052,
+          0.489762
+        ],
+        "linear_s": [
+          1.57719,
+          1.8072475,
+          2.3726747,
+          2.0617661
+        ],
+        "nonlinear_s": [
+          3.4017278999999996,
+          2.5367420000000003,
+          3.1572972999999998,
+          2.7272375999999987
+        ],
+        "commit_s": [
+          0.018022900000000064,
+          0.02085199999999965,
+          0.026267999999999958,
+          0.023041000000000977
+        ],
+        "output_s": [
+          0.0961855000000007,
+          0.1386624999999988,
+          0.13070179999999887,
+          0.09449309999999933
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          36,
+          36,
+          37,
+          36
+        ],
+        "endpoint_outlet": 6.287624431918273e-08,
+        "endpoint_inlet": 0.013900656614356747,
+        "endpoint_position": 9.017952497513217e-08,
+        "stage_interface_power": 0.0009920241844145077,
+        "stage_wall_flux": 0.012462590050661911,
+        "endpoint_mean_pressure": 1.0317063527818044e-08,
+        "spmv_s": [
+          0.6358243,
+          0.7368139,
+          0.8408861,
+          0.8282035
+        ],
+        "pressure_s": [
+          0.1113476,
+          0.1524507,
+          0.2914738,
+          0.1612064
+        ],
+        "pc_applications": [
+          36,
+          36,
+          37,
+          36
+        ],
+        "velocity_s": [
+          0.1346301,
+          0.1707849,
+          0.2177984,
+          0.1801158
+        ],
+        "ale_s": [
+          0.0846131,
+          0.1174707,
+          0.1498098,
+          0.1277712
+        ],
+        "solid_s": [
+          0.2201729,
+          0.2420425,
+          0.2642769,
+          0.2260584
+        ],
+        "coupling_s": [
+          0.2038731,
+          0.2562773,
+          0.3496925,
+          0.271282
+        ],
+        "callback_s": [
+          0.198988,
+          0.2402287,
+          0.3431565,
+          0.2845071
+        ],
+        "assembly_finalize_s": [
+          0.291845,
+          0.1509676,
+          0.2027279,
+          0.1555249
+        ],
+        "failure_sync_s": [
+          0.0288713,
+          0.039797099999999995,
+          0.05773550000000001,
+          0.048602099999999995
+        ],
+        "ghost_s": [
+          0.0084933,
+          0.0076432,
+          0.0118669,
+          0.011766200000000001
+        ],
+        "constraint_s": [
+          5.2e-06,
+          6.7e-06,
+          7.1e-06,
+          1.04e-05
+        ],
+        "cache_s": [
+          5.85000000006e-05,
+          3.81000000003e-05,
+          5.24000000013e-05,
+          6.34999999996e-05
+        ],
+        "wait_s": [
+          0.1274855,
+          0.1450076,
+          0.1568177,
+          0.1853821
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0568869,
+          0.0614217,
+          0.0637475,
+          0.0701435,
+          0.0775532,
+          0.1022041,
+          0.0722866,
+          0.0674221
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.1430494"
+          }
+        ],
+        "max_matnest_error": 3.22410202974e-16,
+        "borrowed_rank0": {
+          "enabled": "1",
+          "rank": "0",
+          "avoided_cache_bytes": "23975416"
+        },
+        "velocity_block": {
+          "block_size": "3",
+          "levels": "0",
+          "ordering": "natural"
+        },
+        "ale_shared": {
+          "rows": "79869",
+          "scalar_rows": "26623",
+          "overlap": "1",
+          "icc": "1",
+          "ordering": "rcm"
+        },
+        "ale_checks": [
+          {
+            "max_relative_difference": "2.2041192400646503e-16",
+            "tolerance": "7.1054273576010019e-15"
+          }
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "2894896",
+            "shared_nnz": "2861672",
+            "groups4": "11390",
+            "groups3": "960",
+            "shifted": "3690",
+            "triples": "8660"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "102031",
+            "shared_nnz": "101743",
+            "groups4": "1139",
+            "groups3": "96",
+            "shifted": "369",
+            "triples": "770"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 938113,
+        "pressure_scale": 1.35,
+        "wall_s": 14.824989100000039,
+        "rss_bytes": 3716276224,
+        "started_utc": "2026-12-28T06:16:39.694033+00:00",
+        "log_sha256": "564de5e7fb16ef5e30557783cddccc3fad30572b406c43f9750fde61697b8db6",
+        "history_sha256": "2dac3286ab2e94b43eb045bdffd79bf84f8d6d6cfe7032d438cdcb57c05e62dc"
+      }
+    ],
+    "tet-fast": [
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.2425011,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9853337053513033,
+        "max_residual": 8.886926840113222e-14,
+        "min_fluid_j": 0.9999999999505933,
+        "min_solid_j": 0.9999139899631952,
+        "max_mass_error": 7.320533068622126e-15,
+        "max_power_error": 6.657001339060997e-17,
+        "max_force_error": 5.433704498175075e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          2.7066907,
+          1.6985858,
+          1.7417286,
+          1.6176455999999995
+        ],
+        "assembly_s": [
+          0.514308,
+          0.4073859000000001,
+          0.37478710000000004,
+          0.39358000000000004
+        ],
+        "linear_s": [
+          1.10202,
+          0.9903888000000001,
+          1.1661436,
+          1.0009877999999999
+        ],
+        "nonlinear_s": [
+          2.5696383000000003,
+          1.5851171000000006,
+          1.6236629000000002,
+          1.4958369000000005
+        ],
+        "commit_s": [
+          0.01922849999999965,
+          0.015731899999999577,
+          0.01605409999999985,
+          0.015717900000000284
+        ],
+        "output_s": [
+          0.10534540000000003,
+          0.0880624000000001,
+          0.09403790000000001,
+          0.0985043000000001
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          44,
+          41
+        ],
+        "endpoint_outlet": 6.349393144140948e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025342371e-07,
+        "stage_interface_power": 0.0010147069824101083,
+        "stage_wall_flux": 0.012462589493645206,
+        "endpoint_mean_pressure": 3.492537556061389e-09,
+        "spmv_s": [
+          0.3986887,
+          0.3978324,
+          0.4587007,
+          0.3887784
+        ],
+        "pressure_s": [
+          0.0781156,
+          0.0710234,
+          0.0814037,
+          0.0752636
+        ],
+        "pc_applications": [
+          40,
+          41,
+          44,
+          41
+        ],
+        "velocity_s": [
+          0.0859786,
+          0.0782806,
+          0.0939687,
+          0.0791356
+        ],
+        "ale_s": [
+          0.0459549,
+          0.0447337,
+          0.055488,
+          0.0456228
+        ],
+        "solid_s": [
+          0.1583363,
+          0.1308809,
+          0.1380298,
+          0.1204408
+        ],
+        "coupling_s": [
+          0.1454887,
+          0.1370623,
+          0.155114,
+          0.1343716
+        ],
+        "callback_s": [
+          0.271675,
+          0.2671259,
+          0.251093,
+          0.2550773
+        ],
+        "assembly_finalize_s": [
+          0.216954,
+          0.09531730000000002,
+          0.08048340000000001,
+          0.08977879999999999
+        ],
+        "failure_sync_s": [
+          0.0716165,
+          0.041238500000000004,
+          0.0659565,
+          0.0450896
+        ],
+        "ghost_s": [
+          0.0058597,
+          0.0090807,
+          0.0101149,
+          0.008931900000000001
+        ],
+        "constraint_s": [
+          7.2e-06,
+          6.299999999999999e-06,
+          5.3e-06,
+          6.2e-06
+        ],
+        "cache_s": [
+          5.07999999999e-05,
+          2.95999999995e-05,
+          3.19000000006e-05,
+          3.60999999991e-05
+        ],
+        "wait_s": [
+          0.0954343,
+          0.0824589,
+          0.1002233,
+          0.1035415
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0268367,
+          0.0381665,
+          0.0415787,
+          0.030125,
+          0.0283749,
+          0.0289682,
+          0.027343,
+          0.040831
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.0794465"
+          }
+        ],
+        "max_matnest_error": 2.4356912018e-16,
+        "borrowed_rank0": {
+          "enabled": "1",
+          "rank": "0",
+          "avoided_cache_bytes": "12914048"
+        },
+        "velocity_block": {
+          "block_size": "3",
+          "levels": "0",
+          "ordering": "natural"
+        },
+        "ale_shared": {
+          "rows": "79869",
+          "scalar_rows": "26623",
+          "overlap": "1",
+          "icc": "1",
+          "ordering": "rcm"
+        },
+        "ale_checks": [
+          {
+            "max_relative_difference": "0",
+            "tolerance": "7.1054273576010019e-15"
+          }
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "1565440",
+            "shared_nnz": "1545004",
+            "groups4": "10995",
+            "groups3": "1295",
+            "shifted": "3513",
+            "triples": "8626"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "48816",
+            "shared_nnz": "48729",
+            "groups4": "1239",
+            "groups3": "79",
+            "shifted": "383",
+            "triples": "442"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 520321,
+        "pressure_scale": 1.35,
+        "wall_s": 9.713774899999976,
+        "rss_bytes": 3196366848,
+        "started_utc": "2026-12-28T06:15:04.459183+00:00",
+        "log_sha256": "78299fe7a0644c9dc27f45ac32ac316db8e35b59e0a1e844fa8fa890bf253c4b",
+        "history_sha256": "f1106080b89dcdf620f644d8c2c5267aa5d0902fccd00b6e551bd30305eb718f"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.2427661,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9853337053513033,
+        "max_residual": 8.886926840113222e-14,
+        "min_fluid_j": 0.9999999999505933,
+        "min_solid_j": 0.9999139899631952,
+        "max_mass_error": 7.320533068622126e-15,
+        "max_power_error": 6.657001339060997e-17,
+        "max_force_error": 5.433704498175075e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          2.5934627,
+          2.0555228999999997,
+          1.5503432999999998,
+          1.761062700000001
+        ],
+        "assembly_s": [
+          0.51927,
+          0.46725330000000004,
+          0.3745306,
+          0.38086480000000006
+        ],
+        "linear_s": [
+          1.10066,
+          1.27496,
+          0.9761237,
+          1.1549517
+        ],
+        "nonlinear_s": [
+          2.4092865999999997,
+          1.927841,
+          1.4392791999999996,
+          1.6390826999999994
+        ],
+        "commit_s": [
+          0.02205040000000036,
+          0.01816060000000075,
+          0.018982499999999902,
+          0.01990230000000004
+        ],
+        "output_s": [
+          0.15217500000000062,
+          0.09776499999999988,
+          0.08432799999999929,
+          0.09590739999999975
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          44,
+          41
+        ],
+        "endpoint_outlet": 6.349393144140948e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025342371e-07,
+        "stage_interface_power": 0.0010147069824101083,
+        "stage_wall_flux": 0.012462589493645206,
+        "endpoint_mean_pressure": 3.492537556061389e-09,
+        "spmv_s": [
+          0.3994606,
+          0.4939446,
+          0.3793669,
+          0.4401773
+        ],
+        "pressure_s": [
+          0.0878724,
+          0.0963345,
+          0.0659959,
+          0.0881748
+        ],
+        "pc_applications": [
+          40,
+          41,
+          44,
+          41
+        ],
+        "velocity_s": [
+          0.0826495,
+          0.1055285,
+          0.0797675,
+          0.0928257
+        ],
+        "ale_s": [
+          0.0478306,
+          0.0604853,
+          0.0422866,
+          0.0532328
+        ],
+        "solid_s": [
+          0.1559284,
+          0.1640695,
+          0.1127787,
+          0.1429981
+        ],
+        "coupling_s": [
+          0.1429099,
+          0.1779672,
+          0.1274737,
+          0.1617941
+        ],
+        "callback_s": [
+          0.246546,
+          0.31856300000000004,
+          0.247468,
+          0.2508884
+        ],
+        "assembly_finalize_s": [
+          0.224849,
+          0.0937834,
+          0.082443,
+          0.08733450000000001
+        ],
+        "failure_sync_s": [
+          0.0659854,
+          0.0593536,
+          0.0444071,
+          0.0397493
+        ],
+        "ghost_s": [
+          0.007445,
+          0.013373099999999999,
+          0.0092918,
+          0.0086697
+        ],
+        "constraint_s": [
+          6.2e-06,
+          6.2e-06,
+          5.9e-06,
+          9.499999999999999e-06
+        ],
+        "cache_s": [
+          3.41000000001e-05,
+          4.23999999999e-05,
+          2.67999999988e-05,
+          3.42999999994e-05
+        ],
+        "wait_s": [
+          0.0799765,
+          0.1192436,
+          0.0802875,
+          0.1205922
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0391743,
+          0.0329258,
+          0.0358148,
+          0.0307663,
+          0.0325119,
+          0.0239371,
+          0.0336467,
+          0.0312934
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.0805145"
+          }
+        ],
+        "max_matnest_error": 2.4356912018e-16,
+        "borrowed_rank0": {
+          "enabled": "1",
+          "rank": "0",
+          "avoided_cache_bytes": "12914048"
+        },
+        "velocity_block": {
+          "block_size": "3",
+          "levels": "0",
+          "ordering": "natural"
+        },
+        "ale_shared": {
+          "rows": "79869",
+          "scalar_rows": "26623",
+          "overlap": "1",
+          "icc": "1",
+          "ordering": "rcm"
+        },
+        "ale_checks": [
+          {
+            "max_relative_difference": "0",
+            "tolerance": "7.1054273576010019e-15"
+          }
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "1565440",
+            "shared_nnz": "1545004",
+            "groups4": "10995",
+            "groups3": "1295",
+            "shifted": "3513",
+            "triples": "8626"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "48816",
+            "shared_nnz": "48729",
+            "groups4": "1239",
+            "groups3": "79",
+            "shifted": "383",
+            "triples": "442"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 520321,
+        "pressure_scale": 1.35,
+        "wall_s": 10.008812599999942,
+        "rss_bytes": 3195437056,
+        "started_utc": "2026-12-28T06:15:14.240562+00:00",
+        "log_sha256": "199f058e8183a654ed154558f540449b146bd83110786aebe81efe57a46b7c65",
+        "history_sha256": "f1106080b89dcdf620f644d8c2c5267aa5d0902fccd00b6e551bd30305eb718f"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.2769437,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9853337053513033,
+        "max_residual": 8.886926840113222e-14,
+        "min_fluid_j": 0.9999999999505933,
+        "min_solid_j": 0.9999139899631952,
+        "max_mass_error": 7.320533068622126e-15,
+        "max_power_error": 6.657001339060997e-17,
+        "max_force_error": 5.433704498175075e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          2.5942220000000002,
+          1.9706807999999993,
+          2.1552490000000004,
+          2.731483299999999
+        ],
+        "assembly_s": [
+          0.524489,
+          0.46722909999999995,
+          0.4686441,
+          0.5443535
+        ],
+        "linear_s": [
+          1.01769,
+          1.2145359,
+          1.4262747999999998,
+          1.8595142
+        ],
+        "nonlinear_s": [
+          2.4643925,
+          1.8579567,
+          2.015054,
+          2.5556842
+        ],
+        "commit_s": [
+          0.015010300000000143,
+          0.01626300000000036,
+          0.02066329999999894,
+          0.02684370000000058
+        ],
+        "output_s": [
+          0.1018517000000001,
+          0.09058749999999982,
+          0.10994840000000039,
+          0.14117469999999877
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          44,
+          41
+        ],
+        "endpoint_outlet": 6.349393144140948e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025342371e-07,
+        "stage_interface_power": 0.0010147069824101083,
+        "stage_wall_flux": 0.012462589493645206,
+        "endpoint_mean_pressure": 3.492537556061389e-09,
+        "spmv_s": [
+          0.3808308,
+          0.4674562,
+          0.5338327,
+          0.5835047
+        ],
+        "pressure_s": [
+          0.0679087,
+          0.0965348,
+          0.1476965,
+          0.3186035
+        ],
+        "pc_applications": [
+          40,
+          41,
+          44,
+          41
+        ],
+        "velocity_s": [
+          0.0810175,
+          0.1022226,
+          0.1124198,
+          0.1754343
+        ],
+        "ale_s": [
+          0.0405437,
+          0.0582735,
+          0.0620435,
+          0.0907642
+        ],
+        "solid_s": [
+          0.1349963,
+          0.1461705,
+          0.1616151,
+          0.2027628
+        ],
+        "coupling_s": [
+          0.1298506,
+          0.1710879,
+          0.1898496,
+          0.2729659
+        ],
+        "callback_s": [
+          0.245692,
+          0.3305031,
+          0.3112458,
+          0.3806292
+        ],
+        "assembly_finalize_s": [
+          0.236674,
+          0.10210430000000002,
+          0.11938309999999999,
+          0.1143386
+        ],
+        "failure_sync_s": [
+          0.0418408,
+          0.05899399999999999,
+          0.05037200000000001,
+          0.0798585
+        ],
+        "ghost_s": [
+          0.0069418,
+          0.011737599999999999,
+          0.0082423,
+          0.013135
+        ],
+        "constraint_s": [
+          5e-06,
+          5.7999999999999995e-06,
+          8.599999999999999e-06,
+          7.599999999999999e-06
+        ],
+        "cache_s": [
+          4.47000000001e-05,
+          3.02999999988e-05,
+          3.78000000003e-05,
+          4.87999999983e-05
+        ],
+        "wait_s": [
+          0.090656,
+          0.1177162,
+          0.1176023,
+          0.1460729
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0339099,
+          0.0314344,
+          0.0428511,
+          0.0335019,
+          0.0358182,
+          0.0522601,
+          0.0317133,
+          0.0460191
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.1036556"
+          }
+        ],
+        "max_matnest_error": 2.4356912018e-16,
+        "borrowed_rank0": {
+          "enabled": "1",
+          "rank": "0",
+          "avoided_cache_bytes": "12914048"
+        },
+        "velocity_block": {
+          "block_size": "3",
+          "levels": "0",
+          "ordering": "natural"
+        },
+        "ale_shared": {
+          "rows": "79869",
+          "scalar_rows": "26623",
+          "overlap": "1",
+          "icc": "1",
+          "ordering": "rcm"
+        },
+        "ale_checks": [
+          {
+            "max_relative_difference": "0",
+            "tolerance": "7.1054273576010019e-15"
+          }
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "1565440",
+            "shared_nnz": "1545004",
+            "groups4": "10995",
+            "groups3": "1295",
+            "shifted": "3513",
+            "triples": "8626"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "48816",
+            "shared_nnz": "48729",
+            "groups4": "1239",
+            "groups3": "79",
+            "shifted": "383",
+            "triples": "442"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 520321,
+        "pressure_scale": 1.35,
+        "wall_s": 11.55671319999999,
+        "rss_bytes": 3197911040,
+        "started_utc": "2026-12-28T06:16:25.886745+00:00",
+        "log_sha256": "16bf86ab8a01812ea61e79cef48a714b1d9e4d59cc7057ad0003c3d749d4fc58",
+        "history_sha256": "f1106080b89dcdf620f644d8c2c5267aa5d0902fccd00b6e551bd30305eb718f"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.5652856,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9853337053513033,
+        "max_residual": 8.886926840113222e-14,
+        "min_fluid_j": 0.9999999999505933,
+        "min_solid_j": 0.9999139899631952,
+        "max_mass_error": 7.320533068622126e-15,
+        "max_power_error": 6.657001339060997e-17,
+        "max_force_error": 5.433704498175075e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          3.2853196,
+          2.2065603000000005,
+          2.330159599999999,
+          1.9413839
+        ],
+        "assembly_s": [
+          0.712357,
+          0.5250389,
+          0.5043008,
+          0.4838368
+        ],
+        "linear_s": [
+          1.4201,
+          1.3605774,
+          1.5815999,
+          1.1770082
+        ],
+        "nonlinear_s": [
+          3.1013205,
+          2.0704259,
+          2.1926286,
+          1.7880637999999998
+        ],
+        "commit_s": [
+          0.023218800000000428,
+          0.01824130000000057,
+          0.017545900000000003,
+          0.018992700000000085
+        ],
+        "output_s": [
+          0.1491965999999998,
+          0.10517680000000063,
+          0.11124329999999993,
+          0.12523069999999947
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          44,
+          41
+        ],
+        "endpoint_outlet": 6.349393144140948e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025342371e-07,
+        "stage_interface_power": 0.0010147069824101083,
+        "stage_wall_flux": 0.012462589493645206,
+        "endpoint_mean_pressure": 3.492537556061389e-09,
+        "spmv_s": [
+          0.5073623,
+          0.5045787,
+          0.5799264,
+          0.44036
+        ],
+        "pressure_s": [
+          0.1040399,
+          0.1067366,
+          0.1263393,
+          0.0840737
+        ],
+        "pc_applications": [
+          40,
+          41,
+          44,
+          41
+        ],
+        "velocity_s": [
+          0.109607,
+          0.1128484,
+          0.131453,
+          0.0939505
+        ],
+        "ale_s": [
+          0.0602666,
+          0.0606069,
+          0.0716851,
+          0.0484573
+        ],
+        "solid_s": [
+          0.1949816,
+          0.1753449,
+          0.1932603,
+          0.1370242
+        ],
+        "coupling_s": [
+          0.1853684,
+          0.1879014,
+          0.2284025,
+          0.1553115
+        ],
+        "callback_s": [
+          0.372747,
+          0.3576621,
+          0.3508067,
+          0.3398393
+        ],
+        "assembly_finalize_s": [
+          0.306185,
+          0.1215763,
+          0.1035668,
+          0.0977282
+        ],
+        "failure_sync_s": [
+          0.091857,
+          0.054942500000000005,
+          0.08590130000000001,
+          0.061877100000000004
+        ],
+        "ghost_s": [
+          0.0057161,
+          0.006059900000000001,
+          0.009925999999999999,
+          0.0113621
+        ],
+        "constraint_s": [
+          3.84e-05,
+          7.6e-06,
+          8.1e-06,
+          6.300000000000001e-06
+        ],
+        "cache_s": [
+          7.50999999992e-05,
+          8.88999999997e-05,
+          3.11000000011e-05,
+          4.38999999979e-05
+        ],
+        "wait_s": [
+          0.1210148,
+          0.1153772,
+          0.1164086,
+          0.1040706
+        ],
+        "spmm_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "insert_s": [
+          0.0413561,
+          0.0450988,
+          0.0477038,
+          0.0406235,
+          0.0370621,
+          0.039998,
+          0.0342783,
+          0.0332859
+        ],
+        "validation": [
+          {
+            "update": "1",
+            "references": "4",
+            "comparisons": "5",
+            "seconds_max": "0.1222342"
+          }
+        ],
+        "max_matnest_error": 2.4356912018e-16,
+        "borrowed_rank0": {
+          "enabled": "1",
+          "rank": "0",
+          "avoided_cache_bytes": "12914048"
+        },
+        "velocity_block": {
+          "block_size": "3",
+          "levels": "0",
+          "ordering": "natural"
+        },
+        "ale_shared": {
+          "rows": "79869",
+          "scalar_rows": "26623",
+          "overlap": "1",
+          "icc": "1",
+          "ordering": "rcm"
+        },
+        "ale_checks": [
+          {
+            "max_relative_difference": "0",
+            "tolerance": "7.1054273576010019e-15"
+          }
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "1565440",
+            "shared_nnz": "1545004",
+            "groups4": "10995",
+            "groups3": "1295",
+            "shifted": "3513",
+            "triples": "8626"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "48816",
+            "shared_nnz": "48729",
+            "groups4": "1239",
+            "groups3": "79",
+            "shifted": "383",
+            "triples": "442"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 520321,
+        "pressure_scale": 1.35,
+        "wall_s": 12.24311339999997,
+        "rss_bytes": 3194290176,
+        "started_utc": "2026-12-28T06:16:27.383150+00:00",
+        "log_sha256": "23f5f47ad152af851d057c0933ebaca7c7c87cee2f310c633e7fd6e118e4798c",
+        "history_sha256": "f1106080b89dcdf620f644d8c2c5267aa5d0902fccd00b6e551bd30305eb718f"
+      }
+    ]
+  },
+  "warmup": {
+    "tet-fast": {
+      "dofs": 213390,
+      "nnz": 13500925,
+      "setup_s": 0.3327855,
+      "coo_entries": 14126566,
+      "coo_contributions": 86832672,
+      "linear_checks": 2,
+      "max_true_residual_fraction": 0.8886926775103545,
+      "max_residual": 8.886926840113222e-14,
+      "min_fluid_j": 0.9999999999987444,
+      "min_solid_j": 0.9999965516898267,
+      "max_mass_error": 5.151586622564874e-15,
+      "max_power_error": 2.2946122541118996e-18,
+      "max_force_error": 5.433704498175075e-15,
+      "max_inlet_error": 1.3986208025063007e-17,
+      "step_s": [
+        2.958697
+      ],
+      "assembly_s": [
+        0.529064
+      ],
+      "linear_s": [
+        1.25536
+      ],
+      "nonlinear_s": [
+        2.7930823
+      ],
+      "commit_s": [
+        0.024225300000000338
+      ],
+      "output_s": [
+        0.12723339999999972
+      ],
+      "matrices": [
+        2
+      ],
+      "newton": [
+        2
+      ],
+      "iterations": [
+        40
+      ],
+      "endpoint_outlet": 2.1649674751606714e-09,
+      "endpoint_inlet": 0.0006686913215709989,
+      "endpoint_position": 2.970798810380133e-09,
+      "stage_interface_power": 3.4192150790179486e-06,
+      "stage_wall_flux": 0.0006686891566086753,
+      "endpoint_mean_pressure": -4.465065004636126e-11,
+      "spmv_s": [
+        0.4752192
+      ],
+      "pressure_s": [
+        0.0883916
+      ],
+      "pc_applications": [
+        40
+      ],
+      "velocity_s": [
+        0.1008726
+      ],
+      "ale_s": [
+        0.0518713
+      ],
+      "solid_s": [
+        0.1759839
+      ],
+      "coupling_s": [
+        0.1657407
+      ],
+      "callback_s": [
+        0.273055
+      ],
+      "assembly_finalize_s": [
+        0.230905
+      ],
+      "failure_sync_s": [
+        0.0373493
+      ],
+      "ghost_s": [
+        0.0053711
+      ],
+      "constraint_s": [
+        9.9e-06
+      ],
+      "cache_s": [
+        4.96000000001e-05
+      ],
+      "wait_s": [
+        0.1092311
+      ],
+      "spmm_s": [
+        0.0
+      ],
+      "insert_s": [
+        0.0278066,
+        0.0448764
+      ],
+      "validation": [
+        {
+          "update": "1",
+          "references": "4",
+          "comparisons": "5",
+          "seconds_max": "0.0877546"
+        }
+      ],
+      "max_matnest_error": 2.4356912018e-16,
+      "borrowed_rank0": {
+        "enabled": "1",
+        "rank": "0",
+        "avoided_cache_bytes": "12914048"
+      },
+      "velocity_block": {
+        "block_size": "3",
+        "levels": "0",
+        "ordering": "natural"
+      },
+      "ale_shared": {
+        "rows": "79869",
+        "scalar_rows": "26623",
+        "overlap": "1",
+        "icc": "1",
+        "ordering": "rcm"
+      },
+      "ale_checks": [
+        {
+          "max_relative_difference": "0",
+          "tolerance": "7.1054273576010019e-15"
+        }
+      ],
+      "block_rank0": [
+        {
+          "rank": "0",
+          "side": "local",
+          "active": "1",
+          "nnz": "1565440",
+          "shared_nnz": "1545004",
+          "groups4": "10995",
+          "groups3": "1295",
+          "shifted": "3513",
+          "triples": "8626"
+        },
+        {
+          "rank": "0",
+          "side": "remote",
+          "active": "1",
+          "nnz": "48816",
+          "shared_nnz": "48729",
+          "groups4": "1239",
+          "groups3": "79",
+          "shifted": "383",
+          "triples": "442"
+        }
+      ],
+      "gmg": [],
+      "pressure_nnz": 520321,
+      "pressure_scale": 1.35,
+      "wall_s": 5.28102279999996,
+      "rss_bytes": 3182723072,
+      "started_utc": "2026-12-28T06:14:14.892679+00:00",
+      "log_sha256": "8559333056f0bd4a1c2fc4af93188a6834a3cbd225b3cd63865f041da9f7eabf",
+      "history_sha256": "92cbc1e460230e259fece652d16271e31244f528b5bc64eb2d84a22fe7b282a1"
+    },
+    "hex-fast": {
+      "dofs": 213390,
+      "nnz": 24196813,
+      "setup_s": 0.2712919,
+      "coo_entries": 25085048,
+      "coo_contributions": 57866624,
+      "linear_checks": 2,
+      "max_true_residual_fraction": 0.7336554944234052,
+      "max_residual": 7.336554375933786e-14,
+      "min_fluid_j": 0.9999999999991617,
+      "min_solid_j": 0.9999968886808991,
+      "max_mass_error": 2.6546690193307576e-15,
+      "max_power_error": 4.362219678359647e-20,
+      "max_force_error": 1.2382774655910617e-17,
+      "max_inlet_error": 1.5612511283791264e-17,
+      "step_s": [
+        4.5124555
+      ],
+      "assembly_s": [
+        0.728066
+      ],
+      "linear_s": [
+        2.13207
+      ],
+      "nonlinear_s": [
+        4.366397300000001
+      ],
+      "commit_s": [
+        0.024901499999999466
+      ],
+      "output_s": [
+        0.11860620000000033
+      ],
+      "matrices": [
+        2
+      ],
+      "newton": [
+        2
+      ],
+      "iterations": [
+        36
+      ],
+      "endpoint_outlet": 2.1282015388981073e-09,
+      "endpoint_inlet": 0.0006686913215710005,
+      "endpoint_position": 2.6298712178666745e-09,
+      "stage_interface_power": 3.302602227293612e-06,
+      "stage_wall_flux": 0.0006686891933721163,
+      "endpoint_mean_pressure": 3.458203782975675e-10,
+      "spmv_s": [
+        0.7953321
+      ],
+      "pressure_s": [
+        0.1798216
+      ],
+      "pc_applications": [
+        36
+      ],
+      "velocity_s": [
+        0.1845203
+      ],
+      "ale_s": [
+        0.1192076
+      ],
+      "solid_s": [
+        0.2810114
+      ],
+      "coupling_s": [
+        0.2862084
+      ],
+      "callback_s": [
+        0.289159
+      ],
+      "assembly_finalize_s": [
+        0.388362
+      ],
+      "failure_sync_s": [
+        0.0489486
+      ],
+      "ghost_s": [
+        0.012702
+      ],
+      "constraint_s": [
+        8.4e-06
+      ],
+      "cache_s": [
+        6.39999999992e-05
+      ],
+      "wait_s": [
+        0.1724943
+      ],
+      "spmm_s": [
+        0.0
+      ],
+      "insert_s": [
+        0.0787203,
+        0.086268
+      ],
+      "validation": [
+        {
+          "update": "1",
+          "references": "4",
+          "comparisons": "5",
+          "seconds_max": "0.1769328"
+        }
+      ],
+      "max_matnest_error": 3.22410202974e-16,
+      "borrowed_rank0": {
+        "enabled": "1",
+        "rank": "0",
+        "avoided_cache_bytes": "23975416"
+      },
+      "velocity_block": {
+        "block_size": "3",
+        "levels": "0",
+        "ordering": "natural"
+      },
+      "ale_shared": {
+        "rows": "79869",
+        "scalar_rows": "26623",
+        "overlap": "1",
+        "icc": "1",
+        "ordering": "rcm"
+      },
+      "ale_checks": [
+        {
+          "max_relative_difference": "2.2041192400646503e-16",
+          "tolerance": "7.1054273576010019e-15"
+        }
+      ],
+      "block_rank0": [
+        {
+          "rank": "0",
+          "side": "local",
+          "active": "1",
+          "nnz": "2894896",
+          "shared_nnz": "2861672",
+          "groups4": "11390",
+          "groups3": "960",
+          "shifted": "3690",
+          "triples": "8660"
+        },
+        {
+          "rank": "0",
+          "side": "remote",
+          "active": "1",
+          "nnz": "102031",
+          "shared_nnz": "101743",
+          "groups4": "1139",
+          "groups3": "96",
+          "shifted": "369",
+          "triples": "770"
+        }
+      ],
+      "gmg": [],
+      "pressure_nnz": 938113,
+      "pressure_scale": 1.35,
+      "wall_s": 6.80813390000003,
+      "rss_bytes": 3670245376,
+      "started_utc": "2026-12-28T06:14:20.242846+00:00",
+      "log_sha256": "c54f1ecc979bedc3be6f2b42104d59b8aa7195f04ad1bf15c518faf100a2d12c",
+      "history_sha256": "8c637c8469ae40fc3bcddff6cd9857894dcb1e6271c01e1d1de85095ce27f464"
+    },
+    "tet": {
+      "dofs": 213390,
+      "nnz": 13500925,
+      "setup_s": 0.3573182,
+      "coo_entries": 14126566,
+      "coo_contributions": 86832672,
+      "linear_checks": 2,
+      "max_true_residual_fraction": 0.9517453243856878,
+      "max_residual": 9.517453012845948e-14,
+      "min_fluid_j": 0.9999999999987567,
+      "min_solid_j": 0.9999965516898267,
+      "max_mass_error": 6.3245849529769416e-15,
+      "max_power_error": 2.2213439041744026e-18,
+      "max_force_error": 7.513127185004072e-16,
+      "max_inlet_error": 1.3986208025063007e-17,
+      "step_s": [
+        4.1417175
+      ],
+      "assembly_s": [
+        0.63113
+      ],
+      "linear_s": [
+        2.1059
+      ],
+      "nonlinear_s": [
+        3.9557618000000003
+      ],
+      "commit_s": [
+        0.026068800000000003
+      ],
+      "output_s": [
+        0.14386200000000038
+      ],
+      "matrices": [
+        2
+      ],
+      "newton": [
+        2
+      ],
+      "iterations": [
+        40
+      ],
+      "endpoint_outlet": 2.16496748078281e-09,
+      "endpoint_inlet": 0.0006686913215709989,
+      "endpoint_position": 2.9707988103852875e-09,
+      "stage_interface_power": 3.419215079006279e-06,
+      "stage_wall_flux": 0.0006686891566098427,
+      "endpoint_mean_pressure": -4.4650646238711355e-11,
+      "spmv_s": [
+        0.6146249
+      ],
+      "pressure_s": [
+        0.4182669
+      ],
+      "pc_applications": [
+        40
+      ],
+      "velocity_s": [
+        0.2041048
+      ],
+      "ale_s": [
+        0.1542009
+      ],
+      "solid_s": [
+        0.1919335
+      ],
+      "coupling_s": [
+        0.1874479
+      ],
+      "callback_s": [
+        0.298459
+      ],
+      "assembly_finalize_s": [
+        0.300389
+      ],
+      "failure_sync_s": [
+        0.0461471
+      ],
+      "ghost_s": [
+        0.0074435
+      ],
+      "constraint_s": [
+        7.3e-06
+      ],
+      "cache_s": [
+        0.0300508
+      ],
+      "wait_s": [
+        0.160342
+      ],
+      "spmm_s": [
+        0.0
+      ],
+      "insert_s": [
+        0.0394978,
+        0.0385244
+      ],
+      "validation": [
+        {
+          "update": "1",
+          "references": "4",
+          "comparisons": "5",
+          "seconds_max": "0.1260489"
+        }
+      ],
+      "max_matnest_error": 2.4356912018e-16,
+      "block_rank0": [],
+      "gmg": [],
+      "pressure_nnz": 1829879,
+      "pressure_scale": 0.0,
+      "wall_s": 6.619127400000025,
+      "rss_bytes": 3450171392,
+      "started_utc": "2026-12-28T06:14:27.133973+00:00",
+      "log_sha256": "ca1182a65523da95fae2fc94c7ac8898dc0ef9cda2af55390d4905c9f024c89c",
+      "history_sha256": "7a7a609a43e591eb1a9f8356348080925d791afc59dd8358b13e0d83a8e317e3"
+    }
+  },
+  "summary": {
+    "tet": {
+      "cells": 199680,
+      "nodes": 35073,
+      "dofs": 213390.0,
+      "nnz": 13500925.0,
+      "coo_entries": 14126566.0,
+      "coo_contributions": 86832672.0,
+      "samples": 4,
+      "wall_s": 13.946685650000006,
+      "setup_s": 0.32965395,
+      "rss_gib": 3.2295455932617188,
+      "step_s": 2.8907376125,
+      "steady_step_s": 2.6244160333333335,
+      "assembly_s": 0.503729725,
+      "linear_s": 1.8215439125000001,
+      "nonlinear_s": 2.7395658375,
+      "commit_s": 0.02215226249999991,
+      "output_s": 0.11761545000000007,
+      "step_min_s": 2.429942475,
+      "step_max_s": 3.135775175,
+      "assembly_min_s": 0.455585525,
+      "assembly_max_s": 0.53791765,
+      "newton": 8.0,
+      "iterations": 165.0,
+      "matrices": 8.0,
+      "per_million_dofs_s": 2.360606049955481,
+      "per_million_nnz_s": 0.037310756485203794,
+      "per_million_fluid_points_s": 0.7453387266216857,
+      "max_mass_error": 6.3245849529769416e-15,
+      "max_force_error": 8.705167663103364e-15,
+      "max_power_error": 4.911435841359335e-17,
+      "max_inlet_error": 2.740863092043355e-16,
+      "max_residual": 9.517453012845948e-14,
+      "max_true_residual_fraction": 0.9517453243856878,
+      "min_fluid_j": 0.9999999999507002,
+      "min_solid_j": 0.9999139899631955,
+      "endpoint_outlet": 6.349393146282206e-08,
+      "endpoint_inlet": 0.013900656614356967,
+      "endpoint_position": 1.0112315025343455e-07,
+      "stage_interface_power": 0.0010147069824107935,
+      "stage_wall_flux": 0.01246258949364103,
+      "endpoint_mean_pressure": 3.4925376450300206e-09,
+      "pressure_nnz": 1829879,
+      "spmv_s": 0.5877431625,
+      "pressure_s": 0.377634825,
+      "velocity_s": 0.16175497500000002,
+      "ale_s": 0.125497775,
+      "solid_s": 0.1601110375,
+      "coupling_s": 0.1728982625,
+      "cache_s": 0.0280539625,
+      "wait_s": 0.1390413125,
+      "spmm_s": 0.0,
+      "callback_s": 0.315565525,
+      "assembly_finalize_s": 0.1434440125,
+      "failure_sync_s": 0.0581294875,
+      "ghost_s": 0.009146625,
+      "constraint_s": 6.7125000000000005e-06
+    },
+    "hex-fast": {
+      "cells": 33280,
+      "nodes": 35073,
+      "dofs": 213390.0,
+      "nnz": 24196813.0,
+      "coo_entries": 25085048.0,
+      "coo_contributions": 57866624.0,
+      "samples": 4,
+      "wall_s": 14.506982100000016,
+      "setup_s": 0.28830435,
+      "rss_gib": 3.4632492065429688,
+      "step_s": 2.7323778875,
+      "steady_step_s": 2.4407874333333335,
+      "assembly_s": 0.4741896125,
+      "linear_s": 1.6567574875000002,
+      "nonlinear_s": 2.6182530374999997,
+      "commit_s": 0.020507374999999994,
+      "output_s": 0.09196149999999981,
+      "step_min_s": 2.254968775,
+      "step_max_s": 3.0962416249999998,
+      "assembly_min_s": 0.4260109,
+      "assembly_max_s": 0.53504065,
+      "newton": 8.0,
+      "iterations": 145.0,
+      "matrices": 8.0,
+      "per_million_dofs_s": 2.2221735437461927,
+      "per_million_nnz_s": 0.019597192923712724,
+      "per_million_fluid_points_s": 2.104889970259233,
+      "max_mass_error": 2.7264648871927477e-14,
+      "max_force_error": 1.4175306436471635e-14,
+      "max_power_error": 1.336821278674627e-16,
+      "max_inlet_error": 5.377642775528102e-17,
+      "max_residual": 9.457231370610123e-14,
+      "max_true_residual_fraction": 0.9457138456206633,
+      "min_fluid_j": 0.9999999999667106,
+      "min_solid_j": 0.9999179301354523,
+      "endpoint_outlet": 6.287624431918273e-08,
+      "endpoint_inlet": 0.013900656614356747,
+      "endpoint_position": 9.017952497513217e-08,
+      "stage_interface_power": 0.0009920241844145077,
+      "stage_wall_flux": 0.012462590050661911,
+      "endpoint_mean_pressure": 1.0317063527818044e-08,
+      "pressure_nnz": 938113,
+      "spmv_s": 0.6879928125000001,
+      "pressure_s": 0.1192473375,
+      "velocity_s": 0.139083925,
+      "ale_s": 0.095311275,
+      "solid_s": 0.1932699375,
+      "coupling_s": 0.2165120625,
+      "cache_s": 5.78750000003375e-05,
+      "wait_s": 0.1360366875,
+      "spmm_s": 0.0,
+      "callback_s": 0.2449035125,
+      "assembly_finalize_s": 0.1858458,
+      "failure_sync_s": 0.0488010375,
+      "ghost_s": 0.0104772375,
+      "constraint_s": 6.9625e-06
+    },
+    "tet-fast": {
+      "cells": 199680,
+      "nodes": 35073,
+      "dofs": 213390.0,
+      "nnz": 13500925.0,
+      "coo_entries": 14126566.0,
+      "coo_contributions": 86832672.0,
+      "samples": 4,
+      "wall_s": 10.782762899999966,
+      "setup_s": 0.2598549,
+      "rss_gib": 2.9782867431640625,
+      "step_s": 2.1765033375,
+      "steady_step_s": 1.9741721166666668,
+      "assembly_s": 0.46832930000000006,
+      "linear_s": 1.2530887874999999,
+      "nonlinear_s": 2.0385721125,
+      "commit_s": 0.01959737500000014,
+      "output_s": 0.10921721249999983,
+      "step_min_s": 1.9411626749999997,
+      "step_max_s": 2.4408558499999997,
+      "assembly_min_s": 0.42251525,
+      "assembly_max_s": 0.556383375,
+      "newton": 8.0,
+      "iterations": 166.0,
+      "matrices": 8.0,
+      "per_million_dofs_s": 2.194710623740569,
+      "per_million_nnz_s": 0.03468868244212897,
+      "per_million_fluid_points_s": 0.6929588364109849,
+      "max_mass_error": 7.320533068622126e-15,
+      "max_force_error": 5.433704498175075e-15,
+      "max_power_error": 6.657001339060997e-17,
+      "max_inlet_error": 2.740863092043355e-16,
+      "max_residual": 8.886926840113222e-14,
+      "max_true_residual_fraction": 0.9853337053513033,
+      "min_fluid_j": 0.9999999999505933,
+      "min_solid_j": 0.9999139899631952,
+      "endpoint_outlet": 6.349393144140948e-08,
+      "endpoint_inlet": 0.013900656614356967,
+      "endpoint_position": 1.0112315025342371e-07,
+      "stage_interface_power": 0.0010147069824101083,
+      "stage_wall_flux": 0.012462589493645206,
+      "endpoint_mean_pressure": 3.492537556061389e-09,
+      "pressure_nnz": 520321,
+      "spmv_s": 0.459821725,
+      "pressure_s": 0.09494588749999999,
+      "velocity_s": 0.1010787625,
+      "ale_s": 0.0556064,
+      "solid_s": 0.152664925,
+      "coupling_s": 0.17089108749999998,
+      "cache_s": 3.8749999999575e-05,
+      "wait_s": 0.107121375,
+      "spmm_s": 0.0,
+      "callback_s": 0.2914419375,
+      "assembly_finalize_s": 0.1326137375,
+      "failure_sync_s": 0.0568708,
+      "ghost_s": 0.009095849999999999,
+      "constraint_s": 6.85e-06
+    }
+  },
+  "paired": {
+    "tet_over_tet-fast": {
+      "ratios": [
+        1.6154108130066949,
+        1.3824837084647945,
+        1.028369144297583,
+        1.2414486910400713
+      ],
+      "median": 1.3119661997524328,
+      "min": 1.028369144297583,
+      "max": 1.6154108130066949
+    },
+    "hex-fast_over_tet": {
+      "ratios": [
+        0.7191104748126593,
+        1.081706140247536,
+        1.024173031092022,
+        1.0217953877128725
+      ],
+      "median": 1.0229842094024473,
+      "min": 0.7191104748126593,
+      "max": 1.081706140247536
+    },
+    "hex-fast_over_tet-fast": {
+      "ratios": [
+        1.1616588367587484,
+        1.4954411162385528,
+        1.0532279435967646,
+        1.2685065465869279
+      ],
+      "median": 1.2150826916728381,
+      "min": 1.0532279435967646,
+      "max": 1.4954411162385528
+    },
+    "tet-fast_over_tet": {
+      "ratios": [
+        0.6190375797588868,
+        0.723335829476406,
+        0.972413462174655,
+        0.8055105355680964
+      ],
+      "median": 0.7644231825222512,
+      "min": 0.6190375797588868,
+      "max": 0.972413462174655
+    }
+  },
+  "first_trial_fields": {
+    "tet-fast": {
+      "input_sha256": "72e02ef11cff66674a02988529fb1405fe78dc3ceebd23d0d6cb37fb8990b045",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 168960,
+          "vtk_types": {
+            "10": 168960
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 2.1316282072803006e-13,
+              "reference_max": 6.0,
+              "l2": 1.548578078526895e-11,
+              "relative_l2": 2.5307385179001828e-14
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 7.454803441220292e-11,
+              "reference_max": 1.1460742984251993,
+              "l2": 1.21041732252661e-09,
+              "relative_l2": 3.4630167077389073e-11
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 2.769227510379148e-07,
+              "reference_max": 0.6159855959860914,
+              "l2": 2.262246823932867e-05,
+              "relative_l2": 2.031789439029349e-06
+            },
+            "mesh_displacement": {
+              "max_abs": 2.1295838826845302e-13,
+              "reference_max": 1.440098863264859e-05,
+              "l2": 1.5485701316990506e-11,
+              "relative_l2": 6.475691980452129e-08
+            },
+            "mesh_velocity": {
+              "max_abs": 3.339567295661608e-10,
+              "reference_max": 0.004000217500902766,
+              "l2": 2.6898442084798436e-08,
+              "relative_l2": 3.539278909452454e-07
+            },
+            "pressure": {
+              "max_abs": 1.1818310219346984e-11,
+              "reference_max": 0.5607862186863155,
+              "l2": 2.9986219506425993e-10,
+              "relative_l2": 2.0812625906677856e-11
+            },
+            "velocity": {
+              "max_abs": 3.040200469844878e-14,
+              "reference_max": 0.008931265863726926,
+              "l2": 7.292904526450534e-13,
+              "relative_l2": 2.809157544174899e-12
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 30720,
+          "vtk_types": {
+            "10": 30720
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 1.7335327617828966e-11,
+              "reference_max": 0.7637558327283404,
+              "l2": 1.441896170543801e-10,
+              "relative_l2": 1.2168903976765305e-11
+            },
+            "coordinates": {
+              "max_abs": 2.220446049250313e-16,
+              "reference_max": 6.0,
+              "l2": 1.0030942426880805e-15,
+              "relative_l2": 3.1201384963865634e-18
+            },
+            "displacement": {
+              "max_abs": 2.2597144966850224e-17,
+              "reference_max": 1.440098863264859e-05,
+              "l2": 1.503494836166814e-16,
+              "relative_l2": 9.298457963221118e-13
+            },
+            "velocity": {
+              "max_abs": 1.4670014335249615e-14,
+              "reference_max": 0.004000217500902766,
+              "l2": 1.2464290577207767e-13,
+              "relative_l2": 2.2861062296076764e-12
+            }
+          }
+        }
+      },
+      "reference": "tet",
+      "max_abs": 2.769227510379148e-07,
+      "passed": false
+    }
+  },
+  "precision_fields": {
+    "tet-fast": {
+      "input_sha256": "72e02ef11cff66674a02988529fb1405fe78dc3ceebd23d0d6cb37fb8990b045",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 168960,
+          "vtk_types": {
+            "10": 168960
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 8.881784197001252e-16,
+              "reference_max": 6.0,
+              "l2": 3.750700072207032e-14,
+              "relative_l2": 6.129520541098298e-17
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 5.040412531798211e-14,
+              "reference_max": 1.1460742984251993,
+              "l2": 7.429373635570959e-13,
+              "relative_l2": 2.125551621678579e-14
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 8.045728250305473e-10,
+              "reference_max": 0.6159855959857139,
+              "l2": 5.670509525880549e-08,
+              "relative_l2": 5.092845990880393e-09
+            },
+            "mesh_displacement": {
+              "max_abs": 5.025393354520826e-16,
+              "reference_max": 1.440098863265172e-05,
+              "l2": 2.4580878963527127e-14,
+              "relative_l2": 1.0279043654861965e-10
+            },
+            "mesh_velocity": {
+              "max_abs": 6.051257585293346e-13,
+              "reference_max": 0.004000217500905063,
+              "l2": 4.458871853565319e-11,
+              "relative_l2": 5.866953200964435e-10
+            },
+            "pressure": {
+              "max_abs": 1.0963452368173421e-14,
+              "reference_max": 0.5607862186876148,
+              "l2": 2.2508529873065388e-13,
+              "relative_l2": 1.5622563286366514e-14
+            },
+            "velocity": {
+              "max_abs": 3.881443777498106e-17,
+              "reference_max": 0.008931265863726926,
+              "l2": 5.746266489671979e-16,
+              "relative_l2": 2.21340726479459e-15
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 30720,
+          "vtk_types": {
+            "10": 30720
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 1.1157741397482823e-14,
+              "reference_max": 0.7637558327293712,
+              "l2": 7.575268385522153e-14,
+              "relative_l2": 6.393158915661072e-15
+            },
+            "coordinates": {
+              "max_abs": 3.613124915631625e-21,
+              "reference_max": 6.0,
+              "l2": 1.2289380925614613e-20,
+              "relative_l2": 3.8226289107206466e-23
+            },
+            "displacement": {
+              "max_abs": 1.8634724839594607e-20,
+              "reference_max": 1.440098863265172e-05,
+              "l2": 2.499720978629179e-19,
+              "relative_l2": 1.545968092502775e-15
+            },
+            "velocity": {
+              "max_abs": 1.0842021724855044e-17,
+              "reference_max": 0.004000217500905063,
+              "l2": 8.819074614932357e-17,
+              "relative_l2": 1.6175281931762938e-15
+            }
+          }
+        }
+      },
+      "reference": "tet",
+      "max_abs": 8.045728250305473e-10,
+      "passed": true
+    }
+  }
+}

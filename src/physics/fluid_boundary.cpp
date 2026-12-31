@@ -338,7 +338,7 @@ NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const s
 // removes a velocity mode. Test the row span directly, without squaring the
 // condition number in a Gram matrix or gathering all boundary coordinates.
 void check_rigid_modes(MPI_Comm comm,const MeshPartition& mesh,const FluidDomains& domains,
-                       const std::vector<DomainBox>& boxes,const std::vector<Space3::Vector<bool>>& fixed) {
+                       const std::vector<DomainBox>& boxes,const std::vector<Space3::Vector<bool>>& fixed,const char* field) {
     using Row=std::array<double,6>;
     struct Pivot { double norm2; int rank; };
     const auto count=boxes.size();
@@ -376,7 +376,7 @@ void check_rigid_modes(MPI_Comm comm,const MeshPartition& mesh,const FluidDomain
         constexpr double tol=128*std::numeric_limits<double>::epsilon();
         for(std::size_t d=0;d<count;++d) {
             if(!(best[d].norm2>tol*tol))
-                throw std::runtime_error("Underconstrained steady fluid velocity: domain_min_node="+
+                throw std::runtime_error(std::string("Underconstrained ")+field+": domain_min_node="+
                     std::to_string(domains.minimum[d])+" rigid_mode_rank="+std::to_string(k)+
                     "/6 unconstrained_rigid_modes="+std::to_string(6-k));
             if(best[d].rank!=mesh.rank)std::fill_n(rows.begin()+6*d,6,0.);
@@ -400,9 +400,9 @@ std::array<double,12> FollowerPressureLoad::action(const std::vector<double>& x,
     return pressure_integral(*this,x,factor,nullptr,&direction);
 }
 double boundary_scale(double ramp_time,double t,bool transient) { return transient&&ramp_time>0?std::min(t/ramp_time,1.):1.; }
-FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& mesh,
+static FluidBoundaryPlan vector_boundary_plan(MPI_Comm comm,const MeshPartition& mesh,
     const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries,
-    int stride,bool transient,std::optional<PressureGauge> gauge,bool mean_pressure,const InitialField& initial)
+    int stride,bool transient,std::optional<PressureGauge> gauge,bool mean_pressure,bool thermoelastic,const InitialField& initial)
 {
     if(stride!=FlowNode::components&&(gauge||mean_pressure))
         throw std::runtime_error("Pressure normalization requires a fluid velocity-pressure layout");
@@ -494,12 +494,12 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                 load.dofs=3*nodes;
                 for(int a=0;a<nodes;++a) for(int c=0;c<3;++c)
                     load.ids[3*a+c]=layout.local_to_global[stride*face.nodes[a]+c];
-                // Evaluate the affine field before interpolation. Forming an
-                // absolute quadrature coordinate first loses small offsets on
-                // translated meshes, even for a face with zero traction.
+                // An affine traction has the same interpolation as the face
+                // geometry. Subtract its origin at the nodes, before any
+                // quadrature interpolation can round a large common offset.
                 std::array<Point,4> nodal{};
-                if(b.type==FluidBoundary::Type::traction)
-                    for(int a=0;a<nodes;++a)nodal[a]=evaluate(b,mesh.nodes[face.nodes[a]].position);
+                if(b.type==FluidBoundary::Type::traction) for(int a=0;a<nodes;++a)
+                    nodal[a]=evaluate(b,mesh.nodes[face.nodes[a]].position);
                 for(const auto& q:rule) {
                     Point traction{};
                     if(b.type==FluidBoundary::Type::pressure) {
@@ -508,8 +508,9 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                         const double pressure=b.pressure_time?1.:b.pressure;
                         for(int c=0;c<3;++c) traction[c]=-pressure*q.normal[c];
                     } else {
-                        for(int a=0;a<nodes;++a)for(int c:b.components)
-                            traction[c]+=q.value[a]*nodal[a][c];
+                        traction=nodal[0];
+                        for(int a=1;a<nodes;++a) for(int c:b.components)
+                            traction[c]+=q.value[a]*(nodal[a][c]-nodal[0][c]);
                     }
                     for(int a=0;a<nodes;++a) for(int c:b.components)
                         load.residual[3*a+c]-=q.weight*q.value[a]*traction[c];
@@ -533,6 +534,10 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     MPI_Allreduce(seen.data(),all.data(),static_cast<int>(all.size()),MPI_INT,MPI_MAX,comm);
     for(std::size_t i=0;i<all.size();++i) if(!all[i]) throw std::runtime_error("Configured boundary tag not found: "+std::to_string(boundaries[i].tag));
     if(stride!=FlowNode::components)return plan;
+    if(thermoelastic) {
+        check_rigid_modes(comm,mesh,domains,boxes,fixed,"thermoelastic displacement");
+        return plan;
+    }
     classify_domains(comm,mesh,halo.get(),plan.moments,fixed,domains);
     if(gauge) {
         collective::check(comm,MPI_Allreduce(points.data(),point_count.data(),count,MPI_INT,MPI_SUM,comm));
@@ -578,8 +583,19 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
         if(!domains.open[d]&&mesh.nodes[n].global_id==domains.minimum[d])
             plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,FlowNode::pressure)],0,0});
     }
-    if(!transient)check_rigid_modes(comm,mesh,domains,boxes,fixed);
+    if(!transient)check_rigid_modes(comm,mesh,domains,boxes,fixed,"steady fluid velocity");
     return plan;
+}
+FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& mesh,
+    const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries,
+    int stride,bool transient,std::optional<PressureGauge> gauge,bool mean_pressure,const InitialField& initial)
+{
+    return vector_boundary_plan(comm,mesh,layout,boundaries,stride,transient,gauge,mean_pressure,false,initial);
+}
+FluidBoundaryPlan prepare_thermoelastic_displacements(MPI_Comm comm,const MeshPartition& mesh,
+    const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries)
+{
+    return vector_boundary_plan(comm,mesh,layout,boundaries,4,false,std::nullopt,false,true,{});
 }
 FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& mesh,
     const AlgebraLayout& layout,const FluidConfig& config,const InitialField& initial)

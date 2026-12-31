@@ -88,21 +88,29 @@ void local_check(bool ok) {if(!ok)throw std::runtime_error("HDF5 dataspace/prope
 struct Topology {
     std::vector<std::int64_t> connectivity,ids;
     std::vector<std::int32_t> tags;
-    int width=0; // Zero denotes the 2D mixed Tri3/Quad4 stream.
+    int width=0; // Zero denotes an XDMF Mixed stream with one code per cell.
 };
 
 Topology topology(const MeshPartition& mesh,bool boundary) {
     Topology result;
     const bool planar=mesh.topological_dimension==2;
-    result.width=planar?(boundary?2:0):(boundary?3:4);
-    const auto count=planar?(boundary?mesh.edges.size():mesh.cells2.size()):(boundary?mesh.boundary.size():mesh.cells.size());
+    result.width=planar?(boundary?2:0):(mesh.general3d?0:(boundary?3:4));
+    const auto count=planar?(boundary?mesh.edges.size():mesh.cells2.size()):
+        (mesh.general3d?(boundary?mesh.faces3.size():mesh.cells3.size()):(boundary?mesh.boundary.size():mesh.cells.size()));
     result.ids.reserve(count);result.tags.reserve(count);
-    if(count>std::numeric_limits<std::size_t>::max()/5)throw std::runtime_error("Connectivity size overflow");
-    result.connectivity.reserve(count*(result.width?result.width:5));
+    const std::size_t stride=result.width?result.width:(planar||boundary?5:9);
+    if(count>std::numeric_limits<std::size_t>::max()/stride)throw std::runtime_error("Connectivity size overflow");
+    result.connectivity.reserve(count*stride);
     const auto add=[&](const auto& cell,int vertices) {
-        if(vertices<2||vertices>4)throw std::runtime_error("Unsupported HDF5 first-order cell topology");
         result.ids.push_back(cell.global_id);result.tags.push_back(cell.physical_tag);
-        if(!result.width) result.connectivity.push_back(vertices==3?4:5); // XDMF Mixed codes.
+        if(!result.width) {
+            // Four vertices describe a quadrilateral trace or a tetrahedron.
+            // https://www.xdmf.org/index.php/XDMF_Model_and_Format#Topology
+            const int code=planar||boundary?(vertices==3?4:vertices==4?5:0):
+                (vertices==4?6:vertices==5?7:vertices==6?8:vertices==8?9:0);
+            if(!code)throw std::runtime_error("Unsupported HDF5 first-order cell topology");
+            result.connectivity.push_back(code);
+        }
         for(int a=0;a<vertices;++a) {
             const auto node=cell.nodes[a];
             if(node<0||static_cast<std::size_t>(node)>=mesh.nodes.size())
@@ -116,6 +124,9 @@ Topology topology(const MeshPartition& mesh,bool boundary) {
             if(cell.vertices!=3&&cell.vertices!=4)throw std::runtime_error("HDF5 2D output requires Tri3 or Quad4");
             add(cell,cell.vertices);
         }
+    } else if(mesh.general3d) {
+        if(boundary)for(const auto& face:mesh.faces3)add(face,face.vertices);
+        else for(const auto& cell:mesh.cells3)add(cell,cell.vertices);
     } else {
         if(boundary)for(const auto& cell:mesh.boundary)add(cell,3);
         else for(const auto& cell:mesh.cells)add(cell,4);
@@ -223,7 +234,8 @@ void write_parallel_hdf5(MPI_Comm comm,const std::filesystem::path& path,
                 throw std::runtime_error("Invalid HDF5 owned/ghost node identity");
         }
         std::set<std::string_view> names;
-        std::ostringstream description;description<<path.string()<<'\n'<<mesh.global_nodes<<' '<<mesh.topological_dimension<<' '<<boundary<<'\n';
+        std::ostringstream description;
+        description<<path.string()<<'\n'<<mesh.global_nodes<<' '<<mesh.topological_dimension<<' '<<mesh.general3d<<' '<<boundary<<'\n';
         for(const auto& f:fields) {
             if(f.components<1||mesh.nodes.size()>std::numeric_limits<std::size_t>::max()/static_cast<std::size_t>(f.components)||
                f.size!=mesh.nodes.size()*static_cast<std::size_t>(f.components)||(!f.values&&f.size)||

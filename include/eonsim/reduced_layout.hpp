@@ -9,8 +9,7 @@ namespace eonsim {
 /** Contiguous physical components of one node that a cell equation can read or test.
  * A solid-side interface velocity still maps to the same reduced column as the
  * fluid trace. The single-mesh elastic benchmark evaluates both kernels on a cell.
- * Slot arithmetic supports the first-order cell sizes. The monolithic element
- * kernels and their trace operators still require a native Tet4 partition.
+ * Only active vertices participate in trial, test and tangent slot arithmetic.
  */
 struct FsiCellComponents {
     static constexpr int max_dofs=Hex8Topology::nodes*ElasticComponents::components;
@@ -71,12 +70,24 @@ struct PlanarOutletFace {
     };
     Geometry geometry(const std::vector<double>& state,int components,int normal_axis) const;
 };
+/// On a moving bilinear quadrilateral each test function has its own
+/// signed area moment and derivative. The four moments need not be equal.
+struct PlanarOutletQuad {
+    std::array<LocalId,4> nodes;
+    std::array<std::array<double,2>,4> reference;
+    struct Geometry {
+        std::array<double,4> weight{};
+        std::array<std::array<std::array<double,2>,4>,4> gradient{};
+    };
+    Geometry geometry(const std::vector<double>& state,int components,int normal_axis) const;
+};
 /** Global port pressure and distributed outward-velocity surface integral. */
 struct OutletTrace {
     PetscInt pressure=-1,local=-1;
     std::vector<std::pair<std::size_t,double>> flux_weights; ///< Stationary trace weights by physical velocity slot.
     int normal_axis=-1;
     std::vector<PlanarOutletFace> moving_faces; ///< Owned in-plane triangles with current area and consistent tangent.
+    std::vector<PlanarOutletQuad> moving_quads;
 };
 struct ReducedLayout {
     AlgebraLayout algebra;

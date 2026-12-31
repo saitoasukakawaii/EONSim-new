@@ -80,6 +80,7 @@ struct AlgebraLayout {
      * Empty metadata is valid for algebra-only layouts and non-geometric PCs.
      */
     std::vector<std::array<double,3>> owned_reference_coordinates;
+    PetscInt nodal_width=0; ///< Uniform node-major width, zero for mixed or algebra-only layouts.
 };
 
 /** @brief assembled AIJ 线性系统；不依赖网格或物理核。
@@ -89,7 +90,14 @@ struct AlgebraLayout {
  */
 class LinearSystem {
 public:
-    LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout);
+    /// Fixed for the session. Symmetric systems default to CG, the other
+    /// modes to GMRES. Only general applies row equilibration and checks
+    /// both scaled and physical residuals. The nonsymmetric mode keeps the
+    /// original equations. Kind and PETSc prefix must agree across ranks.
+    enum class OperatorKind { symmetric, general, nonsymmetric, spd=symmetric };
+    using Operator=OperatorKind;
+    LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout,
+                 OperatorKind kind=OperatorKind::symmetric, std::string prefix={});
     /** Collective opt-in for successive nonsingular systems on this layout.
      * refresh updates the same AIJ storage without caching numerical data.
      * save retains the operator for later RHS updates. reuse requests the
@@ -114,8 +122,12 @@ public:
 private:
     MPI_Comm communicator_;
     AlgebraLayout layout_;
+    OperatorKind kind_;
+    std::string prefix_;
     PetscOwner<Mat, MatDestroy> matrix_;
     PetscOwner<Vec, VecDestroy> rhs_, solution_, work_;
+    PetscOwner<Vec, VecDestroy> row_scale_;
+    void equilibrate();
     // Only the original constrained columns are needed for a new lifting.
     PetscOwner<Mat, MatDestroy> lifting_;
     PetscOwner<Vec, VecDestroy> boundary_;

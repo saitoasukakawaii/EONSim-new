@@ -3,9 +3,11 @@
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/pc_plan.hpp"
 #include "field_acceptance.hpp"
+#include "fsi_nest.hpp"
 #include "snes_callbacks.hpp"
 #include "../linear/linear_callbacks.hpp"
 #include "../linear/linear_policy.hpp"
+#include "../linear/gpu_solver.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
 #include <cstdint>
 
@@ -34,7 +36,9 @@ struct NonlinearSystem::Workspace {
     nonlinear_detail::LinearDiagnostics diagnostics;
     nonlinear_detail::AdaptivePcState adaptive_pc;
     nonlinear_detail::LinearPolicy linear_policy;
+    gpu::Options gpu_options;
     PcBlock plan;
+    nonlinear_detail::FsiNest nest;
     PcSchurUpdates pc_updates; // Must outlive the SNES/KSP/PC holding its USER matrices.
     nonlinear_detail::ActiveContext callbacks;
     PetscBool block=PETSC_FALSE,schur=PETSC_FALSE,report=PETSC_FALSE,rank_report=PETSC_FALSE;
@@ -55,6 +59,6 @@ struct NonlinearSystem::Workspace {
 
     Workspace(MPI_Comm comm,const AlgebraLayout& layout,const SolverConfig& settings,
               const std::vector<PetscInt>& constraints);
-    void initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free);
+    void initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free,Storage storage);
 };
 }

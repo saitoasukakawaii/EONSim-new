@@ -1,0 +1,122 @@
+{
+  "working_tree_base": "80e77a6d2bc3770876f7caa900aa88450aed1157",
+  "environment": {
+    "system": "Ubuntu 24.04 WSL2",
+    "PETSc": "3.23.7",
+    "MPI": "Open MPI 5.0.8",
+    "build": "Release",
+    "CXX": "GCC 15.3.0",
+    "cuda_host": "GCC 13.3",
+    "gpu": "RTX 4060 Ti 8188 MiB",
+    "driver": "576.02",
+    "nvcc": "12.9.86"
+  },
+  "ctest_groups": {
+    "regression.log": {
+      "sha256": "cc592aed794f49a57f096c30e50c4533fea7b453ed0abbf1d06ab0d8295507e0",
+      "passed_seconds": {
+        "elastic_fsi_verification": 8.59,
+        "rigid_fsi_verification": 6.55,
+        "nonmatching_fsi": 23.77,
+        "domains_verification": 43.83,
+        "fsi_moving_plane_rcr": 52.76,
+        "fsi_volume_verification": 40.44,
+        "fsi_coo_verification": 92.39
+      }
+    },
+    "regression-plan.log": {
+      "sha256": "cec325a11f09e0fc1e9739a43553d76c2ae14c73dc72097cb37c65b3d584b6cc",
+      "passed_seconds": {
+        "case_schema": 185.19
+      }
+    },
+    "regression-law.log": {
+      "sha256": "8e9e0fa68f9b5c5542d1edc8ba12ec85b9af946a5d5d7c32b2ee0e295c69627f",
+      "passed_seconds": {
+        "fsi_diagnostics": 1.29,
+        "fsi_diagnostics_mpi": 1.34,
+        "fsi_element_jacobian": 0.09,
+        "fsi_mapped_jacobian": 0.08,
+        "scalar3d_element": 0.01,
+        "fsi_pressure_operators": 1.27,
+        "parallel_hdf5": 1.47,
+        "parallel_hdf5_mpi": 1.49,
+        "fsi_pressure_operators_mpi2": 1.36,
+        "fsi_volume_verification": 68.74
+      }
+    },
+    "regression-final.log": {
+      "sha256": "2a9300a4349cbfc4ee99586c33d1dbfbda4d6b98b81074258c68c93c1700c936",
+      "passed_seconds": {
+        "fsi_mapped_jacobian": 0.22,
+        "fsi_svfsi_grad_div": 0.29,
+        "gpu_solver_contract": 15.78,
+        "matrix_free_mpi2": 1.4,
+        "fsi_metric_stabilization": 34.28,
+        "fsi_volume_verification": 79.2,
+        "fsi_coo_verification": 93.37,
+        "fsi_tube_rcr": 71.85,
+        "fsi_alpha_verification": 108.14,
+        "fsi_time_verification": 59.05
+      }
+    },
+    "cuda/regression-final.log": {
+      "sha256": "de9784a11c171debf4944b5076a4a3ea47f0766d4d42f6da2fef36abdd8d1733",
+      "passed_seconds": {
+        "gpu_solver_contract": 43.61
+      }
+    }
+  },
+  "release_probes": [
+    "nodes=6 affine_moments=2.51549e-16",
+    "nodes=6 all_columns=6.20868e-10 action=1.81779e-15 fixed_geometry=1.89337e-16",
+    "nodes=8 affine_moments=3.67963e-16",
+    "nodes=8 all_columns=3.99806e-10 action=1.61488e-15 fixed_geometry=1.64895e-16",
+    "nodes=5 affine_moments=2.83953e-16",
+    "nodes=5 all_columns=4.2998e-10 action=1.33243e-15 fixed_geometry=1.29573e-16",
+    "moving_quad_rcr=6.7065e-11",
+    "kind=tet-prism cells=552 parity=3.55271e-15",
+    "kind=hex cells=108 parity=2.34037e-10",
+    "kind=hybrid cells=612 parity=7.10437e-12",
+    "kind=prism cells=216 parity=1.9984e-15",
+    "kind=pyramid cells=648 parity=2.22045e-15",
+    "kind=mixed-trace cells=172 parity=2.22045e-15",
+    "piston=elastic parity=2.22045e-16",
+    "piston=rigid parity=6.66134e-16"
+  ],
+  "portable_mapped_kernel": [
+    "nodes=6 affine_moments=2.51549e-16",
+    "nodes=6 all_columns=6.20868e-10 action=1.81779e-15 fixed_geometry=1.89337e-16",
+    "nodes=8 affine_moments=3.67963e-16",
+    "nodes=8 all_columns=3.99806e-10 action=1.61488e-15 fixed_geometry=1.64895e-16",
+    "nodes=5 affine_moments=2.83953e-16",
+    "nodes=5 all_columns=4.2998e-10 action=1.33243e-15 fixed_geometry=1.29573e-16",
+    "moving_quad_rcr=6.7065e-11"
+  ],
+  "cuda_probes": [
+    "gpu_volume_probe cells=137 residual=3.08060115e-16 jacobian=1.81456664e-15 centered=2.9142607e-09",
+    "gpu_mapped_probe cells=15 high=0 all_entries=4.76155345e-16",
+    "gpu_mapped_probe cells=15 high=1 all_entries=6.99384095e-16",
+    "mixed FSI CUDA ranks=2 max_abs=7.07767e-16"
+  ],
+  "sanitizer_target": "verify_gpu_volume",
+  "compute_sanitizer": {
+    "memcheck": "========= ERROR SUMMARY: 0 errors",
+    "racecheck": "========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)",
+    "synccheck": "========= ERROR SUMMARY: 0 errors"
+  },
+  "hot_cell": [
+    "nodes=6 scalar_ns=997.77 simd_ns=384.803 speedup=2.59293 scalar_bytes=6288 simd_bytes=9984 sum_scalar=4.7775 sum_simd=4.7775",
+    "nodes=8 scalar_ns=1538.57 simd_ns=467.817 speedup=3.28882 scalar_bytes=9920 simd_bytes=11648 sum_scalar=5.75595 sum_simd=5.75595",
+    "nodes=5 scalar_ns=1825.13 simd_ns=511.587 speedup=3.56759 scalar_bytes=11424 simd_bytes=13728 sum_scalar=-0.0176919 sum_simd=-0.0176919"
+  ],
+  "extra_curved_probes": [
+    "bent=tet-prism cells=1104 warped_quads=0 frame=9.99201e-16 surface=2.4869e-14",
+    "bent=mixed-trace cells=552 warped_quads=24 frame=8.60423e-16 surface=2.13163e-14"
+  ],
+  "extra_sources_sha256": {
+    "tests/verify_fsi_volumes.py": "11ad2413e914aa02db8b5cf7cddc533c0b0c4ae9a55c7aff8ffaaa13b05270e4",
+    "cases/fsi/generate_bent_mixed_tube.py": "d26d427c409812ce412fff5b22dfb5169079bc3e12f1aee95fd5c28a2e810df8",
+    "benchmarks/solvers/compare_fsi_aligned_nodes.py": "127ddbf842ed696cfec70c8221580f9da4e9ad033cf9339ded2032b3aeb17ea9"
+  }
+}

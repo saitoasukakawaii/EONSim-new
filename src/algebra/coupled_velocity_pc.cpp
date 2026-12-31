@@ -1,4 +1,5 @@
 #include "eonsim/coupled_velocity_pc.hpp"
+#include "gamg_defaults.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -639,13 +640,11 @@ void configure_coupled_velocity_twolevel(MPI_Comm comm,KSP solver,
                 {"pc_mg_cycle_type","v"},{"mg_levels_ksp_type","richardson"},
                 {"mg_levels_ksp_norm_type","none"},{"mg_levels_ksp_max_it","1"},
                 {"mg_levels_pc_type","asm"},{"mg_levels_pc_asm_overlap","1"},
-                {"mg_levels_sub_ksp_type","preonly"},{"mg_levels_sub_pc_type","ilu"},
-                {"mg_coarse_ksp_type","gmres"},{"mg_coarse_pc_type","jacobi"},
-                {"mg_coarse_ksp_rtol","1e-10"},{"mg_coarse_ksp_max_it","200"},
-                {"mg_coarse_ksp_norm_type","unpreconditioned"}})
+                {"mg_levels_sub_ksp_type","preonly"},{"mg_levels_sub_pc_type","ilu"}})
                 option_default(coarse_base+option.first,option.second.c_str());
         }
         EONSIM_PETSC(KSPSetFromOptions(coarse));
+        if(aggregate_nodes) pc_detail::set_gamg_coarse_defaults(coarse_pc);
     }
     PetscBool report=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_plan_report",&report,nullptr));
@@ -835,10 +834,7 @@ void configure_coupled_velocity_gamg(MPI_Comm comm,KSP solver,
         {"mg_levels_ksp_max_it","1"},{"mg_levels_pc_type","asm"},
         {"mg_levels_pc_asm_overlap","1"},{"mg_levels_sub_ksp_type","preonly"},
         {"mg_levels_sub_pc_type","ilu"},{"mg_levels_sub_pc_factor_levels","1"},
-        {"mg_levels_sub_pc_factor_mat_ordering_type","rcm"},
-        {"mg_coarse_ksp_type","gmres"},{"mg_coarse_pc_type","jacobi"},
-        {"mg_coarse_ksp_rtol","1e-10"},{"mg_coarse_ksp_max_it","200"},
-        {"mg_coarse_ksp_norm_type","unpreconditioned"}})
+        {"mg_levels_sub_pc_factor_mat_ordering_type","rcm"}})
         option_default(base+option.first,option.second.c_str());
 
     if(!modes.empty()) {
@@ -877,6 +873,7 @@ void configure_coupled_velocity_gamg(MPI_Comm comm,KSP solver,
         // This setup establishes the actual hierarchy once; repeated setup on
         // unchanged matrices is a PETSc no-op. Subsequent numeric changes use
         // GAMG's native MatPtAP refresh, never stale coarse numerical matrices.
+        pc_detail::set_gamg_coarse_defaults(pc);
         EONSIM_PETSC(PCSetUp(pc));
         EONSIM_PETSC(PCMGGetLevels(pc,&levels));
         KSP coarse=nullptr; Mat coarse_matrix=nullptr;

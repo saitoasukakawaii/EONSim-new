@@ -27,6 +27,9 @@
     "solid": {
       "$ref": "#/$defs/solid"
     },
+    "thermoelastic": {
+      "$ref": "#/$defs/thermoelastic"
+    },
     "motion": {
       "$ref": "#/$defs/motion"
     },
@@ -41,6 +44,9 @@
     },
     "scalar3d": {
       "$ref": "#/$defs/scalar3d"
+    },
+    "heat_mass3d": {
+      "$ref": "#/$defs/heat_mass3d"
     },
     "solver": {
       "$ref": "#/$defs/solver"
@@ -80,6 +86,9 @@
       ]
     },
     {
+      "required": ["thermoelastic"]
+    },
+    {
       "required": [
         "motion"
       ]
@@ -106,11 +115,36 @@
     },
     {
       "required": [
+        "heat_mass3d"
+      ]
+    },
+    {
+      "required": [
         "fixed_interface"
       ]
     }
   ],
   "allOf": [
+    {
+      "if": {"required": ["thermoelastic"]},
+      "then": {
+        "not": {"required": ["time_control"]},
+        "properties": {
+          "time": {"properties": {"scheme": {"const": "be"}}},
+          "solver": {
+            "properties": {
+              "fields": {
+                "properties": {"structure": {}, "temperature": {}},
+                "required": ["structure", "temperature"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "if": {"required": ["time"]},
+        "then": {"properties": {"thermoelastic": {"required": ["mode"], "properties": {"mode": {"const": "transient"}}}}}
+      }
+    },
     {
       "if": {
         "anyOf": [
@@ -122,6 +156,11 @@
           {
             "required": [
               "scalar3d"
+            ]
+          },
+          {
+            "required": [
+              "heat_mass3d"
             ]
           },
           {
@@ -169,6 +208,11 @@
           {
             "required": [
               "scalar3d"
+            ]
+          },
+          {
+            "required": [
+              "heat_mass3d"
             ]
           },
           {
@@ -301,6 +345,10 @@
           }
         }
       }
+    },
+    {
+      "if": {"required": ["heat_mass3d"]},
+      "then": {"properties": {"solver": {"not": {"required": ["pc_recipe"]}}}}
     },
     {
       "if": {
@@ -1303,6 +1351,61 @@
       ],
       "description": "Steady Tri3 Taylor-Hood P2 velocity / P1 pressure. Both velocity coefficient bases use the same physical sampled output."
     },
+    "heatMassBoundaries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/scalarBoundary3d",
+        "required": ["value"]
+      },
+      "description": "Neumann values prescribe inward diffusive flux. Robin values prescribe the ambient field, with a positive transfer coefficient."
+    },
+    "heat_mass3d": {
+      "type": "object",
+      "description": "Temperature and concentration on a fixed mesh. The reaction rate R = rate*(C - equilibrium_offset - equilibrium_slope*T) contributes +heat_release*R to heat and -R to mass.",
+      "properties": {
+        "mode": {"enum": ["steady", "transient"], "default": "steady"},
+        "heat_capacity": {"type": "number", "exclusiveMinimum": 0, "description": "Volumetric heat capacity"},
+        "conductivity": {"type": "number", "exclusiveMinimum": 0},
+        "diffusivity": {"type": "number", "exclusiveMinimum": 0},
+        "velocity": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "default": [0, 0, 0]
+        },
+        "rate": {"type": "number", "minimum": 0, "default": 0},
+        "heat_release": {"type": "number", "minimum": 0, "default": 0},
+        "equilibrium_slope": {"type": "number", "minimum": 0, "default": 0},
+        "equilibrium_offset": {"type": "number", "default": 0},
+        "heat_source": {"$ref": "#/$defs/polynomial10"},
+        "mass_source": {"$ref": "#/$defs/polynomial10"},
+        "dt": {"type": "number", "exclusiveMinimum": 0, "description": "Fixed backward Euler time step"},
+        "steps": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "initial_temperature": {"$ref": "#/$defs/polynomial10"},
+        "initial_concentration": {"$ref": "#/$defs/polynomial10"},
+        "temperature_boundaries": {"$ref": "#/$defs/heatMassBoundaries"},
+        "concentration_boundaries": {"$ref": "#/$defs/heatMassBoundaries"}
+      },
+      "additionalProperties": false,
+      "required": ["heat_capacity", "conductivity", "diffusivity", "temperature_boundaries", "concentration_boundaries"],
+      "if": {
+        "required": ["mode"],
+        "properties": {"mode": {"const": "transient"}}
+      },
+      "then": {"required": ["dt", "steps", "initial_temperature", "initial_concentration"]},
+      "else": {
+        "not": {
+          "anyOf": [
+            {"required": ["dt"]},
+            {"required": ["steps"]},
+            {"required": ["initial_temperature"]},
+            {"required": ["initial_concentration"]}
+          ]
+        }
+      }
+    },
     "scalar3d": {
       "type": "object",
       "properties": {
@@ -1847,9 +1950,44 @@
         "viscosity"
       ]
     },
+    "fluidHeatBoundary": {
+      "type": "object",
+      "properties": {
+        "temperature": {"type": "number", "description": "Prescribed temperature in K."},
+        "heat_flux": {"type": "number", "description": "Heat flux into the fluid in W/m²."},
+        "coefficient": {"type": "number", "exclusiveMinimum": 0},
+        "ambient_temperature": {"type": "number"}
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {"required": ["temperature"], "not": {"anyOf": [{"required": ["coefficient"]}, {"required": ["ambient_temperature"]}]}},
+        {"required": ["heat_flux"], "not": {"anyOf": [{"required": ["coefficient"]}, {"required": ["ambient_temperature"]}]}},
+        {"required": ["coefficient", "ambient_temperature"], "not": {"anyOf": [{"required": ["temperature"]}, {"required": ["heat_flux"]}]}}
+      ]
+    },
+    "fluidHeat": {
+      "type": "object",
+      "description": "One-way forced convection with fluid density. Each steady component needs a temperature or Robin boundary.",
+      "properties": {
+        "specific_heat": {"type": "number", "exclusiveMinimum": 0, "description": "J/(kg K)"},
+        "conductivity": {"type": "number", "exclusiveMinimum": 0, "description": "W/(m K)"},
+        "source": {"type": "number", "default": 0, "description": "Volumetric heating in W/m³."},
+        "initial_temperature": {"type": "number", "default": 0, "description": "Initial temperature in K away from fixed temperature traces."},
+        "supg": {"type": "boolean", "default": true},
+        "lump_capacity": {"type": "boolean", "default": false, "description": "Row-sum lump the transient Galerkin capacity only."},
+        "boundaries": {
+          "type": "object",
+          "description": "Positive physical tag to thermal condition. Unspecified faces have zero conductive flux.",
+          "additionalProperties": {"$ref": "#/$defs/fluidHeatBoundary"}
+        }
+      },
+      "required": ["specific_heat", "conductivity"],
+      "additionalProperties": false
+    },
     "fluid": {
       "type": "object",
       "properties": {
+        "heat": {"$ref": "#/$defs/fluidHeat"},
         "coupling": {
           "enum": ["monolithic", "piso", "simple", "chorin", "ipcs", "ripcs"],
           "default": "monolithic"
@@ -1971,7 +2109,10 @@
       "allOf": [
         {
           "if": {"properties": {"mode": {"enum": ["stokes", "steady"]}}},
-          "then": {"properties": {"coupling": {"enum": ["monolithic", "simple"]}}}
+          "then": {"properties": {
+            "coupling": {"enum": ["monolithic", "simple"]},
+            "heat": {"properties": {"lump_capacity": {"const": false}}}
+          }}
         },
         {
           "if": {"required": ["piso_correctors"]},
@@ -2268,6 +2409,18 @@
       },
       "additionalProperties": false
     },
+    "solidReferenceBoundary": {
+      "allOf": [
+        {"$ref": "#/$defs/legacyBoundary"},
+        {
+          "properties": {
+            "type": {"enum": ["displacement", "traction", "pressure"]},
+            "ramp_time": {"const": 0}
+          },
+          "not": {"required": ["pressure_time"]}
+        }
+      ]
+    },
     "solidFollowerPressure": {
       "type": "object",
       "description": "Pressure acting inward on the deformed surface for positive values.",
@@ -2279,10 +2432,36 @@
       "required": ["tag", "type", "value"],
       "additionalProperties": false
     },
+    "topologyOptimization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["volume_fraction", "filter_radius"],
+      "properties": {
+        "volume_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "filter_radius": {"type": "number", "minimum": 0},
+        "penalty": {"type": "number", "minimum": 1, "default": 3},
+        "minimum_stiffness": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 1e-6},
+        "move_limit": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.2},
+        "change_tolerance": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.001},
+        "max_iterations": {"type": "integer", "minimum": 1, "default": 100},
+        "solid_tags": {"type": "array", "items": {"type": "integer", "minimum": 1}, "uniqueItems": true},
+        "void_tags": {"type": "array", "items": {"type": "integer", "minimum": 1}, "uniqueItems": true}
+      }
+    },
     "solid": {
       "type": "object",
       "allOf": [
+        {
+          "if": {"required": ["topology_optimization"]},
+          "then": {
+            "required": ["boundaries"],
+            "properties": {"mode": {"const": "static"}, "material": {"const": "linear"},
+              "regions": {"items": {"properties": {"material": {"const": "linear"}}}}},
+            "not": {"anyOf": [{"required": ["load_control"]}, {"required": ["arc_length"]}, {"required": ["traction"]}]}
+          }
+        },
         {"$ref": "#/$defs/solidConstitutive"},
+        {"not": {"required": ["traction", "boundaries"]}},
         {
           "if": {"required": ["arc_length"]},
           "then": {
@@ -2324,6 +2503,7 @@
         },
         "material": {"type": "string"},
         "material_parameters": {"type": "object"},
+        "topology_optimization": {"$ref": "#/$defs/topologyOptimization"},
         "cell_fields": {"type": "boolean", "default": false},
         "matrix_free": {"type": "boolean", "default": false},
         "load_control": {"$ref": "#/$defs/solidLoadControl"},
@@ -2332,10 +2512,11 @@
           "type": "array",
           "items": {
             "oneOf": [
-              {"$ref": "#/$defs/legacyBoundary"},
+              {"$ref": "#/$defs/solidReferenceBoundary"},
               {"$ref": "#/$defs/solidFollowerPressure"}
             ]
           },
+          "contains": {"properties": {"type": {"const": "displacement"}}},
           "minItems": 1
         },
         "regions": {
@@ -2351,6 +2532,65 @@
         "mode"
       ],
       "description": "Legacy solid entry; native boundary and material checks remain authoritative. -inspect does not currently support this entry."
+    },
+    "thermalBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {"type": "integer", "minimum": 1},
+        "type": {"enum": ["temperature", "heat_flux", "convection"]},
+        "value": {"type": "number", "description": "Absolute or ambient temperature in K, or inward heat flux in W/m²."},
+        "coefficient": {"type": "number", "exclusiveMinimum": 0, "description": "Convection coefficient in W/(m² K)."}
+      },
+      "required": ["tag", "type", "value"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "convection"}}},
+          "then": {"required": ["coefficient"]},
+          "else": {"not": {"required": ["coefficient"]}}
+        },
+        {
+          "if": {"properties": {"type": {"enum": ["temperature", "convection"]}}},
+          "then": {"properties": {"value": {"exclusiveMinimum": 0}}}
+        }
+      ]
+    },
+    "thermoelastic": {
+      "type": "object",
+      "description": "Isotropic small-strain thermoelasticity, quasi-static mechanics and steady or backward Euler heat transfer.",
+      "properties": {
+        "mode": {"enum": ["steady", "transient"], "default": "steady"},
+        "young": {"type": "number", "exclusiveMinimum": 0},
+        "poisson": {"type": "number", "exclusiveMinimum": -1, "exclusiveMaximum": 0.5},
+        "conductivity": {"type": "number", "exclusiveMinimum": 0},
+        "expansion": {"type": "number", "description": "Linear thermal expansion coefficient in 1/K."},
+        "heat_capacity": {"type": "number", "exclusiveMinimum": 0, "description": "Volumetric heat capacity at fixed strain in J/(m³ K)."},
+        "source": {"type": "number", "default": 0, "description": "Heat supplied per unit volume in W/m³."},
+        "reference_temperature": {"type": "number", "exclusiveMinimum": 0, "description": "Stress-free initial temperature in K."},
+        "dt": {"type": "number", "exclusiveMinimum": 0},
+        "steps": {"type": "integer", "minimum": 1},
+        "boundaries": {
+          "type": "array",
+          "contains": {"properties": {"type": {"const": "displacement"}}},
+          "items": {
+            "$ref": "#/$defs/legacyBoundary",
+            "properties": {"type": {"enum": ["displacement", "traction", "pressure"]}},
+            "not": {"anyOf": [{"required": ["ramp_time"]}, {"required": ["pressure_time"]}]}
+          }
+        },
+        "thermal_boundaries": {"type": "array", "items": {"$ref": "#/$defs/thermalBoundary"}}
+      },
+      "required": ["young", "poisson", "conductivity", "expansion", "reference_temperature", "boundaries"],
+      "additionalProperties": false,
+      "if": {"required": ["mode"], "properties": {"mode": {"const": "transient"}}},
+      "then": {"required": ["heat_capacity", "dt", "steps"]},
+      "else": {
+        "not": {"anyOf": [{"required": ["dt"]}, {"required": ["steps"]}]},
+        "required": ["thermal_boundaries"],
+        "properties": {
+          "thermal_boundaries": {"contains": {"properties": {"type": {"enum": ["temperature", "convection"]}}}}
+        }
+      }
     },
     "motion": {
       "type": "object",
@@ -2960,7 +3200,7 @@
           "exclusiveMinimum": 0
         },
         "young_groups": {
-          "description": "Piecewise constant Young moduli on stable joined solid-cell IDs; cross-group overlap and mesh ownership checked by the native solver.",
+          "description": "Solid overrides on joined cell IDs. Omitted density, poisson and material inherit the wall values.",
           "type": "array",
           "minItems": 1,
           "maxItems": 4096,
@@ -2971,6 +3211,9 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "density": {"type": "number", "exclusiveMinimum": 0},
+              "poisson": {"type": "number", "exclusiveMinimum": -1, "exclusiveMaximum": 0.5},
+              "material": {"enum": ["linear", "neo_hookean", "stvk"]},
               "cells": {
                 "type": "array",
                 "minItems": 1,

@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 /** @file
  * @brief 通用 assembled SNES 驱动；不依赖物理与网格。 */
 #include "eonsim/linear_system.hpp"
@@ -31,6 +32,7 @@ struct NonlinearResult {
     double pc_monitor_seconds=0; ///< Rank-local diagonal/row-sum sampling and collective policy time.
     bool initial_jacobian_deferred=false; ///< 已配置会话将起点 Jacobian 交给首个正常 SNES 回调。
     PetscInt matrix_free_actions=0,assembled_pc_reuses=0;
+    PetscInt diagonal_updates=0; ///< Successful vector-only preconditioner refreshes, not matrix assemblies.
     double matrix_free_seconds=0; ///< Rank-local exact directional application, including ghost/assembly.
     PetscInt matrix_free_preparations=0,matrix_free_overlapped_actions=0;
     double matrix_free_overlap_seconds=0,matrix_free_ghost_seconds=0;
@@ -62,7 +64,7 @@ struct NonlinearAssemblyPhases {
      */
     std::function<void(const std::vector<double>&,Mat)> after_jacobian;
     /** Optional exact J(state)*direction. Supplying this on every rank selects
-     * a MatShell operator with the ordinary assembled matrix used only as P.
+     * a MatShell operator. P uses the assembled tangent unless vector Jacobi is selected.
      * Both arrays follow layout owned+ghost order. Insert local contributions
      * into result with ADD_VALUES; do not assemble, communicate, or commit history.
      * The driver performs ghost exchange, failure propagation and identity
@@ -92,6 +94,12 @@ struct NonlinearAssemblyPhases {
     // Opt in at the driver boundary. These identify the remaining time map and
     // essential lifting in addition to preconditioner_context and prescribed.
     std::optional<std::array<double,5>> prediction_context;
+    /** Vector Jacobi only. On a P refresh replace the ordinary assembly callback.
+     * Add local residual and exact diagonal contributions to the two Vecs,
+     * respectively, without assembly, constraints, communication or history changes.
+     * The driver sums remote contributions and imposes unit constraint diagonals.
+     */
+    std::function<void(const std::vector<double>&,Vec,Vec)> residual_and_diagonal;
 };
 /** 固定代数布局的非线性存储，复用 ghost Vec、AIJ 图和本地试算缓冲。
  * 构造复制本地 layout；分区、有效编号、字段或稀疏图改变时须重新构造。
@@ -101,31 +109,46 @@ struct NonlinearAssemblyPhases {
  */
 class NonlinearSystem {
 public:
+    enum class Storage { assembled, vector_jacobi, gamg, mixed_gamg, mixed_gamg_scalar };
     /** Consume an optional assembled AIJ pattern, without duplicating its graph.
      * Supply it on all ranks or none. Its communicator, row/column ownership and
      * global sizes must match layout; all later entries (including constraint
      * diagonals) must already exist. Numeric values are cleared before assembly.
      * Without a pattern, use layout.diagonal/off_diagonal preallocation as before.
+     * vector_jacobi instead stores one distributed Vec for P, with no AIJ.
+     * Requires jacobian_action and residual_and_diagonal on all ranks.
+     * Incompatible with a pattern, COO, split assembly and block solves.
+     * gamg uses the exact shell with an AIJ preconditioner. Only P has
+     * constrained columns removed, preserving symmetry for aggregation.
+     * Attach block and near-null-space metadata via after_jacobian.
+     * mixed_gamg uses an additive displacement GAMG / pressure mass split.
+     * mixed_gamg_scalar uses scalar aggregation for heterogeneous displacement
+     * rows (e.g. vertex triples and one scalar per shared face).
+     * Supply an SPD displacement metric and positive diagonal pressure mass
+     * in P. after_jacobian receives only the extracted displacement block.
      */
     NonlinearSystem(MPI_Comm communicator,const AlgebraLayout& layout,
-                    PetscOwner<Mat,MatDestroy> pattern={});
+                    PetscOwner<Mat,MatDestroy> pattern={},Storage storage=Storage::assembled);
     ~NonlinearSystem();
     /// Collective preflight of the same field tolerances and owned constraint
     /// rows used for nonlinear acceptance. Does not create SNES or evaluate a residual.
     void validate_constraints(const SolverConfig& config,const std::vector<PetscInt>& constraints) const;
+    using CooRemap=std::function<void(const std::vector<std::uint32_t>&)>;
     /** Opt in to a fixed COO Jacobian before the first solve (collective, once).
      * rows/columns are global indices in contribution order, including duplicates and remote rows.
      * Each rank may supply no entries. Invalid indices/sizes fail collectively before changing the matrix.
      * Owned diagonal slots are added internally so constraint-only rows remain representable.
      * The pattern, layout and partition are immutable for this system's lifetime.
+     * M5 invokes remap once before the first assembly. It maps the original
+     * coordinates (including appended diagonals) into contiguous leaf slices.
      */
-    void set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns);
-    /** Borrowed, fixed-size buffer in the original COO contribution order (nullptr when disabled).
+    void set_jacobian_coo(const std::vector<PetscInt>& rows,const std::vector<PetscInt>& columns,CooRemap remap={});
+    /** Borrowed, fixed-size buffer in original or explicitly remapped COO order (nullptr when disabled).
      * During a callback with non-null Mat, fill these values instead of calling MatSetValues.
      * The driver zeros the buffer each evaluation and performs the collective COO update only
      * after all local callbacks succeed. Do not insert matrix values or call collective COO APIs
      * inside the callback. Residual Vec insertion and final constraint/reaction semantics are unchanged.
-     * The pointer stays valid until destruction; callers must not write past their pattern size.
+     * The pointer stays valid until destruction. Only write physical slots supplied by the plan.
      */
     PetscScalar* jacobian_coo_values() noexcept { return coo_enabled_?coo_values_.data():nullptr; }
     /** Opt in to a fixed residual COO plan before the first solve (collective, once).
@@ -218,11 +241,17 @@ public:
 private:
     MPI_Comm communicator_;
     const AlgebraLayout layout_;
+    const Storage storage_;
     PetscOwner<Vec,VecDestroy> solution_,residual_,scratch_;
+    PetscOwner<Vec,VecDestroy> pc_diagonal_; ///< Outlives its borrowing MatShell.
     PetscOwner<Mat,MatDestroy> matrix_;
     std::vector<double> local_trial_;
     bool coo_enabled_=false,residual_coo_enabled_=false,solve_started_=false,solving_=false;
     std::vector<PetscScalar> coo_values_;
+    // Original producer numbering for opt-in native MatNest workspaces.
+    std::vector<PetscInt> nest_rows_,nest_columns_;
+    CooRemap coo_remap_;
+    bool split_only_=false;
     std::vector<PetscInt> residual_coo_rows_;
     std::vector<PetscScalar> residual_coo_values_;
     std::vector<PetscObjectId> residual_coo_vectors_; ///< IDs only; never retains borrowed Vec handles.

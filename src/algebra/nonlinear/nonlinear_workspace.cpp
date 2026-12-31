@@ -1,4 +1,5 @@
 #include "nonlinear_workspace.hpp"
+#include "../linear/block_operator.hpp"
 #include "../../core/collective_stage.hpp"
 #include "eonsim/schur_solver.hpp"
 #include "eonsim/rcr_port_pc.hpp"
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 
 namespace eonsim::nonlinear_detail {
@@ -68,8 +70,24 @@ NonlinearSystem::Workspace::Workspace(MPI_Comm comm,const AlgebraLayout& layout,
     config.progress=nullptr; // Never retain a caller's observer across solves.
 }
 
-void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free) {
+void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free,Storage storage) {
+    const bool diagonal_pc=storage==Storage::vector_jacobi;
+    const bool triples=storage==Storage::mixed_gamg;
+    const bool mixed_gamg=triples||storage==Storage::mixed_gamg_scalar;
+    const bool gamg=storage==Storage::gamg||mixed_gamg;
     matrix_free=use_matrix_free;
+    gpu_options=gpu::options(comm);
+    if(gpu_options.enabled&&matrix_free)
+        throw std::runtime_error("-eon_gpu requires an assembled AIJ Jacobian");
+    if(gpu_options.enabled||gpu_options.fsi_assembly)
+        collective::local_stage(comm,"CUDA nonlinear Jacobian options",[&] {
+            for(const char* name:{"-snes_mf","-snes_mf_operator","-snes_fd","-snes_fd_color"}) {
+                PetscBool on=PETSC_FALSE;
+                EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,name,&on,nullptr));
+                if(on) throw std::runtime_error(std::string("CUDA requires the assembled application Jacobian, incompatible with ")+name);
+            }
+        });
+    action_matrix=blocked::create(comm,l,matrix_free);
     EONSIM_PETSC(SNESCreate(comm,snes.put()));
     EONSIM_PETSC(SNESSetFunction(snes.get(),r,function,&callbacks));
     if(matrix_free) {
@@ -83,16 +101,38 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         collective::check(comm,MPI_Allreduce(&assembled_pc_interval,&high,1,MPIU_INT,MPI_MAX,comm));
         if(low!=high||low<1||high>1000) throw std::runtime_error("Matrix-free P interval must be identical and between 1 and 1000");
     }
-    EONSIM_PETSC(SNESSetJacobian(snes.get(),matrix_free?action_matrix.get():j,j,jacobian,&callbacks));
+    EONSIM_PETSC(SNESSetJacobian(snes.get(),action_matrix.get()?action_matrix.get():j,j,jacobian,&callbacks));
     EONSIM_PETSC(SNESSetTolerances(snes.get(),config.absolute_tolerance,config.relative_tolerance,0,config.maximum_iterations,10000));
     EONSIM_PETSC(SNESSetConvergenceTest(snes.get(),convergence,&callbacks,nullptr));
     KSP ksp; PC pc;
     EONSIM_PETSC(SNESGetKSP(snes.get(),&ksp)); EONSIM_PETSC(KSPGetPC(ksp,&pc));
-    EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY)); EONSIM_PETSC(PCSetType(pc,PCLU));
-    EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERSUPERLU_DIST));
-    if(matrix_free) {
+    if(diagonal_pc) {
+        EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+    } else if(mixed_gamg) {
+        int bad=l.fields.size()!=2||!l.fields.count("displacement")||!l.fields.count("pressure")||
+                (triples&&l.fields.at("displacement").size()%3!=0);
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("Mixed gamg needs a compatible displacement block and pressure rows");
+        EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
+        EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_ADDITIVE));
+    } else if(gamg) {
+        EONSIM_PETSC(PCSetType(pc,PCGAMG));
+        EONSIM_PETSC(PCGAMGSetType(pc,PCGAMGAGG));
+        // Keep the AIJ pattern stable across Newton updates but remove
+        // stored zero couplings from the aggregation strength graph.
+        PetscReal threshold=0.;
+        EONSIM_PETSC(PCGAMGSetThreshold(pc,&threshold,1));
+    } else {
+        EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY)); EONSIM_PETSC(PCSetType(pc,PCLU));
+        EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERSUPERLU_DIST));
+    }
+    if(matrix_free||gpu_options.enabled) {
         EONSIM_PETSC(KSPSetType(ksp,KSPFGMRES));
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
+        if(gpu_options.enabled) {
+            EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+            EONSIM_PETSC(KSPGMRESSetRestart(ksp,100));
+        }
     }
     block=PETSC_FALSE; schur=PETSC_FALSE;
     PetscBool vector_schur=PETSC_FALSE,lu_reuse=PETSC_FALSE,local_ilu=PETSC_FALSE;
@@ -119,6 +159,10 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
                       fsi_sweep,!fsi_sweep};
     int flags[20]{};
     collective::check(comm,MPI_Allreduce(mode,flags,20,MPI_INT,MPI_MAX,comm));
+    if(gamg&&(flags[1]||flags[3]||flags[5]))
+        throw std::runtime_error("gamg cannot be combined with split PC recipes");
+    if(diagonal_pc&&(flags[1]||flags[3]||flags[5]))
+        throw std::runtime_error("Vector jacobi does not support assembled or split PC recipes");
     if(flags[18]&&(flags[19]||flags[17]||flags[6]))
         throw std::runtime_error("-schur_fsi_sweep requires -schur_pc -schur_local_ilu on all ranks");
     if(flags[16]&&(flags[17]||flags[6]||flags[11]))
@@ -128,6 +172,10 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     if(lu_reuse) {
         // Only P may lag. A right-preconditioned Krylov solve and the true
         // residual gate below always use the current constrained Jacobian.
+        if(gpu_options.enabled) {
+            EONSIM_PETSC(PCSetType(pc,PCLU));
+            EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERSUPERLU_DIST));
+        }
         EONSIM_PETSC(KSPSetType(ksp,KSPFGMRES));
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-11,1e-14,PETSC_DEFAULT,500));
     }
@@ -137,6 +185,28 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     if(flags[1]&&flags[2]) throw std::runtime_error("PC recipe enablement differs between ranks");
     if((flags[3]&&flags[4])||(flags[5]&&flags[6]))
         throw std::runtime_error("Nonlinear block_pc or schur_pc differs between ranks");
+    if(gpu_options.schur) {
+        collective::local_stage(comm,"CUDA Schur recipe",[&] {
+            const bool flow=l.fields.count("velocity")&&l.fields.count("pressure");
+            const bool fsi=l.fields.size()==4&&l.fields.count("mesh")&&(l.fields.count("structure")||l.fields.count("rigid"));
+            if(!flow||(!fsi&&l.fields.size()!=2)||!schur)
+                throw std::runtime_error("-eon_gpu_schur requires monolithic fluid or FSI and -schur_pc");
+            // configure_block() inserts these defaults into PETSc's shared
+            // option database. Allow just those keys on a subsequent setup,
+            // then check the actual child types and tolerances before use.
+            std::istringstream opts(petsc_options_snapshot().text);
+            for(std::string key;opts>>key;) {
+                const auto ends=[&](const std::string& suffix) {
+                    return key.size()>=suffix.size()&&key.compare(key.size()-suffix.size(),suffix.size(),suffix)==0;
+                };
+                const bool coarse=ends("_mg_coarse_ksp_type")||ends("_mg_coarse_pc_type")||
+                    ends("_mg_coarse_ksp_rtol")||ends("_mg_coarse_ksp_max_it")||ends("_mg_coarse_ksp_norm_type");
+                const bool leaf=key.rfind("-fieldsplit_",0)==0&&!coarse&&!ends("_sub_ksp_type")&&!ends("_sub_pc_type");
+                if(leaf||key.rfind("-pc_fieldsplit_",0)==0)
+                    throw std::runtime_error("-eon_gpu_schur does not support PC override "+key);
+            }
+        });
+    }
     if((flags[7]&&flags[8])||(flags[9]&&flags[10]))
         throw std::runtime_error("Nonlinear solver reporting differs between ranks");
     PetscBool nodal_option=PETSC_FALSE,velocity_option=PETSC_FALSE,structure_option=PETSC_FALSE,
@@ -187,6 +257,14 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     // PETSc 优化构建默认可能不检查 Jacobian domain error；结果有效性检查在两种构建都启用。
     EONSIM_PETSC(SNESSetCheckJacobianDomainError(snes.get(),PETSC_TRUE));
     PCType type; EONSIM_PETSC(PCGetType(pc,&type));
+    if(mixed_gamg) {
+        int bad=!type||std::strcmp(type,PCFIELDSPLIT);
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("Mixed gamg requires -pc_type fieldsplit");
+        EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_ADDITIVE));
+        EONSIM_PETSC(PCFieldSplitSetDiagUseAmat(pc,PETSC_FALSE));
+        EONSIM_PETSC(PCFieldSplitSetOffDiagUseAmat(pc,PETSC_FALSE));
+    }
     if(!schur&&!semantic&&std::strcmp(type,PCFIELDSPLIT)==0) {
         auto fields=l.fields;
         if(fields.count("velocity")&&fields.count("pressure")) {
@@ -198,6 +276,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         for(const auto& field:fields) {
             PetscOwner<IS,ISDestroy> is;
             EONSIM_PETSC(ISCreateGeneral(comm,field.second.size(),field.second.data(),PETSC_COPY_VALUES,is.put()));
+            if(triples&&field.first=="displacement") EONSIM_PETSC(ISSetBlockSize(is.get(),3));
             EONSIM_PETSC(PCFieldSplitSetIS(pc,field.first.c_str(),is.get()));
             if(block) {
                 auto option_default=[&](const std::string& suffix,const char* value) {
@@ -304,6 +383,16 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,option,&found));
             incompatible=static_cast<PetscBool>(incompatible||found);
         }
+        if(diagonal_pc) {
+            char variant[32]{};
+            PetscBool specified=PETSC_FALSE,scale=PETSC_FALSE;
+            EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scale));
+            EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_jacobi_type",variant,sizeof(variant),&specified));
+            int invalid=!type||std::strcmp(type,PCJACOBI)||(specified&&std::strcmp(variant,"diagonal"))||
+                permutation||scale,any_invalid=0;
+            collective::check(comm,MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm));
+            if(any_invalid) throw std::runtime_error("Vector jacobi requires -pc_type jacobi without row sums, KSP scaling or matrix permutation");
+        }
         int bad=incompatible||jacobian_lag!=1||preconditioner_lag!=1||reuse_preconditioner||eisenstat_walker,any=0;
         collective::check(comm,MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm));
         if(any) throw std::runtime_error("Exact matrix-free action requires fresh Newton linearizations and its own P interval, without SNES FD/MF, manual lag, PC reuse or EW overrides");
@@ -314,7 +403,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     }
     PetscInt deflation_capacity=0;
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_deflation",&deflation_capacity,nullptr));
-    PetscBool true_residual=lu_reuse||local_ilu||recipe=="monolithic_mg"||deflation_capacity>0?PETSC_TRUE:PETSC_FALSE;
+    PetscBool true_residual=gpu_options.enabled||lu_reuse||local_ilu||recipe=="monolithic_mg"||deflation_capacity>0?PETSC_TRUE:PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_true_residual",&true_residual,nullptr));
     PetscBool converge_at_limit=PETSC_FALSE,convergence_test_set=PETSC_FALSE;
     char convergence_test[32]{};
@@ -367,6 +456,13 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     collective::check(comm,MPI_Allreduce(&vote,&min_vote,1,MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&vote,&max_vote,1,MPI_INT,MPI_MAX,comm));
     if(min_vote!=max_vote) throw std::runtime_error("Inconsistent Krylov postsolve verification");
+    if(gamg) {
+        PCGAMGType aggregation=nullptr;
+        if(type&&!std::strcmp(type,PCGAMG)) EONSIM_PETSC(PCGAMGGetType(pc,&aggregation));
+        int bad=(!mixed_gamg&&(!aggregation||std::strcmp(aggregation,PCGAMGAGG)))||scaled||permutation||deflation_capacity;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("gamg requires aggregation without KSP scaling, permutation or deflation");
+    }
     if(lu_reuse) {
         int bad=!true_residual||scaled||!method||std::strcmp(method,KSPFGMRES)||!type||
             std::strcmp(type,PCLU)||side!=PC_RIGHT||deflation_capacity||post;
@@ -424,9 +520,56 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         jacobian_lag==1&&preconditioner_lag==1&&!reuse_preconditioner&&!eisenstat_walker&&!permutation&&
         options.text.find("_reuse_preconditioner")==std::string::npos;
     adaptive_pc.initialize(comm,j,reusable&&!matrix_free,ksp,lu_reuse);
+    if(gpu_options.schur) {
+        int lag=adaptive_pc.enabled||preconditioner_lag!=1||reuse_preconditioner||jacobian_lag!=1;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&lag,1,MPI_INT,MPI_MAX,comm));
+        if(lag) throw std::runtime_error("-eon_gpu_schur requires a fresh Jacobian and PC without lag or adaptive reuse");
+    }
     diagnostics.adaptive_pc=&adaptive_pc;
-    linear_policy.initialize(comm,ksp,r,reusable,verify_true_residual&&!matrix_free);
+    linear_policy.initialize(comm,ksp,r,reusable,verify_true_residual&&!matrix_free,&l);
     diagnostics.policy=&linear_policy;
+    diagnostics.active=&callbacks;
+    PetscBool compact=PETSC_FALSE,packed=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest.mode,nullptr));
+    if(gpu_options.enabled) {
+        PetscBool outer=PETSC_FALSE;
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer",&outer,nullptr));
+        int bad=outer||nest.mode||deflation_capacity||!verify_true_residual||post||
+            !method||std::strcmp(method,KSPFGMRES);
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("-eon_gpu needs assembled FGMRES with true residual checks, without MatNest, -eon_outer, deflation or postsolve overrides");
+    }
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matnest_check",&nest.check,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-pc_trace_compact",&compact,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv",&packed,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_correction_report",&diagnostics.correction_report,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-fsi_matnest_report",&nest.report,nullptr));
+    PetscReal pressure_scale=0.;
+    PetscInt gmg_levels=0;
+    PetscBool block_spmv=PETSC_FALSE,borrow=PETSC_FALSE,ale=PETSC_FALSE,velocity=PETSC_FALSE;
+    PetscBool compact_index=PETSC_FALSE,coupling_halo=PETSC_FALSE;
+    PetscBool fused_ilu=PETSC_FALSE,fused_ale=PETSC_FALSE;
+    const bool valid_options=!PetscOptionsGetReal(nullptr,nullptr,"-eon_pressure_low_order",&pressure_scale,nullptr)
+        &&!PetscOptionsGetInt(nullptr,nullptr,"-eon_pressure_gmg_levels",&gmg_levels,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_nest_block_spmv",&block_spmv,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_nest_borrow",&borrow,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_nest_compact",&compact_index,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_coupling_halo",&coupling_halo,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_velocity_fused_ilu",&fused_ilu,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_ale_fused_rhs",&fused_ale,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_ale_components",&ale,nullptr)
+        &&!PetscOptionsGetBool(nullptr,nullptr,"-eon_velocity_block_ilu",&velocity,nullptr);
+    const bool needs_m5=pressure_scale!=0.||gmg_levels||block_spmv||borrow||ale||velocity||
+                        compact_index||coupling_halo||fused_ilu||fused_ale;
+    const bool invalid_m5=!valid_options||(needs_m5&&nest.mode!=5);
+    const bool invalid=invalid_m5||(nest.mode&&(!semantic||matrix_free||!compact||!verify_true_residual||
+        (nest.mode==5&&(!plan.nodal_trace||permutation||diagnostics.operator_step||diagnostics.componentwise))||
+        (nest.mode!=5&&nest.exact_nest()&&(packed||linear_policy.spmm_prediction))));
+    int selected[]={int(nest.mode),int(nest.check)+2*int(nest.report),int(diagnostics.correction_report),int(invalid)},lo[4],hi[4];
+    if(MPI_Allreduce(selected,lo,4,MPI_INT,MPI_MIN,comm)!=MPI_SUCCESS||
+       MPI_Allreduce(selected,hi,4,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||
+       lo[0]!=hi[0]||lo[1]!=hi[1]||lo[2]!=hi[2]||lo[0]<0||hi[0]>5||hi[3])
+        throw std::runtime_error("Invalid FSI MatNest mode, PC recipe or AIJ-only product (native block products and velocity, ALE or pressure optimizations require M5)");
     if(linear_policy.active()) EONSIM_PETSC(KSPSetPreSolve(ksp,linear_begin,&diagnostics));
     if(reusable) {
         SNESLineSearch line_search;
