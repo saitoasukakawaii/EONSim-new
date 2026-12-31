@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 
 namespace eonsim::vem3d {
 namespace {
@@ -362,6 +363,88 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
     return state;
 }
 } // namespace
+
+PressureRank enriched_pressure_rank(const Problem& problem) {
+    const auto& mesh=problem.mesh;
+    const auto& o=problem.options;
+    if(!o.incompressible||o.formulation!=Formulation::sfvem_adaptive||o.internal_face_nodes<=0)
+        throw std::invalid_argument("Pressure rank requires enrich_internal_faces and at least one shared face");
+    if(mesh.layout.owned!=mesh.layout.global||mesh.cells.empty()||mesh.ids.size()!=mesh.nodes.size())
+        throw std::invalid_argument("Pressure rank requires the complete mesh on one rank");
+    const auto first=mesh.layout.global/3-o.internal_face_nodes;
+    // Each free center supplies three columns of B supported on just two
+    // pressure rows. Nonzero opposite fluxes imply p_L=p_R
+    // for any pressure in the kernel. Join only verified face neighbors.
+    struct Flux {
+        Vec3 sum{};
+        double scale=0;
+        int cell=-1,uses=0;
+    };
+    std::vector<Flux> flux(mesh.nodes.size());
+    std::vector<int> parent(mesh.cells.size());
+    std::iota(parent.begin(),parent.end(),0);
+    const auto root=[&](int i) {
+        while(parent[i]!=i) {
+            parent[i]=parent[parent[i]];
+            i=parent[i];
+        }
+        return i;
+    };
+    constexpr double tol=1.e-11;
+    int checked=0;
+    for(std::size_t e=0;e<mesh.cells.size();++e) {
+        const auto& cell=mesh.cells[e];
+        std::vector<Vec3> x;
+        x.reserve(cell.nodes.size());
+        for(int i:cell.nodes) x.push_back(mesh.nodes.at(i).x);
+        // Validate the actual adaptive projection and discard it immediately.
+        // At the reference state the constant gradient gives B for all laws.
+        const auto g=project(x,cell.faces,o.formulation,o.max_order,true);
+        for(std::size_t a=0;a<cell.nodes.size();++a) {
+            const int i=cell.nodes[a];
+            auto& f=flux[i];
+            if(!f.uses) f.cell=static_cast<int>(e);
+            ++f.uses;
+            auto b=g.gradient[a];
+            for(int c=0;c<3;++c) {
+                b[c]*=g.volume;
+                f.sum[c]+=b[c];
+            }
+            const double norm=std::hypot(b[0],b[1],b[2]);
+            f.scale+=norm;
+            if(!std::isfinite(f.scale)) throw std::runtime_error("Nonfinite reference pressure coupling");
+            if(mesh.ids[i]<first) continue;
+            if(!(norm>0)||mesh.nodes[i].mask!=std::array<int,3>{}||f.uses>2)
+                throw std::runtime_error("Expected an unconstrained shared face center with nonzero flux");
+            if(f.uses==2) {
+                if(f.cell==static_cast<int>(e)||std::hypot(f.sum[0],f.sum[1],f.sum[2])>tol*f.scale)
+                    throw std::runtime_error("Unbalanced enriched face flux");
+                parent[root(f.cell)]=root(static_cast<int>(e));
+                ++checked;
+            }
+        }
+    }
+    if(checked!=o.internal_face_nodes) throw std::runtime_error("Incomplete enriched face graph");
+    // A single body may have no pressure gauge when some normal traction
+    // is known. Test each component's remaining constant before any pin.
+    std::vector<bool> constant(parent.size(),true);
+    for(std::size_t e=0;e<mesh.cells.size();++e) {
+        const int body=root(static_cast<int>(e));
+        for(int i:mesh.cells[e].nodes) {
+            const auto& f=flux[i];
+            if(root(f.cell)!=body) throw std::runtime_error("Bodies share vertices outside the face graph");
+            for(int c=0;c<3;++c) if(!mesh.nodes[i].mask[c]&&std::abs(f.sum[c])>tol*f.scale)
+                constant[body]=false;
+        }
+    }
+    PressureRank result;
+    for(std::size_t i=0;i<parent.size();++i) if(parent[i]==static_cast<int>(i)) {
+        ++result.components;
+        if(constant[i]) ++result.constant_modes;
+    }
+    result.rank=static_cast<int>(mesh.cells.size())-result.constant_modes;
+    return result;
+}
 
 Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const Step&)>& accepted) {
     const auto& o=problem.options;

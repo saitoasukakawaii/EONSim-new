@@ -37,6 +37,16 @@ struct Problem {
     Partition mesh;
 };
 
+struct PressureRank {
+    int components=0;     ///< 内面连通分量数。
+    int constant_modes=0; ///< 实际支承下的独立常压力零模态数。
+    int rank=0;           ///< 参考构形散度耦合块的行秩，不计 pressure_pin。
+};
+
+/// 单进程、完整富集网格。验证每个共享面心的非零反向通量并检查各连通体的常压力。
+/// 不组装全局矩阵。不计算 inf-sup 常数或加载后状态的秩。条件不满足时抛出异常。
+PressureRank enriched_pressure_rank(const Problem& problem);
+
 struct Step {
     int index=0;
     PetscInt iterations=0,linear_iterations=0,rejections=0;

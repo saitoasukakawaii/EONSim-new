@@ -704,6 +704,63 @@ def pressure_stats(case, work, executable, extra=0):
     return stats
 
 
+def check_face_rank(case, work, executable, cells, added, gauges, components=1):
+    run = subprocess.run([executable, case, "--pressure-rank"], cwd=work, text=True, timeout=30,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    require(run.returncode == 0, f"face flux graph failed: {run.stdout}")
+    line, = [s for s in run.stdout.splitlines() if s.startswith("sfvem_pressure_rank ")]
+    stats = dict(item.split("=", 1) for item in line.split()[1:])
+    for key, value in (("cells", cells), ("internal_face_nodes", added), ("components", components),
+                       ("constant_modes", gauges), ("rank", cells-gauges)):
+        require(int(stats[key]) == value, f"incorrect enriched pressure rank: {line}")
+    print(line, flush=True)
+
+
+def enriched_pressure_jump(launch, work, executable):
+    # A continuous affine displacement gives different deviatoric stresses
+    # in the two materials. The pressure jump preserves sigma_xx = 12 Pa.
+    points, cells = mesh(2)
+    fixed = [[i, k, 0] for i, p in enumerate(points) for k, x in enumerate(p) if x == 0]
+    traction = [dict(face=[8, 9, 10, 11], value=[12, 0, 0])]
+    for a, t in ((0, -24), (4, -60)):
+        traction.append(dict(face=[a+1, a+2, a+6, a+5], value=[0, t, 0]))
+        traction.append(dict(face=[a+2, a+3, a+7, a+6], value=[0, 0, t]))
+    data = dict(points=points, cells=cells, dirichlet=fixed, traction=traction,
+                formulation="sfvem_adaptive", incompressible=True, enrich_internal_faces=True,
+                materials=[dict(model="linear", young=e, poisson=.5) for e in (1200, 2400)],
+                cell_materials=[0, 1])
+    shape = enriched_mesh(points, cells)
+    require(shape[0][12] == (1., .5, .5), "missing material interface center")
+    for ranks in (1, 2):
+        case = work / f"enriched_pressure_jump_{ranks}.yaml"
+        config = data if ranks == 1 else dict(data, matrix_free=True, matrix_free_pc="gamg")
+        case.write_text(json.dumps(config))
+        if ranks == 1:
+            check_face_rank(case, work, executable, 2, 1, 0)
+            stats = pressure_stats(case, work, executable)
+            require(stats["constant_modes"] == "0", "traction must determine the pressure")
+        path = launch(case, ranks, options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
+        row, = history(path, 1, 0, matrix_free=ranks == 2)
+        require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10, "pressure jump constraints")
+        j = 1.03*.985**2
+        energies(row, j, 1.62)
+        nodes, elements = fields(path, ranks, shape, (0, 1), order=2, pressures=[12, 36], original_points=12)
+        for cid, t in enumerate((-24, -60)):
+            cell_check({cid: elements[cid]}, j, xx=12, yy=t, zz=t)
+        for i, (x, y, z) in enumerate(shape[0]):
+            # Each transverse support corner carries a quarter-face load
+            # from every incident layer. The free center has no reaction.
+            f = (6 if x <= 1 else 0)+(15 if x >= 1 else 0)
+            reaction = (-3 if x == 0 else 0, f if y == 0 else 0, f if z == 0 else 0)
+            node_check(nodes, i, (.03*x, -.015*y, -.015*z), reaction=reaction)
+        if ranks == 1:
+            reference = [row], {1: (nodes, elements)}
+        else:
+            compare(reference, ([row], {1: (nodes, elements)}))
+    print(f"enriched_pressure_jump ranks=2 actions={row['matrix_free_actions']:g} "
+          f"max_constraint={row['volume_constraint']:.3g}", flush=True)
+
+
 def enriched_shear(launch, work, executable):
     # Preserve the cube geometry, boundary constraints and pressure space.
     # Only the independent interior face displacements change.
@@ -711,7 +768,7 @@ def enriched_shear(launch, work, executable):
         return .5 if t == .5 else .25
 
     case = CASES / "sfvem_enriched.yaml"
-    for n in (2, 3, 4):
+    for n in (2, 3, 4, 6):
         w = n+1
         points = [(i/n, j/n, k/n) for k in range(w) for j in range(w) for i in range(w)]
         cells = []
@@ -726,22 +783,38 @@ def enriched_shear(launch, work, executable):
                  if min(p) == 0 or max(p) == 1 for d in range(3)]
         data = dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5, model="linear",
                     formulation="sfvem_adaptive", incompressible=True, pressure_pin=0)
+        added = 3*n*n*(n-1)
+        direct = work / f"enriched_{n}.yaml"
+        direct.write_text(json.dumps(dict(data, enrich_internal_faces=True)))
+        check_face_rank(direct, work, executable, n**3, added, 1)
+        if n == 6:
+            # 216 cells and 1,995 free displacement components exceed both
+            # dense spectrum caps. The face graph needs neither dense matrix.
+            continue
         free = 3*(n-1)**3
         original = work / f"unenriched_{n}.yaml"
         original.write_text(json.dumps(data))
         before = pressure_stats(original, work, executable, extra=3*n-2)
         require(int(before["free_dofs"]) == free and before["constant_modes"] == "1"
                 and before["internal_face_nodes"] == "0", "hex pressure kernel")
-        direct = work / f"enriched_{n}.yaml"
-        direct.write_text(json.dumps(dict(data, enrich_internal_faces=True)))
         stats = pressure_stats(case if n == 2 else direct, work, executable)
-        added = 3*n*n*(n-1)
         require(int(stats["free_dofs"]) == free+3*added and int(stats["internal_face_nodes"]) == added and
                 stats["constant_modes"] == "1" and
                 len(stats["eigenvalues"].split(",")) == n**3 and float(stats["beta"]) > .30,
                 f"insufficient enriched inf-sup indicator for n={n}")
         if n != 2:
             continue
+
+        # The second body has three symmetry planes and a free surface.
+        # Only the first component carries a hydrostatic gauge.
+        offset = len(points)
+        other = [[i+offset, d, 0] for i, p in enumerate(points) for d, t in enumerate(p) if t == 0]
+        duplicate = [[[i+offset for i in f] for f in c] for c in cells]
+        disconnected = work / "two_components.yaml"
+        disconnected.write_text(json.dumps(dict(data, enrich_internal_faces=True,
+            points=points+[(x+2, y, z) for x, y, z in points], cells=cells+duplicate, dirichlet=fixed+other)))
+        check_face_rank(disconnected, work, executable, 16, 24, 1, components=2)
+        require(pressure_stats(disconnected, work, executable)["constant_modes"] == "1", "gauge count")
 
         capped = work / "enriched_capped.yaml"
         capped.write_text(json.dumps(dict(data, enrich_internal_faces=True, max_order=1)))
@@ -1265,6 +1338,7 @@ def main():
         mixed_multilevel(launch, work, args.executable.resolve())
         mixed_voronoi(launch, work, args.executable.resolve())
         enriched_shear(launch, work, args.executable.resolve())
+        enriched_pressure_jump(launch, work, args.executable.resolve())
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

@@ -34,7 +34,7 @@ int spectrum(const eonsim::vem3d::Problem& problem) {
 
 int main(int argc,char** argv) {
     if(argc<3) {
-        std::cerr<<"Usage: eonsim-vem3d case.yaml (output.pvtu | --pressure-spectrum) [PETSc options]\n";
+        std::cerr<<"Usage: eonsim-vem3d case.yaml (output.pvtu | --pressure-spectrum | --pressure-rank) [PETSc options]\n";
         return argc==2&&std::string(argv[1])=="--help"?0:2;
     }
     const std::string input=argv[1],output=argv[2];
@@ -45,12 +45,18 @@ int main(int argc,char** argv) {
     int status=0,rank=0;
     MPI_Comm_rank(PETSC_COMM_WORLD,&rank);
     try {
-        const bool check=output=="--pressure-spectrum";
+        const bool check=output=="--pressure-spectrum"||output=="--pressure-rank";
         int ranks=0;
         MPI_Comm_size(PETSC_COMM_WORLD,&ranks);
-        if(check&&ranks!=1) throw std::invalid_argument("--pressure-spectrum requires a single rank");
+        if(check&&ranks!=1) throw std::invalid_argument(output+" requires a single rank");
         auto problem=eonsim::vem3d::read_case(PETSC_COMM_WORLD,input);
-        if(check) status=spectrum(problem);
+        if(output=="--pressure-rank") {
+            const auto r=eonsim::vem3d::enriched_pressure_rank(problem);
+            std::cout<<"sfvem_pressure_rank cells="<<problem.mesh.cells.size()
+                     <<" internal_face_nodes="<<problem.options.internal_face_nodes
+                     <<" components="<<r.components<<" constant_modes="<<r.constant_modes
+                     <<" rank="<<r.rank<<'\n';
+        } else if(check) status=spectrum(problem);
         else eonsim::vem3d::run(PETSC_COMM_WORLD,problem,output);
     } catch(const std::exception& error) {
         if(!rank) std::cerr<<"eonsim-vem3d: "<<error.what()<<'\n';
