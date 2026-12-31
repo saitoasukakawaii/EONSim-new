@@ -1,4 +1,9 @@
+#include "../algebra/linear/gpu_solver.hpp"
+#ifdef EONSIM_HAVE_CUDA
+#include "scalar_hex_gpu.hpp"
+#endif
 #include "eonsim/scalar_hex.hpp"
+#include "../core/collective_stage.hpp"
 #include "../core/solve_log.hpp"
 #include "eonsim/scalar_hex_element.hpp"
 #include "eonsim/scalar_hex_layout.hpp"
@@ -79,6 +84,7 @@ struct Operator {
     std::vector<Cell> cells;
     std::vector<Trace> traces;
     std::vector<unsigned char> fixed;
+    Vec diagonal=nullptr; // Borrowed from the same constrained solve as the shell.
     PetscOwner<Vec,VecDestroy> input,output;
     // make_scalar_hex_layout validated uniform Q2/Q3 connectivity, with
     // N^3 cell entries and N^2 trace entries, before constructing this operator.
@@ -121,6 +127,13 @@ struct Operator {
 PetscErrorCode multiply(Mat matrix,Vec x,Vec y) {
     PetscFunctionBeginUser;Operator* context=nullptr;PetscCall(MatShellGetContext(matrix,&context));
     PetscCall(context->apply(x,y,true));PetscFunctionReturn(0);
+}
+PetscErrorCode get_diagonal(Mat matrix,Vec out) {
+    PetscFunctionBeginUser;
+    Operator* context=nullptr;
+    PetscCall(MatShellGetContext(matrix,&context));
+    PetscCall(VecCopy(context->diagonal,out));
+    PetscFunctionReturn(0);
 }
 struct Preconditioner {
     bool active=false,diagonal_coarse=false;
@@ -345,9 +358,11 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     const double operator_started=MPI_Wtime();
     PetscOwner<Mat,MatDestroy> matrix;FormGraph graph;
     if(partial) {
+        op.diagonal=diagonal.get();
         EONSIM_PETSC(MatCreateShell(comm,layout.owned,layout.owned,layout.global,layout.global,&op,matrix.put()));
         EONSIM_PETSC(MatShellSetOperation(matrix.get(),MATOP_MULT,reinterpret_cast<void(*)(void)>(multiply)));
         EONSIM_PETSC(MatShellSetOperation(matrix.get(),MATOP_MULT_TRANSPOSE,reinterpret_cast<void(*)(void)>(multiply)));
+        EONSIM_PETSC(MatShellSetOperation(matrix.get(),MATOP_GET_DIAGONAL,reinterpret_cast<void(*)(void)>(get_diagonal)));
     } else {
         std::vector<FormSupport> forms;
         for(const auto& cell:op.cells){const auto ids=global_ids(space,cell.dofs);forms.push_back({ids,ids});}
@@ -375,28 +390,48 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         EONSIM_PETSC(MatNullSpaceRemove(null.get(),rhs.get()));
     }
     const double pc_started=MPI_Wtime();
-    Preconditioner pc;prepare_pc(comm,mesh,space,op,boundaries,nullspace,diagonal.get(),pc);
+    Preconditioner pc;
     PetscOwner<KSP,KSPDestroy> solver;EONSIM_PETSC(KSPCreate(comm,solver.put()));EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),"hex_"));
     EONSIM_PETSC(KSPSetType(solver.get(),KSPFGMRES));EONSIM_PETSC(KSPGMRESSetRestart(solver.get(),100));
     EONSIM_PETSC(KSPGMRESSetOrthogonalization(solver.get(),KSPGMRESModifiedGramSchmidtOrthogonalization));
     EONSIM_PETSC(KSPSetNormType(solver.get(),KSP_NORM_UNPRECONDITIONED));EONSIM_PETSC(KSPSetOperators(solver.get(),matrix.get(),matrix.get()));
     EONSIM_PETSC(KSPSetTolerances(solver.get(),.1*options.relative_tolerance,.1*options.absolute_tolerance,PETSC_DEFAULT,options.maximum_iterations));
     PC shell=nullptr;EONSIM_PETSC(KSPGetPC(solver.get(),&shell));EONSIM_PETSC(PCSetType(shell,PCSHELL));
+    EONSIM_PETSC(KSPSetFromOptions(solver.get()));
+    // A user-selected PC (notably GPU Jacobi) does not consume the Q1
+    // hierarchy. Resolve the choice before assembling either auxiliary matrix.
+    PetscBool use_shell=PETSC_FALSE;
+    EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(shell),PCSHELL,&use_shell));
+    int paths[]{int(use_shell),!use_shell};
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,paths,2,MPI_INT,MPI_MAX,comm));
+    if(paths[0]&&paths[1]) throw std::runtime_error("Inconsistent Hex coarse PC selection across ranks");
     std::string pc_name="Qp Jacobi; empty free Q1 space";
-    if(pc.active) {
-        PC coarse_pc=nullptr;
-        PCType coarse_type=nullptr;
-        EONSIM_PETSC(KSPGetPC(pc.solver.get(),&coarse_pc));
-        EONSIM_PETSC(PCGetType(coarse_pc,&coarse_type));
-        pc_name=std::string("Q1 coarse ")+coarse_type+" plus Qp Jacobi";
+    if(use_shell) {
+        prepare_pc(comm,mesh,space,op,boundaries,nullspace,diagonal.get(),pc);
+        if(pc.active) {
+            PC coarse_pc=nullptr;
+            PCType coarse_type=nullptr;
+            EONSIM_PETSC(KSPGetPC(pc.solver.get(),&coarse_pc));
+            EONSIM_PETSC(PCGetType(coarse_pc,&coarse_type));
+            pc_name=std::string("Q1 coarse ")+coarse_type+" plus Qp Jacobi";
+        }
+        EONSIM_PETSC(PCShellSetName(shell,pc_name.c_str()));EONSIM_PETSC(PCShellSetContext(shell,&pc));
+        EONSIM_PETSC(PCShellSetApply(shell,precondition));
     }
-    EONSIM_PETSC(PCShellSetName(shell,pc_name.c_str()));EONSIM_PETSC(PCShellSetContext(shell,&pc));
-    EONSIM_PETSC(PCShellSetApply(shell,precondition));EONSIM_PETSC(KSPSetFromOptions(solver.get()));EONSIM_PETSC(KSPSetUp(solver.get()));
+    const auto gpu_options=gpu::options(comm);
+    gpu::OperatorFactory factory=nullptr;
+#ifdef EONSIM_HAVE_CUDA
+    if(partial) factory=[](const gpu::Team& team,gpu::Stream& stream)->std::unique_ptr<gpu::DeviceOperator> {
+        return std::make_unique<hex_detail::DeviceHex<Operator>>(team,stream);
+    };
+#endif
+    gpu::configure(solver.get(),gpu_options,factory);
+    EONSIM_PETSC(KSPSetUp(solver.get()));
+    PCType outer_type=nullptr;
+    EONSIM_PETSC(PCGetType(shell,&outer_type));
     const double prepared=MPI_Wtime();
     if(inspect) {
         ProblemPlan plan;plan.model="scalar3d";plan.native_entry="solve_scalar_hex";plan.operator_kind=partial?"partial_assembly":"assembled";
-        PCType outer_type=nullptr;
-        EONSIM_PETSC(PCGetType(shell,&outer_type));
         plan.preconditioner=std::string(outer_type)==PCSHELL ? pc_name : outer_type;
         plan.gauge=nullspace?"physical_volume_mean":"none";
         plan.stages_evaluated=1;
@@ -485,7 +520,10 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
     }
     MatInfo matrix_info{},coarse_info{},interpolation_info{};
     if(!partial)EONSIM_PETSC(MatGetInfo(matrix.get(),MAT_GLOBAL_SUM,&matrix_info));
-    EONSIM_PETSC(MatGetInfo(pc.coarse.get(),MAT_GLOBAL_SUM,&coarse_info));EONSIM_PETSC(MatGetInfo(pc.interpolation.get(),MAT_GLOBAL_SUM,&interpolation_info));
+    if(use_shell) {
+        EONSIM_PETSC(MatGetInfo(pc.coarse.get(),MAT_GLOBAL_SUM,&coarse_info));
+        EONSIM_PETSC(MatGetInfo(pc.interpolation.get(),MAT_GLOBAL_SUM,&interpolation_info));
+    }
     struct rusage usage{};getrusage(RUSAGE_SELF,&usage);std::uint64_t local_rss=static_cast<std::uint64_t>(usage.ru_maxrss)*1024,rss=0;
     MPI_Allreduce(&local_rss,&rss,1,MPI_UINT64_T,MPI_MAX,comm);
     std::uint64_t local_storage=op.cells.size()*(sizeof(Cell)+n*n*n*sizeof(LocalId))+op.traces.size()*(sizeof(Trace)+n*n*sizeof(LocalId));
@@ -495,8 +533,9 @@ void solve_scalar_hex(MPI_Comm comm,const MeshPartition& mesh,const ScalarHexSpa
         <<" iterations="<<iterations<<" true_residual="<<residual<<" rhs_norm="<<rhs_norm
         <<" volume="<<totals[0]<<" source_integral="<<totals[1]<<" solution_integral="<<totals[2]-shift*totals[0]
         <<" l2_error="<<std::sqrt(errors[0])<<" h1_error="<<std::sqrt(errors[1])<<" max_nodal_error="<<global_maximum
-        <<" nullspace="<<nullspace<<" pc="<<(!pc.active?"jacobi_empty_q1":pc.diagonal_coarse?"q1_diagonal_plus_jacobi":"q1_gamg_plus_jacobi")
-        <<" coarse_pin="<<nullspace<<" coarse_active="<<pc.active<<" free_coarse_dofs="<<pc.free_coarse_dofs
+        <<" nullspace="<<nullspace<<" pc="<<(std::string(outer_type)!=PCSHELL?outer_type:
+            !pc.active?"jacobi_empty_q1":pc.diagonal_coarse?"q1_diagonal_plus_jacobi":"q1_gamg_plus_jacobi")
+        <<" coarse_pin="<<(use_shell&&nullspace)<<" coarse_active="<<pc.active<<" free_coarse_dofs="<<pc.free_coarse_dofs
         <<" high_matrix_nonzeros="<<matrix_info.nz_used<<" coarse_matrix_nonzeros="<<coarse_info.nz_used<<" interpolation_nonzeros="<<interpolation_info.nz_used
         <<" qdata_and_cell_storage_bytes_estimate="<<storage<<" max_rank_peak_rss_bytes="<<rss
         <<" setup_seconds_max="<<times[0]<<" solve_seconds_max="<<times[1]<<" output_seconds_max="<<times[2]<<" total_seconds_max="<<times[3]
