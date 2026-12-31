@@ -120,6 +120,10 @@ H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹�
 
 [算法草稿](../../website/drafts/solid-arc-length.md)记录 `9751ec7`、`ed01100`、`87fb821` 的静力增广方程、带指定位移的切线、升降载路径和残量尺度回归。单位切线起步必须给结构方程提供有意义的参考范数。含解析解、实现与小规模验证，未测性能。
 
+## 2026-12-31 | 三维固体 SFVEM
+
+[三维投影应变与零能模态草稿](../../website/drafts/vem3d-stabilization-free.md)从立方体混合面矩推导沙漏能量、秩要求与非仿射应力均值。实现 `14b8d5b`，追加算例 `9f1b66f`。见[运行记录](../development/CODEX_SESSION_LOG.md#2026-12-31--三维固体-sfvem)。草稿尚未发布。
+
 ## 2026-12-31 | 三维 VEM 分区材料
 
 [界面质量与纤维应力草稿](../../website/drafts/vem3d-material-interfaces.md)从串联双层杆推导集总质量、模态离散解和横向支反力。实现 `0460aa9`，[验证记录](../development/CODEX_SESSION_LOG.md#2026-12-31--三维-vem-分区材料)区分单元、分区与约化试验。尚未审核发布。
