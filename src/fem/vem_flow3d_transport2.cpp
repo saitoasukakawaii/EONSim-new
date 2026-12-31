@@ -116,6 +116,26 @@ Vector Transport2::advect(const Quadratic& q,const Vector& u,const Vector& v) co
     return transpose(q,result);
 }
 
+Vector Transport2::advect_transpose(const Quadratic& q,const Vector& u,const Vector& v) const {
+    check(q);
+    const auto a=project(q,u),b=project(q,v);
+    Coefficients result{};
+    // Reverse the contraction with the coefficients of grad(Pi trial).
+    // A square monomial contributes twice, once through each factor.
+    constexpr int product[3][3]={{4,5,6},{5,7,8},{6,8,9}};
+    for(int d=0;d<3;++d) for(int r=0;r<4;++r) {
+        Scalar weight{};
+        for(int i=0;i<10;++i) for(int j=0;j<10;++j)
+            weight[j]+=b[d][i]*moments[(4*i+r)*10+j];
+        for(int k=0;k<3;++k) {
+            const double value=std::inner_product(weight.begin(),weight.end(),a[k].begin(),0.)/h;
+            if(r==0) result[d][k+1]+=value;
+            else result[d][product[k][r-1]]+=(1+(k==r-1))*value;
+        }
+    }
+    return transpose(q,result);
+}
+
 Vector Transport2::load(const Quadratic& q,const std::function<Point(Point)>& force) const {
     check(q);
     require(bool(force));

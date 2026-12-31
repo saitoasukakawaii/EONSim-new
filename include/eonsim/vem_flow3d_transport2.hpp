@@ -11,6 +11,8 @@ struct Transport2 {
     /// Integral of (Pi u . grad) Pi v against each projected test.
     /// The self-advection derivative along w is advect(w,u)+advect(u,w).
     Vector advect(const Quadratic& q,const Vector& u,const Vector& v) const;
+    /// For fixed velocity u return C(u)^T v in virtual DoF coordinates.
+    Vector advect_transpose(const Quadratic& q,const Vector& u,const Vector& v) const;
     /// Integral of a physical body force against each projected test.
     /// Degree-five volume quadrature is exact for cubic force fields.
     Vector load(const Quadratic& q,const std::function<Point(Point)>& force) const;
