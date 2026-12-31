@@ -446,7 +446,9 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         require(!y["dt"],"incompressible requires statics");
         o.mixed_pressure=true;
     }
-    const bool enrich=y["enrich_internal_faces"]&&y["enrich_internal_faces"].as<bool>();
+    const auto enrichment=y["enrich_internal_faces"];
+    o.normal_enrichment=enrichment&&enrichment.as<std::string>()=="normal";
+    const bool enrich=o.normal_enrichment||(enrichment&&enrichment.as<bool>());
     require(!enrich||(o.incompressible&&o.formulation==Formulation::sfvem_adaptive),
             "enrich_internal_faces requires incompressible and sfvem_adaptive");
     if(y["pressure_pin"]) {
@@ -574,7 +576,74 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         for(double x:node.load) require(std::isfinite(x),"Non-finite assembled load");
     }
 }
+// Both cells contain the entire fan. Rebuild it locally, also on ghost
+// copies, in global corner order. An edge chosen in local traversal order
+// can reverse the sign of q across a partition boundary.
+std::vector<NormalFace> normal_traces(const Partition& mesh,int centers) {
+    const auto first=mesh.layout.global/3-centers;
+    std::map<int,Face> fans;
+    for(const auto& cell:mesh.cells) for(const auto& face:cell.faces) {
+        for(int a:face) {
+            const int i=cell.nodes[a];
+            if(mesh.ids[i]<first) continue;
+            require(face.size()==3,"Expected triangular internal fan");
+            for(int b:face) if(b!=a) fans[i].push_back(cell.nodes[b]);
+        }
+    }
+    std::vector<NormalFace> traces;
+    for(auto& [center,corners]:fans) {
+        std::sort(corners.begin(),corners.end(),[&](int i,int j){return mesh.ids[i]<mesh.ids[j];});
+        corners.erase(std::unique(corners.begin(),corners.end()),corners.end());
+        require(corners.size()>=3&&mesh.ids[corners.back()]<first,"Invalid shared normal face");
+        const auto offset=[&](int i) {
+            Vec3 v=mesh.nodes[i].x;
+            for(int c=0;c<3;++c) v[c]-=mesh.nodes[center].x[c];
+            return v;
+        };
+        Vec3 n{};
+        double best=0.;
+        // Pick the largest area with the first radius. This also works
+        // when the original ring contains collinear vertices.
+        const auto a=offset(corners.front());
+        for(int j:corners) {
+            const auto b=offset(j);
+            Vec3 cross{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+            const double norm=std::hypot(cross[0],cross[1],cross[2]);
+            if(norm>best) { n=cross; best=norm; }
+        }
+        require(best>0.&&std::isfinite(best),"Degenerate shared normal face");
+        for(double& x:n) x/=best;
+        traces.push_back({center,std::move(corners),n});
+    }
+    return traces;
+}
 } // namespace
+
+PressureSpectrum case_pressure_spectrum(const Problem& problem,const std::vector<double>& displacement) {
+    const auto& mesh=problem.mesh;
+    const auto& o=problem.options;
+    if(!o.incompressible||mesh.layout.owned!=mesh.layout.global)
+        throw std::invalid_argument("Pressure spectrum requires incompressible statics on one rank");
+    if(!displacement.empty()&&displacement.size()!=3*mesh.nodes.size())
+        throw std::invalid_argument("Invalid displacement for pressure spectrum");
+    std::vector<Vec3> points,u;
+    std::vector<std::array<int,3>> fixed;
+    std::vector<std::vector<Face>> cells;
+    std::vector<SolidLaw> laws;
+    for(const auto& node:mesh.nodes) {
+        points.push_back(node.x);
+        fixed.push_back(node.mask);
+    }
+    for(std::size_t i=0;i<displacement.size();i+=3)
+        u.push_back({displacement[i],displacement[i+1],displacement[i+2]});
+    for(const auto& cell:mesh.cells) {
+        auto faces=cell.faces;
+        for(auto& face:faces) for(auto& vertex:face) vertex=cell.nodes.at(vertex);
+        cells.push_back(std::move(faces));
+        if(!u.empty()) laws.push_back(mesh.materials.empty()?o.law:mesh.materials.at(cell.material_id).law);
+    }
+    return pressure_spectrum(points,cells,fixed,o.formulation,o.max_order,u,laws,problem.normal_faces);
+}
 
 Problem read_case(MPI_Comm comm,const std::filesystem::path& input) {
     int rank=0;
@@ -590,6 +659,9 @@ Problem read_case(MPI_Comm comm,const std::filesystem::path& input) {
     static_assert(std::is_trivially_copyable_v<Options>);
     collective::check(comm,MPI_Bcast(&result.options,sizeof(Options),MPI_BYTE,0,comm));
     result.mesh=distribute(comm,mesh);
+    if(result.options.normal_enrichment) collective::local_stage(comm,"VEM3D normal traces",[&] {
+        result.normal_faces=normal_traces(result.mesh,result.options.internal_face_nodes);
+    });
     return result;
 }
 } // namespace eonsim::vem3d
