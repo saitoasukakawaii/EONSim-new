@@ -259,6 +259,54 @@ def verify(launch, path, shape, steps, check, ranks, dynamic=None, materials=Non
     return rows, frames
 
 
+def contact_shells(launch, work, impact):
+    # Compare the same projected bulk law on both sides. At free flight
+    # Newton can converge before requesting a Jacobian.
+    for name, shape, steps, dt, check in (
+            ("friction", mesh(1), 4, 0, plane),
+            ("bodies", blocks(), 8, 0, compression),
+            ("loaded_pinch", u_shape(), 1, 0, lambda *a: pinch(*a, loaded=True)),
+            ("sliding_impact", (impact["points"], impact["cells"]), impact["steps"], impact["dt"], None)):
+        if name == "loaded_pinch":
+            data = json.loads(loaded_pinch(work / "pinch.json").read_text())
+            data.update(formulation="sfvem")
+            source = json.dumps(data)
+        else:
+            source = (CASES / f"{name}.yaml").read_text()+"\nformulation: sfvem\n"
+        for mode in ("reference", "assembled", "jacobi"):
+            shell = mode != "reference"
+            case = work / f"{name}_{mode}.yaml"
+            if name == "loaded_pinch":
+                data = json.loads(source)
+                if shell:
+                    data.update(matrix_free=True, matrix_free_pc=mode)
+                case.write_text(json.dumps(data))
+            else:
+                case.write_text(source+(f"matrix_free: true\nmatrix_free_pc: {mode}\n" if shell else ""))
+            ranks = 2 if shell else 1
+            output = launch(case, ranks)
+            rows = history(output, steps, dt, shell, mode == "jacobi", allow_idle=True)
+            samples = ET.parse(output.with_suffix(".pvd")).findall("Collection/DataSet")
+            require(len(samples) == steps, "missing contact frame")
+            frames = {}
+            for step, (frame, row) in enumerate(zip(samples, rows), 1):
+                frames[step] = fields(output.parent / frame.get("file"), ranks, shape, order=2)
+                if check:
+                    check(row, *frames[step])
+            if not shell:
+                ref = rows, frames
+                continue
+            compare(ref, (rows, frames))
+            for a, b in zip(ref[0], rows):
+                close([a[k] for k in FRICTION], [b[k] for k in FRICTION], "projected friction")
+            calls = sum(r["matrix_free_actions"] for r in rows)
+            require(calls > 0 and any(r["active_nodes"] > 0 for r in rows), "missing contact or Jv")
+            if dt:
+                require(any(r["sliding_nodes"] for r in rows) and not rows[-1]["active_nodes"],
+                        "expected sliding and release")
+            print(f"{case.stem} ranks={ranks} actions={calls:g}", flush=True)
+
+
 def rejections(launch, work, impact):
     base = impact["contact"]
     invalid = (
@@ -343,6 +391,7 @@ def main():
             cell_materials=[0, 0, 1, 1])))
         verify(launch, heterogeneous, blocks(), 8, lambda *data: compression(*data, upper_modulus=2000),
                2, materials=(0, 0, 1, 1))
+        contact_shells(launch, work, impact)
         rejections(launch, work, impact)
 
 

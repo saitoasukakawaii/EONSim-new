@@ -169,7 +169,7 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
     return nodes, elements
 
 
-def history(path, steps, dt, matrix_free=False, jacobi=False):
+def history(path, steps, dt, matrix_free=False, jacobi=False, allow_idle=False):
     with path.with_suffix(".csv").open(newline="") as f:
         rows = [{key: float(v) for key, v in r.items()} for r in csv.DictReader(f)]
     require(len(rows) == steps, f"{path} expects {steps} accepted steps")
@@ -177,11 +177,12 @@ def history(path, steps, dt, matrix_free=False, jacobi=False):
         require(all(map(math.isfinite, row.values())), f"nonfinite CSV step {i}")
         close((row["step"], row["time"]), (i, i*dt if dt else i/steps), "step/time", 1e-13)
         require(0 <= row["residual"] < 1e-6 and row["iterations"] >= 0, f"step {i} convergence")
+        active = not allow_idle or row["iterations"] > 0
         actions = row["matrix_free_actions"]
-        require(actions.is_integer() and (actions > 0 if matrix_free else actions == 0),
+        require(actions.is_integer() and (actions > 0 if matrix_free and active else actions == 0),
                 f"{path} step {i} unexpected MatShell action count {actions}")
         updates = row["diagonal_updates"]
-        require(updates.is_integer() and (updates > 0 if jacobi else updates == 0),
+        require(updates.is_integer() and (updates > 0 if jacobi and active else updates == 0),
                 f"{path} step {i} unexpected diagonal update count {updates}")
     return rows
 
@@ -861,8 +862,6 @@ def rejections(launch, work):
         ("standard_shell", dict(matrix_free=True), 1, "matrix_free"),
         ("pc_without_shell", dict(formulation="sfvem", matrix_free_pc="jacobi"), 1, "matrix_free_pc"),
         ("bad_shell_pc", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="lu"), 1, "matrix_free_pc"),
-        ("contact_shell", dict(formulation="sfvem", matrix_free=True, contact=dict(plane, faces=plane["faces"][:1])),
-         1, "matrix_free"),
         ("bad_formulation", dict(formulation="unknown"), 1, "formulation"),
         ("open_cell", dict(cells=[cells[0][:-1], cells[1]]), 1, "VEM"),
         ("free_rotation", dict(dirichlet=base["dirichlet"][:3]), 1, "rigid mode"),

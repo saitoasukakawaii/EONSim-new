@@ -85,8 +85,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     const auto count=layout.local_to_global.size();
     const double dt=o.dt;
     if(o.jacobi&&!o.matrix_free) throw std::invalid_argument("Jacobi diagonal requires matrix_free");
-    if(o.matrix_free&&(o.formulation==Formulation::standard||o.contact.penalty||o.search_distance))
-        throw std::invalid_argument("matrix_free requires SFVEM without contact");
+    if(o.matrix_free&&o.formulation==Formulation::standard)
+        throw std::invalid_argument("matrix_free requires SFVEM");
     if(o.mixed_pressure&&o.formulation==Formulation::standard)
         throw std::invalid_argument("mixed_pressure requires SFVEM");
     // Dynamic unknown = a_{n+1}. This avoids subtracting two almost identical
@@ -176,6 +176,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
             EONSIM_PETSC(VecSetValues(out,static_cast<PetscInt>(el.dofs.size()),el.dofs.data(),
                                      action.data(),ADD_VALUES));
         }
+        contact.apply_tangent(frozen,state.displacement,direction,out,du);
         // For an acceleration increment, J v = du K v + M v. Shared
         // nodal masses are already summed and belong to the owner once.
         if(dt) for(PetscInt d=0;d<layout.owned;d+=3) {
@@ -220,7 +221,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
                     EONSIM_PETSC(MatSetValues(jacobian,n,ids,n,ids,r.tangent.data(),ADD_VALUES));
                 }
             }
-            contact.assemble(trial,state.displacement,residual,jacobian,du);
+            contact.assemble(trial,state.displacement,residual,jacobian,du,diagonal);
             // Dead loads and lumped inertia were integrated before partitioning.
             for(PetscInt d=0;d<layout.owned;d+=3) {
                 const auto& node=mesh.nodes[d/3];

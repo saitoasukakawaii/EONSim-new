@@ -402,7 +402,6 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         o.jacobi=pc=="jacobi";
     }
     require(!o.matrix_free||o.formulation!=Formulation::standard,"matrix_free requires SFVEM");
-    require(!o.matrix_free||!y["contact"],"matrix_free does not support contact");
     if(y["steps"]) o.steps=y["steps"].as<int>();
     if(y["max_iterations"]) o.max_iterations=y["max_iterations"].as<int>();
     if(y["output_interval"]) o.output_interval=y["output_interval"].as<int>();

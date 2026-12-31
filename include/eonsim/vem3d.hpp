@@ -24,7 +24,7 @@ struct Options {
     Formulation formulation=Formulation::standard; ///< 全网格采用同一梯度投影。
     int max_order=6;               ///< sfvem_adaptive 的逐单元投影阶数上限，范围 1 至 6。
     bool mixed_pressure=false;     ///< SFVEM 内部静力凝聚单元常压力，要求有限体积模量。
-    bool matrix_free=false;        ///< 无接触 SFVEM 使用精确 Jacobian 作用。
+    bool matrix_free=false;        ///< SFVEM 使用精确 Jacobian 作用，含当前接触分支。
     bool jacobi=false;             ///< 仅限 matrix_free。true 只计算并归约切线对角，默认保留组装 P。
 };
 
