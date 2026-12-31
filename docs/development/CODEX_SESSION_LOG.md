@@ -373,6 +373,25 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | 三维固体 SFVEM
+
+实现 `c75c896` 已随 [#237](https://github.com/saitoasukakawaii/EONSim-new/pull/237) 合入 `14b8d5b`。两者 Git tree 一致。参考 VEMHub 收录的三维线弹性和超弹性投影。仅删除一阶投影的稳定项会遗漏立方体 xyz 模式，整面一次投影也会消去该模式的混合面矩。选用分片线性三角扇计算二次通量矩，另以应变矩阵的数值秩检验闭合性。正八棱柱虽满足维数上限仍秩亏。此变体的假设、参考论文和推导见[算法草稿](../../website/drafts/vem3d-stabilization-free.md)。
+
+本地 GCC 14.2.0 运行以下单元测试。
+
+```bash
+g++ -O2 -DNDEBUG -std=c++17 -Iinclude -Wall -Wextra -Wpedantic tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_sfvem3d_element
+../verify_sfvem3d_element
+```
+
+合并测试的最大缩放误差分别为数值 8.32317e−14、能量导数 9.76931e−9、切线 7.49594e−9。检查四面体 P1 等价、立方体六个刚体模态和混合矩、变形后局部 J 非正但均值为正的拒绝路径、棱柱的秩及 HGO-MA 方向导数。
+
+[PETSc 3.23.7 Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52914758953) 执行 `scripts/cloud/run.sh '3.23.7' 'release' explicit .cloud build/ci/plan.json`。核对 `evidence/ctest.log`，7/7 通过，CTest 用时 9.57 s。`sfvem_twist` 在 1、2 进程末态均为 0.2 J，最小 J 为 1.00000129412。`sfvem_fiber_layers` 在 2 进程的两层伸长比为 1.0946999 和 1.05497513。该记录只覆盖 `c75c896`，未执行全量、Debug 和旧版本兼容检查。
+
+后续 `9f1b66f` 在 `tests/verify_vem3d.py` 中增加 `sfvem_shear` 和仅一个进程拥有秩亏单元的拒绝用例。对解析位移直接调用 `project` 和 `evaluate`，两单元能量 1.6、6.4 J，平均法向应力 3.2、12.8 Pa，自由节点内力与 YAML 载荷一致。正式求解由后续 PR 的 `vem3d_solid` 检查，可用 `ctest --preset release -R '^vem3d_solid$' -V` 重跑。
+
+同一后续分支补入 `sfvem_refinement`。用 `14b8d5b` 的单元核组装，SciPy 1.17.0 的 `spsolve` 在自由子块独立求解。三层网格的自由节点相对位移误差为 0.0058146281、0.0018462323、0.00044788414，分片常应力相对 L² 误差为 0.25234675、0.12686126、0.06370333。独立求解用于核对测试参考值。双进程 PETSc 的复现命令同上。位移指标只在自由节点取样，不能据此认定连续位移 L² 收敛阶。
+
 ## 2026-12-31 | 三维 VEM 分区材料
 
 基于 `31c8ceb`。单元 `1ee48b3`、材料表和 MPI 分发 `d83b849`、附加验证 `0460aa9`。原先装配与应力恢复分别读取同一套全局参数，集总质量也只乘单一密度。现按单元预绑定材料，共享节点从各入射单元分别累加。材料表随分区去重，均匀输入保留旧路径。每项本构的能量、应力和切线均复用现有材料核，线弹性沿用 VEM 原公式。
