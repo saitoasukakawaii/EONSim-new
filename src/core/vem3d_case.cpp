@@ -378,7 +378,7 @@ double read_materials(const Y& y,Options& o,Mesh& mesh) {
 
 void parse(const Y& y,Options& o,Mesh& mesh) {
     keys(y,{"points","cells","formulation","model","young","poisson","density","material_parameters",
-            "max_order","mixed_pressure","matrix_free",
+            "max_order","mixed_pressure","matrix_free","matrix_free_pc",
             "materials","cell_materials","steps","dt","max_iterations",
             "dirichlet","velocity","loads","body","traction","contact","output_interval"});
     if(y["formulation"]) {
@@ -395,6 +395,12 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
     if(y["mixed_pressure"]) o.mixed_pressure=y["mixed_pressure"].as<bool>();
     if(y["matrix_free"]) o.matrix_free=y["matrix_free"].as<bool>();
     require(!o.mixed_pressure||o.formulation!=Formulation::standard,"mixed_pressure requires SFVEM");
+    if(y["matrix_free_pc"]) {
+        require(o.matrix_free,"matrix_free_pc requires matrix_free");
+        const auto pc=y["matrix_free_pc"].as<std::string>();
+        require(pc=="assembled"||pc=="jacobi","matrix_free_pc must be assembled or jacobi");
+        o.jacobi=pc=="jacobi";
+    }
     require(!o.matrix_free||o.formulation!=Formulation::standard,"matrix_free requires SFVEM");
     require(!o.matrix_free||!y["contact"],"matrix_free does not support contact");
     if(y["steps"]) o.steps=y["steps"].as<int>();
