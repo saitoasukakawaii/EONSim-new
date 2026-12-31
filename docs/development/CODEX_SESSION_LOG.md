@@ -394,6 +394,14 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 非仿射平衡与压力误差
+
+基于 `f681edb`。`0784b4b` 为仿射体力和节点外功，`c17b133` 为基准压力的参考体积加权输出，`5809c7a`、`9efa372` 和 `74b7081` 为加密、混合棱柱及连续平衡核验。见[推导、复现命令与验证数据](../../website/drafts/vem3d-pressure-shear.md)。
+
+- 仅调整给定面心位移无法得到平衡压力。采用全边界二次剪切及分裂 NHK 制造解。中间步将终态压力线性缩放会漏掉二次项，改用随载荷因子变化的压力式。四点差分核验 225 组参考体力，最大绝对误差低于 7e−12 N/m³。首次改动 PVTU 索引参数时调用点残留旧参数，局部编译报错后统一传递 Options，复编通过。
+- 本地 g++ 14.2 Release，`g++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude tests/verify_vem3d_element.cpp src/physics/vem3d_element.cpp src/physics/hyperelastic.cpp -o unit && ./unit`（实际分对象编译链接）。单元测试、`python3 -m py_compile tests/verify_vem3d.py` 和 `git diff --check` 通过。临时 MPI 驱动用 Open MPI 5.0.7 在 1/2/4 进程对六档网格和换基准算例读取真实分区，按 owned 节点检查合力和一次矩，误差在 1e−10 内。混合柱体另在 2 进程核验载荷。未绑核，无计时结论。
+- 单进程独立稠密 Newton 驱动使用实际单元、随动映射和 LAPACK。均匀 N=3、4 从零内点一次施加全部边界值会在第一次更新前出现非正投影 J，改为两步和四步均收敛。六档两步加载最大相对体积误差低于 1.45e−14，压力观测阶 1.057 与 1.002。10 单元混合柱体参考与末态 β 分别为 0.457669、0.446405，均为一个常压零模，无额外零模。与本次 PR 的 PETSc 3.23.7 Release 选测分开记录。未运行 Debug、GPU 和多节点验证。
+
 ## 2026-12-31 | SFVEM 局部折叠与等容验证
 
 基于 `c73c033`。`5e6e2de` 复用边界通量叉积计算扇体积比，`719d23e` 增加读入、单元场和全局最小值，`63a1123` 补充压力谱、试步回退与等容加密验证。见[推导与复现](../../website/drafts/vem3d-boundary-fan.md)。
