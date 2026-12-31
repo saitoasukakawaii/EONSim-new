@@ -58,6 +58,7 @@ eonsim_module(runtime SOURCES
 # Local geometry and kernels do not acquire PETSc, MPI, YAML, HDF5 or METIS.
 eonsim_module(geometry SOURCES
     src/fem/nurbs.cpp
+    src/fem/nurbs_orientation.cpp
     src/fem/vem.cpp
     src/fem/scalar_element.cpp
     src/fem/scalar_p2_space.cpp

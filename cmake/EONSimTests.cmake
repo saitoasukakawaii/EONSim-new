@@ -1,5 +1,11 @@
 # Included from the root directory: keep CTest names, working paths and target scope unchanged.
     enable_testing()
+    foreach(test IN ITEMS nurbs nurbs_orientation)
+        add_executable(verify_${test} tests/verify_${test}.cpp)
+        target_link_libraries(verify_${test} PRIVATE EONSim::geometry)
+        add_test(NAME ${test} COMMAND verify_${test})
+        set_tests_properties(${test} PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    endforeach()
     if(EONSIM_VERIFY_LOCKED_RUNTIME)
         add_executable(verify_runtime tests/verify_runtime.cpp)
         target_link_libraries(verify_runtime PRIVATE PETSc::PETSc MPI::MPI_CXX)
