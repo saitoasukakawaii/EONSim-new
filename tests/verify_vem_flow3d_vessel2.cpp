@@ -37,9 +37,10 @@ Problem pulse(bool sectors) {
 
 // Tiny reference only. Probe all shell columns so we can independently
 // check insertion of duplicate rows and the approximate block matrix.
+template<bool outlet=false>
 Update columns(MPI_Comm comm,int n,int primal,const Action& op,const std::vector<Entry>& pc,
                const std::vector<Term>& rhs,const Face& ids,double tolerance) {
-    check(n-primal==2&&primal>48&&n<160,"Unexpected P2 vessel field layout");
+    check(n-primal==2+int(outlet)&&primal>48&&n<160,"Unexpected P2 vessel field layout");
     Vector full(n*n),aux(n*n);
     for(auto e:pc) aux[n*e.row+e.col]+=e.value;
     std::vector<Entry> jac;
@@ -56,15 +57,27 @@ Update columns(MPI_Comm comm,int n,int primal,const Action& op,const std::vector
     double symmetry=0,diff=0,wall=0;
     bool ok=true;
     for(int i=0;i<n;++i) {
-        ok=ok&&(i<primal?aux[i*n+i]>0:aux[i*n+i]==0);
+        ok=ok&&(i<primal?aux[i*n+i]>0:(outlet&&i==n-1?aux[i*n+i]<0:aux[i*n+i]==0));
         for(int j=0;j<n;++j) {
             symmetry=std::max(symmetry,std::abs(aux[i*n+j]-aux[j*n+i]));
             diff=std::max(diff,std::abs(aux[i*n+j]-full[i*n+j]));
             if(j>=primal) {
                 ok=ok&&std::abs(full[i*n+j]-aux[i*n+j])<1e-11;
-                if(i>=primal-48) wall=std::max(wall,std::abs(aux[i*n+j]));
+                if(i>=primal-48&&i<primal) wall=std::max(wall,std::abs(aux[i*n+j]));
             }
         }
+    }
+    if(outlet) {
+        // Only the eight radial midpoint z-components of the octagon
+        // contribute. Each integrates to 2/3 of one fan triangle's area.
+        int count=0;
+        for(int i=0;i<n-1;++i) {
+            const double weight=aux[(n-1)*n+i];
+            if(std::abs(weight)<1e-12) continue;
+            ++count;
+            ok=ok&&i<primal-48&&std::abs(weight-std::sqrt(2.)/6)<1e-11;
+        }
+        check(ok&&count==8,"Incorrect RCR trace weights, sign or pressure diagonal");
     }
     check(ok&&symmetry<1e-10&&wall>1e-5&&diff>1e-7,"P2 block preconditioner or pressure coupling");
     return distributed_solve(comm,n,jac,rhs,ids,tolerance);
@@ -190,7 +203,7 @@ void verify(int rank,bool sectors,bool variable=false) {
     check(kinematics<1e-11&&div<p.tolerance&&trace<1e-11&&force<1e-8&&grid<1e-10&&balance<1e-8&&
           work>1e-6&&pressure>1e-6,"P2 FSI continuity, kinematics or mechanical balance");
     if(!sectors) {
-        const auto ref=solve_quadratic_transient(MPI_COMM_WORLD,p,columns);
+        const auto ref=solve_quadratic_transient(MPI_COMM_WORLD,p,columns<>);
         p.vessel=vessel(1,.15,3,1.1,20,40);
         const auto stiff=solve_quadratic_transient(MPI_COMM_WORLD,p);
         double diff=0,response=0;
@@ -209,6 +222,140 @@ void verify(int rank,bool sectors,bool variable=false) {
         check(diff<1e-7&&response>1e-5,"P2 reference or bidirectional feedback");
     }
 }
+double amplitude(double t) {
+    return .012*(1-std::cos(2*std::acos(-1.)*t/.32));
+}
+
+// Integrate the current wall velocity, not a finite difference of cell
+// volumes. On each lateral fan triangle the wall trace is affine.
+double wall_flux(const Problem& p,const Step& h) {
+    auto x=p.mesh.vertices;
+    std::vector<Point> v(x.size());
+    for(std::size_t i=0;i<x.size();++i) for(int d=0;d<3;++d) {
+        const auto a=p.vessel->trace(p.mesh.vertices[i],d);
+        x[i][d]+=dot(a,h.wall_displacement);
+        v[i][d]=dot(a,h.wall_velocity);
+    }
+    double flux=0;
+    // tube() stores the two end faces first, then outward side loops.
+    for(const auto& cell:p.mesh.cells) for(std::size_t k=2;k<cell.size();++k) {
+        const auto& face=cell[k];
+        Point center{},speed{};
+        for(int i:face) for(int d=0;d<3;++d) {
+            center[d]+=x[i][d]/face.size();
+            speed[d]+=v[i][d]/face.size();
+        }
+        int j=face.back();
+        for(int i:face) {
+            for(int d=0;d<3;++d) {
+                const int a=(d+1)%3,b=(d+2)%3;
+                const double area=(x[j][a]-center[a])*(x[i][b]-center[b])-
+                                  (x[j][b]-center[b])*(x[i][a]-center[a]);
+                flux+=area*(v[i][d]+v[j][d]+speed[d])/6;
+            }
+            j=i;
+        }
+    }
+    return flux;
+}
+
+void verify_outlet(int rank,bool elastic) {
+    auto p=pulse(false);
+    if(!elastic) p.vessel.reset();
+    p.outlet=RCR{.35,1.4,.2,.001,.002};
+    p.boundary=[](Point x,double t)->Point {
+        // Clamp the polygon rim, including the edge midpoints.
+        const double r2=x[0]*x[0]+x[1]*x[1];
+        return {0,0,x[2]==0&&r2<.81?amplitude(t)*(1-r2):0.};
+    };
+    p.bdf2=true;
+    p.steps=elastic?3:16; // two complete inlet cycles in the fixed tube
+    for(int i=0;i<p.steps;++i) p.step_sizes.push_back(i%2?.05:.03);
+    const auto result=solve_quadratic_transient(MPI_COMM_WORLD,p);
+    check(int(result.history.size())==p.steps,"Incomplete RCR trajectory");
+    const RCR m=*p.outlet;
+    double old=m.initial,older=old,mass=0,law=0,power=0,peak=0,motion=0;
+    Vector d(48),dm(48);
+    for(int i=0;i<p.steps;++i) {
+        const auto& h=result.history[i];
+        const double dt=p.step_sizes[i],ratio=i?dt/p.step_sizes[i-1]:0.;
+        auto rate=[&](double a,double b,double c) {
+            return ((1+2*ratio)*a-(1+ratio)*(1+ratio)*b+ratio*ratio*c)/((1+ratio)*dt);
+        };
+        const double q=h.outlet_flow,s=h.capacitor_pressure;
+        // Inlet radial midpoint samples are 3/4 of the peak. P2 triangle
+        // quadrature averages the three edge midpoints (3/4,3/4,0).
+        const double wall=elastic?wall_flux(p,h):0.;
+        mass=std::max(mass,std::abs(q+wall-std::sqrt(2.)*amplitude(h.time)));
+        motion=std::max(motion,std::abs(wall));
+        peak=std::max(peak,std::abs(q));
+        law=std::max({law,std::abs(m.compliance*rate(s,old,older)+s/m.distal-q),
+                      std::abs(h.outlet_pressure-m.reference-m.proximal*q-s)});
+        const double energy=.5*m.compliance*s*s;
+        const double storage=.5*m.compliance*rate(s*s,old*old,older*older);
+        const double loss=m.proximal*q*q+s*s/m.distal;
+        const double delivered=m.reference*q+storage+loss+h.outlet_time_remainder;
+        const double balance=h.energy_rate+h.fluid_time_remainder+h.wall_time_remainder+
+            h.viscous_dissipation+h.convective_power-h.mesh_power-h.mesh_boundary_power+
+            delivered-h.prescribed_power;
+        power=std::max({power,std::abs(h.outlet_power-delivered),std::abs(balance)});
+        check(h.bdf2==(i>0)&&h.step_size==dt&&h.residual<=p.tolerance&&
+              h.divergence_l2<=p.tolerance&&h.outlet_residual>=0&&h.outlet_residual<1e-8&&
+              h.gcl<1e-11&&h.power_defect<1e-11&&std::abs(h.energy_residual)<1e-8&&
+              std::abs(h.outlet_energy-energy)<1e-12&&std::abs(h.outlet_energy_rate-storage)<1e-12&&
+              std::abs(h.outlet_loss-loss)<1e-12&&std::abs(h.outlet_power-q*h.outlet_pressure)<1e-10,
+              "Invalid RCR state or work");
+        if(elastic) {
+            double kinematics=0;
+            for(int j=0;j<48;++j) kinematics=std::max(kinematics,
+                std::abs(rate(h.wall_displacement.at(j),d[j],dm[j])-h.wall_velocity.at(j)));
+            check(kinematics<1e-11&&h.wall_strain_energy>0,"Missing RCR wall response");
+            dm=d;
+            d=h.wall_displacement;
+        }
+        older=old;
+        old=s;
+    }
+    if(!rank) std::cout<<"RCR elastic="<<elastic<<" steps="<<p.steps<<" peak="<<peak
+        <<" mass="<<mass<<" wall_flux="<<motion<<" law="<<law<<" power="<<power<<std::endl;
+    check(peak>1e-6&&law<1e-8&&power<1e-8&&mass<1e-8&&(!elastic||motion>1e-6),
+          "RCR flow, capacitor history or energy balance");
+    if(elastic) {
+        const auto ref=solve_quadratic_transient(MPI_COMM_WORLD,p,columns<true>);
+        p.outlet->proximal*=4;
+        const auto loaded=solve_quadratic_transient(MPI_COMM_WORLD,p);
+        double error=0,response=0;
+        for(int i=0;i<p.steps;++i) {
+            const auto& h=result.history[i];
+            const auto& a=ref.history[i];
+            error=std::max({error,std::abs(h.outlet_pressure-a.outlet_pressure),
+                            std::abs(h.outlet_flow-a.outlet_flow)});
+            for(int j=0;j<48;++j) {
+                error=std::max(error,std::abs(h.wall_velocity[j]-a.wall_velocity[j]));
+                response=std::max(response,std::abs(h.wall_velocity[j]-loaded.history[i].wall_velocity[j]));
+            }
+        }
+        if(!rank) std::cout<<"RCR assembled difference="<<error<<" wall response="<<response<<std::endl;
+        check(error<1e-7&&response>1e-7,"RCR shell or pressure feedback");
+    } else {
+        // With no inflow and a discharged capacitor, all cell pressures
+        // must equal the absolute reference pressure. No mean gauge remains.
+        p.boundary={};
+        p.outlet->initial=0;
+        p.step_sizes.clear();
+        p.steps=1;
+        const auto rest=solve_quadratic_transient(MPI_COMM_WORLD,p);
+        double error=0;
+        for(const auto& c:rest.local) error=std::max(error,std::abs(c.pressure-m.reference));
+        check(maximum(error)<1e-8&&std::abs(rest.history.front().outlet_flow)<1e-10,
+              "Wrong pressure reference at rest");
+        p.outlet->compliance=0;
+        bool rejected=false;
+        try {solve_quadratic_transient(MPI_COMM_WORLD,p);}
+        catch(const std::exception&) {rejected=true;}
+        check(rejected,"Invalid RCR compliance accepted");
+    }
+}
 } // namespace
 int main(int argc,char** argv) {
     MPI_Init(&argc,&argv);
@@ -219,6 +366,8 @@ int main(int argc,char** argv) {
         verify(rank,true);
         verify(rank,false,true);
         verify(rank,true,true);
+        verify_outlet(rank,false);
+        verify_outlet(rank,true);
     } catch(const std::exception& e) {
         if(!rank) std::cerr<<e.what()<<'\n';
         status=1;

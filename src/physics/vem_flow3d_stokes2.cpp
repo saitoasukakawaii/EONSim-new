@@ -137,7 +137,7 @@ struct System {
 };
 
 System prepare(const Problem& p,int rank,int size) {
-    need(p.steps==1&&p.dt==0&&!p.bdf2&&p.step_sizes.empty()&&!p.motion&&!p.initial&&!p.wall&&!p.wall_load&&
+    need(p.steps==1&&p.dt==0&&!p.outlet&&!p.bdf2&&p.step_sizes.empty()&&!p.motion&&!p.initial&&!p.wall&&!p.wall_load&&
          !p.vessel&&!p.pressure_robust&&!p.rotational&&!p.energy_balanced_ale,
          "Quadratic VEM requires fixed steady flow without ALE or reconstruction");
     need(p.viscosity>0&&std::isfinite(p.viscosity)&&p.density>0&&std::isfinite(p.density)&&

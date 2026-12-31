@@ -1,5 +1,6 @@
 #include "eonsim/vem_flow3d_transient2.hpp"
 #include "eonsim/vem_flow3d_detail.hpp"
+#include "eonsim/vem_flow3d_port.hpp"
 #include "eonsim/vem_flow3d_ale2.hpp"
 #include "eonsim/vem_flow3d_time.hpp"
 #include <algorithm>
@@ -57,6 +58,8 @@ struct Cell {
     Element old,older;
     Quadratic q0,qm;
     Vector u0,um;
+    Vector flux_row; // integrated normal trace on the fixed cap, empty elsewhere
+    int port=-1;
 };
 struct Space {
     int rank=0,wall0=0,nw=0,primal=0,n=0;
@@ -64,6 +67,8 @@ struct Space {
     std::vector<Cell> cells;
     Vector x,d0,v0,dm,vm;
     FlowTime scheme{};
+    int port=-1; // requested slot for global pressure n-1
+    std::optional<RCRStep> circuit;
     int request(int global,double initial=0) {
         need(requested.size()<std::size_t(std::numeric_limits<int>::max()),"Too many P2 ALE slots");
         requested.push_back(global);
@@ -154,17 +159,31 @@ void prepare(MPI_Comm comm,const Problem& p,Space& s) {
         }
         s.scheme=interval(p,0);
         const auto& m=p.mesh;
-        const auto t=detail::topology(m);
+        auto t=detail::topology(m);
+        double z=0;
+        if(p.outlet) {
+            need(!p.motion,"RCR requires a stationary outlet on a fixed mesh or clamped vessel");
+            rcr_step(*p.outlet,s.scheme,p.outlet->initial);
+            z=m.vertices.front()[2];
+            for(const auto& x:m.vertices) z=std::max(z,x[2]);
+            need(!p.vessel||z==p.vessel->length,"RCR requires the clamped end of the vessel");
+            detail::open_outlet(m,t,z);
+        }
         signs.resize(t.sides.size());
         const auto flags=p.vessel?interface(m,t,*p.vessel):std::vector<bool>(t.base.size());
         s.nw=p.vessel?p.vessel->size:0;
         s.wall0=t.pressures;
+        const bool absolute=p.vessel||p.outlet;
+        const int extra=p.outlet?1:0;
+        need(s.wall0<=std::numeric_limits<int>::max()-s.nw-int(m.cells.size())-extra,
+             "P2 transient problem exceeds index range");
         s.primal=s.wall0+s.nw;
-        s.n=s.primal+int(m.cells.size())-(p.vessel?0:1);
+        s.n=s.primal+int(m.cells.size())-int(!absolute)+extra;
         s.v0.resize(s.nw);
         s.d0.resize(s.nw);
         // The small solid state is replicated, its force is added once.
         for(int j=0;j<s.nw;++j) s.request(s.wall0+j);
+        if(p.outlet) s.port=s.request(s.n-1,p.outlet->reference+p.outlet->initial);
         for(int e=s.rank;e<int(m.cells.size());e+=ranks) {
             Cell c;
             c.id=e;
@@ -193,6 +212,15 @@ void prepare(MPI_Comm comm,const Problem& p,Space& s) {
             }
             c.old=element(positions(c,p,s.d0,0),c.faces);
             c.q0=quadratic(c.old);
+            if(p.outlet) {
+                // The cap and rim are stationary even in the moving vessel.
+                // Its trace functional therefore has no shape derivative.
+                auto b=detail::outlet_flux(c.q0,c.faces,c.ref,z);
+                if(std::any_of(b.begin(),b.end(),[](double value){return value!=0;})) {
+                    c.flux_row=std::move(b);
+                    c.port=s.port;
+                }
+            }
             std::size_t offset=0;
             auto map=c.extension;
             for(std::size_t i=0;i<c.faces.size();++i) {
@@ -224,19 +252,26 @@ void prepare(MPI_Comm comm,const Problem& p,Space& s) {
                     else if(flags[id]) c.trace[3*i+j]=map[3*i+j];
                 }
             }
-            if(e>0||p.vessel) c.pressure=s.request(s.primal+e-(p.vessel?0:1));
+            if(e>0||absolute) c.pressure=s.request(s.primal+e-int(!absolute));
             s.cells.push_back(std::move(c));
         }
     });
     // Reject diverging time grids before entering a different number of
     // Newton steps or combining coefficients from different time levels.
-    int controls[]={p.steps,int(p.bdf2),int(!p.step_sizes.empty())};
-    int largest[3]{};
-    need(MPI_Allreduce(controls,largest,3,MPI_INT,MPI_MAX,comm)==MPI_SUCCESS,
+    int controls[]={p.steps,int(p.bdf2),int(!p.step_sizes.empty()),int(bool(p.outlet))};
+    int largest[4]{};
+    need(MPI_Allreduce(controls,largest,4,MPI_INT,MPI_MAX,comm)==MPI_SUCCESS,
          "P2 step count reduction failed");
     local(comm,[&] {
-        need(std::equal(controls,controls+3,largest),"Inconsistent P2 time controls");
+        need(std::equal(controls,controls+4,largest),"Inconsistent P2 time controls");
     });
+    if(p.outlet) {
+        const auto& a=*p.outlet;
+        Vector data{a.proximal,a.distal,a.compliance,a.reference,a.initial};
+        const auto mine=data;
+        reduce(comm,data.data(),int(data.size()),MPI_MAX);
+        local(comm,[&]{need(data==mine,"Inconsistent RCR parameters");});
+    }
     Vector sizes=p.step_sizes.empty()?Vector{p.dt}:p.step_sizes;
     const auto own=sizes;
     reduce(comm,sizes.data(),int(sizes.size()),MPI_MAX);
@@ -262,7 +297,7 @@ struct Trial {
     double merit() const {return std::hypot(info.residual,info.divergence_l2);}
 };
 enum Budget { missing,div2,volume,integral,kinetic,viscous,jump,advection,mesh_work,swept_work,
-              mass_change,body,prescribed,pressure,exchange,solid,strain,loss,external,net_flux,count };
+              mass_change,body,prescribed,pressure,exchange,solid,strain,loss,external,net_flux,port_flux,count };
 
 // Rebuild all geometry-dependent terms at the same trial coordinates.
 // A shape probe holds the material trace and the pressure mean fixed.
@@ -327,6 +362,10 @@ Frame frame(const Cell& c,const Problem& p,const FlowTime& scheme,const Vector& 
         const auto y=f.adv.load(q,[&](Point z){return sample(p.force,z,time);});
         add(f.r,-1,y);
         if(budget) budget[body]+=dot(y,u);
+    }
+    if(c.port>=0) {
+        add(f.r,x[c.port],c.flux_row);
+        if(budget) budget[port_flux]+=dot(c.flux_row,u);
     }
     if(budget) {
         // Linear pressure multipliers balance the three eliminated momentum
@@ -397,6 +436,12 @@ Trial evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Vector& x,dou
             for(std::size_t j=0;j<f.r.size();++j) scatter(rhs,c.trace[j],-f.r[j]);
             if(c.pressure>=0) rhs[c.pressure]=f.flux;
         }
+        if(s.circuit) {
+            // Outlet row Q + (offset - p_out)/Z = 0. Distribute only
+            // the flux sum, add the lumped term exactly once.
+            rhs[s.port]=-b[port_flux];
+            if(!s.rank) rhs[s.port]+=(x[s.port]-s.circuit->offset)/s.circuit->impedance;
+        }
         std::copy_n(rhs.begin(),s.nw,h.fluid_on_wall.begin());
         if(s.rank==0&&p.vessel) {
             const auto& w=*p.vessel;
@@ -427,9 +472,22 @@ Trial evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Vector& x,dou
     reduce(comm,&h.gcl,1,MPI_MAX);
     if(s.nw) reduce(comm,h.fluid_on_wall.data(),s.nw);
     h.volume=b[volume];
-    if(!p.vessel)
+    if(s.circuit) {
+        h.outlet_flow=b[port_flux];
+        const auto state=s.circuit->state(h.outlet_flow);
+        h.outlet_pressure=x[s.port];
+        h.outlet_residual=std::abs(h.outlet_pressure-state.pressure);
+        h.capacitor_pressure=state.capacitor;
+        h.outlet_power=h.outlet_pressure*h.outlet_flow;
+        h.outlet_energy=state.energy;
+        h.outlet_energy_rate=state.energy_rate;
+        h.outlet_loss=state.loss;
+        h.outlet_time_remainder=state.time_remainder;
+        need(std::isfinite(h.outlet_power)&&std::isfinite(h.outlet_residual),"Invalid RCR solution");
+    }
+    if(!p.vessel&&!s.circuit)
         need(std::abs(b[net_flux])<=p.tolerance*std::sqrt(h.volume),"Incompatible P2 boundary flux");
-    out.shift=p.vessel?0:b[integral]/h.volume;
+    out.shift=(p.vessel||s.circuit)?0:b[integral]/h.volume;
     h.residual=std::hypot(assembled_norm(comm,s.n,out.rhs),b[missing]);
     h.divergence_l2=std::sqrt(b[div2]);
     h.kinetic_energy=b[kinetic];
@@ -493,6 +551,13 @@ void block(const Cell& c,const Frame& f,const Space& s,const Problem& p,Tangent&
             t.pc.push_back({k,col,b});
             t.pc.push_back({col,k,b});
         }
+        if(c.port>=0) {
+            const double b=dot(c.flux_row,basis);
+            if(b!=0) {
+                t.pc.push_back({s.n-1,col,b});
+                t.pc.push_back({col,s.n-1,b});
+            }
+        }
         scatter(basis,w,-1);
     }
 }
@@ -523,13 +588,20 @@ Tangent linearize(const Space& s,const Trial& trial,const Problem& p,bool blocks
         if(blocks) block(c,f,s,p,t);
         else {
             const double d=p.viscosity*f.q.h+p.density*(s.scheme.bdf2()?f.q.volume:c.q0.volume)/(s.scheme.q*c.q0.nodes.size());
-            double schur=0;
+            double schur=0,port_scale=0;
             for(std::size_t i=0;i<c.trace.size();++i) for(auto a:c.trace[i]) {
                 t.scale.push_back({s.requested[a.row],d*a.value*a.value});
                 schur+=std::pow(f.q.B[i]*a.value,2)/d;
+                if(c.port>=0) port_scale+=std::pow(c.flux_row[i]*a.value,2)/d;
             }
             if(c.pressure>=0) t.scale.push_back({s.requested[c.pressure],schur});
+            if(c.port>=0) t.scale.push_back({s.n-1,port_scale});
         }
+    }
+    if(!s.rank&&s.circuit) {
+        const double inv=1/s.circuit->impedance;
+        if(blocks) t.pc.push_back({s.n-1,s.n-1,-inv});
+        else t.scale.push_back({s.n-1,inv});
     }
     if(s.rank==0&&p.vessel) {
         if(blocks) {
@@ -563,6 +635,10 @@ Row action(const Space& s,const Problem& p,const Trial& state,const Tangent& t,c
         if(f.mesh) add(r,p.density,f.mesh->apply(c.q0,f.q,f.adv,u,s.scheme.bdf2()?&c.qm:nullptr));
         if(c.pressure>=0)
             for(std::size_t i=0;i<r.size();++i) r[i]-=f.q.B[i]*v[c.pressure];
+        if(c.port>=0) {
+            add(r,v[c.port],c.flux_row);
+            out[c.port]+=dot(c.flux_row,u);
+        }
         double flux=product(f.q.B,u,0);
         for(const auto& col:t.shape[k]) {
             const double a=apply_row(c.extension[col.index],v);
@@ -576,6 +652,7 @@ Row action(const Space& s,const Problem& p,const Trial& state,const Tangent& t,c
         const auto y=solid_action(p,state.info,s.scheme.q,Vector(v.begin(),v.begin()+s.nw));
         for(int i=0;i<s.nw;++i) out[i]+=y[i];
     }
+    if(!s.rank&&s.circuit) out[s.port]-=v[s.port]/s.circuit->impedance;
     return rows(s,out);
 }
 
@@ -621,9 +698,11 @@ QuadraticResult solve_quadratic_transient(MPI_Comm comm,const Problem& p,const B
     reduce(comm,initial,2);
     need(std::sqrt(initial[1])<=p.tolerance,"Initial P2 trace is not discretely solenoidal");
     double energy=initial[0],older_energy=0,time=0,compensation=0;
+    double capacitor=p.outlet?p.outlet->initial:0,older_capacitor=capacitor;
     QuadraticResult result;
     for(int step=0;step<p.steps;++step) {
         s.scheme=interval(p,step);
+        if(p.outlet) s.circuit=rcr_step(*p.outlet,s.scheme,capacitor,older_capacitor);
         const double delta=s.scheme.dt-compensation;
         const double next_time=p.step_sizes.empty()?p.dt*(step+1):time+delta;
         need(next_time>time&&std::isfinite(next_time),"Invalid P2 time increment");
@@ -671,8 +750,12 @@ QuadraticResult solve_quadratic_transient(MPI_Comm comm,const Problem& p,const B
         h.energy_rate=s.scheme.derivative(next,energy,older_energy);
         h.energy_residual=h.energy_rate+h.fluid_time_remainder+h.wall_time_remainder+
             h.viscous_dissipation+h.convective_power-h.mass_change_power+h.pressure_power-
-            h.prescribed_power-h.body_power-h.wall_load_power;
+            h.prescribed_power-h.body_power-h.wall_load_power+h.outlet_power;
         need(std::isfinite(h.energy_residual),"Invalid P2 ALE work balance");
+        if(p.outlet) {
+            older_capacitor=capacitor;
+            capacitor=h.capacitor_pressure;
+        }
         older_energy=energy;
         energy=next;
         for(std::size_t i=0;i<s.cells.size();++i) {

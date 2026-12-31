@@ -161,7 +161,7 @@ Space prepare(MPI_Comm comm,const Problem& p) {
          && p.dt>=0 && std::isfinite(p.dt*p.steps) && p.steps>0 && (p.dt>0 || p.steps==1)
          && p.max_iterations>0 && p.tolerance>0 && std::isfinite(p.tolerance)
          && p.linear_tolerance>0 && p.linear_tolerance<p.tolerance,"Invalid flow parameters");
-    need(!p.bdf2&&p.step_sizes.empty(),"Time schedules require quadratic transient flow");
+    need(!p.outlet&&!p.bdf2&&p.step_sizes.empty(),"Outlet and time schedules require quadratic transient flow");
     need(!p.rotational || (p.pressure_robust && p.convection),
          "Rotational form requires Navier-Stokes with pressure-robust loads");
     need(!p.energy_balanced_ale || (p.rotational && p.dt>0 && (p.motion || p.wall || p.vessel)),

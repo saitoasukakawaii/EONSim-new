@@ -5,7 +5,8 @@ namespace eonsim::flow3d {
 /// Collective backend. The operator acts on requested slots. The assembled
 /// preconditioner contains inertia, viscous/elastic terms and the symmetric
 /// divergence coupling. Rows [0,primal) are fluid and wall velocities.
-/// Pressure means occupy [primal,n). Never retain the action after return.
+/// Cell pressure means and optional outlet pressure occupy [primal,n).
+/// Never retain the action after return.
 using BlockSolver2=std::function<Update(MPI_Comm,int,int,const Action&,
     const std::vector<Entry>&,const std::vector<Term>&,const Face&,double)>;
 
@@ -18,7 +19,11 @@ using BlockSolver2=std::function<Update(MPI_Comm,int,int,const Action&,
 /// initial and accepted states use zero internal divergence moments.
 /// For a vessel start from rest, prescribe only the open caps (clamped rims
 /// take precedence), and retain the pressure constant. The fluid boundary is
-/// piecewise planar. The default backend is distributed matrix-free GMRES.
+/// piecewise planar. An optional RCR outlet frees the maximum-z cap
+/// interior, keeps the absolute pressure and adds one pressure unknown
+/// after all cell means. Its signed power enters energy_residual, while
+/// energy_rate still reports only 3D fluid and wall energy.
+/// The default backend is distributed matrix-free GMRES.
 QuadraticResult solve_quadratic_transient(MPI_Comm comm,const Problem& problem,
                                           const BlockSolver2& linear={});
 } // namespace eonsim::flow3d

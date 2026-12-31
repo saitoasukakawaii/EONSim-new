@@ -1,6 +1,7 @@
 #pragma once
 #include "eonsim/vem_flow3d_mpi.hpp"
 #include "eonsim/vem_flow3d_wall.hpp"
+#include "eonsim/vem_flow3d_rcr.hpp"
 #include "eonsim/vem_flow3d_vessel.hpp"
 #include <functional>
 #include <map>
@@ -49,6 +50,10 @@ struct Problem {
     /// have exactly steps entries. BDF2 uses BE startup and growth <= 2.
     bool bdf2=false;
     Vector step_sizes;
+    /// P2 transient only. One connected, stationary maximum-z cap with
+    /// natural traction -p_out n. Rim velocity remains prescribed. Supports
+    /// fixed geometry or a vessel with both end rings clamped.
+    std::optional<RCR> outlet;
 };
 
 struct CellState {
@@ -87,6 +92,12 @@ struct Step {
     /// Signed time-discretization work remainders, not necessarily positive.
     /// On P2 BE steps these equal be_dissipation and wall_be_dissipation.
     double fluid_time_remainder=0,wall_time_remainder=0;
+    /// P2 Windkessel diagnostics. Flow is positive outwards (m^3/s).
+    /// Capacitor pressure is relative to the constant reference (Pa).
+    double outlet_flow=0,outlet_pressure=0,capacitor_pressure=0;
+    double outlet_residual=0; ///< absolute pressure law defect in Pa
+    double outlet_energy=0; ///< capacitor energy in J
+    double outlet_power=0,outlet_energy_rate=0,outlet_loss=0,outlet_time_remainder=0; ///< W
     double power_defect=0; ///< absolute virtual-work mismatch at the interface, W
 };
 struct Result {
