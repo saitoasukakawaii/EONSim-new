@@ -10,6 +10,8 @@
 cmake --preset release -DBUILD_TESTING=ON
 cmake --build --preset release --target eonsim-vem3d verify_vem3d_element verify_vem3d_contact verify_vem3d_scaling
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/fiber_layers.yaml results/fiber_layers.pvtu
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_twist.yaml results/twist.pvtu
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_shear.yaml results/shear.pvtu
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/oblique.yaml results/oblique.pvtu
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sliding_impact.yaml results/slide.pvtu
 ctest --preset release -R '^vem3d_.*$' -V
@@ -24,6 +26,7 @@ ctest --preset release -R '^vem3d_.*$' -V
 | 顶层字段 | 约定 |
 |---|---|
 | `points`、`cells` | 坐标为 `[X,Y,Z]`。每个单元是面环数组，面环为全局顶点整数编号，从 0 开始，首点不重复。每个面可独立选取绕向。支持闭合凸多面体、平面凸多边形和一致的共线分段。共面相邻单元须共享同一整面和节点编号。 |
+| `formulation` | 整个网格统一取 `standard`（默认）或 `sfvem`。两者均只有顶点位移自由度。 |
 | `model`、`young`、`poisson`、`material_parameters` | 均匀材料在顶层给定。E > 0，−1 < ν < 0.5。模型及参数见下表。 |
 | `materials`、`cell_materials` | 多材料时同时给出非空材料表和编号数组。按 `cells` 顺序每单元一个零基材料编号。禁止混用顶层模型、模量、泊松比、密度或本构参数。 |
 | `steps`、`max_iterations` | 正整数，默认分别为 1 和 40。静力步 s 的位移和外力乘以 s/steps；罚面固定。SNES 绝对和相对容差均为 10⁻¹⁰，另做物理场验收。 |
@@ -56,7 +59,17 @@ cell_materials: [1, 0]
 
 `fiber`、`sheet` 是参考构形中以全局 XYZ 表示的单位向量。HGO 两族可不正交，弥散系数范围为 [0, 1/3]。Guccione 和 HO 要求正交。方向在每条材料内固定。可通过不同条目为不同单元指定方向。[受限拉伸算例](../../cases/vem3d/fiber_layers.yaml)中第二层的 `sheet` 沿拉伸方向。输入数值仅用于验证。
 
-所有模型均采用 E/(1+ν) × V^(1/3) 作为非仿射稳定项的刚度。对于由独立参数定义剪切响应的本构，仍须给出 E 和 ν 以确定体积响应和稳定尺度。应对具体问题检查网格敏感性。体力按参考体积施加，材料分区只影响质量和本构，不改变给定体力的单位。
+默认 `standard` 对所有模型采用 E/(1+ν) × V^(1/3) 作为非仿射稳定项的刚度。对于由独立参数定义剪切响应的本构，仍须给出 E 和 ν 以确定体积响应和默认算法的稳定尺度。应对具体问题检查网格敏感性。体力按参考体积施加，材料分区只影响质量和本构，不改变给定体力的单位。
+
+## 无稳定项梯度投影
+
+在算例顶层设置 `formulation: sfvem`。C++ 调用者可用 `Options::formulation` 或向 `project` 传入第三个参数 `Formulation::sfvem`。不改变网格、节点数、质量、载荷或材料表。原有算例默认采用常梯度加稳定项。
+
+本实现参考 VEMHub 收录的[三维线弹性](https://www.vemhub.com/90.html)和[三维超弹性](https://www.vemhub.com/167.html)工作。位移仍为一阶，参考梯度投影到三维二次多项式空间 P₂。面迹采用 EONSim 的分片线性三角扇，面心位置和位移都取该面顶点的算术平均值。该处理保留四边形面上的混合矩，与论文采用的整面一次投影有区别。无额外代数稳定能，也不引入内部未知量。
+
+- 十个正交梯度模态各有六个独立应变分量。顶点数 n 须满足 3n−6 ≤ 60。初始化还要求每个单元的无量纲投影应变矩阵数值秩恰为 3n−6。即使 n ≤ 22，正八棱柱等构形也会失败。错误带有单元编号。请检查网格分割或显式改用 `standard`，求解器不会静默切换。
+- 线弹性按正交模态计算刚度。超弹性在参考构形的每个积分点计算能量、一阶 Piola 应力和一致切线。积分子四面体采用 14 点五次精度公式，普通六面体有 336 个积分点。非线性响应为数值积分近似，计算量高于常梯度公式。
+- 试算时任一积分点 J ≤ 0 就拒绝该次评价。正的采样最小值无法排除积分点之间的翻转。秩检验只针对参考构形的小应变算子，不保证有限变形下的切线正定或近不可压缩时无锁定。
 
 ## 接触和摩擦
 
@@ -82,8 +95,8 @@ contact:
 ## 输出与接口
 
 - `.pvtu` 引用每个进程的 ASCII `.vtu`，VTK 类型 42，保留参考坐标及向外的原始多面体面环。`GlobalId` 对应输入的节点或单元编号。共享节点会在多个分片出现，跨片求和须按原始编号去重。每个单元只在一个分片出现。`material_id` 保留原始材料编号，均匀材料为 0。
-- 节点场为 `displacement`、`velocity`、`acceleration`、`reaction`、`contact_force`。约束反力是消元前的内力加惯性力减外载和接触力，自由分量记零。单元场 `J` 是投影变形梯度的行列式，`cauchy` 为行主序 9 分量材料应力 (Pa)，不含稳定力。
-- CSV 的 `time` 是静力载荷因子或动力学时间 (s)。`residual` 是约束替换后的残量二范数。`strain_energy` 含稳定能，`kinetic_energy`、`contact_energy` 单独列出 (J)。接触储能包括法向和弹性切向部分。`domain_rejections` 记录拒绝的试探评价。失败返回非零，重复运行请用不同的输出名。
+- 节点场为 `displacement`、`velocity`、`acceleration`、`reaction`、`contact_force`。约束反力是消元前的内力加惯性力减外载和接触力，自由分量记零。单元场 `J` 和 `cauchy` 分别为投影变形梯度行列式、行主序 9 分量材料 Cauchy 应力 (Pa) 的参考体积加权平均值。应力不含稳定力。`J_min` 是该单元积分点的最小 J，`standard` 下等于 `J`。
+- CSV 的 `time` 是静力载荷因子或动力学时间 (s)。`residual` 是约束替换后的残量二范数。`min_J` 是全局各单元 `J_min` 的最小值。`strain_energy` 在 `standard` 下含稳定能，`kinetic_energy`、`contact_energy` 单独列出 (J)。接触储能包括法向和弹性切向部分。`domain_rejections` 记录拒绝的试探评价。失败返回非零，重复运行请用不同的输出名。
 - CSV 的 `contact_force` 和 `friction_force` 分别将从节点的法向和切向力大小相加 (N)。VTU 的 `contact_force` 是实际节点力向量，含主面的反力。两体合计应平衡。`active_nodes`、`sliding_nodes` 只计从节点。`friction_dissipation` 是本步库仑滑移耗散 (J)，求和得到累计值。
 - C++ 接口见 [vem3d.hpp](../../include/eonsim/vem3d.hpp)。PETSc 初始化后集体调用 `read_case`，再调用 `solve` 读取收敛步或 `run` 写文件。`solve` 的回调仅访问本进程数据，不得包含通信。根进程读入、预处理并散发网格，求解阶段各进程只保存本地单元、所用材料、拥有节点和共享副本。C++ 均匀材料使用 `Options`。有显式材料表时从 `Partition::materials` 按 `Cell::material_id` 读取。自建分区需自行完成节点质量集总。
 
@@ -91,6 +104,9 @@ contact:
 
 | 算例 | 核对量 |
 |---|---|
+| [无稳定项扭转](../../cases/vem3d/sfvem_twist.yaml) | 两个单位立方体的离散扭转补丁，末态力矩 4 N·m、应变能 0.2 J。1、2 进程核对反力、平均 J 和积分点最小 J |
+| [无稳定项剪切](../../cases/vem3d/sfvem_shear.yaml) | Neo-Hookean 非仿射解 u_z = 0.1xy，J = 1。末态应变能 8 J，两个单元的平均 σ_zz 分别为 3.2、12.8 Pa。1、2 进程比较位移、反力及完整应力 |
+| [畸变网格加密](../../tests/verify_vem3d.py) | `sfvem_refinement` 用交错偏移 0.12h 的四边形沿 z 挤出 8、64、512 个六面体。双进程计算二次制造解，检查自由节点相对位移误差、分片常应力的相对 L² 误差和全局最小 J |
 | [双层杆](../../cases/vem3d/layered.yaml) | 静力界面与端部位移 0.04、0.05 m，反力 −40 N。动力学按两个截面自由度的 Newmark 离散解核对 |
 | [纤维层受限拉伸](../../cases/vem3d/fiber_layers.yaml) | NHK-QUAD 与 HGO-MA 串联，按轴向平衡独立反解伸长比，检查横向支反力和应变能 |
 | [四单元拉伸](../../cases/vem3d/tension.yaml) | Neo-Hookean，末态 J = 1.25，支座反力 −225 N |
