@@ -71,7 +71,9 @@ NonlinearSystem::Workspace::Workspace(MPI_Comm comm,const AlgebraLayout& layout,
 }
 
 void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free,Storage storage) {
-    const bool diagonal_pc=storage==Storage::vector_jacobi,mixed_gamg=storage==Storage::mixed_gamg;
+    const bool diagonal_pc=storage==Storage::vector_jacobi;
+    const bool triples=storage==Storage::mixed_gamg;
+    const bool mixed_gamg=triples||storage==Storage::mixed_gamg_scalar;
     const bool gamg=storage==Storage::gamg||mixed_gamg;
     matrix_free=use_matrix_free;
     gpu_options=gpu::options(comm);
@@ -108,9 +110,9 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         EONSIM_PETSC(PCSetType(pc,PCJACOBI));
     } else if(mixed_gamg) {
         int bad=l.fields.size()!=2||!l.fields.count("displacement")||!l.fields.count("pressure")||
-                l.fields.at("displacement").size()%3!=0;
+                (triples&&l.fields.at("displacement").size()%3!=0);
         collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
-        if(bad) throw std::runtime_error("Mixed gamg needs displacement triples and pressure rows");
+        if(bad) throw std::runtime_error("Mixed gamg needs a compatible displacement block and pressure rows");
         EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
         EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_ADDITIVE));
     } else if(gamg) {
@@ -274,7 +276,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         for(const auto& field:fields) {
             PetscOwner<IS,ISDestroy> is;
             EONSIM_PETSC(ISCreateGeneral(comm,field.second.size(),field.second.data(),PETSC_COPY_VALUES,is.put()));
-            if(mixed_gamg&&field.first=="displacement") EONSIM_PETSC(ISSetBlockSize(is.get(),3));
+            if(triples&&field.first=="displacement") EONSIM_PETSC(ISSetBlockSize(is.get(),3));
             EONSIM_PETSC(PCFieldSplitSetIS(pc,field.first.c_str(),is.get()));
             if(block) {
                 auto option_default=[&](const std::string& suffix,const char* value) {
