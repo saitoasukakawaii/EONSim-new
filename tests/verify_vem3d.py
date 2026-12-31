@@ -1330,14 +1330,22 @@ def mixed_multilevel(launch, work, executable):
           f"max_constraint={row['volume_constraint']:.3g}", flush=True)
 
 
-def pressure_shear(n, shift):
+def shear_problem(points, cells, steps):
     # Fully prescribed boundary of a unit cube. X -> X + Y^2/4,
     # p=100 X + 120 Y^2 + const. With mu=400, the split NHK law gives
     # -Div P=(-100, 770 Y/3, 0), including the shear in F^{-T} grad p.
-    grid = [(i+shift*(-1)**i)/n if 0 < i < n else i/n for i in range(n+1)]
-    points = [(x, y, z) for z in grid for y in grid for x in grid]
     fixed = [[i, d, v] for i, p in enumerate(points) if min(p) == 0 or max(p) == 1
              for d, v in enumerate((.25*p[1]**2, 0, 0))]
+    return dict(formulation="sfvem_adaptive", model="nhk_quad", young=1200, poisson=.5,
+                incompressible=True, boundary_volume=True, min_fan_jacobian=0,
+                enrich_internal_faces="follower", pressure_pin=0, steps=steps,
+                points=points, cells=cells, dirichlet=fixed,
+                body=dict(value=[-100, 0, 0], gradient=[ZERO, (0, 770/3, 0), ZERO]))
+
+
+def pressure_shear(n, shift):
+    grid = [(i+shift*(-1)**i)/n if 0 < i < n else i/n for i in range(n+1)]
+    points = [(x, y, z) for z in grid for y in grid for x in grid]
     w = n+1
     cells = []
     for k in range(n):
@@ -1347,13 +1355,45 @@ def pressure_shear(n, shift):
                 lo = [a, a+1, a+w+1, a+w]
                 hi = [b+w*w for b in lo]
                 cells.append([lo, hi]+[[lo[t-1], lo[t], hi[t], hi[t-1]] for t in range(4)])
-    # A single full boundary lift from rest can invert projected gradients
-    # on the fine grids, before the first free displacement update.
-    return dict(formulation="sfvem_adaptive", model="nhk_quad", young=1200, poisson=.5,
-                incompressible=True, boundary_volume=True, min_fan_jacobian=0,
-                enrich_internal_faces="follower", pressure_pin=0, steps=2 if n > 2 else 1,
-                points=points, cells=cells, dirichlet=fixed,
-                body=dict(value=[-100, 0, 0], gradient=[ZERO, (0, 770/3, 0), ZERO]))
+    # A single full boundary lift can invert projected gradients on fine grids.
+    return shear_problem(points, cells, 2 if n > 2 else 1)
+
+
+def shear_prisms():
+    # Divide an interior vertex into four new vertices. Cutting the
+    # incident corners creates four pentagons and a central diamond.
+    xy = [(0, 0), (.5, 0), (1, 0), (0, .5), (1, .5), (0, 1), (.5, 1), (1, 1),
+          (.5, .375), (.625, .5), (.5, .625), (.375, .5)]
+    rings = [[0, 1, 8, 11, 3], [1, 2, 4, 9, 8], [3, 11, 10, 6, 5], [9, 4, 7, 6, 10], [8, 9, 10, 11]]
+    points = [(x, y, z) for z in (0, .5, 1) for x, y in xy]
+    cells = []
+    for k in range(2):
+        for ring in rings:
+            lo = [a+k*len(xy) for a in ring]
+            hi = [a+len(xy) for a in lo]
+            cells.append([lo, hi]+[[lo[t-1], lo[t], hi[t], hi[t-1]] for t in range(len(lo))])
+    return shear_problem(points, cells, 2)
+
+
+def shear_moments(data):
+    # Integrate the analytical centered pressure on each extruded polygon.
+    # Signed base triangles (origin, i, j) include the exact second Y moment.
+    points = data["points"]
+    mass, means = [], []
+    for lo, hi, *_ in data["cells"]:
+        area = integral = 0.
+        for j, b in enumerate(lo):
+            x, y, _ = points[lo[j-1]]
+            X, Y, _ = points[b]
+            weight = (x*Y-X*y)/2
+            area += weight
+            integral += weight*(100*(x+X)/3+20*(y*y+y*Y+Y*Y)-90)
+        volume = area*(points[hi[0]][2]-points[lo[0]][2])
+        require(volume > 0, "invalid reference prism")
+        mass.append(volume)
+        means.append(integral/area)
+    close([math.fsum(mass), math.fsum(v*p for v, p in zip(mass, means))], [1, 0], "exact moments", 1e-12)
+    return mass, means
 
 
 def shear_errors(path, ranks, data, row, pin):
@@ -1385,24 +1425,16 @@ def shear_errors(path, ranks, data, row, pin):
           "shear reaction", 1e-6)
     points = data["points"]
     max_u = max(math.dist(nodes[i][0], (.25*y*y, 0, 0)) for i, (_, y, _) in enumerate(points))
-    mass, means, variances = [], [], []
-    for lo, hi, *_ in data["cells"]:
-        x, y, z = points[lo[0]]
-        X, Y, Z = points[hi[2]]
-        dx, dy, dz = X-x, Y-y, Z-z
-        mid = .5*(y+Y)
-        mass.append(dx*dy*dz)
-        means.append(50*(x+X)+120*(mid*mid+dy*dy/12)-90)
-        # Exact variance within each box. Keep P0 approximation error
-        # separate from error in the computed cell averages.
-        variances.append(100**2*dx**2/12+120**2*(mid**2*dy**2/3+dy**4/180))
+    mass, means = shear_moments(data)
     mean = math.fsum(v*pressure[i] for i, v in enumerate(mass))/math.fsum(mass)
     close([mean, math.fsum(v*centered[i] for i, v in enumerate(mass))], [row["pressure_mean"], 0],
           "volume-weighted pressure")
     close([centered[i] for i in range(len(mass))], [pressure[i]-mean for i in range(len(mass))],
           "pressure shift")
     avg2 = math.fsum(v*(centered[i]-means[i])**2 for i, v in enumerate(mass))
-    floor2 = math.fsum(v*d for v, d in zip(mass, variances))
+    # Pythagoras for the L2 projection onto cell constants. The exact
+    # pressure variance is 100^2/12 + 120^2*(1/5 - 1/9) on the unit cube.
+    floor2 = 6340/3-math.fsum(v*p*p for v, p in zip(mass, means))
     return math.sqrt(avg2+floor2), math.sqrt(avg2), max_u, centered, nodes
 
 
@@ -1447,6 +1479,22 @@ def pressure_refinement(launch, work):
         rate = math.log2(coarse/l2)
         require(rate > .95, "manufactured pressure convergence")
         print(f"sfvem_pressure_rate shift={shift} n=2..4 rate={rate:.6g}", flush=True)
+
+    data = shear_prisms()
+    case = work / "pressure_prisms.yaml"
+    case.write_text(json.dumps(data))
+    spectra = []
+    path = launch(case, 1, spectra=spectra)
+    rows = history(path, data["steps"], 0, boundary=True)
+    l2, avg, _, p, _ = shear_errors(path, 1, data, rows[-1], 0)
+    require(len(spectra) == 2 and all(int(s["constant_modes"]) == 1 and int(s["extra_null"]) == 0
+                                    and int(s["internal_face_nodes"]) == 21 for s in spectra),
+            "pressure kernel of the extruded polygon patch")
+    beta = float(spectra[-1]["beta"])
+    close([l2, avg, beta], [35.69470051, 26.86343345, .4464047854], "prism shear and pressure spectrum", 2e-6)
+    layer = [0., 5.50288006, 34.37161467, 38.05071311, 11.28458203]
+    close([p[i]-p[0] for i in range(10)], layer*2, "prism pressure differences", 2e-6)
+    print(f"sfvem_pressure_prisms cells=10 beta={beta:.9g} L2={l2:.9g} cell_mean={avg:.9g}", flush=True)
 
 
 def sfvem_refinement(launch, work):
