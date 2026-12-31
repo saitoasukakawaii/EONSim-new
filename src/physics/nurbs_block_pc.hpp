@@ -28,11 +28,13 @@ private:
     MPI_Comm comm_;
     std::array<Block,count> blocks_;
     PetscOwner<Vec,VecDestroy> residual_; ///< Full product reference only.
+    PetscOwner<Vec,VecDestroy> solid_residual_,solid_update_; ///< Optional block corrections.
     PetscOwner<IS,ISDestroy> columns_;
     PetscObjectId source_=0;
     PetscObjectState pattern_=0;
     bool valid_=false;
     PetscInt full_products_=0,row_products_=0;
+    PetscInt solid_sweeps_=1,solid_corrections_=0;
     double setup_seconds_=0.,apply_seconds_=0.;
 };
 } // namespace eonsim::iga::detail

@@ -23,10 +23,16 @@ PetscErrorCode subtract_schur(Mat p,IS velocity,IS pressure,Mat a,Mat schur,Vec 
 
 Q1BlockPc::Q1BlockPc(MPI_Comm comm,Vec full,const Rows& rows):comm_(comm) {
     PetscBool legacy=PETSC_FALSE;
-    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_q1_full_residual",&legacy,nullptr));
-    int modes=legacy?1:2;
-    if(MPI_Allreduce(MPI_IN_PLACE,&modes,1,MPI_INT,MPI_BOR,comm_)!=MPI_SUCCESS || modes==3)
-        throw std::runtime_error("Q1 residual representation must agree on every rank");
+    // Agree before allocating work vectors, even on ranks with no wall
+    // rows. A malformed option on just one rank must also stop every rank.
+    const auto full_error=PetscOptionsGetBool(nullptr,nullptr,"-nurbs_q1_full_residual",&legacy,nullptr);
+    const auto sweep_error=PetscOptionsGetInt(nullptr,nullptr,"-nurbs_solid_sweeps",&solid_sweeps_,nullptr);
+    const bool valid=!full_error && !sweep_error && solid_sweeps_>=1 && solid_sweeps_<=4;
+    // One bit per valid combination. An error or multiple bits means reject.
+    int modes=valid ? 1 << (2*(solid_sweeps_-1)+(legacy?1:0)) : -1;
+    if(MPI_Allreduce(MPI_IN_PLACE,&modes,1,MPI_INT,MPI_BOR,comm_)!=MPI_SUCCESS ||
+       modes<=0 || (modes&(modes-1)))
+        throw std::runtime_error("Q1 residual mode and -nurbs_solid_sweeps (1..4) must agree across ranks");
     if(legacy) EONSIM_PETSC(VecDuplicate(full,residual_.put()));
     else {
         PetscInt begin=0,end=0;
@@ -42,6 +48,10 @@ Q1BlockPc::Q1BlockPc(MPI_Comm comm,Vec full,const Rows& rows):comm_(comm) {
         b.fixed.reserve(n);
         EONSIM_PETSC(VecCreateMPI(comm_,n,b.size,b.rhs.put()));
         EONSIM_PETSC(VecDuplicate(b.rhs.get(),b.delta.put()));
+        if(i==solid && solid_sweeps_>1) {
+            EONSIM_PETSC(VecDuplicate(b.rhs.get(),solid_residual_.put()));
+            EONSIM_PETSC(VecDuplicate(b.rhs.get(),solid_update_.put()));
+        }
         PetscInt start=0;
         EONSIM_PETSC(VecGetOwnershipRange(b.rhs.get(),&start,nullptr));
         PetscOwner<IS,ISDestroy> target;
@@ -51,7 +61,7 @@ Q1BlockPc::Q1BlockPc(MPI_Comm comm,Vec full,const Rows& rows):comm_(comm) {
 }
 
 void Q1BlockPc::begin_step() {
-    full_products_=row_products_=0;
+    full_products_=row_products_=solid_corrections_=0;
     setup_seconds_=apply_seconds_=0.;
 }
 
@@ -160,6 +170,21 @@ PetscErrorCode Q1BlockPc::apply(Mat p,Vec rhs,Vec solution) {
         }
         first=false;
         PetscCall(check(b.pc.get(),PCApply(b.pc.get(),b.rhs.get(),b.delta.get())));
+        if(i==solid && solid_sweeps_>1) {
+            // Richardson inside this wall visit only. Other fields are held
+            // fixed in b.rhs. Use the constrained block of the current PC
+            // also after a numeric refresh, with no high-order Jv here.
+            Mat wall=nullptr;
+            PetscCall(PCGetOperators(b.pc.get(),nullptr,&wall));
+            const Vec r_s=solid_residual_.get(),d_s=solid_update_.get();
+            for(PetscInt k=1;k<solid_sweeps_;++k) {
+                PetscCall(MatMult(wall,b.delta.get(),r_s));
+                PetscCall(VecAYPX(r_s,-1.,b.rhs.get()));
+                PetscCall(check(b.pc.get(),PCApply(b.pc.get(),r_s,d_s)));
+                PetscCall(VecAXPY(b.delta.get(),1.,d_s));
+                ++solid_corrections_;
+            }
+        }
         PetscCall(VecScatterBegin(scatter,b.delta.get(),solution,ADD_VALUES,SCATTER_REVERSE));
         PetscCall(VecScatterEnd(scatter,b.delta.get(),solution,ADD_VALUES,SCATTER_REVERSE));
     }
@@ -170,6 +195,7 @@ PetscErrorCode Q1BlockPc::apply(Mat p,Vec rhs,Vec solution) {
 void Q1BlockPc::report(FsiStepResult& result) const {
     result.q1_full_products=full_products_;
     result.q1_row_products=row_products_;
+    result.solid_corrections=solid_corrections_;
     result.q1_setup_seconds=setup_seconds_;
     result.q1_apply_seconds=apply_seconds_;
     result.fluid_levels=blocks_[fluid].levels;

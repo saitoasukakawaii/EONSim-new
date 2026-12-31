@@ -2,6 +2,7 @@
  * Manufacture a nonzero discrete solution, then solve from rest with MatShell.
  */
 #include "eonsim/nurbs_fsi_solver.hpp"
+#include "../src/physics/nurbs_block_pc.hpp"
 #include "../src/physics/nurbs_impedance.hpp"
 #include <algorithm>
 #include <cmath>
@@ -259,6 +260,67 @@ void impedance_action(MPI_Comm comm,int rank,int ranks) {
     }
 }
 
+// A three-row wall with a clamped middle component and a cross-rank
+// coupling. With no other fields the two wall visits are equivalent to
+// twice the requested number of simultaneous Jacobi iterations.
+void wall_sweeps(MPI_Comm comm,int rank,int ranks) {
+    using eonsim::iga::detail::Q1BlockPc;
+    PetscOwner<Vec,VecDestroy> rhs,x;
+    EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,3,rhs.put()));
+    EONSIM_PETSC(VecDuplicate(rhs.get(),x.put()));
+    PetscInt lo=0,hi=0;
+    EONSIM_PETSC(VecGetOwnershipRange(rhs.get(),&lo,&hi));
+    Q1BlockPc::Rows rows;
+    std::vector<unsigned char> fixed;
+    const double load[]={1.,0.,-2.};
+    for(auto i=lo;i<hi;++i) {
+        rows[Q1BlockPc::solid].push_back(i);
+        fixed.push_back(i==1);
+        EONSIM_PETSC(VecSetValue(rhs.get(),i,load[i],INSERT_VALUES));
+    }
+    EONSIM_PETSC(VecAssemblyBegin(rhs.get()));
+    EONSIM_PETSC(VecAssemblyEnd(rhs.get()));
+    for(const char* bad:{"0","5",ranks==1?"-1":rank==0?"1":"2"}) {
+        option("-nurbs_solid_sweeps",bad);
+        bool rejected=false;
+        try { Q1BlockPc invalid(comm,rhs.get(),rows); }
+        catch(const std::runtime_error&) { rejected=true; }
+        require(rejected,"Invalid or inconsistent wall sweep count accepted");
+    }
+    PetscOwner<Mat,MatDestroy> p;
+    const auto n=hi-lo;
+    EONSIM_PETSC(MatCreateAIJ(comm,n,n,3,3,n,nullptr,3-n,nullptr,p.put()));
+    const PetscInt columns[]={0,1,2};
+    for(bool full:{true,false}) for(int sweeps:{1,2,4}) {
+        option("-nurbs_q1_full_residual",full?"true":"false");
+        option("-nurbs_solid_sweeps",sweeps==1?"1":sweeps==2?"2":"4");
+        Q1BlockPc pc(comm,rhs.get(),rows);
+        for(double d:{4.,6.}) {
+            const double a[3][3]={{d,1.,-1.},{0.,1.,0.},{-.5,2.,3.}};
+            for(auto i=lo;i<hi;++i)
+                EONSIM_PETSC(MatSetValues(p.get(),1,&i,3,columns,a[i],INSERT_VALUES));
+            EONSIM_PETSC(MatAssemblyBegin(p.get(),MAT_FINAL_ASSEMBLY));
+            EONSIM_PETSC(MatAssemblyEnd(p.get(),MAT_FINAL_ASSEMBLY));
+            pc.begin_step();
+            EONSIM_PETSC(pc.setup(p.get(),fixed));
+            EONSIM_PETSC(pc.apply(p.get(),rhs.get(),x.get()));
+            FsiStepResult report;
+            pc.report(report);
+            require(report.solid_corrections==2*(sweeps-1) && report.q1_full_products==int(full) &&
+                    report.q1_row_products==int(!full),"Wall correction accounting changed outer products");
+            std::array<double,3> ref{};
+            for(int k=0;k<2*sweeps;++k)
+                ref={(load[0]+ref[2])/d,0.,(load[2]+.5*ref[0])/3.};
+            for(auto i=lo;i<hi;++i) {
+                double value=0.;
+                EONSIM_PETSC(VecGetValues(x.get(),1,&i,&value));
+                require(std::abs(value-ref[i])<1.e-12,"Incorrect Q1 wall residual correction");
+            }
+        }
+    }
+    option("-nurbs_solid_sweeps","1");
+}
+
 void verify(MPI_Comm comm) {
     int rank=0,ranks=0;
     MPI_Comm_rank(comm,&rank);
@@ -266,6 +328,7 @@ void verify(MPI_Comm comm) {
     require(ranks==1||ranks==2,"Use 1 or 2 ranks");
     fixed_port(comm,rank,ranks);
     impedance_action(comm,rank,ranks);
+    wall_sweeps(comm,rank,ranks);
     AlgebraLayout layout;
     layout.global=3*width;
     layout.owned=ranks==1?3*width:rank==0?2*width:width;

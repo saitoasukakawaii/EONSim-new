@@ -59,6 +59,8 @@ struct FsiStepResult {
     PetscInt rcr_pc_updates=0,rcr_pc_applications=0,rcr_pc_responses=0;
     /// Global integrals for the next step, present only in lagged-flow mode.
     std::optional<FsiFlowNorms> next_flow{};
+    /// Extra solid-block products and sub-PC applications, including port responses.
+    PetscInt solid_corrections=0;
 };
 
 /** Collective on a borrowed communicator. Layout and connectivity are fixed
@@ -73,6 +75,9 @@ struct FsiStepResult {
  * independently of physical convergence labels. Use -pc_type none and set
  * -nurbs_{fluid,solid,pressure,mesh}_pc_type for individual Q1 inverses.
  * The wall momentum block owns the common fluid-solid velocity.
+ * Set -nurbs_solid_sweeps 1..4 at creation to choose the number of sub-PC
+ * applications per wall visit. The default is one. Each additional pass
+ * corrects the residual of the constrained Q1 wall block by Richardson.
  * By default block_mg caches row submatrices. To save storage and perform
  * full residual products instead, set -nurbs_q1_full_residual true at creation.
  * In tensor and block_mg modes fixed outlets enable the coupled low-rank
