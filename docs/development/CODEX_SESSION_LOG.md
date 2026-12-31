@@ -4,6 +4,15 @@
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
 
+## 2026-12-31 | 三维流体 VEM、ALE 与 NURBS 膜壁
+
+从 ecd8d8e 独立开发。edbbec7 加入局部核、MPI、PETSc 适配器与 ALE–膜壁求解，991a0e6 补步内几何检查和 CTest，4784112 补五边形共享面与抛物线流加密。修正了重复使用固定网格时的黏性项累加，以及后续 Newton 迭代中遗漏的结构切线。详见[运行说明](../../cases/vem_flow3d/README.md)。
+
+- 单机 GCC 14.2.0，C++17，`-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`。本地缺 MPI 开发包，用 Open MPI 5.0.7 对应模板生成临时头，链接系统 `libmpi.so.40` 并用 Open MPI 5.0.7 启动。直接编译单元、膜壁、MPI 和流体源文件，分别链接驱动和测试。未运行本地 CMake 全仓构建或 PETSc 适配器。
+- `verify_vem_flow3d_element` 和 `verify_vem_flow3d_wall` 通过。分别以 `mpiexec --oversubscribe -n N` 启动 `verify_vem_flow3d_mpi` 和 `verify_vem_flow3d_coupled`，N 取 1、2、4。136 维鞍点系统真残量 2.95e-11。抛物线流每方向 2→4 个单元时，速度投影和压力 L² 观测阶约 2.00 和 1.01。变体积剪切误差低于 3.8e-14，固定网格与恒等 ALE 差为零，单侧拆面、反向单元和半步塌缩均被拒绝。
+- `python3 tests/verify_vem_flow3d.py --executable build/flow3d --mpiexec mpiexec --ranks 1 2 4` 的 9 组运行通过。27 单元、两步膜壁算例的最大散度 L² 为 3.26e-14，最大功率差 3.33e-16，跨进程数各比较量最大差 2.94e-15。另一个 18 单元算例独立复核控制力平衡，缺陷低于 3.54e-14，流体密度加倍后末步控制位移最大变化 0.0448219。
+- `python3 tests/test_ci_selection.py SelectionTests.test_vem_flow3d SelectionTests.test_vem3d_solid SelectionTests.test_vem_selects_kernel_and_polygon_solver` 通过。
+
 ## 2026-12-28 | 双破口 WK3 周期初始化和联合修正
 
 工作从 80e77a6 开始。模块随后由并行开发提交 a965223 收录。验证采用既有服务器预应力版本和本模块的固定快照，未编译并行开发的其他改动。该批次的 src.sha256 和 accelerated/study.sha256 固定源码、算例和初始场。Python 模块和 C++ 头文件的 SHA-256 与工作区一致。

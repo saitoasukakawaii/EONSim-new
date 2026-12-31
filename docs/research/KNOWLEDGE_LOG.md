@@ -4,6 +4,10 @@
 
 [运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。
 
+## 2026-12-31 | 三维流体 VEM、ALE 与 NURBS 膜壁
+
+[面通量、扫掠体积和界面功率](../../website/drafts/vem-flow3d-ale-membrane.md)解释增强矩、ALE 剪切试验、保留闭腔压力常数的条件和转置反力映射。代码 4784112，[算例](../../cases/vem_flow3d/README.md)与[验证记录](../development/CODEX_SESSION_LOG.md)限定为小规模线性张力膜耦合。
+
 ## 2026-12-28 | 周期检查点与 WK3 修正
 
 [算法草稿](../../website/drafts/fsi-wk3-cycle-update.md)说明起点与末端修正的区别、1D 响应矩阵、恢复时的压力同步和抵消风险。代码 a965223，证据见[会话记录](../development/CODEX_SESSION_LOG.md)。尚需评估其他网络下的耦合近似和跨周期误差，未发布。

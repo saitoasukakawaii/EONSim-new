@@ -1,0 +1,47 @@
+# 三维多面体流体 VEM 与 NURBS 膜壁
+
+`eonsim-vem-flow3d` 独立求解常密度、常黏度的不可压缩流动。网格由程序构造，下面三个小算例无需外部数据。使用仓库的 Release 依赖环境，在仓库根目录运行
+
+```sh
+cmake --preset release -DBUILD_TESTING=ON
+cmake --build --preset release --parallel 2 --target eonsim-vem-flow3d \
+  verify_vem_flow3d_element verify_vem_flow3d_wall verify_vem_flow3d_mpi \
+  verify_vem_flow3d_coupled verify_vem_flow3d_petsc
+ctest --test-dir build/release -R '^vem_flow3d_' --output-on-failure
+mkdir -p results
+mpiexec -n 1 ./build/release/eonsim-vem-flow3d shear results/shear
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d ale results/ale 3 2
+mpiexec -n 4 ./build/release/eonsim-vem-flow3d membrane results/wall 3 2
+```
+
+最后两项参数是每方向单元数和步数。默认每方向 3 个单元，稳态只做一步，瞬态默认两步，时间步长 0.05。每个进程把末步归属单元写入 `<prefix>.rank<rank>.csv`。跨分区比较按 `cell_id` 对齐。进程 0 报告每步真实非线性残量、单元散度的全域 L² 范数、最大相对扫掠体积误差、总体积、界面功率差和膜壁控制变量。若 Newton 迭代或几何检查失败，程序返回非零状态。
+
+| 算例 | 驱动 | 检验内容 |
+|---|---|---|
+| shear | 单位立方体全边界给定水平速度 y | 仿射速度再现、零均值压力 |
+| ale | 内点沿 x 正弦运动，外表面固定 | 匀速流保持，逐元体积与解析几何相符 |
+| membrane | 顶面四个内部控制量受不同的广义力，其余壁面固定 | 流体反力、非零位移、闭腔体积、功率传递 |
+
+## 更换算例
+
+在 [C++ 接口](../../include/eonsim/vem_flow3d.hpp) 中给出顶点和每个单元的面环。使用从零开始的全局顶点号，共享面的环序可整体逆转或循环平移。几何要求闭合、连通、相容，单元存在可分辨的星形核，每个面可由顶点均值向各边连成不重叠的扇形。翘曲面的几何由三角片定义。调用者仍需排除非邻接的自交和重叠。
+
+```cpp
+// Inside an MPI-initialized program linked against EONSim::flow3d.
+using namespace eonsim::flow3d;
+Problem p;
+p.mesh = box(3, 3, 3);
+p.viscosity = 0.1;
+p.boundary = [](Point x, double) -> Point { return {x[1]*x[1], 0, 0}; };
+const auto result = solve(MPI_COMM_WORLD, p);
+```
+
+该例精确压力为 0.2(x−0.5)，速度为 (y²,0,0)。`CellState::mean_velocity` 和 `velocity_slope` 给出以体心为原点的线性 L² 投影。其梯度与平均梯度是两种不同的量。报告的散度从单元闭合通量得到。将 `convection` 设为 false 可求 Stokes 流，动网格下保留网格输运项。给定 `motion` 时返回参考点在指定时刻的物理位置，速度边界仍需单独指定。体力按当前单元体心取值。
+
+默认线性求解采用分布式 CSR、双边缩放、重启 GMRES 和未缩放残量复核。还可链接 `EONSim::flow3d_petsc`，包含 `eonsim/vem_flow3d_petsc.hpp`，在 PETSc 初始化后调用 `solve(comm, p, petsc_solve)` 使用 COO、KSP 与按需散射。命令行三个例子使用原生 MPI。所有进程提供相同的输入拓扑和确定性回调，各自计算归属单元，按行分配方程，保留需要的解分量。网格输入与少量膜壁控制量仍在进程间复制。
+
+## 耦合及范围
+
+膜壁用单位方形上的二次有理张量积基函数表示横向位移，周边固支位移为零。示例采用每方向 4 个控制点、边界权重 1、内部权重 1.125、面密度 1、预张力 3。传递算子在流体顶点取值，面心取角点平均，竖向网格位移按参考高度线性延拓。膜壁方程使用流体约束反力的转置映射，压力常数随闭腔体积约束一同求解。每次 Newton 迭代均重建结构质量和刚度项，流体速度与压力用解析导数，结构方向对完整局部 ALE 残量取中心差分。
+
+这是小位移线性张力膜和分片平面流体界面的验证程序，尚无任意 CAD 曲壁、三维超弹性实体壁、自动重网格、大规模分区读入或临床工况验证。时间离散为非守恒 ALE 形式的后向 Euler。扫掠体积检查及步内体积极小值检查不能排除所有局部自交。高雷诺数稳定性与多节点扩展性还需独立评估。
