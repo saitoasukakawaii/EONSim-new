@@ -1,0 +1,11 @@
+relative energy derivative 3.15644705e-11, tangent 5.77604896e-11
+bend t=0.01 relative 7.77156117e-16
+bend t=0.001 relative 7.77156117e-16
+bend t=0.0001 relative 4.4408921e-16
+cantilever 8 tip relative 0.00444444444
+cantilever 24 tip relative 0.000452693523
+free plate 8x4 alternating mean tip 0.00336248986 worst relative 0.00980859332 mirror 1.00180281e-14
+free plate 16x8 alternating mean tip 0.00334359245 worst relative 0.00380812438 mirror 9.30245464e-14
+free plate 24x12 alternating mean tip 0.00333833231 worst relative 0.00201629848 mirror 4.41964174e-13
+free plate 8x4 aligned mean tip 0.00380903973 worst relative 0.212513785 mirror 0.133788473
+free plate 24x12 aligned mean tip 0.00392389604 worst relative 0.255139202 mirror 0.14957217
