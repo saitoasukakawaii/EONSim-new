@@ -93,6 +93,14 @@ Response evaluate_incompressible(const Projection& geometry,const std::vector<Ve
                                  double pressure,double young,SolidLaw law,bool tangent,
                                  const SolidCoefficients& coefficients={});
 
+/// 完全不可压缩单元的精确切线作用，冻结状态的要求同 evaluate_incompressible。
+/// 输入为节点位移增量（m）和独立压力增量（Pa）。返回相同顺序的内力增量（N）
+/// 和负体积约束增量（m³），不含求解器的压力缩放，不构造单元切线矩阵。
+std::vector<double> apply_incompressible_tangent(const Projection& geometry,
+                                                const std::vector<Vec3>& displacement,double pressure,
+                                                const std::vector<Vec3>& direction,double pressure_direction,
+                                                double young,SolidLaw law,const SolidCoefficients& coefficients={});
+
 /// SFVEM 冻结构形的精确切线作用，方向为每个局部顶点的位移增量。
 /// 结果顺序同 Response::force，不构造单元刚度矩阵，包含凝聚压力的变化。
 std::vector<double> apply_tangent(const Projection& geometry,const std::vector<Vec3>& displacement,

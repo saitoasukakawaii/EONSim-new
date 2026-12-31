@@ -784,6 +784,19 @@ void validate_state(const Projection& g,const std::vector<Vec3>& displacement,do
         throw std::invalid_argument("Invalid VEM elastic constants");
 }
 
+const QuadraticProjection& incompressible_projection(const Projection& g,const std::vector<Vec3>& u,
+                                                    double pressure,double twice_mu,SolidLaw law) {
+    validate_state(g,u,twice_mu,0.);
+    if(!g.quadratic||!g.mixed_pressure||(law!=SolidLaw::linear&&!has_split_volume(law)))
+        throw std::invalid_argument("Incompressibility requires a mixed SFVEM projection and linear or split material");
+    if(!std::isfinite(pressure)) throw std::domain_error("Nonfinite SFVEM pressure");
+    const auto& q=*g.quadratic;
+    const auto size=3*u.size()+1;
+    if(q.mode.empty()||q.mode.front().size()!=u.size()||size>std::vector<double>().max_size()/size)
+        throw std::invalid_argument("Inconsistent incompressible SFVEM projection");
+    return q;
+}
+
 void build_geometry(CellGeometry& g,const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                     bool adaptive,std::vector<Vec3>& offset,double& h) {
     const auto n=vertices.size();
@@ -971,15 +984,9 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
     // The split kernels at zero pressure use only mu=E/(2(1+nu)).
     // Supply (2mu,0) with mu=E/3 exactly, without evaluating K at nu=1/2.
     const double twice_mu=2*(young/3);
-    validate_state(g,u,twice_mu,0.);
+    const auto& q=incompressible_projection(g,u,pressure,twice_mu,law);
     const bool linear=law==SolidLaw::linear;
-    if(!g.quadratic||!g.mixed_pressure||(!linear&&!has_split_volume(law)))
-        throw std::invalid_argument("Incompressibility requires a mixed SFVEM projection and linear or split material");
-    if(!std::isfinite(pressure)) throw std::domain_error("Nonfinite SFVEM pressure");
-    const auto& q=*g.quadratic;
     const auto n=u.size(),m=3*n,size=m+1;
-    if(q.mode.empty()||q.mode.front().size()!=n||size>std::vector<double>().max_size()/size)
-        throw std::invalid_argument("Inconsistent incompressible SFVEM projection");
     Response out;
     out.force.resize(size);
     if(tangent) out.tangent.resize(size*size);
@@ -1041,6 +1048,55 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
     }
     check_response(out);
     return out;
+}
+
+std::vector<double> apply_incompressible_tangent(const Projection& g,const std::vector<Vec3>& u,double pressure,
+                                                const std::vector<Vec3>& direction,double pressure_direction,
+                                                double young,SolidLaw law,const SolidCoefficients& coeff) {
+    const double twice_mu=2*(young/3);
+    const auto& q=incompressible_projection(g,u,pressure,twice_mu,law);
+    if(direction.size()!=u.size()) throw std::invalid_argument("Expected a full nodal direction");
+    if(!std::isfinite(pressure_direction)) throw std::domain_error("Nonfinite SFVEM pressure direction");
+    const auto dH=gradient_modes(q,direction);
+    std::vector<double> action(3*u.size()+1);
+    if(law==SolidLaw::linear) {
+        // The state-independent derivative needs just the direction modes.
+        for(std::size_t k=0;k<dH.size();++k) {
+            auto dp=linear_material(dH[k],twice_mu,0.,false,true).first_piola;
+            if(!k) for(int i=0;i<3;++i) dp[4*i]-=pressure_direction;
+            scatter(action,dp,q.mode[k],g.volume);
+        }
+        action.back()=-g.volume*(dH[0][0]+dH[0][4]+dH[0][8]);
+    } else {
+        const auto H=gradient_modes(q,u);
+        Modes moments(H.size());
+        long double change=0;
+        samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
+            const auto dh=reconstruct(dH,phi);
+            // The fixed-p constitutive action already includes -p D(cof F)[dh].
+            Tensor dp{};
+            try {
+                if(is_split_nhk(law)) {
+                    const auto r=mixed_nhk_from_displacement_gradient(h,twice_mu,0.,pressure,true);
+                    for(int i=0;i<9;++i) for(int j=0;j<9;++j) dp[i]+=r.tangent[9*i+j]*dh[j];
+                } else dp=mixed_passive_solid_action(h,dh,twice_mu,0.,law,coeff,pressure);
+            } catch(const StepRejected& error) {
+                throw std::domain_error(error.what());
+            }
+            // Use the same cofactor for both off-diagonal blocks. No pp term.
+            const auto cof=cofactor(h);
+            for(int i=0;i<9;++i) {
+                dp[i]-=pressure_direction*cof[i];
+                change+=w*cof[i]*dh[i];
+            }
+            for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
+                moments[k][i]+=w*phi[k]*dp[i];
+        });
+        for(std::size_t k=0;k<moments.size();++k) scatter(action,moments[k],q.mode[k],g.volume);
+        action.back()=-g.volume*static_cast<double>(change);
+    }
+    for(double x:action) if(!std::isfinite(x)) throw std::domain_error("Nonfinite SFVEM saddle action");
+    return action;
 }
 
 std::vector<double> apply_tangent(const Projection& g,const std::vector<Vec3>& u,
