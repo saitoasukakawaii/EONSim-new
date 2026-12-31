@@ -81,6 +81,9 @@ struct FsiElementResult {
 /// 当前度量或回流面保留 24 个速度/ALE 导数方向，残差 VMS 保留全部 28 个方向。
 /// 网格方程与压力面积块单独计算。
 /// 无共享可写状态，可对不同单元并行求值；调用方独占各返回结果，材料/历史输入在求值期间只读。
+/// Direct AVX2 seeding is for interior VMS cells with passive history only.
+bool fsi_direct_vms_available() noexcept;
+FsiElementResult fsi_element_direct_vms(const FsiElementData& data,const Tet4Ale::State<double>& state);
 FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& state);
 /// Same physical residual; P freezes current geometry/ALE transport while
 /// differentiating all u/p coefficients. Cell fluid/ALE entries are absent.
@@ -116,11 +119,12 @@ struct FsiElementLinearization {
 };
 FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4Ale::State<double>& state);
 Tet4Ale::State<double> fsi_element_action(const FsiElementLinearization& data,const Tet4Ale::State<double>& direction);
-/** Batch 1..4 independent cells using SoA arithmetic; supports unequal material,
+/** Batch 1..ActionLanes::width independent cells using SoA arithmetic; supports unequal material,
  * geometry and time coefficients. Output does not alias directions or caches.
  * Pressure face actions use their cached signed edges after the volume batch.
+ * Return true for a packed volume evaluation, false for a scalar fallback.
  */
-void fsi_element_action_batch(const FsiElementLinearization* const* data,
+bool fsi_element_action_batch(const FsiElementLinearization* const* data,
     const Tet4Ale::State<double>* directions,Tet4Ale::State<double>* result,std::size_t count);
 /// 中心差分参考，仅用于导数/性能对照；默认求解使用解析几何与前向链式导数。
 Tet4Ale::Matrix<double> fsi_element_tangent_fd(const FsiElementData&,const Tet4Ale::State<double>&);

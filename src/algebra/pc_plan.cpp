@@ -356,9 +356,30 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
                     fluid.trace_pressure_vertex.push_back(key.kind==DofEntity::vertex&&key.mode==0&&key.space==1);
                 }
             }
-            std::map<DofKey,std::vector<PetscInt>> groups;
+            // A trace-only step needs K_GG, longer paths and paired probes
+            // also need every interior node in compressed solid numbering.
+            PetscInt steps=0;
+            PetscBool audit=PETSC_FALSE;
+            valid&=!PetscOptionsGetInt(nullptr,nullptr,"-eon_schur_wall_steps",&steps,nullptr);
+            valid&=!PetscOptionsHasName(nullptr,nullptr,"-eon_joint_audit",&audit);
+            const auto& solid=plan.children.at(1);
+            std::map<DofKey,std::vector<PetscInt>> groups,wall;
+            PetscInt index=solid.begin;
             if(valid) for(const auto row:plan.children.at(1).root_rows) {
                 const auto local=row-layout.begin;
+                if(steps>1||audit) {
+                    auto key=layout.owned_semantics[local];
+                    valid=valid&&key.kind==DofEntity::vertex&&key.mode==0&&key.space==1&&key.component<3;
+                    key.component=0;
+                    auto& block=wall[key];
+                    // R D = D_Gamma R requires all active components of
+                    // a solid node to agree about interface membership.
+                    if(!block.empty()) {
+                        const auto first=solid.root_rows[block.front()-solid.begin]-layout.begin;
+                        valid=valid&&layout.owned_interface[local]==layout.owned_interface[first];
+                    }
+                    block.push_back(index++);
+                }
                 if(!layout.owned_interface[local]) continue;
                 auto key=layout.owned_semantics[local];
                 valid=valid&&layout.owned_interface[local]==1&&key.kind==DofEntity::vertex&&
@@ -379,6 +400,10 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
                 valid=valid&&group.second.size()<=3;
                 for(auto& i:group.second) i+=begin;
                 fluid.trace_groups.push_back(std::move(group.second));
+            }
+            for(auto& group:wall) {
+                valid=valid&&group.second.size()<=3;
+                fluid.wall_groups.push_back(std::move(group.second));
             }
             common_check(comm,valid&&total>0,"nodal_trace needs independent P1 structure interface rows");
         }

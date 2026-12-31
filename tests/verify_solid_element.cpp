@@ -1,5 +1,6 @@
 /** @file @brief Solid tangents/direct actions, time-map derivatives and wall supports. */
 #include "eonsim/solid_element.hpp"
+#include "eonsim/action_lanes.hpp"
 #include "eonsim/time_integration.hpp"
 #include "eonsim/time_step.hpp"
 #include <algorithm>
@@ -407,8 +408,10 @@ int main(int argc,char** argv) {
     verify_factored_tangent();
     verify_direct_actions();
     {
-        // Exercise 1..4 lanes with both the legacy SIMD laws and mixed batches.
+        // First eight laws permit a full pack. Later batches exercise scalar fallback.
+        constexpr auto width=ActionLanes::width;
         constexpr std::array laws{SolidLaw::linear,SolidLaw::nhk_m94,SolidLaw::neo_hookean,
+                                  SolidLaw::nhk_quad,SolidLaw::linear,SolidLaw::neo_hookean,
                                   SolidLaw::nhk_st91,SolidLaw::nhk_quad,SolidLaw::stvk,SolidLaw::linear,
                                   SolidLaw::mooney_rivlin,SolidLaw::guccione,SolidLaw::nhk_m94,SolidLaw::modified_stvk};
         std::array<SolidElementLinearization,laws.size()> caches;
@@ -427,16 +430,18 @@ int main(int argc,char** argv) {
             oracle[k]=multiply(solid_element(geometry,p,state,dn,{},true),changes[k]);
         }
         m={}; // The frozen action must own its coefficients.
-        for(std::size_t start=0;start<caches.size();start+=4)
-        for(std::size_t count=1;count<=std::min(std::size_t(4),caches.size()-start);++count) {
-            std::array<const SolidElementLinearization*,4> pointers{};
-            std::array<State,4> output{};
+        for(std::size_t start=0;start<caches.size();start+=width)
+        for(std::size_t count=1;count<=std::min(width,caches.size()-start);++count) {
+            std::array<const SolidElementLinearization*,width> pointers{};
+            std::array<State,width> output{};
             for(std::size_t k=0;k<count;++k) pointers[k]=&caches[start+k];
-            solid_element_action_batch(pointers.data(),changes.data()+start,output.data(),count);
+            const bool packed=solid_element_action_batch(pointers.data(),changes.data()+start,output.data(),count);
+            if(packed!=std::none_of(laws.begin()+start,laws.begin()+start+count,is_passive_solid))
+                throw std::runtime_error("Wrong solid batch fallback");
             for(std::size_t k=0;k<count;++k) if(difference(output[k],oracle[start+k])>2e-12)
                 throw std::runtime_error("SoA solid lanes/tail disagree with independent full tangents");
         }
-        std::cout<<"solid_partial_assembly mixed_cells="<<caches.size()<<" simd_tail="<<caches.size()%4
+        std::cout<<"solid_partial_assembly mixed_cells="<<caches.size()<<" pack_width="<<width<<" simd_tail="<<caches.size()%width
                  <<" reference=full_tangent passed\n";
     }
     const auto g=tet4_geometry({Point{0,0,0},Point{1.1,.1,0},Point{.2,.9,.1},Point{.1,.2,1.2}});

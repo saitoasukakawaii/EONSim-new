@@ -1,0 +1,5 @@
+nodes=6 scalar_ns=1030.2 simd_ns=430.08 speedup=2.39536 scalar_bytes=6288 simd_bytes=9792 sum_scalar=4.7775 sum_simd=4.7775 points=6 copies=1
+nodes=8 scalar_ns=1539.5 simd_ns=439.123 speedup=3.50585 scalar_bytes=9920 simd_bytes=7296 sum_scalar=5.75595 sum_simd=5.75595 points=8 copies=1
+nodes=5 scalar_ns=1830.37 simd_ns=576.247 speedup=3.17637 scalar_bytes=11424 simd_bytes=13440 sum_scalar=-0.0176919 sum_simd=-0.0176919 points=12 copies=1
+nodes=8 scalar_ns=2119.75 simd_ns=1188.73 speedup=1.7832 scalar_bytes=9920 simd_bytes=7296 sum_scalar=1.56952 sum_simd=1.56952 points=8 copies=8192
+nodes=8 scalar_ns=12150.8 simd_ns=3351.57 speedup=3.62541 scalar_bytes=79360 simd_bytes=58368 sum_scalar=0.718617 sum_simd=0.718617 points=64 copies=1

@@ -171,7 +171,6 @@ void write_views(const std::filesystem::path& path,const MeshPartition& mesh,con
                  const std::vector<CellField>& cell_fields={}) {
     output_started=true;
     if(output_options.hdf5) {
-        if(mesh.general3d)throw std::runtime_error("General 3D output currently requires ASCII or binary VTU");
         output_detail::write_parallel_hdf5(output_communicator,path,mesh,fields,output_options.boundary);
         return;
     }

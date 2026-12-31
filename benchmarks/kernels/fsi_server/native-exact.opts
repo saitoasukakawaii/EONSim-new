@@ -1,0 +1,12 @@
+-fsi_matnest 4
+-fsi_matnest_report true
+-eon_refresh_report true
+-eon_velocity_refresh_interval 1
+-eon_pressure_refresh_interval 2
+-eon_solid_refresh_interval 3
+-eon_ale_refresh_interval 5
+-eon_outer_spmv false
+-eon_outer_stream false
+-eon_outer_reuse false
+-eon_outer_trim false
+-nonlinear_krylov_spmm false

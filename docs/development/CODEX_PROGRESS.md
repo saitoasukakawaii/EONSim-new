@@ -1,5 +1,93 @@
 # EONSim Codex Development Progress
 
+## 2026-12-28 | FSI 运动初态
+
+[Womersley 与壁面运动](FSI_INITIAL_MOTION.md)支持匹配双域的同相位初始速度、壁面和 ALE 加速度以及检查点签名。4 套网格的 1D 校准、初场、128 核两步试跑已验证。长期周期性留待正式计算完成后检查。
+
+## 2026-12-28 | FSI 多出口 WK3 周期修正
+
+a965223 收录了[1D 末周期初压、WK3 重放、1D 差分响应与检查点修正](FSI_PERIODIC_RCR.md)。服务器专用预应力版本接入同一模块，6 项测试、128 核拒绝过期状态及两组三周期对照已核验。第三周期合计电容储血量漂移减少 83.6%，最大相邻周期流量误差由 4.63% 降至 3.27%。两组都未通过全部判据，保持原有默认行为。
+
+## 2026-12-28 | Tet4 + Prism6 原生 FSI 薄层与合成弓形
+
+Prism6 显式装配共享单元内几何曲率和节点增量。新增[速度块和 ALE 可选代入](FSI_VOLUME_ELEMENTS.md)，保留 PETSc 因子、真残量、完整切线及原积分规则。新增三维散点 Tet4 核心和径向 Prism6 的合成弓形，两步 M5 对串行直接解最大场差 `6.78e-13`。
+
+[圆管对照](../research/data/fsi-prism6/README.md)每组 213,390 自由度，8 进程，四轮配对。薄层与常规组混合/同优化 Tet4 的整步耗时比分别为 0.961 和 0.992。同拓扑与前版相比，混合装配节时 4.3% 和 5.5%，ALE 节时 27.7% 和 33.8%，速度块增加 2.0% 和 1.7%。混合末态逐轮差均为 0。短测接近持平，速度与 ALE 选项可独立切换，保持默认关闭。
+
+## 2026-12-28 | M5 压缩列号与配对耦合交换
+
+新增[两项独立选项](FSI_VOLUME_ELEMENTS.md)。按置换后的 CSR 建本地与远端行块，16 位越界回退，保留原始 FP64 系数。只复用逐位相等的三分量系数，网格到流体全零行块逐代复核。主矩阵、批量乘法和 BIPN 共用图。预条件器四项矩阵作用配成两次交换，启动对照四次独立乘法。
+
+[213,390 自由度圆管对照](../research/data/fsi-spmv/README.md)共 40 次正式四步计算，320 次真残量均达标。Hex8 额外列索引从 96.79 降至 6.41 MB，跨版本配对 SpMV 节时 19.1%，完整步节时 5.3%。同程序开关复测分别节时 18.2% 和 2.4%。两批同预设 Hex8 / Tet4 完整步比分别为 1.215 和 1.204。仍未追平，通信合并单独收益不确定。缺省选项不变。
+
+## 2026-12-28 | Hex8 速度、ALE 与 MatNest 访存
+
+在 `80e77a6` 工作树完成[三项可选优化](FSI_VOLUME_ELEMENTS.md)，包括节点速度块 ILU(0)、网格三个方向共享 ICC(1) 和按次借用叶矩阵系数。首步自检改为同代参考向量复用，保留扩展宽度验证。首步收尾解释了上轮装配增量。
+
+[213,390 未知量圆管](../research/data/fsi-hex8-blocks/README.md)正式验收保留上一版的前三次修正预测和原线性容差。四轮新旧 Hex8 终点全场最大绝对差均为 `1.45e-14`，配对完整步节时 10.3%。相对原参数 Tet4 和同新预设 Tet4，耗时比分别为 1.070 和 1.375。单轮预测试验虽有较快记录，但网格加速度超出跨版本对照线，不作为推荐。只测了单机启动段。
+
+## 2026-12-28 | 等自由度 Hex8 FSI
+
+完成[圆管求解优化](FSI_VOLUME_ELEMENTS.md)。M5 可启用共享列分块乘法、低阶压力近似与直列压力几何半粗化。单独的精确矩阵自由路径采用 Hex8 Q1 张量积及紧凑几何缓存。保留原配置和真残量检查。
+
+[213,390 自由度圆管对照](../research/data/fsi-hex8/README.md)在 8 个本地进程上完成。四轮配对中，优化 Hex8 相对原 Hex8 的完整步耗时比中位数 0.815，相对原 Tet4 为 1.287。严格容差下后者为 1.171。速度尚未持平。常规容差的网格加速度场差超出统一绝对差对照线，收紧线性容差后通过。
+
+## 2026-12-28 | 共形混合体单元单体 FSI
+
+[单体 FSI](FSI_VOLUME_ELEMENTS.md)支持一阶 Tet4、Prism6、Pyramid5 和 Hex8，覆盖三棱柱边界层、纯 Hex8 和四类混合流固域。复用单体 Newton、MPI 分区、COO 与 MatNest。精确方向作用支持积分点缓存与 SIMD，CUDA 可选流体体装配。原生 Tet4 快路径保留。
+
+[固定输入圆管实验](../research/data/fsi-volumes/README.md)在本地 8 rank 完成四轮约 20 万单元和同基础网格对照。四类主组每步装配折算每百万自由度为 1.711 至 2.019 秒。另做 8 对新旧 Tet4，逐对装配耗时比中位数 1.0006。区分单位工作量、整步时间和单机波动，未验证多节点或完整周期。
+
+## 2026-12-19 | FSI 一维初场映射
+
+已实现 [1D 截面到 Tet4 FSI 的离线初场](FSI_INITIALIZATION_1D.md)，提供流固网格导出、入口权重、RCR 电容初压、弱守恒投影与独立截面积分。7 项小测试及两套匹配网格初场复核通过。保留现有求解器启动约束。
+
+## 2026-12-26 | FSI Schur P0
+
+完成 [FSI Schur P0](../../benchmarks/kernels/fsi_server/SCHUR_P0.md) 的固定及自适应联合速度逆、稀疏两阶修正、严格历史深度、VMS 与 SpMV 独立内核。保留 PackSolo 默认行为。
+
+## 2026-12-26 | CUDA-01 双精度求解和单元计算
+
+基于 `00a6d87` 的本地工作树新增 [CUDA 计算路径](CUDA_COMPUTE.md)。可在 CPU PETSc 下显式启用 AIJ CG/FGMRES、Hex Q2/Q3 部分装配和单体 FSI 的 Tet4 流体残差及 16×28 体积分切线。设备路径保留独立原方程验收。CPU 与 CUDA 的 Release 分目录构建，未更改默认后端。
+
+CUDA 实卡验证含 1/2/4 进程弹性 FSI、双进程 CPU 与 GPU 交叉续算、空分区和单进程故障传播。CPU 相关选测 16/16 通过。在单张 RTX 4060 Ti 上，三组配对的整次运行中位时间由 14.98 秒降至 11.56 秒（Tet4 泊松），由 3.74 秒降至 1.96 秒（Q3 Hex）。106,886 自由度 VMS 管道两步统一正交化后，四轮整次运行中位时间分别为 41.57 秒（CPU）、48.88 秒（仅 GPU 装配）、28.81 秒（仅 GPU 求解）和 25.40 秒（两者）。实际运行顺序、峰值和误差见[原始读数](../research/data/cuda-2026-12-26/fsi.csv)。小算例和主机 PC 的开销不可忽略，单卡结果不作为多节点扩展性证明。
+
+## 2026-12-26 | FSI-PackSolo
+
+新增 [PackSolo 对照](../../benchmarks/kernels/fsi_server/PACKSOLO.md)。节点速度逆的有界行和集总及图内残差修正、结构紧凑 ICC 节点折叠、独立 ALE 矩阵去零及双线程整体切线乘法均为显式选项。保留原有 H4、N4 和默认求解路径。 两种大网格结论待单次 Slurm 批次 fsi-pack-00a6d87-1226 的最终归档。
+
+## 2026-12-25 | FSI-BIPN
+
+新增[分块 H4 与柔性 Arnoldi](../../benchmarks/kernels/fsi_server/BIPN.md)，含分块局部配权、二分和三分多方向、按收敛效率选宽、AIJ 与 MatNest 融合乘法、批量重正交化。选项默认关闭。 大网格结论待单次 Slurm 批次 fsi-bipn-00a6d87-1225 汇总。
+
+## 2026-12-25 | FSI 装配与 ICC 分线程实测
+
+新增 [P0 分线程对照](../../benchmarks/kernels/fsi_server/P0.md)，分开设置每进程装配和 ICC 的线程数，提供双线程 ICC 窄层合并及 Arnoldi 实测范数融合。Slurm 2574–2577 通过全部 104 组。三轮独立 200 步中位数以同批次的各网格最快 Opt 为基准。34 万单元 PackSoloVec 从 51.759 降到 46.580 秒，257 万单元 PackSolo 从 371.778 降到 339.856 秒。两者均以 64 个进程、每进程双线程装配和单线程 ICC 最快，通用配置建议 PackSolo。保留原压力、ALE 与结构分解设置及原默认选项。
+
+## 2026-12-25 | Compact H4 分项优化
+
+在当前 N4/SIMD 工作区接入并行物理场验算、分段 SpMV 与 Arnoldi 投影、COO 批次直写、Compact 索引段和 ICC 三角求解。新增操作默认关闭。Release 选测 6 项、Python 49 项和双进程 25 个小算例通过。新旧物理场验算报告一致。[两种网格的对照试验](../../benchmarks/kernels/fsi_server/P0.md)共 80 组，全部通过。按三轮独立 200 步的墙钟中位数选取，34 万单元为已有 Opt 64×1（51.824 秒），257 万单元为已有 Opt 64×2（377.573 秒）。本轮新增配置未刷新这两项最短时间。
+
+## 2026-12-24 | 编译期 SIMD 与弹性 FSI
+
+在 `7951cd7` 的 M5/N4 工作区实现 AUTO、AVX512、AVX2、PORTABLE。新增八路单元作用、M5 行分组与 H4 双行乘法、Arnoldi 分块向量化。双进程弹性 FSI 的跨单元与 M5 两组各做 10 对，输出最大绝对差为零，10 步时间中位数分别变化 +0.03% 和 −0.35%。[试验和限制](../../website/drafts/fsi-simd-isa.md)。
+
+## 2026-12-24 | M0N4 优化和 M5 下三角修复
+
+M0 支持可选固定邻居通信及双线程 ICC 按工作量切分。M5 修正跨秩列的接收置换，复用已写入的解向量，并只扫描发生变化的 Schur 输入。Release 选测 17 项、Python 46 项、局部 RCR 19 组通过。大网格的时间收益以新批次实测为准。见 [N4 对照说明](../../benchmarks/kernels/fsi_server/N4.md)。
+
+## 2026-12-23 | M5 四场 MatNest
+
+基于 7951cd7 及本地 M3、M4，M5 的 A、P 均为 4×4 MatNest，单元直接写入分块 COO。四场的 16 个矩阵块、速度节点逆与压力近似有独立控制。外层融合 SpMV 与 H4 四列乘法使用统一通信图。17 项 Release 选测及 36 项 Python 测试通过，保留原有 AIJ 默认值。见[四场 MatNest 开发记录](../../website/drafts/fsi-matnest-m5.md)。
+
+## 2026-12-23 | 单体 FSI 原生 MatNest
+
+在 7951cd7 基础上新增 M3 和 M4，从单元 COO 直接装配 12 个叶块。速度、压力 Schur、结构和 ALE 可各自更新。1、2、4 秩验证及双秩 RCR 短测通过。默认 AIJ 不变，完整 PC 建立仍需要整体 AIJ。见[原生分块开发记录](../../website/drafts/fsi-native-matnest.md)。
+
+## 2026-12-23 | 非精确 Newton 与嵌套切线
+
+在 #223 上联合 EW-II、H4 和两种 MatNest 转换路径。1、2、4 秩验证通过，5 步小型 RCR 协议回放将 N6 标为探索。生产排名待单次批处理完成后审查。见[开发记录](../../website/drafts/fsi-newton-matnest.md)。
+
 ## 2026-12-23 | 压力子块独立刷新与分区性能
 
 在 #214 上增加独立压力、结构、ALE 周期，压力增量的同向复核与完整切线消元诊断。200 步采用 64 秩，34 万保留上限 12 为 60.00 s，257 万上限 480 为 472.89 s。局部刷新默认关闭。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
@@ -1522,3 +1610,23 @@ The pressure tube generator, field audit, native svFSI export, convergence/resta
 ## 2026-12-19 | M94 cofactor audit
 
 The independent weak-form verifier now offers an explicit `--cofactor-wall` audit recovered from `b5b9c8c`. It keeps the wall time lift, inertia, relative displacement gradient and M94 inverse transpose in extended precision. The default and the prior extended-wall comparison remain available. Production assembly and acceptance thresholds are unchanged.
+
+## 2026-12-23 | FSI-MX | 非精确 Newton 与四场装配
+
+单体 FSI 工作区已加入 N7 严格终步校正、N8 成本反馈、N9 动态历史和 M5 原生向量乘、按数值变化刷新及分解滞后。17 项 Release 选测和 40 项 Python 测试通过。批次 mx-7951cd7-2601 的生产结果待单独审查。
+
+## 2026-12-23 | FSI-MP | 原生 MatNest 与 N9 的配对试验
+
+已在本地实现可选的跨场 SIMD 面板、H1～H6、真实残差复用、下三角行融合、连续单元写入、跨叶 COO 交换、R5 联合漂移和增量载荷统计、持久通信、ICC 预取、保留层次的独立后平滑与内核选择。17 项 Release 选测、43 项 Python 测试和 36 个九步算例通过。生产速度及内存结论留待本批报告。
+
+## 2026-12-30 | FSI-W1 | 压力联合修正与结构缺陷选秩
+
+基于 539d0ce 隔离 CPU 计算包。本轮已接通 W1/W2/W4、速度缺陷或集总修正、结构 ASM-ICC 的平衡粗校正与同切线压力作用审计。新功能默认关闭。参见 [W1 试验协议](../../benchmarks/kernels/fsi_server/W1.md)。1、2、4 进程下共 9 个 CTest 和 19 个 Python 用例通过。小网格两组参数的 32 个九步窗口、2 条独立诊断轨迹、6 个五步筛选样例均通过。本地未作大网格性能推断。服务器批次 fsi-w1-539d0ce-1230 需在全部终止后校验报告。
+
+## 2026-12-30 | FSI-P1 | 双基准与分项计量
+
+保留 2636 的 34 万 V 和 257 万 W1。新增 256 单元分块路由、共享列的切线面板、结构紧凑 ICC 配对及反向缓存、ALE 私有弱连接预算和基于压力输出的局部更新。新增路径默认关闭。[试验协议](../../benchmarks/kernels/fsi_server/P1.md) 和 [算法草稿](../../website/drafts/fsi-p1-local-refresh.md) 区分正式计时、方向作用误差与早期收敛。10 个 CTest、20 个脚本测试及 54 组局部对照通过。大网格结论待作业终止后核验。
+
+## 2026-12-31 | FSI-P1 结果核验
+
+[2636](../../benchmarks/kernels/fsi_server/W1.md) 和 [2637](../../benchmarks/kernels/fsi_server/P1.md) 均已终止，归档校验通过。34 万保留 V，257 万 Deep 较 W1 配对节时 1.306%。汇总已收录各轮时间和分项指标。

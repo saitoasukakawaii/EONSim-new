@@ -9,15 +9,15 @@
 | 项目 | 当前决策 | 扩展触发条件 |
 |---|---|---|
 | 平台 | Linux 为主验证平台；另有授权 WSL2 验证记录，原生 Windows 未验证 | 真实部署需求再补平台，日常只验证当前主工具链 |
-| 语言/构建 | C++17、CMake、Ninja、Debug/Release 两个独立构建目录 | 不因未来 GPU 提前升级整套技术栈 |
+| 语言/构建 | C++17、CMake、Ninja，Debug/Release 独立构建 | 可选 `release-cuda` 使用 CUDA C++17 和独立目录 |
 | 数值后端 | PETSc 实数双精度 Vec/Mat/KSP；非线性求解直接接 SNES，时间推进保持薄驱动 | 第二个后端有明确收益时才建立后端抽象 |
-| 网格 | Gmsh 2.2/4.1 ASCII 子集。独立三维流体、固体、给定运动的 ALE 和一阶三维标量使用共形 Tet4、Pyramid5、Prism6、Hex8。二维标量可用相容 Tri3、Quad4 | 单体 FSI 仍要求 Tet4。相邻单元须共享完整的面，禁止隐式剖分 |
+| 网格 | Gmsh 2.2/4.1 ASCII 子集。独立三维流体、固体、给定运动的 ALE、单体 FSI 和一阶三维标量使用共形 Tet4、Pyramid5、Prism6、Hex8。二维标量可用相容 Tri3、Quad4 | FSI 参考投影限 Tet4。共形单元须共享完整的面，禁止隐式剖分 |
 | 分区 | METIS 离线分区；串行预处理输出各 rank 的 HDF5 分区包 | 全局预处理内存成为瓶颈，再引入并行读入/ParMETIS 或 DMPlex 路径 |
 | 离散 | [一阶体单元](../development/VOLUME_FE.md)按拓扑分批。离散层提供形函数、几何导数、积分权和度量。物理层使用同一弱式，可对仿射单元精确积分。材料和历史按原单元索引访问 | 高阶标量能力不能推及高阶流体和固体 |
 | FSI | monolithic 单轴刚体及弹性体；共形 ALE，BE/BDF2/共同 stage generalized-alpha | 分离式耦合、6-DoF、非匹配按需加入 |
 | 配置 | 一份 YAML＋PETSc options；解析一次后变为强类型结构 | 不建立通用表达式语言或运行时对象仓库 |
 | 输出 | 分区 VTU/PVTU 可视化；HDF5 存分区与状态 | I/O 实测占比明显时再引入并行 HDF5/聚合写 |
-| 并行 | MPI 优先；首版每 rank 单线程 | 装配成为热点后加 OpenMP；GPU 留在 CPU 规模路径完成之后 |
+| 并行 | MPI 优先，默认每 rank 单线程 | 部分装配支持 OpenMP，[CUDA 路径](../development/CUDA_COMPUTE.md)按需启用 |
 
 依赖尽量通过 CMake imported targets 和机器本地配置接入，不把机器绝对路径写入公共配置。先固定一套能用的 PETSc/MPI/BLAS 组合，记录版本；不为每个开发提交重建所有依赖。PETSc 自带能力可满足时，不直接再集成一套相同求解库。
 
@@ -69,15 +69,15 @@ flowchart TD
 
 | 目标 | PUBLIC 内部依赖 | 外部依赖与可见性 |
 |---|---|---|
-| `runtime` | — | PUBLIC PETSc、MPI；共享 `check_petsc` 实现 |
+| `runtime` | — | PUBLIC PETSc、MPI，可选 PRIVATE CUDA runtime |
 | `geometry` | — | 无 PETSc/MPI/YAML/HDF5/METIS |
 | `config` | — | PRIVATE yaml-cpp |
 | `mesh` | geometry | PRIVATE METIS、HDF5 |
 | `fem` | runtime、mesh | 通过 runtime 使用 PETSc/MPI，不依赖 solver |
-| `algebra` | runtime、fem | PRIVATE BLAS/LAPACK |
+| `algebra` | runtime、fem | PRIVATE BLAS/LAPACK，可选 CUDA runtime、cuBLAS、cuSPARSE |
 | `kernels` | geometry | 无 PETSc/MPI/YAML/HDF5/METIS |
 | `io` | — | PUBLIC MPI，PRIVATE HDF5 |
-| `physics` | algebra、kernels、config、io | 由明确依赖传递 |
+| `physics` | algebra、kernels、config、io | 可选 PRIVATE CUDA runtime |
 
 共同公开要求为 `EONSim::headers`、C++17 和 `eonsim_build_options`；后者保留原 Debug/Release、SIMD 与可选 OpenMP 编译约定。`EONSimHDF5` 显式携带 MPI 使用要求，适用于 parallel HDF5 的头文件和链接。静态模块的 PRIVATE 链接依赖由 CMake 传给最终链接，不要求调用方手写依赖列表。
 
@@ -124,7 +124,7 @@ FEM-GEN-01 复用上述目标：`src/fem/scalar_element.cpp` 归 `geometry`，
 
 局部核以“几何视图、当前场视图、只读已接受材料历史、参数 → 残量/切线与临时材料结果”为边界。区域和边界使用标签或实体 ID 视图，共享同一 mesh 存储；不要为每种物理场复制整张网格。运行时字符串只在配置/选择阶段解析，积分点循环使用确定类型和连续数组。
 
-保留 C++17 的条件是当前 PETSc/CPU 路线成立。研究快照中的 Kokkos 要求 C++20；若 GPU/Kokkos 已成为近期明确需求，在 P0 就统一升级 C++20 和编译器配置；否则接入时再升级，不能承诺 C++17 直接兼容当前 Kokkos。版本以选定发行版本的要求为准，研究 SHA 不充当依赖锁文件。
+`EONSIM_ENABLE_CUDA` 默认关闭。开启后，runtime 负责设备选择，algebra 私有链接 cuBLAS、cuSPARSE 和 CUDA runtime，physics 编译 FSI 与 Hex 的设备核。设备编译单元不引入 MPI/PETSc 头和主机 SIMD 选项，公共有限元接口不暴露 CUDA 句柄。CPU PETSc 仍提供矩阵、PC 和验收。GPU KSP 使用 PETSc 的扩展头，版本变化需专项复核。Kokkos 未接入，若未来采用，再按对应发行版评估 C++ 标准与编译器。
 
 依据：[上游研究](../research/UPSTREAM_ARCHITECTURE_REVIEW.md)。算法及状态细节分别见 [离散算子](L2_DISCRETIZATION_AND_OPERATORS.md)、[耦合状态](L2_MULTIPHYSICS_AND_STATE.md)。
 

@@ -1,11 +1,11 @@
 #pragma once
-#include <petscsys.h>
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <vector>
-#if defined(__AVX2__)
+#if defined(__AVX512F__) || defined(__AVX2__)
 #include <immintrin.h>
 #endif
 
@@ -20,7 +20,7 @@ class ArnoldiPanel {
     std::vector<Slice> data;
     std::size_t rows=0,capacity=0;
 
-#if defined(__AVX2__)
+#if defined(__AVX512F__) || defined(__AVX2__)
     static double horizontal_sum(__m256d x) noexcept {
         const auto halves=_mm_add_pd(_mm256_castpd256_pd128(x),_mm256_extractf128_pd(x,1));
         return _mm_cvtsd_f64(_mm_add_sd(halves,_mm_unpackhi_pd(halves,halves)));
@@ -30,7 +30,21 @@ class ArnoldiPanel {
     static void dot_columns(const Slice* v,int n,const double* x,double* out) noexcept {
         double sums[N]{};
         int i=0;
-#if defined(__AVX2__)
+#if defined(__AVX512F__)
+        // A ZMM holds the two AVX2 reduction chains in its lower and upper
+        // halves. Fold them in the same order, including the scalar tail.
+        __m512d acc[N]{};
+        for(;i+8<=n;i+=8) {
+            const auto a=_mm512_loadu_pd(x+i);
+            for(int k=0;k<N;++k)
+                acc[k]=_mm512_add_pd(acc[k],_mm512_mul_pd(a,_mm512_load_pd(v[k].v+i)));
+        }
+        for(int k=0;k<N;++k) {
+            const auto lo=_mm512_maskz_extractf64x4_pd(0x0f,acc[k],0);
+            const auto hi=_mm512_maskz_extractf64x4_pd(0x0f,acc[k],1);
+            sums[k]=horizontal_sum(_mm256_add_pd(lo,hi));
+        }
+#elif defined(__AVX2__)
         // Two independent accumulators per column break the reduction chain.
         __m256d lo[N]{},hi[N]{};
         for(;i+8<=n;i+=8) {
@@ -50,7 +64,26 @@ class ArnoldiPanel {
     template<int N>
     static void add_columns(const Slice* v,int n,const double* coeff,double* x) noexcept {
         int i=0;
-#if defined(__AVX2__)
+#if defined(__AVX512F__)
+        __m512d h[N];
+        for(int k=0;k<N;++k) h[k]=_mm512_set1_pd(coeff[k]);
+        for(;i+8<=n;i+=8) {
+            auto a=_mm512_loadu_pd(x+i);
+            for(int k=0;k<N;++k)
+                a=_mm512_add_pd(a,_mm512_mul_pd(h[k],_mm512_load_pd(v[k].v+i)));
+            _mm512_storeu_pd(x+i,a);
+        }
+        if(i<n) {
+            const auto mask=static_cast<__mmask8>((1u<<(n-i))-1u);
+            auto a=_mm512_maskz_loadu_pd(mask,x+i);
+            for(int k=0;k<N;++k) {
+                const auto b=_mm512_maskz_load_pd(mask,v[k].v+i);
+                a=_mm512_add_pd(a,_mm512_mul_pd(h[k],b));
+            }
+            _mm512_mask_storeu_pd(x+i,mask,a);
+            return;
+        }
+#elif defined(__AVX2__)
         __m256d h[N];
         for(int k=0;k<N;++k) h[k]=_mm256_set1_pd(coeff[k]);
         for(;i+8<=n;i+=8) {
@@ -67,12 +100,60 @@ class ArnoldiPanel {
             for(int k=0;k<N;++k) x[i]+=coeff[k]*v[k].v[i];
     }
 
+    // The final column group sees the actual residual, including cancellation.
+    // Accumulate its squares in registers before the updated rows leave L1.
+    template<int N>
+    static double finish_columns(const Slice* v,int n,const double* coeff,double* x) noexcept {
+        int i=0;
+        double sum=0.;
+#if defined(__AVX2__)
+        __m256d h[N];
+        for(int k=0;k<N;++k) h[k]=_mm256_set1_pd(coeff[k]);
+        auto u=_mm256_setzero_pd(),w=u;
+        for(;i+8<=n;i+=8) {
+            auto a=_mm256_loadu_pd(x+i),b=_mm256_loadu_pd(x+i+4);
+            for(int k=0;k<N;++k) {
+                a=_mm256_add_pd(a,_mm256_mul_pd(h[k],_mm256_load_pd(v[k].v+i)));
+                b=_mm256_add_pd(b,_mm256_mul_pd(h[k],_mm256_load_pd(v[k].v+i+4)));
+            }
+            u=_mm256_add_pd(u,_mm256_mul_pd(a,a));
+            w=_mm256_add_pd(w,_mm256_mul_pd(b,b));
+            _mm256_storeu_pd(x+i,a);
+            _mm256_storeu_pd(x+i+4,b);
+        }
+        alignas(32) double lanes4[4];
+        _mm256_store_pd(lanes4,_mm256_add_pd(u,w));
+        sum=(lanes4[0]+lanes4[1])+(lanes4[2]+lanes4[3]);
+#endif
+        for(;i<n;++i) {
+            double a=x[i];
+            for(int k=0;k<N;++k) a+=coeff[k]*v[k].v[i];
+            x[i]=a;
+            sum+=a*a;
+        }
+        return sum;
+    }
     int extent(std::size_t offset) const noexcept {
         return static_cast<int>(std::min<std::size_t>(rows-offset,rows_per_slab));
     }
 public:
+    static constexpr auto slab_size=rows_per_slab;
+    static constexpr int lanes =
+#if defined(__AVX512F__)
+        8;
+#elif defined(__AVX2__)
+        4;
+#else
+        1;
+#endif
+    // Full-width dot products only. Both x86 paths handle 8 rows per
+    // iteration, and the 896-row slab size is a multiple of 8.
+    std::uint64_t dot_vectors(int columns) const noexcept {
+        static_assert(rows_per_slab%8==0);
+        return lanes==1 ? 0 : (rows/8)*(8/lanes)*static_cast<std::uint64_t>(columns);
+    }
     // A resize starts a new basis. Repeated solves reuse the allocation.
-    void resize(PetscInt local_rows,int max_columns) {
+    void resize(std::int64_t local_rows,int max_columns) {
         if(local_rows<0||max_columns<0) throw std::invalid_argument("Negative Arnoldi panel size");
         const auto n=static_cast<std::size_t>(local_rows);
         const auto slabs=n/rows_per_slab+(n%rows_per_slab!=0);
@@ -92,13 +173,55 @@ public:
         assert(count>=0&&static_cast<std::size_t>(count)<=capacity);
         if(!count) return;
         std::fill_n(out,count,0.);
+        std::size_t next=0;
+        complete_dots(count,x,out,next,rows);
+    }
+    // Consume only slabs whose last row has received its halo contribution.
+    // The cursor is local to one multiply. Dot order matches dots() exactly.
+    void complete_dots(int count,const double* x,double* out,std::size_t& next,
+                       std::size_t ready) const noexcept {
+        assert(ready<=rows&&next<=ready&&count>=0&&static_cast<std::size_t>(count)<=capacity);
+        for(;next<ready&&next+extent(next)<=ready;next+=extent(next)) {
+            const auto r=next;
+            const auto* v=data.data()+(r/rows_per_slab)*capacity;
+            const int n=extent(r);
+            int j=0;
+#if defined(__AVX512F__)
+            for(;j<=count-8;j+=8) dot_columns<8>(v+j,n,x+r,out+j);
+#endif
+            for(;j<=count-4;j+=4) dot_columns<4>(v+j,n,x+r,out+j);
+            if(j<=count-2) { dot_columns<2>(v+j,n,x+r,out+j); j+=2; }
+            if(j<count) dot_columns<1>(v+j,n,x+r,out+j);
+        }
+    }
+    // As in add(), visit the columns in order. Only the last group also
+    // measures the norm. A rank without rows still contributes zero to MPI.
+    double add_norm2(int count,const double* coeff,double* x) const noexcept {
+        assert(count>0&&static_cast<std::size_t>(count)<=capacity);
+        double sum=0.;
         for(std::size_t r=0;r<rows;r+=rows_per_slab) {
             const auto* v=data.data()+(r/rows_per_slab)*capacity;
             const int n=extent(r);
             int j=0;
-            for(;j<=count-4;j+=4) dot_columns<4>(v+j,n,x+r,out+j);
-            if(j<=count-2) { dot_columns<2>(v+j,n,x+r,out+j); j+=2; }
-            if(j<count) dot_columns<1>(v+j,n,x+r,out+j);
+            for(;j<count-4;j+=4) add_columns<4>(v+j,n,coeff+j,x+r);
+            switch(count-j) {
+                case 4: sum+=finish_columns<4>(v+j,n,coeff+j,x+r); break;
+                case 3: sum+=finish_columns<3>(v+j,n,coeff+j,x+r); break;
+                case 2: sum+=finish_columns<2>(v+j,n,coeff+j,x+r); break;
+                case 1: sum+=finish_columns<1>(v+j,n,coeff+j,x+r); break;
+            }
+        }
+        return sum;
+    }
+    void normalize_store(int col,double factor,double* x) noexcept {
+        assert(col>=0&&static_cast<std::size_t>(col)<capacity);
+        for(std::size_t r=0;r<rows;r+=rows_per_slab) {
+            auto* dst=data[(r/rows_per_slab)*capacity+col].v;
+            for(int i=0,n=extent(r);i<n;++i) {
+                const double y=x[r+i]*factor;
+                x[r+i]=y;
+                dst[i]=y;
+            }
         }
     }
     // x += V coeff, preserving the order of the columns.
@@ -109,6 +232,9 @@ public:
             const auto* v=data.data()+(r/rows_per_slab)*capacity;
             const int n=extent(r);
             int j=0;
+#if defined(__AVX512F__)
+            for(;j<=count-8;j+=8) add_columns<8>(v+j,n,coeff+j,x+r);
+#endif
             for(;j<=count-4;j+=4) add_columns<4>(v+j,n,coeff+j,x+r);
             if(j<=count-2) { add_columns<2>(v+j,n,coeff+j,x+r); j+=2; }
             if(j<count) add_columns<1>(v+j,n,coeff+j,x+r);

@@ -15,8 +15,18 @@ For example, from the repository root:
 ```sh
 python3 benchmarks/kernels/benchmark_fsi_assembly.py --help
 python3 benchmarks/solvers/benchmark_nonlinear_setup.py --help
+python3 benchmarks/solvers/benchmark_gpu.py --help
+python3 benchmarks/solvers/benchmark_gpu_fsi.py --help
 python3 benchmarks/scaling/benchmark_fsi_block_scaling.py --help
 ```
+
+The [CUDA benchmark instructions](../docs/development/CUDA_COMPUTE.md) cover paired CPU/GPU runs with a Tet4 AIJ matrix or a generated Q3 Hex mesh. The scalar benchmark checks the original residual and every nodal value. The FSI benchmark rotates four combinations of CPU/GPU volume and solver work on the same generated VMS tube, with a host Schur preconditioner and two time steps.
+
+Use `benchmark_gpu_fsi.py --schur` for a three-way [FSI Schur comparison](../docs/development/CUDA_SCHUR.md). The CPU reference, CUDA solver with host Schur and CUDA solver with device Schur use the same time steps, FGMRES restart, residual tolerances and binary outputs. `--keep-fields` retains all the VTUs. Comparison of every exported fluid and solid field runs outside the timed process. Give each experiment a new `--work` directory.
+
+For a [paired SELL-C-σ measurement](../docs/development/CUDA_SELL.md), keep the reference fields with `--keep-fields` and pass that directory to `benchmark_gpu_fsi_sell.py --reference`. This uses one CUDA executable and alternates the two formats. It checks both against the same CPU history and all VTU fields. `verify_gpu_spmv` can also compare the actual GPU products on a retained PETSc AIJ matrix.
+
+Add `--include-cpu-assembly` to the Schur comparison to time a fourth configuration with CPU element assembly and device Schur. Use a multiple of four rounds to balance all positions in the run order.
 
 The complete old-to-new mapping and each retained script's role are in
 [`research/entrypoints.json`](../research/entrypoints.json). Historical
