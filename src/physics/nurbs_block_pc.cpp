@@ -22,7 +22,17 @@ PetscErrorCode subtract_schur(Mat p,IS velocity,IS pressure,Mat a,Mat schur,Vec 
 } // namespace
 
 Q1BlockPc::Q1BlockPc(MPI_Comm comm,Vec full,const Rows& rows):comm_(comm) {
-    EONSIM_PETSC(VecDuplicate(full,residual_.put()));
+    PetscBool legacy=PETSC_FALSE;
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_q1_full_residual",&legacy,nullptr));
+    int modes=legacy?1:2;
+    if(MPI_Allreduce(MPI_IN_PLACE,&modes,1,MPI_INT,MPI_BOR,comm_)!=MPI_SUCCESS || modes==3)
+        throw std::runtime_error("Q1 residual representation must agree on every rank");
+    if(legacy) EONSIM_PETSC(VecDuplicate(full,residual_.put()));
+    else {
+        PetscInt begin=0,end=0;
+        EONSIM_PETSC(VecGetOwnershipRange(full,&begin,&end));
+        EONSIM_PETSC(ISCreateStride(comm_,end-begin,begin,1,columns_.put()));
+    }
     for(int i=0;i<count;++i) {
         auto& b=blocks_[i];
         const auto n=static_cast<PetscInt>(rows[i].size());
@@ -40,6 +50,11 @@ Q1BlockPc::Q1BlockPc(MPI_Comm comm,Vec full,const Rows& rows):comm_(comm) {
     }
 }
 
+void Q1BlockPc::begin_step() {
+    full_products_=row_products_=0;
+    setup_seconds_=apply_seconds_=0.;
+}
+
 // Stop every rank before the next collective if any sub-PC failed locally.
 PetscErrorCode Q1BlockPc::check(PC pc,PetscErrorCode error) const {
     PCFailedReason reason=PC_NOERROR;
@@ -52,12 +67,29 @@ PetscErrorCode Q1BlockPc::check(PC pc,PetscErrorCode error) const {
 PetscErrorCode Q1BlockPc::setup(Mat p,const std::vector<unsigned char>& constrained) {
     static constexpr const char* prefix[]={"nurbs_fluid_","nurbs_solid_","nurbs_pressure_","nurbs_mesh_"};
     std::array<Matrix,count> a;
+    const double start=MPI_Wtime();
     PetscInt begin=0;
-    PetscCall(VecGetOwnershipRange(residual_.get(),&begin,nullptr));
+    PetscCall(MatGetOwnershipRange(p,&begin,nullptr));
+    PetscObjectId id=0;
+    PetscObjectState pattern=0;
+    int rebuild=0;
+    if(columns_.get()) {
+        PetscCall(PetscObjectGetId(reinterpret_cast<PetscObject>(p),&id));
+        PetscCall(MatGetNonzeroState(p,&pattern));
+        rebuild=!valid_||source_!=id||pattern_!=pattern;
+        PetscCallMPI(MPI_Allreduce(MPI_IN_PLACE,&rebuild,1,MPI_INT,MPI_MAX,comm_));
+        valid_=false;
+    }
     for(int i=0;i<count;++i) {
         auto& b=blocks_[i];
         if(!b.size) continue;
         const auto is=b.rows.get();
+        if(columns_.get()) {
+            // Preserve both the graph and halo schedule over numeric refreshes.
+            if(rebuild) b.action={};
+            PetscCall(MatCreateSubMatrix(p,is,columns_.get(),
+                       rebuild?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,b.action.put()));
+        }
         PetscCall(MatCreateSubMatrix(p,is,is,MAT_INITIAL_MATRIX,a[i].put()));
         if(i==pressure) {
             PetscCall(MatSetOption(a[i].get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
@@ -94,36 +126,52 @@ PetscErrorCode Q1BlockPc::setup(Mat p,const std::vector<unsigned char>& constrai
         b.levels=1;
         if(gamg) PetscCall(PCMGGetLevels(pc,&b.levels));
     }
+    source_=id;
+    pattern_=pattern;
+    valid_=true;
+    setup_seconds_+=MPI_Wtime()-start;
     return PETSC_SUCCESS;
 }
 
 PetscErrorCode Q1BlockPc::apply(Mat p,Vec rhs,Vec solution) {
     // Forward momentum sweep, Schur correction, reverse momentum sweep,
-    // then harmonic ALE extension. Recompute the Q1 residual to retain the
-    // off-diagonal couplings without storing extra copies of those blocks.
+    // then harmonic ALE extension. Restriction commutes with subtraction:
+    // R_i (rhs - P z) = R_i rhs - (R_i P) z. Only z changes during a sweep.
+    const double start=MPI_Wtime();
     PetscCall(VecSet(solution,0.));
     bool first=true;
     for(int i:{fluid,solid,pressure,solid,fluid,mesh}) {
         auto& b=blocks_[i];
         if(!b.size) continue;
         Vec r=rhs;
-        if(!first) {
+        if(!first && residual_.get()) {
             r=residual_.get();
             PetscCall(MatMult(p,solution,r));
             PetscCall(VecAYPX(r,-1.,rhs));
+            ++full_products_;
         }
-        first=false;
         const auto scatter=b.scatter.get();
         PetscCall(VecScatterBegin(scatter,r,b.rhs.get(),INSERT_VALUES,SCATTER_FORWARD));
         PetscCall(VecScatterEnd(scatter,r,b.rhs.get(),INSERT_VALUES,SCATTER_FORWARD));
+        if(!first && b.action.get()) {
+            PetscCall(MatMult(b.action.get(),solution,b.delta.get()));
+            PetscCall(VecAXPY(b.rhs.get(),-1.,b.delta.get()));
+            ++row_products_;
+        }
+        first=false;
         PetscCall(check(b.pc.get(),PCApply(b.pc.get(),b.rhs.get(),b.delta.get())));
         PetscCall(VecScatterBegin(scatter,b.delta.get(),solution,ADD_VALUES,SCATTER_REVERSE));
         PetscCall(VecScatterEnd(scatter,b.delta.get(),solution,ADD_VALUES,SCATTER_REVERSE));
     }
+    apply_seconds_+=MPI_Wtime()-start;
     return PETSC_SUCCESS;
 }
 
 void Q1BlockPc::report(FsiStepResult& result) const {
+    result.q1_full_products=full_products_;
+    result.q1_row_products=row_products_;
+    result.q1_setup_seconds=setup_seconds_;
+    result.q1_apply_seconds=apply_seconds_;
     result.fluid_levels=blocks_[fluid].levels;
     result.solid_levels=blocks_[solid].levels;
     result.pressure_levels=blocks_[pressure].levels;

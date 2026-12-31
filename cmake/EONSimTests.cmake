@@ -6,7 +6,7 @@
         add_test(NAME ${test} COMMAND verify_${test})
         set_tests_properties(${test} PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     endforeach()
-    foreach(test IN ITEMS nurbs_fsi nurbs_low_order nurbs_transfer)
+    foreach(test IN ITEMS nurbs_fsi nurbs_low_order nurbs_transfer nurbs_port)
         add_executable(verify_${test} tests/verify_${test}.cpp)
         target_link_libraries(verify_${test} PRIVATE EONSim::kernels)
         add_test(NAME ${test} COMMAND verify_${test})
@@ -32,6 +32,19 @@
         set_tests_properties(nurbs_fsi_solver_mpi${ranks} PROPERTIES TIMEOUT 90 PROCESSORS ${ranks}
             LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
+    function(eonsim_arch_test name ranks level)
+        add_test(NAME ${name} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_nurbs_aorta> ${MPIEXEC_POSTFLAGS}
+            -nurbs_aorta_level ${level} ${ARGN})
+        set_tests_properties(${name} PROPERTIES TIMEOUT 240 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endfunction()
+    eonsim_arch_test(nurbs_aorta_rcr_mpi2 2 0 -nurbs_aorta_rcr true)
+    eonsim_arch_test(nurbs_aorta_h1_mpi2 2 1)
+    eonsim_arch_test(nurbs_aorta_h2_mpi2 2 2)
+    eonsim_arch_test(nurbs_aorta_h3_mpi2 2 3)
+    eonsim_arch_test(nurbs_aorta_full_h2_mpi2 2 2 -nurbs_q1_full_residual true)
+    eonsim_arch_test(nurbs_aorta_h2_mpi4 4 2)
     if(EONSIM_VERIFY_LOCKED_RUNTIME)
         add_executable(verify_runtime tests/verify_runtime.cpp)
         target_link_libraries(verify_runtime PRIVATE PETSc::PETSc MPI::MPI_CXX)

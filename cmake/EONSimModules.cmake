@@ -151,6 +151,7 @@ eonsim_module(kernels SOURCES
     src/physics/hex_fluid_element.cpp
     src/physics/fsi_element.cpp
     src/physics/nurbs_fsi.cpp
+    src/physics/nurbs_port.cpp
     src/physics/nurbs_low_order.cpp
     src/physics/nurbs_transfer.cpp
     src/physics/nurbs_projection.cpp
@@ -181,6 +182,7 @@ eonsim_module(physics SOURCES
     src/physics/nurbs_fsi_solver.cpp
     src/physics/nurbs_tensor_pc.cpp
     src/physics/nurbs_block_pc.cpp
+    src/physics/nurbs_rcr.cpp
     src/physics/fsi_output.cpp
     src/physics/fsi/assembly_plan.cpp
     src/physics/fsi/assembly_workspace.cpp

@@ -109,6 +109,7 @@ void TensorPc::begin_step(double dt,const std::vector<PetscInt>& constraints) {
             if(!constrained_[i] && !(multiplicity_[i]>0.))
                 throw std::invalid_argument("No tensor patch covers a free row");
     });
+    if(blocks_) blocks_->begin_step();
     calls_=0;
     dt_=dt;
 }

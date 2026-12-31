@@ -1,6 +1,7 @@
 #include "eonsim/nurbs_fsi_solver.hpp"
 #include "eonsim/time_step.hpp"
 #include "nurbs_tensor_pc.hpp"
+#include "nurbs_rcr.hpp"
 #include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
@@ -66,7 +67,7 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
                 (row>=begin&&row<begin+layout.owned)))
                 throw std::invalid_argument("Expected contiguous owners followed by ghost rows");
         }
-        owned_rows_.assign(global.begin(),global.begin()+layout.owned);
+        owned_=layout.owned;
         rows_.resize(patches_.size());
         for(std::size_t k=0;k<patches_.size();++k) {
             const auto& pair=patches_[k];
@@ -122,17 +123,18 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
         tensor_=std::make_shared<detail::TensorPc>(comm,layout,patches_,rows_,blocks);
         system_->set_matrix_free_pc_wrapper([state=tensor_](KSP solver){state->install(solver);});
     }
+    local_to_global_=std::move(layout.local_to_global);
 }
 
 FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector<FsiHistory>& accepted,
         const SolverConfig& config,const std::vector<double>& initial,
         const std::vector<PetscInt>& constraints,const std::vector<double>& prescribed,
-        const std::vector<double>& owned_load)
+        const std::vector<double>& owned_load,const std::vector<LocalFsiRcr>& ports)
 {
     std::vector<double> load,local,frozen_state;
     std::vector<FsiLinearization> frozen;
     collective::local_stage(comm_,"NURBS FSI step inputs",[&] {
-        if(accepted.size()!=patches_.size()||(!owned_load.empty()&&owned_load.size()!=owned_rows_.size()))
+        if(accepted.size()!=patches_.size()||(!owned_load.empty()&&owned_load.size()!=static_cast<std::size_t>(owned_)))
             throw std::invalid_argument("NURBS FSI history count or owner load size mismatch");
         load.reserve(owned_load.size());
         for(double value:owned_load) {
@@ -142,6 +144,7 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
         frozen.reserve(patches_.size());
     });
 
+    auto outlets=detail::fixed_outlets(comm_,local_to_global_,ports,parameters.dt);
     if(tensor_) tensor_->begin_step(parameters.dt,constraints);
     NonlinearAssemblyPhases phases;
     phases.prepare_jacobian_action=[&](const std::vector<double>& x) {
@@ -162,6 +165,7 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
             const auto& rows=rows_[k];
             EONSIM_PETSC(VecSetValues(y,static_cast<PetscInt>(rows.size()),rows.data(),values.data(),ADD_VALUES));
         }
+        for(auto& outlet:outlets) outlet.add(dx,y,true);
     };
     const auto assemble=[&](const std::vector<double>& x,Vec r,Mat p,Vec diagonal=nullptr) {
         if(p||diagonal) phases.prepare_jacobian_action(x);
@@ -196,8 +200,9 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
                     EONSIM_PETSC(MatSetValue(p,rows[i],rows[i],scale[i],ADD_VALUES));
             }
         }
+        for(auto& outlet:outlets) outlet.add(x,r,false);
         if(!load.empty())
-            EONSIM_PETSC(VecSetValues(r,static_cast<PetscInt>(load.size()),owned_rows_.data(),load.data(),ADD_VALUES));
+            EONSIM_PETSC(VecSetValues(r,static_cast<PetscInt>(load.size()),local_to_global_.data(),load.data(),ADD_VALUES));
     };
 
     if(vector_jacobi_) phases.residual_and_diagonal=[&](const auto& x,Vec r,Vec diagonal) {
@@ -207,6 +212,7 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
     result.nonlinear=system_->solve(config,initial,constraints,prescribed,assemble,phases);
     if(tensor_) tensor_->report(result);
     collective::trial_stage<StepRejected>(comm_,"NURBS FSI accepted state",[&] {
+        for(const auto& outlet:outlets) result.next_ports.push_back(outlet.observe(result.nonlinear.values));
         result.next.reserve(patches_.size());
         for(std::size_t k=0;k<patches_.size();++k) {
             gather(patches_[k],result.nonlinear.values,local);

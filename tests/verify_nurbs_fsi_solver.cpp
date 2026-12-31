@@ -2,6 +2,7 @@
  * Manufacture a nonzero discrete solution, then solve from rest with MatShell.
  */
 #include "eonsim/nurbs_fsi_solver.hpp"
+#include "../src/physics/nurbs_rcr.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -138,11 +139,54 @@ void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config,Fs
     }
 }
 
+void fixed_port(MPI_Comm comm,int rank,int ranks) {
+    // Independent two-slot fixture with a seam, nonzero stored and distal
+    // pressure, and positive flow. The Jv must include the cross-face terms.
+    const LocalFsiRcr port{{11,.5,1.5,.3,.1,.2},.2,{{0,.25},{0,.75},{1,-.5}}};
+    const std::vector<PetscInt> global{0,1};
+    eonsim::iga::detail::FixedOutlet action(port,global,.1);
+    const std::vector<double> x{.4,.2},dx{0.,1.};
+    const auto sample=action.observe(x);
+    require(std::abs(sample.flow-.3)<1.e-14 &&
+            std::abs(.3*(sample.capacitor-.2)/.1-.3+(sample.capacitor-.1)/1.5)<1.e-14 &&
+            std::abs(sample.pressure-sample.capacitor-.5*sample.flow)<1.e-14,"RCR pressure law");
+
+    auto apply=[&](const std::vector<double>& values,bool tangent) {
+        PetscOwner<Vec,VecDestroy> y;
+        EONSIM_PETSC(VecCreateSeq(PETSC_COMM_SELF,2,y.put()));
+        EONSIM_PETSC(VecSet(y.get(),0.));
+        action.add(values,y.get(),tangent);
+        EONSIM_PETSC(VecAssemblyBegin(y.get()));
+        EONSIM_PETSC(VecAssemblyEnd(y.get()));
+        std::array<double,2> r{};
+        EONSIM_PETSC(VecGetValues(y.get(),2,global.data(),r.data()));
+        return r;
+    };
+    const auto jv=apply(dx,true);
+    constexpr double h=1.e-5;
+    const auto up=apply({x[0],x[1]+h},false),down=apply({x[0],x[1]-h},false);
+    for(int i=0;i<2;++i)
+        require(std::abs((up[i]-down[i])/(2*h)-jv[i])<1.e-10,"RCR directional derivative");
+    require(std::abs(jv[0])>.1,"Missing cross-face RCR derivative");
+    auto invalid=port;
+    invalid.outlet.moving_plane_axis=2;
+    std::vector<LocalFsiRcr> local;
+    if(rank==0) local.push_back(invalid);
+    for(int test=0;test<2;++test) {
+        if(test==1) local.assign(ranks==1?2:1,port);
+        bool rejected=false;
+        try { (void)eonsim::iga::detail::fixed_outlets(comm,global,local,.1); }
+        catch(const std::runtime_error&) { rejected=true; }
+        require(rejected,"Moving or multiply assigned RCR port accepted");
+    }
+}
+
 void verify(MPI_Comm comm) {
     int rank=0,ranks=0;
     MPI_Comm_rank(comm,&rank);
     MPI_Comm_size(comm,&ranks);
     require(ranks==1||ranks==2,"Use 1 or 2 ranks");
+    fixed_port(comm,rank,ranks);
     AlgebraLayout layout;
     layout.global=3*width;
     layout.owned=ranks==1?3*width:rank==0?2*width:width;
@@ -299,8 +343,16 @@ void verify(MPI_Comm comm) {
         catch(const std::runtime_error&) { rejected=true; }
         require(rejected,"Q1 PC accepted aliased pressure and momentum");
     }
+    option("-nurbs_q1_full_residual","true");
+    FsiSolver full(comm,layout,pairs,FsiPreconditioner::block_mg);
+    const auto reference=run(full,"block_mg_full",true);
+    option("-nurbs_q1_full_residual","false");
     FsiSolver blocks(comm,layout,pairs,FsiPreconditioner::block_mg);
-    run(blocks,"block_mg",true);
+    const auto compact=run(blocks,"block_mg",true);
+    for(std::size_t i=0;i<reference.values.size();++i)
+        require(std::abs(reference.values[i]-compact.values[i])<2.e-9 &&
+                std::abs(reference.raw_residual[i]-compact.raw_residual[i])<2.e-9,
+                "Restricting Q1 rows changed solution or reactions");
     driven_cover(comm,rank,ranks,config,FsiPreconditioner::block_mg);
 }
 }
