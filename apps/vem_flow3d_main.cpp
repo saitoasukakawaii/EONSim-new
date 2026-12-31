@@ -14,7 +14,8 @@
 namespace {
 using namespace eonsim::flow3d;
 constexpr const char* usage =
-    "Usage: eonsim-vem-flow3d {shear|ale|membrane|centroid|gradient|vortex} output_prefix [n=3] [steps]\n"
+    "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex}"
+    " output_prefix [n=3] [steps]\n"
     "  n >= 3, shear/centroid/gradient use one steady step. Other cases default to two steps.\n";
 
 int positive(std::string_view arg) {
@@ -64,8 +65,20 @@ Problem example(std::string_view name,int n,int steps) {
             x[0]+=.025*std::sin(2*pi*t)*std::sin(pi*x[0])*std::sin(pi*x[1])*std::sin(pi*x[2]);
             return x;
         };
-    } else if(name=="membrane") {
+    } else if(name=="ale-rotation") {
+        // Shear plus transverse through-flow on a uniformly stretching box.
+        // Static pressure is 2xy + z^3 - 0.3*rho*x, up to the pressure gauge.
         p.dt=.05;
+        p.density=1.25;
+        p.viscosity=.15;
+        p.tolerance=1e-10;
+        p.pressure_robust=p.rotational=true;
+        p.initial=p.boundary=[](Point x,double)->Point{return {x[1],.3,0};};
+        p.force=[](Point x,double)->Point{return {2*x[1],2*x[0],3*x[2]*x[2]};};
+        p.motion=[](Point x,double t){x[1]*=1+.4*t;return x;};
+    } else if(name=="membrane" || name=="membrane-balanced") {
+        p.dt=.05;
+        p.pressure_robust=p.rotational=p.energy_balanced_ale=(name=="membrane-balanced");
         p.wall=membrane(1,3);
         p.wall_load=[](double) -> Vector { return {1,-.5,.25,-.25}; };
     } else {
@@ -88,12 +101,13 @@ void write_owned(const std::string& prefix,int rank,const Result& result,bool be
     file.imbue(std::locale::classic());
     file<<std::setprecision(std::numeric_limits<double>::max_digits10)
         <<"cell_id,x,y,z,volume,"<<(bernoulli?"bernoulli_pressure":"pressure")
-        <<",divergence,mean_ux,mean_uy,mean_uz\n";
+        <<",divergence,mean_ux,mean_uy,mean_uz"<<(bernoulli?",static_pressure":"")<<'\n';
     for(const auto& c:result.local) {
         file<<c.id;
         for(double a:c.center) file<<','<<a;
         file<<','<<c.volume<<','<<c.pressure<<','<<c.divergence;
         for(double a:c.mean_velocity) file<<','<<a;
+        if(bernoulli) file<<','<<c.static_pressure;
         file<<'\n';
     }
     file.close();
@@ -107,7 +121,14 @@ void report(const Result& result) {
                  <<" residual="<<s.residual<<" divergence_l2="<<s.divergence_l2
                  <<" gcl="<<s.gcl<<" volume="<<s.volume<<" power_defect="<<s.power_defect
                  <<" viscous_dissipation="<<s.viscous_dissipation<<" be_dissipation="<<s.be_dissipation
-                 <<" kinetic_energy="<<s.kinetic_energy<<" convective_power="<<s.convective_power<<'\n';
+                 <<" kinetic_energy="<<s.kinetic_energy<<" convective_power="<<s.convective_power
+                 <<" rotation_power="<<s.rotation_power<<" mesh_power="<<s.mesh_power
+                 <<" boundary_power="<<s.boundary_power<<" mesh_boundary_power="<<s.mesh_boundary_power
+                 <<" mass_change_power="<<s.mass_change_power<<" grid_power_defect="<<s.grid_power_defect
+                 <<" wall_energy="<<s.wall_energy<<" wall_be_dissipation="<<s.wall_be_dissipation
+                 <<" wall_load_power="<<s.wall_load_power<<" body_power="<<s.body_power
+                 <<" prescribed_power="<<s.prescribed_power<<" pressure_power="<<s.pressure_power
+                 <<" energy_residual="<<s.energy_residual<<'\n';
         for(std::size_t i=0;i<s.wall_displacement.size();++i)
             std::cout<<"control="<<i<<" displacement="<<s.wall_displacement[i]
                      <<" velocity="<<s.wall_velocity.at(i)<<" fluid_on_wall="<<s.fluid_on_wall.at(i)<<'\n';

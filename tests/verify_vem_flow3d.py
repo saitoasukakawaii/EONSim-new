@@ -6,6 +6,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+ROTATIONAL = ("vortex", "ale-rotation", "membrane-balanced")
+MEMBRANES = ("membrane", "membrane-balanced")
+
 
 def require(ok, message):
     if not ok:
@@ -14,6 +17,26 @@ def require(ok, message):
 
 def near(a, b, tol, label):
     require(abs(a-b) <= tol, f"{label}: {a:.16g} != {b:.16g} (tolerance {tol:g})")
+
+
+def shear_power(s, dt):
+    # H grows at rate 0.4. In this formulation the old velocity enters the
+    # mass difference, so the grid defect is known and intentionally nonzero.
+    rho, b, h = 1.25, .3, 1+.4*s["time"]
+    old = h-.4*dt
+    exact = {
+        "kinetic_energy": .5*rho*h*(h*h/3+b*b),
+        "viscous_dissipation": .15*h,
+        "be_dissipation": rho*.16*dt*h/6,
+        "mesh_power": -rho*.4*h*h/3,
+        "boundary_power": .5*rho*b*h*h,
+        "mesh_boundary_power": rho*.2*(h*h+b*b),
+        "mass_change_power": rho*.2*(old*old/3+b*b),
+        "grid_power_defect": rho*.4*(h*h-old*old)/6,
+        "body_power": 2*h**3/3+b*h,
+    }
+    for key, value in exact.items():
+        near(s[key], value, 1e-8, f"moving shear {key}")
 
 
 def history(case, stdout):
@@ -38,8 +61,18 @@ def history(case, stdout):
         for key, limit in (("residual", 1e-9), ("divergence_l2", 1e-9),
                            ("gcl", 1e-10), ("power_defect", 1e-11)):
             require(0 <= step[key] <= limit, f"step {i}: {key}={step[key]}")
-        near(step["volume"], 1., 1e-9, "total volume")
-        require(len(wall) == (4 if case == "membrane" else 0), "wrong number of controls")
+        height = 1+.4*step["time"] if case == "ale-rotation" else 1.
+        near(step["volume"], height, 1e-9, "total volume")
+        near(step["energy_residual"], 0., 1e-8, "algebraic energy residual")
+        near(step["grid_power_defect"], step["mesh_power"]+step["mesh_boundary_power"]
+             -step["mass_change_power"], 1e-12, "grid power decomposition")
+        if case in ROTATIONAL:
+            near(step["rotation_power"], 0., 1e-12, "work of the curl cross product")
+            near(step["convective_power"], step["mesh_power"]+step["boundary_power"],
+                 1e-12, "rotational transport power")
+        if case == "ale-rotation":
+            shear_power(step, dt)
+        require(len(wall) == (4 if case in MEMBRANES else 0), "wrong number of controls")
         if wall:
             for j, c in enumerate(wall):
                 near(c["displacement"], previous[j]+.05*c["velocity"], 1e-11, "wall time update")
@@ -48,6 +81,18 @@ def history(case, stdout):
                 require(max(abs(c[key]) for c in wall) > 1e-6, f"missing {key}")
             power = sum(c["fluid_on_wall"]*c["velocity"] for c in wall)
             require(abs(power) > 1e-6, "trivial interface power")
+            if case == "membrane-balanced":
+                near(step["grid_power_defect"], 0., 1e-10, "closed cavity grid leakage")
+                near(step["mesh_boundary_power"], step["boundary_power"], 1e-10, "no-slip power")
+                require(abs(step["boundary_power"]) > 1e-9, "trivial moving boundary flux")
+                load = sum(f*c["velocity"] for f, c in zip((1., -.5, .25, -.25), wall))
+                near(step["wall_load_power"], load, 1e-12, "wall load work")
+                fluid = (step["kinetic_energy"]-(steps[i-1]["kinetic_energy"] if i else 0.))/dt
+                solid = (step["wall_energy"]-(steps[i-1]["wall_energy"] if i else 0.))/dt
+                fluid += step["viscous_dissipation"]+step["be_dissipation"]
+                solid += step["wall_be_dissipation"]
+                near(fluid, -power, 1e-8, "closed cavity fluid energy")
+                near(fluid+solid, load, 1e-8, "closed cavity total energy")
     if case == "vortex":
         require(steps[0]["kinetic_energy"] > steps[1]["kinetic_energy"] > 0, "vortex decay")
         loss = (steps[0]["kinetic_energy"]-steps[1]["kinetic_energy"])/dt
@@ -78,19 +123,21 @@ def widths(cell):
             zip((-.52, .32, -.16), (cell % 3, cell//3 % 3, cell//9))]
 
 
-def expected_volume(case, cell, wall):
+def expected_volume(case, cell, wall, time):
     if case in ("gradient", "centroid"):
         return math.prod(widths(cell))
+    if case == "ale-rotation":
+        return (1+.4*time)/27
     # On a face with its fan center at the corner mean, the integral of
     # the piecewise-linear normal displacement is area times the corner mean.
     i, j, k = (cell % 3)/3, (cell//3 % 3)/3, (cell//9)/3
     offsets = (0., 1/3)
-    if case == "membrane":
+    if case in MEMBRANES:
         dz = sum(wall_height(i+a, j+b, wall) for a in offsets for b in offsets)/4
         return (1+dz)/27  # linear extension in z
     if case == "ale":
         sine = lambda x: math.sin(math.pi*x)
-        dx = .025*sine(.2)*(sine(i+1/3)-sine(i))
+        dx = .025*sine(2*time)*(sine(i+1/3)-sine(i))
         return 1/27 + dx*sum(sine(j+a)*sine(k+b) for a in offsets for b in offsets)/36
     return 1/27
 
@@ -105,10 +152,20 @@ def fields(case, prefix, ranks, step, wall):
                 c = {k: float(v) for k, v in row.items()}
                 require(all(math.isfinite(v) for v in c.values()), f"nonfinite cell {key}")
                 require(c["volume"] > 0, f"inverted cell {key}")
-                near(c["volume"], expected_volume(case, key, wall), 1e-11, f"cell {key} volume")
+                near(c["volume"], expected_volume(case, key, wall, step["time"]), 1e-11, f"cell {key} volume")
                 near(c["divergence"], 0, 1e-8, f"cell {key} divergence")
-                if case == "vortex":
-                    require("bernoulli_pressure" in c and "pressure" not in c, "pressure name")
+                columns = {"bernoulli_pressure", "static_pressure"} if case in ROTATIONAL else {"pressure"}
+                require({k for k in c if "pressure" in k} == columns, "pressure columns")
+                if case == "ale-rotation":
+                    x, y, z = c["x"], c["y"], c["z"]
+                    h, rho, b = 1+.4*step["time"], 1.25, .3
+                    # Exact P0 means for spacings dy=H/3 and dz=1/3.
+                    p = 2*x*y+z**3+z/36-h/2-.25-rho*b*(x-.5)
+                    pb = p+.5*rho*(y*y+h*h/108-h*h/3)
+                    near(c["static_pressure"], p, 1e-8, f"cell {key} static pressure")
+                    near(c["bernoulli_pressure"], pb, 1e-8, f"cell {key} Bernoulli pressure")
+                    for axis, component in zip("xyz", (y, b, 0.)):
+                        near(c["mean_u"+axis], component, 1e-9, f"cell {key} shear u{axis}")
                 if case == "gradient":
                     x, y, z = c["x"], c["y"], c["z"]
                     dx, _, dz = widths(key)
@@ -126,8 +183,15 @@ def fields(case, prefix, ranks, step, wall):
     near(math.fsum(c["volume"] for c in cells.values()), step["volume"], 1e-12, "CSV volume")
     div = math.sqrt(math.fsum(c["volume"]*c["divergence"]**2 for c in cells.values()))
     near(div, step["divergence_l2"], 1e-14, "CSV divergence")
-    if case == "membrane":
+    if case in MEMBRANES:
         require(max(abs(c["mean_uz"]) for c in cells.values()) > 1e-6, "fluid at rest")
+    if case == "membrane-balanced":
+        kinetic = math.fsum(c["volume"]*(c["bernoulli_pressure"]-c["static_pressure"])
+                            for c in cells.values())
+        near(kinetic, step["kinetic_energy"], 1e-11, "physical pressure reference on the membrane")
+    if case in ("ale-rotation", "vortex"):
+        for key in ("static_pressure", "bernoulli_pressure"):
+            near(math.fsum(c["volume"]*c[key] for c in cells.values()), 0., 1e-11, f"{key} gauge")
     return cells
 
 
@@ -144,8 +208,11 @@ def run(args, case, ranks):
         values = {(i, k): v for i, c in cells.items() for k, v in c.items()}
         values.update({(t, j, k): v for t, wall in enumerate(controls)
                        for j, c in enumerate(wall) for k, v in c.items()})
-        diagnostics = " ".join(f"{k}={max(s[k] for s in steps):.3g}"
-                               for k in ("residual", "divergence_l2", "gcl", "power_defect"))
+        values.update({("step", t, k): v for t, s in enumerate(steps)
+                       for k, v in s.items() if k not in ("newton", "krylov")})
+        diagnostics = " ".join(f"{k}={max(abs(s[k]) for s in steps):.3g}"
+                               for k in ("residual", "divergence_l2", "gcl", "power_defect",
+                                         "grid_power_defect", "energy_residual"))
         print(f"{case} ranks={ranks} {diagnostics}")
         return values
 
@@ -155,12 +222,13 @@ def main():
     parser.add_argument("--executable", type=Path, required=True)
     parser.add_argument("--mpiexec", required=True)
     parser.add_argument("--numproc-flag", default="-n")
-    parser.add_argument("--ranks", nargs="+", type=int, default=[1, 2])
+    parser.add_argument("--ranks", nargs="+", type=int, default=[1, 2, 4])
     args = parser.parse_args()
     args.executable = args.executable.resolve(strict=True)
     if min(args.ranks) < 1:
         parser.error("ranks must be positive")
-    for case in ("shear", "ale", "membrane", "centroid", "gradient", "vortex"):
+    for case in ("shear", "ale", "membrane", "centroid", "gradient", "vortex",
+                 "ale-rotation", "membrane-balanced"):
         baseline = run(args, case, args.ranks[0])
         for ranks in args.ranks[1:]:
             actual = run(args, case, ranks)

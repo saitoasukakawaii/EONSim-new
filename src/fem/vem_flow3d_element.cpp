@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 
@@ -108,7 +109,10 @@ bool feasible(const std::vector<Point>& x,const std::vector<Triangle>& triangles
         auto n=cross(x[j]-x[i],x[k]-x[i]);
         n=(1/norm(n))*n;
         const double d=dot(n,x[i])-margin;
-        if(dot(n,p)>d) {
+        // Coplanar fan triangles can disagree by roundoff after motion.
+        // Avoid re-clipping a point against its own supporting plane.
+        // The final clearance check still enforces half the full margin.
+        if(dot(n,p)>d+tol) {
             auto u=cross(n,std::abs(n[0])<.75?Point{1,0,0}:Point{0,1,0});
             u=(3/norm(u))*u;
             const auto v=cross(n,u),o=d*n;
@@ -116,9 +120,9 @@ bool feasible(const std::vector<Point>& x,const std::vector<Triangle>& triangles
             for(const auto& plane:planes) {
                 next.clear();
                 auto a=face.back();
-                double va=dot(plane.normal,a)-plane.distance;
+                double va=dot(plane.normal,a)-plane.distance-tol;
                 for(auto b:face) {
-                    const double vb=dot(plane.normal,b)-plane.distance;
+                    const double vb=dot(plane.normal,b)-plane.distance-tol;
                     if((va>0)!=(vb>0)) next.push_back(a+(va/(va-vb))*(b-a));
                     if(vb<=0) next.push_back(b);
                     a=b;
@@ -354,6 +358,116 @@ void Element::kinetic_flux(const Vector& u,const Vector& v,Vector& out) const {
         }
     }
     finite(out);
+}
+
+Vector swept_mass_flux(const Element& old,const Element& now,double dt) {
+    const auto& x=old.nodes;
+    const auto& y=now.nodes;
+    require(dt>0&&std::isfinite(dt)&&!x.empty()&&x.size()==y.size());
+    require(!old.triangles.empty()&&old.triangles==now.triangles);
+    const auto n=3*y.size();
+    require(n<=Vector().max_size()/n&&old.mass.size()==n*n&&now.mass.size()==n*n);
+    Vector flux(n*n);
+    for(const auto& f:now.triangles) {
+        for(int i:f) require(i>=0&&std::size_t(i)<y.size());
+        const auto [a,b,c]=f;
+        const auto u=x[b]-x[a],v=x[c]-x[a],s=y[b]-y[a],t=y[c]-y[a];
+        // Exact time average of the quadratic oriented triangle area.
+        const auto area=(1./12)*(2.*(cross(u,v)+cross(s,t))+cross(u,t)+cross(s,v));
+        Point q{};
+        for(int i=0;i<3;++i) q[i]=dot(area,y[f[i]]-x[f[i]])/dt;
+        const double sum=q[0]+q[1]+q[2];
+        for(int i=0;i<3;++i) for(int j=i;j<3;++j) {
+            // Barycentric third moments with multiplicities 1, 2, 6.
+            const double value=(sum+q[i]+q[j])/(i==j?30.:60.);
+            for(int d=0;d<3;++d) {
+                const auto row=3*std::size_t(f[i])+d,col=3*std::size_t(f[j])+d;
+                flux[row*n+col]+=value;
+                if(i!=j) flux[col*n+row]+=value;
+            }
+        }
+    }
+    finite(flux);
+    return flux;
+}
+
+Vector balanced_mesh_transport(const Element& old,const Element& now,double dt,const Vector& F) {
+    const auto m=now.nodes.size(),n=3*m;
+    require(dt>0&&std::isfinite(dt)&&m>0&&old.nodes.size()==m);
+    require(!old.triangles.empty()&&old.triangles==now.triangles);
+    require(n<=Vector().max_size()/n&&F.size()==n*n&&old.mass.size()==n*n&&now.mass.size()==n*n);
+    require(now.B.size()==n&&now.mean.size()==3*n&&now.gradient.size()==9*n&&
+            now.slope.size()==9*n&&now.first_moment.size()==9*n);
+    Vector transport(n*n),relative(n),basis(n),column(n);
+    for(std::size_t i=0;i<n;++i)
+        relative[i]=(old.nodes[i/3][i%3]-now.nodes[i/3][i%3])/dt;
+    for(std::size_t j=0;j<n;++j) {
+        basis[j]=1;
+        std::fill(column.begin(),column.end(),0.);
+        now.advect(relative,basis,column);
+        basis[j]=0;
+        for(std::size_t i=0;i<n;++i) transport[i*n+j]=column[i];
+    }
+    // Preserve the projected skew part and impose the swept mass balance.
+    for(std::size_t i=0;i<n;++i) for(std::size_t j=i;j<n;++j) {
+        const auto ij=i*n+j,ji=j*n+i;
+        require(F[ij]==F[ji]);
+        const double h=(now.mass[ij]-old.mass[ij])/dt-F[ij];
+        const double skew=transport[ij]-transport[ji];
+        transport[ij]=.5*(h+skew);
+        transport[ji]=.5*(h-skew);
+    }
+    // P projects onto sampled constant vector fields. Store A P by its
+    // three distinct columns. Since P A P vanishes by geometric conservation,
+    // A - A P + (A P)^T kills constants without changing its symmetric part.
+    std::vector<Point> constant(n);
+    for(std::size_t i=0;i<n;++i) {
+        for(std::size_t j=0;j<n;++j) constant[i][j%3]+=transport[i*n+j];
+        for(auto& a:constant[i]) a/=m;
+    }
+    for(std::size_t i=0;i<n;++i) for(std::size_t j=0;j<n;++j)
+        transport[i*n+j]+=constant[j][i%3]-constant[i][j%3];
+
+    // Skew splitting alone distorts even steady shear on a translating
+    // mesh. Match direct advection from affine trials to non-affine tests
+    // and adjust the transpose block with the opposite sign. This leaves
+    // both the symmetric sum and the constant nullspace intact.
+    // Orthonormalize scalar [1,x,y,z] in the Euclidean trace DoF metric.
+    require(now.h>0);
+    std::array<Vector,4> q;
+    q[0].assign(m,1/std::sqrt(double(m)));
+    for(int d=1;d<=3;++d) {
+        auto& v=q[d];
+        for(const auto& x:now.nodes) v.push_back((x[d-1]-now.center[d-1])/now.h);
+        for(int pass=0;pass<2;++pass) for(int k=0;k<d;++k) {
+            const double a=std::inner_product(v.begin(),v.end(),q[k].begin(),0.);
+            for(std::size_t j=0;j<m;++j) v[j]-=a*q[k][j];
+        }
+        const double length=std::sqrt(std::inner_product(v.begin(),v.end(),v.begin(),0.));
+        require(length>tol);
+        for(auto& x:v) x/=length;
+    }
+    for(int d=1;d<=3;++d) for(int c=0;c<3;++c) {
+        // column = (I-P_affine) (C_direct - transport) q_d e_c.
+        std::fill(basis.begin(),basis.end(),0.);
+        std::fill(column.begin(),column.end(),0.);
+        for(std::size_t j=0;j<m;++j) basis[3*j+c]=q[d][j];
+        now.advect(relative,basis,column);
+        for(std::size_t i=0;i<n;++i) for(std::size_t j=0;j<m;++j)
+            column[i]-=transport[i*n+3*j+c]*q[d][j];
+        for(const auto& v:q) for(int k=0;k<3;++k) {
+            double a=0;
+            for(std::size_t j=0;j<m;++j) a+=column[3*j+k]*v[j];
+            for(std::size_t j=0;j<m;++j) column[3*j+k]-=a*v[j];
+        }
+        for(std::size_t i=0;i<n;++i) for(std::size_t j=0;j<m;++j) {
+            const double a=column[i]*q[d][j];
+            transport[i*n+3*j+c]+=a;
+            transport[(3*j+c)*n+i]-=a;
+        }
+    }
+    finite(transport);
+    return transport;
 }
 
 } // namespace eonsim::flow3d

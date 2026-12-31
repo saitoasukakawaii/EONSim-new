@@ -154,6 +154,11 @@ void moving() {
     check(velocity_error(rotation)<1e-9 && rotation.history.back().gcl<1e-12,
           "Rotational ALE gradient force");
     p.rotational=false;
+    p.energy_balanced_ale=true;
+    rejected=false;
+    try { solve(MPI_COMM_WORLD,p); } catch(const std::runtime_error&) { rejected=true; }
+    check(rejected,"Balanced ALE without rotational transport was not rejected");
+    p.energy_balanced_ale=false;
     const auto ale=solve(MPI_COMM_WORLD,p);
     check(velocity_error(ale)<1e-9 && ale.history.back().gcl<1e-12,"ALE gradient force");
 

@@ -76,6 +76,25 @@ void verify(MPI_Comm comm,int rank,int size) {
     }
     expect(comm,balanced && std::abs(robust.history[0].convective_power)<1e-12,
            "PETSc reconstructed rotational shear");
+    p.initial=p.boundary;
+    p.motion=[](Point x,double t) { x[1]+=.4*t; return x; };
+    p.dt=.05;
+    p.steps=2;
+    p.energy_balanced_ale=true;
+    const auto moving=solve(comm,p,petsc_solve);
+    bool translated=moving.history.size()==2;
+    for(const auto& h:moving.history)
+        translated=translated && h.krylov_iterations>0 && h.divergence_l2<=p.tolerance &&
+                   std::abs(h.grid_power_defect)<1e-10 && std::abs(h.energy_residual)<1e-8;
+    for(const auto& c:moving.local) {
+        const double x=c.center[0];
+        translated=translated && std::abs(c.static_pressure-(x*x*x+x/16-.25))<1e-8;
+        for(std::size_t i=0;i<c.velocity.size();++i) {
+            const auto& u=c.velocity[i];
+            translated=translated && std::hypot(u[0]-c.positions[i][1],u[1],u[2])<1e-8;
+        }
+    }
+    expect(comm,translated,"PETSc balanced translation or static pressure recovery");
     if(!rank) std::cout<<"PETSc VEM shear ranks="<<size<<" max_error="<<maximum
                        <<" residual="<<s.residual<<" div="<<s.divergence_l2<<'\n';
 }

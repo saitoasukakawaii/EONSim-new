@@ -36,4 +36,14 @@ struct Element {
 /// either winding and no repeated last point. Each face is the fan to its
 /// vertex mean, also for mildly warped faces. Invalid geometry throws.
 Element element(const std::vector<Point>& vertices,const std::vector<Face>& faces);
+
+/// Time-averaged outward mesh flux mass matrix on matching face fans.
+/// Vertices move linearly over dt. Row-major xyz DoFs, without density.
+Vector swept_mass_flux(const Element& old,const Element& now,double dt);
+
+/// Row-major mesh transport for a backward difference with the previous mass.
+/// F must be swept_mass_flux(old,now,dt). Annihilates constant velocities
+/// and has symmetric sum (M_now - M_old)/dt - F up to roundoff. Reproduces
+/// projected advection on affine fields under pure mesh translation.
+Vector balanced_mesh_transport(const Element& old,const Element& now,double dt,const Vector& F);
 } // namespace eonsim::flow3d

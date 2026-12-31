@@ -36,6 +36,7 @@ struct Problem {
     std::function<Vector(double)> wall_load; ///< generalized external loads in N
     bool pressure_robust=false; ///< BDM1 load instead of cell-centroid sampling
     bool rotational=false; ///< BDM1 rotation, separate mesh transport and Bernoulli pressure
+    bool energy_balanced_ale=false; ///< pair old-mass inertia with swept-face mesh transport
 };
 
 struct CellState {
@@ -55,12 +56,18 @@ struct Step {
     Vector wall_displacement,wall_velocity,fluid_on_wall;
     double kinetic_energy=0; ///< fluid kinetic energy from the stabilized mass, J
     double viscous_dissipation=0; ///< symmetric-gradient and stabilization power, W
-    double be_dissipation=0; ///< backward Euler jump norm in the current mass metric, W
+    double be_dissipation=0; ///< backward Euler jump norm in the inertia mass metric, W
     double convective_power=0; ///< velocity times convection, including ALE transport, W
     double rotation_power=0; ///< work rate of the BDM1 curl cross product, W
     double mesh_power=0; ///< transport by -w, W
     double boundary_power=0; ///< kinetic pressure correction in rotational form, W
-    double mass_change_power=0; ///< rho/(2 dt) u_old^T (M_new-M_old) u_old, W
+    double mass_change_power=0; ///< rho/(2 dt) v^T (M_new-M_old) v, v=new for balanced ALE, old otherwise
+    double mesh_boundary_power=0; ///< kinetic energy density times swept mesh flux, W
+    double grid_power_defect=0; ///< mesh transport + swept power - mass change, W
+    double wall_energy=0,wall_be_dissipation=0; ///< elastic + kinetic energy (J), BE dissipation (W)
+    double wall_load_power=0,body_power=0; ///< external work rates, W
+    double prescribed_power=0,pressure_power=0; ///< constraint reactions and -p^T B u, W
+    double energy_residual=0; ///< signed algebraic power residual, including mesh effects, W
     double power_defect=0; ///< absolute virtual-work mismatch at the interface, W
 };
 struct Result {

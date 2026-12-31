@@ -59,6 +59,60 @@ void kinetic_power(const Element& e) {
     }
     close(row(q,0,u),power,"outward kinetic power");
 }
+void mesh_balance(const Element& old,const Points& points,const Faces& faces,
+                  const std::vector<Vector>& affine) {
+    const double dt=.125;
+    const Point shift{.375,-.25,.5};
+    const auto n=old.B.size();
+    for(bool translation:{false,true}) {
+        auto moved=points,mid=points;
+        for(std::size_t i=0;i<points.size();++i) for(int d=0;d<3;++d) {
+            double speed=shift[d];
+            if(!translation) speed+=(d+1)*.25*points[i][d]-.125*points[i][(d+1)%3];
+            moved[i][d]+=dt*speed;
+            mid[i][d]+=.5*dt*speed;
+        }
+        const auto now=element(moved,faces);
+        const auto f=swept_mass_flux(old,now,dt);
+        const auto b=balanced_mesh_transport(old,now,dt,f);
+        if(f.size()!=n*n||b.size()!=n*n) throw std::runtime_error("Wrong ALE matrix dimensions");
+        for(std::size_t i=0;i<n;++i) for(std::size_t j=0;j<n;++j) {
+            close(f[i*n+j],f[j*n+i],"swept mass symmetry");
+            if(i%3!=j%3) close(f[i*n+j],0,"swept cross-component flux");
+            close(b[i*n+j]+b[j*n+i],(now.mass[i*n+j]-old.mass[i*n+j])/dt-f[i*n+j],
+                  "mesh transport symmetric part");
+        }
+        for(int c=0;c<3;++c) {
+            const auto& one=affine[4*c];
+            close(form(one,f,one),(now.volume-old.volume)/dt,"swept volume rate");
+            for(std::size_t i=0;i<n;++i) close(row(b,i,one),0,"constant mesh transport");
+        }
+        // Independently integrate the cubic spatial trace at three times
+        // to resolve the quadratic motion of the oriented triangle area.
+        Vector w(n),u(n),v(n);
+        for(std::size_t i=0;i<n;++i) {
+            w[i]=(now.nodes[i/3][i%3]-old.nodes[i/3][i%3])/dt;
+            u[i]=std::cos(.57*i);
+            v[i]=std::sin(.73*i);
+        }
+        auto power=[&](const Element& e) {
+            Vector q(n);
+            e.kinetic_flux(u,v,q);
+            return 2*row(q,0,w);
+        };
+        close(form(u,f,v),(power(old)+4*power(element(mid,faces))+power(now))/6,"swept work");
+        if(!translation) continue;
+        // For u = e_c (x_d - center_d), -w.grad u = -w_d e_c exactly.
+        // Test all rows including the non-polynomial virtual degrees of freedom.
+        for(int c=0;c<3;++c) for(int k=0;k<4;++k) {
+            const auto& p=affine[4*c+k];
+            for(std::size_t i=0;i<n;++i) {
+                const double exact=k?-shift[k-1]*now.volume*now.mean[c*n+i]:0.;
+                close(row(b,i,p),exact,"rigid translation of affine velocity");
+            }
+        }
+    }
+}
 void patch(const Points& points,Faces faces,double volume,Point center) {
     const auto e=element(points,faces);
     close(e.volume,volume,"volume");
@@ -105,6 +159,7 @@ void patch(const Points& points,Faces faces,double volume,Point center) {
             }
         }
     }
+    mesh_balance(e,points,faces,affine);
     for(int i=0;i<12;++i) for(int j=0;j<12;++j) {
         const double mass=i/4==j/4?G[i%4][j%4]:0;
         close(form(affine[i],e.mass,affine[j]),mass,"mass");
