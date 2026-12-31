@@ -4,6 +4,9 @@
 namespace eonsim {
 /// One-time distributed face incidence query. Only exterior faces of the fluid
 /// with a solid neighbor survive (legacy region=0 uses exterior trace faces); no global mesh replication.
+std::vector<BoundaryFace3D> fsi_interface_surfaces(MPI_Comm comm,
+    const MeshPartition& mesh,const std::vector<bool>& trace,int fluid_region,int projected_fluid_tag=0);
+/// Tri3-only compatibility entry for native Tet4 callers.
 std::vector<Tri3Topology::Nodal<LocalId>> fsi_interface_faces(MPI_Comm comm,
     const MeshPartition& mesh,const std::vector<bool>& trace,int fluid_region,int projected_fluid_tag=0);
 /// [current volume, integral div(u), outward flux on faces opposite nodes 0..3].

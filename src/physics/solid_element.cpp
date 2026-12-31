@@ -258,14 +258,14 @@ Tet4Vector::State<double> solid_element_action(const SolidElementLinearization& 
     validate_cached_solid_action(out);
     return out;
 }
-void solid_element_action_batch(const SolidElementLinearization* const* data,const Tet4Vector::State<double>* directions,
+bool solid_element_action_batch(const SolidElementLinearization* const* data,const Tet4Vector::State<double>* directions,
     Tet4Vector::State<double>* result,std::size_t count) {
-    if(count==0||count>ActionLanes::width) throw std::runtime_error("Solid action batch needs 1..4 cells");
+    if(count==0||count>ActionLanes::width) throw std::runtime_error("Invalid solid action batch size");
     // A batch containing a general constitutive response cannot use the
     // specialized Neo-Hookean factors. Preserve each lane's material.
     for(std::size_t lane=0;lane<count;++lane) if(is_passive_solid(data[lane]->law)) {
         for(std::size_t i=0;i<count;++i) result[i]=solid_element_action(*data[i],directions[i]);
-        return;
+        return false;
     }
     std::array<ActionLanes,27> coefficients;
     Tet4Vector::State<ActionLanes> direction;
@@ -286,6 +286,7 @@ void solid_element_action_batch(const SolidElementLinearization* const* data,con
         for(std::size_t i=0;i<out.size();++i) result[lane][i]=out[i].values[lane];
         validate_cached_solid_action(result[lane]);
     }
+    return true;
 }
 
 namespace {
