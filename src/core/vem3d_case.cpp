@@ -401,7 +401,7 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
     if(y["incompressible"]) o.incompressible=y["incompressible"].as<bool>();
     if(o.incompressible) {
         require(!y["mixed_pressure"]||o.mixed_pressure,"incompressible requires mixed_pressure");
-        require(!o.matrix_free&&!y["dt"]&&!y["contact"],"incompressible requires assembled statics without contact");
+        require(!y["dt"],"incompressible requires statics");
         o.mixed_pressure=true;
     }
     if(y["pressure_pin"]) {
@@ -415,7 +415,8 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         require(pc=="assembled"||pc=="jacobi"||pc=="gamg","matrix_free_pc must be assembled, jacobi or gamg");
         o.jacobi=pc=="jacobi";
         o.gamg=pc=="gamg";
-        require(!o.gamg||!y["contact"],"gamg requires SFVEM without contact");
+        require(!o.incompressible||!o.jacobi,"incompressible pressure has zero diagonal, use assembled or gamg");
+        require(!o.gamg||o.incompressible||!y["contact"],"contact gamg requires incompressible");
     }
     require(!o.matrix_free||o.formulation!=Formulation::standard,"matrix_free requires SFVEM");
     if(y["steps"]) o.steps=y["steps"].as<int>();
