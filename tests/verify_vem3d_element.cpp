@@ -711,12 +711,76 @@ void finite_pressure_spectrum() {
     if(rotated.constant_modes!=1||rotated.extra_null!=1||rotated.beta!=0||
        vector.free_dofs!=3||vector.constant_modes!=1||vector.extra_null||!(vector.beta>0))
         throw std::runtime_error("Quarter turn must reveal the lost normal coupling");
+    const std::vector<NormalFace> moving{{5,{0,1,2},{0,0,1},true}};
+    const auto quarter=pressure_spectrum(x,cells,fixed,mode,6,u,laws,moving);
+    // Current normal = R e_z. With the reference displacement metric
+    // restricted to this direction, beta need not be rotation invariant.
+    for(double angle:{0.,.45,1.4,1.7,2.8,std::acos(-1.)}) {
+        const double c=std::cos(angle),s=std::sin(angle);
+        Points v;
+        for(auto p:x) v.push_back({(c-1)*p[0]+s*p[2],0.,-s*p[0]+(c-1)*p[2]});
+        const auto d=pressure_spectrum(x,cells,fixed,mode,6,v,laws,moving);
+        if(d.free_dofs!=1||d.constant_modes!=1||d.extra_null||!(d.beta>0))
+            throw std::runtime_error("Moving normal lost pressure coupling");
+        near(1/(d.beta*d.beta),c*c/(ref.beta*ref.beta)+s*s/(quarter.beta*quarter.beta),
+             "rotated face metric");
+    }
+    if(quarter.free_dofs!=1||quarter.constant_modes!=1||quarter.extra_null||!(quarter.beta>0))
+        throw std::runtime_error("Moving normal lost the quarter-turn pressure column");
     std::cout<<"sfvem_finite_pressure reference="<<ref.beta<<" stretched="<<stretched.beta
-             <<" rotated_normal="<<rotated.beta<<" rotated_vector="<<vector.beta<<'\n';
+             <<" rotated_normal="<<rotated.beta<<" rotated_vector="<<vector.beta
+             <<" rotated_follower="<<quarter.beta<<'\n';
     rejects<std::invalid_argument>([&]{pressure_spectrum(x,cells,fixed,mode,6,u);});
     rejects<std::invalid_argument>([&]{pressure_spectrum(x,cells,fixed,mode,6,u,laws,{normal[0],normal[0]});});
     u[4][0]=-1.;
     rejects<std::domain_error>([&]{pressure_spectrum(x,cells,fixed,mode,6,u,laws,normal);});
+
+    // Free one corner component as well as q. Tilting the common face
+    // makes d(normal)/d(corner) visible in both A and B. Compute the
+    // two-dimensional Schur trace independently using centered differences
+    // of the physical displacements and the actual volume equation.
+    fixed[1][0]=0;
+    constexpr double tilt=.26,offset=.04,h=1.e-5;
+    const auto state=[&](double dx,double q) {
+        Points v(x.size());
+        v[1]={dx,0.,tilt};
+        const double scale=q/std::hypot(1+dx,tilt);
+        v[5]={dx/3-tilt*scale,0.,tilt/3+(1+dx)*scale};
+        return v;
+    };
+    const auto trial=state(0.,offset);
+    const auto current=pressure_spectrum(x,cells,fixed,mode,6,trial,laws,moving);
+    if(current.free_dofs!=2||current.constant_modes||current.extra_null)
+        throw std::runtime_error("Unexpected moving face pressure kernel");
+    double a[2][2]{},b[2][2]{};
+    for(int e=0;e<2;++e) {
+        const auto local=[&](const Points& v){return Points{v[0],v[1],v[2],v[3+e],v[5]};};
+        auto faces=cells[e];
+        for(auto& f:faces) for(int& j:f) if(j>=3) j=j==5?4:3;
+        const auto g=project(local(x),faces,mode,6,true);
+        const auto r=evaluate_incompressible(g,Points(5),0.,3.,SolidLaw::linear,true);
+        const auto volume=[&](const Points& v) {
+            return evaluate_incompressible(g,v,0.,3.,laws[e],false).force.back();
+        };
+        double t[2][15]{};
+        for(int d=0;d<2;++d) {
+            const auto hi=local(state(d?0.:h,offset+(d?h:0.)));
+            const auto lo=local(state(d?0.:-h,offset-(d?h:0.)));
+            b[e][d]=(volume(hi)-volume(lo))/(2*h*std::sqrt(g.volume));
+            for(int i=0;i<15;++i) t[d][i]=(hi[i/3][i%3]-lo[i/3][i%3])/(2*h);
+        }
+        for(int d=0;d<2;++d) for(int k=0;k<2;++k)
+            for(int i=0;i<15;++i) for(int j=0;j<15;++j)
+                a[d][k]+=t[d][i]*t[k][j]*(r.tangent[16*i+j]+r.tangent[240+i]*r.tangent[240+j]/g.volume);
+    }
+    double trace=0.;
+    for(const auto& v:b) trace+=a[1][1]*v[0]*v[0]-2*a[0][1]*v[0]*v[1]+a[0][0]*v[1]*v[1];
+    trace/=a[0][0]*a[1][1]-a[0][1]*a[1][0];
+    near(current.eigenvalues[0]+current.eigenvalues[1],trace,"moving pressure Schur trace",value_error,1.e-8);
+    rejects<std::invalid_argument>([&]{pressure_spectrum(x,cells,fixed,mode,6,trial,laws,normal);});
+    auto invalid=trial;
+    invalid[5][1]=1.e-4;
+    rejects<std::invalid_argument>([&]{pressure_spectrum(x,cells,fixed,mode,6,invalid,laws,moving);});
 }
 
 void small_face_pressure() {
@@ -745,6 +809,78 @@ void small_face_pressure() {
     if(shear.constant_modes!=1||shear.extra_null||!(ref.beta>0))
         throw std::runtime_error("Spurious pressure mode on a small shared face");
     near(shear.beta,ref.beta,"in-plane shear of small face");
+
+    // Halve the side again, shear, then rotate 90 degrees. Roundoff
+    // in the high modes used to misclassify the hydrostatic gauge.
+    for(int i=0;i<4;++i) for(double& v:x[i]) v*=.5;
+    for(std::size_t i=0;i<x.size();++i) {
+        const auto& p=x[i];
+        u[i]={p[2]-p[0],0.,-p[0]-.6*p[1]-p[2]};
+    }
+    auto follower=normal;
+    follower[0].follower=true;
+    const auto spectrum=[&] {
+        return pressure_spectrum(x,cells,fixed,mode,6,u,std::vector<SolidLaw>(2,SolidLaw::nhk_quad),follower);
+    };
+    const auto turn=spectrum();
+    if(turn.constant_modes!=1||turn.extra_null||!(turn.beta>0.))
+        throw std::runtime_error("Lost gauge on rotated small face");
+    u[4][1]+=1.e-8; // tangential perturbation on the outer base
+    if(spectrum().constant_modes!=0)
+        throw std::runtime_error("Ignored non-affine flux on small face");
+}
+
+void normal_kinematics() {
+    // Warped pentagon, independently perturbing each corner component
+    // and the scalar. Check the Hessian even when q starts at zero.
+    const Points x(prism.begin(),prism.begin()+5);
+    const Points u{{.1,-.3,.2},{-.2,.1,.7},{-.4,0.,-.1},{.2,.4,.5},{-.1,-.1,.3}};
+    const Vec3 force{-.7,1.4,.8};
+    const auto m=x.size();
+    double worst=0.;
+    constexpr double h=1.e-5;
+    for(double q:{0.,-.23}) {
+        const NormalKinematics k(x,u,q);
+        Points f(m);
+        const double fq=k.pull(force,f);
+        for(std::size_t j=0;j<=3*m;++j) {
+            Points du(m);
+            const double dq=j==3*m?1.:0.;
+            if(!dq) du[j/3][j%3]=1.;
+            const auto sample=[&](double step) {
+                auto trial=u;
+                if(!dq) trial[j/3][j%3]+=step;
+                return NormalKinematics(x,trial,q+dq*step);
+            };
+            const auto hi=sample(h),lo=sample(-h);
+            const auto v=k.push(du,dq);
+            double work=0.;
+            for(int a=0;a<3;++a) {
+                near(v[a],(hi.displacement[a]-lo.displacement[a])/(2*h),"normal increment",worst,1.e-9);
+                work+=force[a]*v[a];
+            }
+            near(work,dq?fq:f[j/3][j%3],"normal virtual work");
+            Points df(m),plus(m),minus(m);
+            const double g=k.geometric(force,du,dq,df);
+            near(g,(hi.pull(force,plus)-lo.pull(force,minus))/(2*h),"normal q curvature",worst,1.e-9);
+            for(std::size_t i=0;i<m;++i) for(int a=0;a<3;++a)
+                near(df[i][a],(plus[i][a]-minus[i][a])/(2*h),"normal corner curvature",worst,1.e-9);
+        }
+    }
+    // A 180-degree turn reverses the area vector. Do not reorient it
+    // to match the reference half-space, even at a distant origin.
+    Points remote=x,turn(m),collapse(m);
+    for(std::size_t i=0;i<m;++i) {
+        for(double& a:remote[i]) a+=1.e14;
+        turn[i]={0.,-2*x[i][1],0.};
+        collapse[i]={0.,-x[i][1],0.};
+    }
+    const NormalKinematics spun(remote,turn,.25);
+    near(spun.normal[2],-1.,"rotated normal sign");
+    near(spun.displacement[2],-.25,"rotated normal correction");
+    rejects<std::domain_error>([&]{NormalKinematics k(x,collapse,0.);});
+    rejects<std::invalid_argument>([&]{NormalKinematics k(x,Points(2),0.);});
+    std::cout<<"sfvem_normal_kinematics max_derivative_error="<<worst<<'\n';
 }
 
 void invalid_geometry() {
@@ -791,6 +927,7 @@ int main() {
         mixed_stability();
         finite_pressure_spectrum();
         small_face_pressure();
+        normal_kinematics();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
                  <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error

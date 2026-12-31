@@ -376,11 +376,13 @@ def mixed_frame(path, ranks, row, sliding, enriched):
 
 def mixed_contact(launch, work):
     source = CASES / "sfvem_incompressible_contact.yaml"
-    for enriched, sliding in ((e, s) for e in (False, True, "normal") for s in (False, True)):
-        normal = enriched == "normal"
+    cases = [(e, s) for e in (False, True, "normal") for s in (False, True)]
+    cases.append(("follower", False))  # The sliding patch uses small-strain linear elasticity.
+    for enriched, sliding in cases:
+        normal = enriched in ("normal", "follower")
         name = "mixed_sliding" if sliding else source.stem
         if enriched:
-            name += "_normal" if normal else "_enriched"
+            name += f"_{enriched}" if normal else "_enriched"
         modes = ("reference", "gamg") if enriched else ("reference", "assembled", "gamg")
         for mode in modes:
             shell = mode != "reference"

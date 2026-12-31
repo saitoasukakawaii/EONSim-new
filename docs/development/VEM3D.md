@@ -33,7 +33,7 @@ ctest --preset release -R '^vem3d_.*$' -V
 | `max_order` | 仅限 `sfvem_adaptive`，整数 1 至 6，默认 6。控制梯度投影的最高次数。 |
 | `mixed_pressure` | 默认 false。两种 SFVEM 均可开启单元 P₀ 压力静态凝聚，支持 `linear`、`nhk_quad`、`nhk_m94`、`nhk_st91` 和下表中全部六种带参数模型。材料表中的每一项都须符合此条件。 |
 | `incompressible` | 默认 false。true 时自动启用 `mixed_pressure`，每种材料必须有 ν=0.5。限静力 SFVEM，可与接触和 Matrix-Free 联用。 |
-| `enrich_internal_faces` | 默认 false。仅限 `sfvem_adaptive` 且 `incompressible: true`。`true` 为每个内面增加三个独立位移分量，`normal` 只增加一个参考法向标量。原单元压力和外表面均保留。 |
+| `enrich_internal_faces` | 默认 false。仅限 `sfvem_adaptive` 且 `incompressible: true`。`true` 为每个内面增加三个独立位移分量，`normal` 沿参考法向、`follower` 沿随动法向各增加一个标量。后者仅用于有限变形材料。原单元压力和外表面均保留。 |
 | `pressure_pin` | 仅完全不可压缩时可选，指定置零的单元压力，输入原始单元编号，从 0 开始。 |
 | `matrix_free` | 默认 false。两种 SFVEM 的位移系统支持静力和 Newmark 的切线作用，含接触。 |
 | `matrix_free_pc` | 仅在 `matrix_free: true` 时设置。`assembled`（默认）组装预条件矩阵，`jacobi` 只归并分布式切线对角，`gamg` 使用位移多重网格，含接触时要求独立压力。独立压力不支持标量 `jacobi`。 |
@@ -180,7 +180,22 @@ mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_normal.yaml results/
 
 `-pressure_history` 用于单进程不可压缩求解，规模限制与 `--pressure-spectrum` 相同。每个接受步输出 `sfvem_pressure_history`，与可视化输出频率无关。若 `extra_null` 为正则报错停止。未开启时不增加谱计算。压力量度和位移量度沿用参考构形，耦合块取当前积分点的实际体积导数。检查在施加压力基准之前进行，不包括接触刚度。线性材料仍用参考散度。
 
-**大转动注意事项**　参考法向固定不变。两个相邻四面体转动 90° 的反例中，标量方案会丢失一个压力约束。在大转动问题中建议采用 `enrich_internal_faces: true` 并核验各步。见[算法及反例](../../website/drafts/vem3d-normal-finite-pressure.md)和[独立 MPI 算子测试](../../benchmarks/vem3d/normal_action.md)。
+**大转动注意事项**　参考法向固定不变。两个相邻四面体转动 90° 的反例中，标量方案会丢失一个压力约束。大转动时可选 `follower`，用 `true` 的三分量解作对照，并核验各步。见[算法及反例](../../website/drafts/vem3d-normal-finite-pressure.md)和[独立 MPI 算子测试](../../benchmarks/vem3d/normal_action.md)。
+
+### 随动面法向
+
+[双四面体四分之一转](../../cases/vem3d/sfvem_follower.yaml)使用 `enrich_internal_faces: follower`。仅支持静力、`formulation: sfvem_adaptive`、`incompressible: true` 和支持等容分拆的有限变形材料。默认仍不加面心。外表面接触输入保持原编号。
+
+```bash
+./build/release/eonsim-vem3d cases/vem3d/sfvem_follower.yaml --pressure-rank
+./build/release/eonsim-vem3d cases/vem3d/sfvem_follower.yaml results/turn.pvtu -pressure_history
+```
+
+前一命令检查参考态的连通性和内面通量。后一命令在单进程收敛态检查实际耦合，预期 `constant_modes=1`、`extra_null=0`、β 约为 0.522233。算例给定全部角点位移，保留面心标量和压力差。不要把这个刚体解用作迭代性能基准。
+
+随动方向由当前角点环的有向面积向量归一化得到。面心位移为角点位移均值加上沿随动方向的修正，幅值单位 m。若有向面积不超过 `128 ε L²`，试算会被拒绝。ε 为双精度机器精度，L 取参考和当前两种构形中各角点距环首点的最大值。法向可连续转过 90°，不按与参考法向的夹角翻转。对翘曲面，这一方向是整个面的平均方向。
+
+可结合 `matrix_free: true` 与 `matrix_free_pc: gamg`。两种切线都包含法向变化引起的几何项。压力谱使用当前增量映射限制参考位移度量和变形体积导数。参考度量固定，因此转动前后 β 可以不同。详见[推导、微扰检验与限制](../../website/drafts/vem3d-follower-face.md)。
 
 ### GAMG 和接触切线
 

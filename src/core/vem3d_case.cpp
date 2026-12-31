@@ -379,6 +379,8 @@ Material material(const Y& entry,const Options& options) {
     else require(m.young>0&&m.poisson>-1&&m.poisson<.5,"Invalid Young modulus or Poisson ratio");
     if(entry["density"]) m.density=number(entry["density"]);
     require((!options.dt&&!entry["density"])||m.density>0,"Positive density required for dynamics");
+    require(!options.follower_enrichment||m.law!=SolidLaw::linear,
+            "follower requires finite-strain materials");
     if(options.mixed_pressure) {
         require(m.law==SolidLaw::linear||has_split_volume(m.law),
                 "mixed_pressure requires linear, split Neo-Hookean, Mooney-Rivlin or a fiber law");
@@ -447,7 +449,8 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         o.mixed_pressure=true;
     }
     const auto enrichment=y["enrich_internal_faces"];
-    o.normal_enrichment=enrichment&&enrichment.as<std::string>()=="normal";
+    o.follower_enrichment=enrichment&&enrichment.as<std::string>()=="follower";
+    o.normal_enrichment=o.follower_enrichment||(enrichment&&enrichment.as<std::string>()=="normal");
     const bool enrich=o.normal_enrichment||(enrichment&&enrichment.as<bool>());
     require(!enrich||(o.incompressible&&o.formulation==Formulation::sfvem_adaptive),
             "enrich_internal_faces requires incompressible and sfvem_adaptive");
@@ -579,7 +582,37 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
 // Both cells contain the entire fan. Rebuild it locally, also on ghost
 // copies, in global corner order. An edge chosen in local traversal order
 // can reverse the sign of q across a partition boundary.
-std::vector<NormalFace> normal_traces(const Partition& mesh,int centers) {
+// Each consecutive pair in edges comes from a triangle in the fan.
+// The same pair may occur twice on a rank that owns both incident cells.
+// Use the smaller global neighbor of the smallest corner to fix the winding.
+// Sorting all vertices by ID would give a self-intersecting polygon.
+Face ordered_ring(const Partition& mesh,const Face& edges) {
+    std::map<int,std::set<int>> adjacent;
+    for(std::size_t i=0;i<edges.size();i+=2) {
+        adjacent[edges[i]].insert(edges[i+1]);
+        adjacent[edges[i+1]].insert(edges[i]);
+    }
+    require(adjacent.size()>=3,"Incomplete follower face");
+    int start=adjacent.begin()->first;
+    for(const auto& [i,neighbors]:adjacent) {
+        require(neighbors.size()==2,"Invalid follower face edges");
+        if(mesh.ids[i]<mesh.ids[start]) start=i;
+    }
+    Face ring{start};
+    const auto& first=adjacent.at(start);
+    int next=mesh.ids[*first.begin()]<mesh.ids[*first.rbegin()]?*first.begin():*first.rbegin();
+    while(next!=start) {
+        require(ring.size()<adjacent.size(),"Invalid follower face cycle");
+        const auto& links=adjacent.at(next);
+        int previous=ring.back();
+        ring.push_back(next);
+        next=*links.begin()==previous?*links.rbegin():*links.begin();
+    }
+    require(ring.size()==adjacent.size(),"Disconnected follower face");
+    return ring;
+}
+
+std::vector<NormalFace> normal_traces(const Partition& mesh,int centers,bool follower) {
     const auto first=mesh.layout.global/3-centers;
     std::map<int,Face> fans;
     for(const auto& cell:mesh.cells) for(const auto& face:cell.faces) {
@@ -592,6 +625,17 @@ std::vector<NormalFace> normal_traces(const Partition& mesh,int centers) {
     }
     std::vector<NormalFace> traces;
     for(auto& [center,corners]:fans) {
+        if(follower) {
+            auto ring=ordered_ring(mesh,corners);
+            std::vector<Vec3> x;
+            for(int j:ring) {
+                require(mesh.ids[j]<first,"Unexpected center in follower face");
+                x.push_back(mesh.nodes[j].x);
+            }
+            const NormalKinematics ref(x,std::vector<Vec3>(ring.size()),0.);
+            traces.push_back({center,std::move(ring),ref.normal,true});
+            continue;
+        }
         std::sort(corners.begin(),corners.end(),[&](int i,int j){return mesh.ids[i]<mesh.ids[j];});
         corners.erase(std::unique(corners.begin(),corners.end()),corners.end());
         require(corners.size()>=3&&mesh.ids[corners.back()]<first,"Invalid shared normal face");
@@ -660,7 +704,8 @@ Problem read_case(MPI_Comm comm,const std::filesystem::path& input) {
     collective::check(comm,MPI_Bcast(&result.options,sizeof(Options),MPI_BYTE,0,comm));
     result.mesh=distribute(comm,mesh);
     if(result.options.normal_enrichment) collective::local_stage(comm,"VEM3D normal traces",[&] {
-        result.normal_faces=normal_traces(result.mesh,result.options.internal_face_nodes);
+        result.normal_faces=normal_traces(result.mesh,result.options.internal_face_nodes,
+                                          result.options.follower_enrichment);
     });
     return result;
 }

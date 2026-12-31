@@ -87,24 +87,40 @@ void configure_gamg(MPI_Comm comm,const Partition& mesh,NonlinearAssemblyPhases&
     };
 }
 
+using Frames=std::vector<NormalKinematics>;
+
 struct Element {
     Projection geometry;
     std::vector<PetscInt> dofs;
     const Material* material=nullptr; // borrowed for solve(), fixed before Newton
 
+    std::vector<NormalFace> traces;
+    struct MovingTrace {
+        std::size_t frame; // partition-local, shared between incident cells
+        Vec3 load;         // carried only by the first cell on the owner
+    };
+    std::vector<MovingTrace> moving;
+
     // Centers follow the original corners in the sorted local element.
     // Overwrite from left to right: no unread xyz triple can be clobbered.
-    std::vector<NormalFace> traces;
-    void pull(double* data,std::size_t stride,bool pressure) const {
+    void pull(double* data,std::size_t stride,bool pressure,const Frames& frames) const {
         const auto at=[&](std::size_t i)->double& {return data[i*stride];};
         std::size_t removed=0;
-        for(const auto& face:traces) {
+        for(std::size_t a=0;a<traces.size();++a) {
+            const auto& face=traces[a];
+            const auto* map=face.follower?&frames[moving[a].frame]:nullptr;
             double normal=0.;
             const auto start=3*face.center;
             for(int c=0;c<3;++c) {
                 const double f=at(start+c);
-                normal+=face.normal[c]*f;
-                for(int corner:face.corners) at(3*corner+c)+=f/face.corners.size();
+                if(map) {
+                    normal+=map->normal[c]*f;
+                    for(std::size_t j=0;j<face.corners.size();++j) for(int d=0;d<3;++d)
+                        at(3*face.corners[j]+d)+=map->jacobian[j][3*c+d]*f;
+                } else {
+                    normal+=face.normal[c]*f;
+                    for(int corner:face.corners) at(3*corner+c)+=f/face.corners.size();
+                }
             }
             at(start-removed)=normal;
             removed+=2;
@@ -112,22 +128,77 @@ struct Element {
         if(pressure) at(dofs.size()-1)=at(dofs.size()-1+removed);
     }
 
-    void pull_force(std::vector<double>& f) const {
+    // The force conjugate to the physical center includes pressure and
+    // the dead load. Its tangential part need not vanish at equilibrium.
+    std::vector<Vec3> center_forces(std::vector<double>& f,double factor) const {
+        std::vector<Vec3> forces(moving.size());
+        for(std::size_t a=0;a<moving.size();++a) for(int c=0;c<3;++c) {
+            auto& value=f[3*traces[a].center+c];
+            value-=factor*moving[a].load[c];
+            forces[a][c]=value;
+        }
+        return forces;
+    }
+
+    void pull_force(std::vector<double>& f,const Frames& frames) const {
         if(traces.empty()) return;
-        pull(f.data(),1,true);
+        pull(f.data(),1,true,frames);
         f.resize(dofs.size());
     }
 
+    // Scatter one face's D(T^T)[direction] f. Only the original corner
+    // rows and this face amplitude participate. Pressure is independent.
+    template<class Add>
+    void curvature(std::size_t a,const Frames& frames,const Vec3& force,
+                   const std::vector<Vec3>& du,double dq,std::vector<Vec3>& out,Add add) const {
+        const auto& face=traces[a];
+        std::fill(out.begin(),out.end(),Vec3{});
+        const double q=frames[moving[a].frame].geometric(force,du,dq,out);
+        for(std::size_t j=0;j<out.size();++j) for(int c=0;c<3;++c)
+            add(3*face.corners[j]+c,out[j][c]);
+        add(3*face.center-2*a,q);
+    }
+
+    void add_geometric_action(std::vector<double>& action,const Frames& frames,
+                              const std::vector<Vec3>& forces,const Cell& cell,
+                              const std::vector<double>& increment,const std::vector<double>& direction,
+                              const std::vector<PetscInt>& slot) const {
+        for(std::size_t a=0;a<moving.size();++a) {
+            const auto& f=traces[a];
+            std::vector<Vec3> du(f.corners.size()),out(du.size());
+            for(std::size_t j=0;j<du.size();++j)
+                std::copy_n(increment.data()+3*cell.nodes[f.corners[j]],3,du[j].begin());
+            curvature(a,frames,forces[a],du,direction[slot[cell.nodes[f.center]]],out,
+                      [&](std::size_t row,double value){action[row]+=value;});
+        }
+    }
+
     // T^T K T for the assembled Newton matrix or the displacement
-    // metric. Jv itself uses only the vector transforms.
-    void pull_matrix(std::vector<double>& k,bool pressure) const {
+    // metric. Only Newton's exact tangent includes the force Hessian.
+    void pull_matrix(std::vector<double>& k,bool pressure,const Frames& frames,
+                     const std::vector<Vec3>& forces) const {
         if(traces.empty()) return;
         const auto n=dofs.size()-(pressure?0:1),full=n+2*traces.size();
-        for(std::size_t i=0;i<full;++i) pull(k.data()+i*full,1,pressure);
-        for(std::size_t j=0;j<n;++j) pull(k.data()+j,full,pressure);
+        for(std::size_t i=0;i<full;++i) pull(k.data()+i*full,1,pressure,frames);
+        for(std::size_t j=0;j<n;++j) pull(k.data()+j,full,pressure,frames);
         for(std::size_t i=1;i<n;++i)
             for(std::size_t j=0;j<n;++j) k[i*n+j]=k[i*full+j];
         k.resize(n*n);
+        if(!pressure) return;
+        for(std::size_t a=0;a<moving.size();++a) {
+            const auto& f=traces[a];
+            std::vector<Vec3> du(f.corners.size()),out(du.size());
+            const auto column=[&](std::size_t j,double dq) {
+                curvature(a,frames,forces[a],du,dq,out,
+                          [&](std::size_t row,double value){k[row*n+j]+=value;});
+            };
+            for(std::size_t j=0;j<du.size();++j) for(int c=0;c<3;++c) {
+                du[j][c]=1.;
+                column(3*f.corners[j]+c,0.);
+                du[j][c]=0.;
+            }
+            column(3*f.center-2*a,1.);
+        }
     }
 
     Response response(const std::vector<Vec3>& u,bool tangent) const {
@@ -282,6 +353,7 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             contact.set_equations(std::move(contact_rows));
         }
         for(auto& d:fixed) d=renumber(d);
+        std::vector<bool> assigned(o.follower_enrichment?mesh.nodes.size():0);
         for(std::size_t e=0;e<cells;++e) {
             auto& el=plan[e];
             if(el.material->poisson!=.5)
@@ -307,6 +379,14 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
                         const auto it=std::find(nodes.begin(),nodes.end(),corner);
                         if(it==nodes.end()||trace[corner]) throw std::runtime_error("Missing face corner");
                         corner=static_cast<int>(it-nodes.begin());
+                    }
+                    if(o.follower_enrichment) {
+                        // One incident cell on the center owner carries the
+                        // entire load, in both the residual and its Hessian.
+                        const auto frame=static_cast<std::size_t>(trace[i]-problem.normal_faces.data());
+                        const bool loaded=3*i<l.owned&&!assigned[i];
+                        el.moving.push_back({frame,loaded?mesh.nodes[i].load:Vec3{}});
+                        assigned[i]=true;
                     }
                     el.traces.push_back(std::move(f));
                     el.dofs.push_back(ids[slot[i]]);
@@ -363,37 +443,96 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
     if(!exact_contact) system.set_jacobian_coo(rows,columns);
     std::vector<PetscInt>().swap(rows);
     std::vector<PetscInt>().swap(columns);
-    const auto unpack=[&](const std::vector<double>& x,std::vector<double>& u) {
-        if(o.normal_enrichment) {
-            for(std::size_t i=0;i<trace.size();++i) if(!trace[i])
-                std::copy_n(x.begin()+slot[i],3,u.begin()+3*i);
-            for(const auto& face:problem.normal_faces) for(int c=0;c<3;++c) {
-                double value=face.normal[c]*x[slot[face.center]];
-                for(int i:face.corners) value+=u[3*i+c]/face.corners.size();
-                u[3*face.center+c]=value;
-            }
+    // A failed line-search trial must not change the base point of a
+    // later Krylov action. Keep separate frames and fields for the two.
+    Frames current,frozen;
+    std::vector<double> frozen_u;
+    std::vector<std::vector<Vec3>> frozen_forces;
+    if(o.follower_enrichment) collective::local_stage(comm,"VEM3D follower buffers",[&] {
+        current.resize(problem.normal_faces.size());
+        if(o.matrix_free) {
+            frozen.resize(current.size());
+            frozen_u.resize(trial.size());
+            frozen_forces.resize(cells);
+        }
+    });
+    const auto unpack=[&](const std::vector<double>& x,std::vector<double>& u,Frames& frames,
+                          bool direction=false) {
+        if(!o.normal_enrichment) {
+            std::copy_n(x.begin(),l.owned,u.begin());
+            std::copy(x.begin()+mixed.owned,x.end(),u.begin()+l.owned);
             return;
         }
-        std::copy_n(x.begin(),l.owned,u.begin());
-        std::copy(x.begin()+mixed.owned,x.end(),u.begin()+l.owned);
+        for(std::size_t i=0;i<trace.size();++i) if(!trace[i])
+            std::copy_n(x.begin()+slot[i],3,u.begin()+3*i);
+        for(std::size_t a=0;a<problem.normal_faces.size();++a) {
+            const auto& face=problem.normal_faces[a];
+            const auto q=x[slot[face.center]];
+            if(!face.follower) {
+                for(int c=0;c<3;++c) {
+                    double value=face.normal[c]*q;
+                    for(int i:face.corners) value+=u[3*i+c]/face.corners.size();
+                    u[3*face.center+c]=value;
+                }
+                continue;
+            }
+            std::vector<Vec3> corner(face.corners.size());
+            for(std::size_t j=0;j<corner.size();++j)
+                std::copy_n(u.data()+3*face.corners[j],3,corner[j].begin());
+            Vec3 value;
+            if(direction) value=frames[a].push(corner,q);
+            else {
+                std::vector<Vec3> X;
+                X.reserve(corner.size());
+                for(int i:face.corners) X.push_back(mesh.nodes[i].x);
+                try {
+                    frames[a]=NormalKinematics(X,corner,q);
+                } catch(const std::domain_error& error) {
+                    throw StepRejected("VEM3D face center "+std::to_string(mesh.ids[face.center])+": "+error.what());
+                }
+                value=frames[a].displacement;
+            }
+            std::copy(value.begin(),value.end(),u.begin()+3*face.center);
+        }
     };
     NonlinearAssemblyPhases phases;
     if(o.gamg) configure_gamg(comm,mesh,phases,owned_faces,o.normal_enrichment);
+    // Refresh even on iterations that reuse the assembled preconditioner.
+    // Only the unprojected center forces are needed for the curvature term.
+    if(o.matrix_free&&o.follower_enrichment) phases.prepare_jacobian_action=[&](const auto& base) {
+        unpack(base,frozen_u,frozen);
+        const double factor=double(phases.step)/o.steps;
+        for(std::size_t e=0;e<cells;++e) {
+            const auto& el=plan[e];
+            if(el.moving.empty()) continue;
+            const auto& m=*el.material;
+            try {
+                auto r=evaluate_incompressible(el.geometry,gather(mesh.cells[e],frozen_u),scale[e]*base[nu+e],
+                                               m.young,m.law,false,m.coefficients);
+                frozen_forces[e]=el.center_forces(r.force,factor);
+            } catch(const std::domain_error& error) {
+                throw StepRejected("VEM3D follower force: "+std::string(error.what()));
+            }
+        }
+    };
     if(o.matrix_free) phases.jacobian_action=[&](const auto& base,const auto& direction,Vec out) {
-        unpack(base,trial);
-        unpack(direction,increment);
+        if(!o.follower_enrichment) unpack(base,trial,current);
+        const auto& at=o.follower_enrichment?frozen_u:trial;
+        unpack(direction,increment,frozen,true);
         for(std::size_t e=0;e<cells;++e) {
             const auto& el=plan[e];
             const auto& m=*el.material;
             const auto& cell=mesh.cells[e];
-            auto action=apply_incompressible_tangent(el.geometry,gather(cell,trial),scale[e]*base[nu+e],
+            auto action=apply_incompressible_tangent(el.geometry,gather(cell,at),scale[e]*base[nu+e],
                         gather(cell,increment),scale[e]*direction[nu+e],m.young,m.law,m.coefficients);
-            el.pull_force(action);
+            el.pull_force(action,frozen);
+            if(o.follower_enrichment)
+                el.add_geometric_action(action,frozen,frozen_forces[e],cell,increment,direction,slot);
             action.back()*=scale[e];
             EONSIM_PETSC(VecSetValues(out,static_cast<PetscInt>(el.dofs.size()),el.dofs.data(),
                                       action.data(),ADD_VALUES));
         }
-        contact.apply_tangent(trial,state.displacement,increment,out,1.);
+        contact.apply_tangent(at,state.displacement,increment,out,1.);
     };
     for(int step=1;step<=o.steps;++step) {
         phases.step=step;
@@ -403,7 +542,7 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             prescribed[i]=d<nu?factor*mesh.nodes[d/3].fixed[d%3]:0.;
         }
         const auto assemble=[&](const std::vector<double>& x,Vec residual,Mat jacobian) {
-            unpack(x,trial);
+            unpack(x,trial,current);
             auto* entries=jacobian?system.jacobian_coo_values():nullptr;
             for(std::size_t e=0;e<cells;++e) {
                 const auto& el=plan[e];
@@ -417,7 +556,8 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
                     throw StepRejected("VEM3D cell "+std::to_string(cell.id)+": "+error.what());
                 }
                 const auto n=el.dofs.size();
-                el.pull_force(r.force);
+                const auto forces=el.center_forces(r.force,factor);
+                el.pull_force(r.force,current);
                 r.force.back()*=scale[e];
                 EONSIM_PETSC(VecSetValues(residual,static_cast<PetscInt>(n),el.dofs.data(),r.force.data(),ADD_VALUES));
                 if(jacobian&&o.gamg) {
@@ -426,11 +566,11 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
                     // V(E/h)^2/E = E h. Both blocks exclude contact.
                     auto metric=evaluate(el.geometry,std::vector<Vec3>(cell.nodes.size()),
                                          m.young*(5./6.),.25,SolidLaw::linear,true);
-                    el.pull_matrix(metric.tangent,false);
+                    el.pull_matrix(metric.tangent,false,current,forces);
                     entries=std::copy(metric.tangent.begin(),metric.tangent.end(),entries);
                     *entries++=m.young*std::cbrt(el.geometry.volume);
                 } else if(jacobian) {
-                    el.pull_matrix(r.tangent,true);
+                    el.pull_matrix(r.tangent,true,current,forces);
                     for(std::size_t i=0;i+1<n;++i) {
                         r.tangent[i*n+n-1]*=scale[e];
                         r.tangent[(n-1)*n+i]*=scale[e];
@@ -448,6 +588,7 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
                 for(auto& v:load) v*=-factor;
                 const auto i=d/3;
                 if(o.normal_enrichment&&trace[i]) {
+                    if(o.follower_enrichment) continue; // carried by one incident element
                     // Body loads are accumulated on the owner in physical
                     // xyz. Distribute once, including to remote corners.
                     const auto& f=*trace[i];
@@ -460,7 +601,10 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             }
         };
         auto result=system.solve(solver,initial,fixed,prescribed,assemble,phases);
-        unpack(result.values,trial);
+        if(o.follower_enrichment) collective::local_stage(comm,"VEM3D accepted mixed displacement",[&] {
+            unpack(result.values,trial,current);
+        });
+        else unpack(result.values,trial,current);
         state.displacement.swap(trial);
         // Reaction output follows the original displacement-only numbering.
         if(o.normal_enrichment) {
@@ -581,6 +725,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     const auto& layout=mesh.layout;
     const auto count=layout.local_to_global.size();
     const double dt=o.dt;
+    if(o.follower_enrichment&&(!o.normal_enrichment||!o.incompressible||o.formulation!=Formulation::sfvem_adaptive))
+        throw std::invalid_argument("Follower faces require normal incompressible adaptive SFVEM");
     if(o.incompressible&&(!o.mixed_pressure||o.jacobi||dt))
         throw std::invalid_argument("incompressible requires mixed statics without scalar Jacobi");
     if(o.gamg&&(!o.matrix_free||o.jacobi||(!o.incompressible&&(o.contact.penalty||o.search_distance))))
@@ -613,6 +759,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
             if(mesh.materials.empty()&&cell.material_id!=0)
                 throw std::invalid_argument("Missing VEM3D material table");
             e.material=mesh.materials.empty()?&uniform:&mesh.materials.at(cell.material_id);
+            if(o.follower_enrichment&&e.material->law==SolidLaw::linear)
+                throw std::invalid_argument("follower requires finite-strain materials");
             std::vector<Vec3> x;
             for(int i:cell.nodes) {
                 x.push_back(mesh.nodes[i].x);
