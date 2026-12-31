@@ -1,4 +1,5 @@
 #include "eonsim/vem_flow3d_transient2.hpp"
+#include "eonsim/vem_flow3d_port.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -179,6 +180,56 @@ void refine_vessel(int rank) {
     }
 }
 
+void port_trace() {
+    const auto mesh=box(2,2,1);
+    auto t=detail::topology(mesh);
+    const auto before=t;
+    const auto cap=detail::open_outlet(mesh,t,1.);
+    int free=0,rim=0;
+    bool ok=true;
+    for(std::size_t j=0;j<cap.size();++j) {
+        if(!cap[j]) ok=ok&&t.base[j]==before.base[j];
+        else if(t.base[j]<0) ++rim;
+        else {
+            ok=ok&&before.base[j]<0&&t.base[j]==before.pressures+3*free;
+            ++free;
+        }
+    }
+    // A 2x2 cap has 8 rim vertices, 8 rim midpoints, one interior
+    // vertex, 4 internal edge nodes, 4 centers and 16 fan midpoints.
+    check(ok&&rim==16&&free==25&&t.pressures==before.pressures+75,"P2 outlet numbering");
+    for(double z:{0.,.5,1.,2.}) {
+        bool rejected=false;
+        try { detail::open_outlet(mesh,t,z); }
+        catch(const std::runtime_error&) {rejected=true;}
+        check(rejected,"Invalid or repeated P2 outlet accepted");
+    }
+
+    // Normal P2 trace integrated on [0,2] x [0,1], in either face winding.
+    // The rim contributes to flux. Interior moments must have zero weight.
+    const std::vector<Point> x{{0,0,0},{2,0,0},{2,1,0},{0,1,0},
+                               {0,0,1},{2,0,1},{2,1,1},{0,1,1}};
+    std::vector<Face> f{{0,1,2,3},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}};
+    for(int pass=0;pass<2;++pass) {
+        const auto q=quadratic(element(x,f));
+        const auto g=detail::outlet_flux(q,f,x,1.);
+        const auto off=detail::outlet_flux(q,f,x,2.);
+        double area=0,flux=0;
+        ok=g.size()==q.nv&&std::all_of(off.begin(),off.end(),[](double a){return a==0;});
+        for(std::size_t i=0;i<q.nv;++i) {
+            if(i%3!=2||i/3<x.size()+f.size()||i/3>=q.nodes.size()||q.nodes[i/3][2]!=1)
+                ok=ok&&g[i]==0;
+            else {
+                const auto& y=q.nodes[i/3];
+                area+=g[i];
+                flux+=g[i]*(y[0]*y[0]+y[0]*y[1]+y[1]*y[1]);
+            }
+        }
+        check(ok&&std::abs(area-2)<1e-13&&std::abs(flux-13./3)<1e-13,"P2 cap flux moments");
+        std::reverse(f[1].begin(),f[1].end());
+    }
+}
+
 void schedules(int rank) {
     auto p=problem();
     p.steps=2;
@@ -214,6 +265,7 @@ int main(int argc,char** argv) {
     int rank=0,status=0;
     MPI_Comm_rank(MPI_COMM_WORLD,&rank);
     try {
+        port_trace();
         schedules(rank);
         stretch(rank,false);
         stretch(rank,true);
