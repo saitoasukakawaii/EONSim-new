@@ -7,6 +7,17 @@
             ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_runtime> ${MPIEXEC_POSTFLAGS})
         set_tests_properties(runtime_mpi PROPERTIES TIMEOUT 30 PROCESSORS 2 LABELS "core;mpi-failure")
     endif()
+    add_executable(topopt_density tests/topopt_density.cpp)
+    target_link_libraries(topopt_density PRIVATE EONSim::topopt_filter)
+    add_test(NAME topopt_density COMMAND topopt_density)
+    set_tests_properties(topopt_density PROPERTIES LABELS "core;rank-1")
+    add_executable(topopt_halo tests/topopt_halo.cpp)
+    target_link_libraries(topopt_halo PRIVATE EONSim::topopt_filter)
+    foreach(ranks IN ITEMS 1 2)
+        add_test(NAME topopt_halo_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:topopt_halo> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(topopt_halo_mpi${ranks} PROPERTIES PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
     add_executable(verify_schur_vector tests/verify_schur_vector.cpp)
     target_link_libraries(verify_schur_vector PRIVATE EONSim::algebra)
     foreach(ranks IN ITEMS 1 2 4)
@@ -15,8 +26,17 @@
         set_tests_properties(schur_vector_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
             LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
+    add_executable(verify_portable_solver tests/verify_portable_solver.cpp)
+    target_link_libraries(verify_portable_solver PRIVATE EONSim::algebra)
+    add_test(NAME portable_solver COMMAND verify_portable_solver)
+    set_tests_properties(portable_solver PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     add_executable(verify_pc_plan tests/verify_pc_plan.cpp)
     target_link_libraries(verify_pc_plan PRIVATE EONSim::algebra)
+    add_executable(verify_fsi_coo_tiles tests/verify_fsi_coo_tiles.cpp)
+    target_link_libraries(verify_fsi_coo_tiles PRIVATE EONSim::algebra)
+    add_test(NAME verify_fsi_coo_tiles COMMAND verify_fsi_coo_tiles)
+    add_executable(verify_schur_wall tests/verify_schur_wall.cpp)
+    target_link_libraries(verify_schur_wall PRIVATE EONSim::algebra)
     add_executable(verify_form_graph tests/verify_form_graph.cpp)
     add_executable(verify_stokes2d_element tests/verify_stokes2d_element.cpp)
     add_executable(verify_stokes2d_layout tests/verify_stokes2d_layout.cpp)
@@ -40,6 +60,47 @@
     add_executable(verify_sampled_output tests/verify_sampled_output.cpp)
     target_link_libraries(verify_sampled_output PRIVATE EONSim::io)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(verify_gpu_sell tests/verify_gpu_sell.cpp)
+    target_compile_features(verify_gpu_sell PRIVATE cxx_std_17)
+    target_include_directories(verify_gpu_sell PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/algebra/linear")
+    add_test(NAME gpu_sell_layout COMMAND verify_gpu_sell)
+    set_tests_properties(gpu_sell_layout PROPERTIES TIMEOUT 30 LABELS "gpu;rank-1")
+    set(_gpu_probe)
+    set(_schur_probe)
+    if(EONSIM_ENABLE_CUDA)
+        add_executable(verify_gpu_spmv tests/verify_gpu_spmv.cpp)
+        target_include_directories(verify_gpu_spmv PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/algebra/linear")
+        target_link_libraries(verify_gpu_spmv PRIVATE EONSim::algebra CUDA::cudart CUDA::cusparse)
+        set(_schur_probe --cuda --spmv $<TARGET_FILE:verify_gpu_spmv>)
+        add_executable(verify_gpu_krylov tests/verify_gpu_krylov.cpp)
+        target_link_libraries(verify_gpu_krylov PRIVATE EONSim::algebra)
+        add_executable(verify_gpu_volume tests/verify_gpu_volume.cpp)
+        target_link_libraries(verify_gpu_volume PRIVATE EONSim::physics)
+        set(_gpu_probe --probe $<TARGET_FILE:verify_gpu_krylov> --volume-probe $<TARGET_FILE:verify_gpu_volume>)
+    endif()
+    add_test(NAME gpu_solver_contract
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_gpu_solver.py"
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+            --work "${CMAKE_CURRENT_BINARY_DIR}/gpu_solver_contract" ${_gpu_probe})
+    set_tests_properties(gpu_solver_contract PROPERTIES TIMEOUT 300 PROCESSORS 2
+        LABELS "gpu;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME gpu_schur_contract
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_gpu_schur.py"
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+            --work "${CMAKE_CURRENT_BINARY_DIR}/gpu_schur_contract" ${_schur_probe})
+    set_tests_properties(gpu_schur_contract PROPERTIES TIMEOUT 300 PROCESSORS 2
+        LABELS "gpu;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_vem_element tests/verify_vem_element.cpp)
+    target_link_libraries(verify_vem_element PRIVATE EONSim::geometry)
+    add_test(NAME vem_element COMMAND verify_vem_element)
+    add_test(NAME vem_polygon COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vem.py"
+        $<TARGET_FILE:eonsim-vem>)
+    set_tests_properties(vem_element vem_polygon PROPERTIES TIMEOUT 120 LABELS "core;rank-1"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME topopt_verification COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_topopt.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(topopt_verification PROPERTIES TIMEOUT 180 PROCESSORS 2
+        LABELS "core;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_executable(verify_frozen_owner_exchange tests/verify_frozen_owner_exchange.cpp)
     target_link_libraries(verify_frozen_owner_exchange PRIVATE MPI::MPI_CXX PETSc::PETSc EONSimBLAS::BLASLAPACK)
     foreach(ranks IN ITEMS 1 2 4)
@@ -50,6 +111,31 @@
         set_tests_properties(frozen_owner_exchange_mpi${ranks} PROPERTIES TIMEOUT 90 PROCESSORS ${ranks}
             LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
+
+    add_executable(verify_vem3d_element tests/verify_vem3d_element.cpp)
+    target_link_libraries(verify_vem3d_element PRIVATE EONSim::kernels)
+    add_test(NAME vem3d_element COMMAND verify_vem3d_element)
+    set_tests_properties(vem3d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_test(NAME vem3d_solid COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vem3d.py"
+        --executable $<TARGET_FILE:eonsim-vem3d> --mpiexec "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(vem3d_solid PROPERTIES TIMEOUT 180 PROCESSORS 4 LABELS "core;rank-1;rank-2;rank-4"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_vem3d_contact tests/verify_vem3d_contact.cpp)
+    target_link_libraries(verify_vem3d_contact PRIVATE EONSim::kernels)
+    add_test(NAME vem3d_contact COMMAND verify_vem3d_contact)
+    set_tests_properties(vem3d_contact PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_vem3d_scaling tests/verify_vem3d_scaling.cpp)
+    target_link_libraries(verify_vem3d_scaling PRIVATE EONSim::vem3d)
+    add_test(NAME vem3d_scaling COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/vem3d/scaling.py"
+        --executable $<TARGET_FILE:verify_vem3d_scaling> --mpiexec "${MPIEXEC_EXECUTABLE}"
+        --ranks 1 2 4 --shape 4 4 2 --steps 3 --repeat 1 --mode strong)
+    set_tests_properties(vem3d_scaling PROPERTIES TIMEOUT 120 PROCESSORS 4 LABELS "core;rank-1;rank-2;rank-4"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME vem3d_interfaces COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vem3d_interfaces.py"
+        --executable $<TARGET_FILE:eonsim-vem3d> --mpiexec "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(vem3d_interfaces PROPERTIES TIMEOUT 180 PROCESSORS 4 LABELS "core;rank-1;rank-2;rank-4"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+
     add_executable(verify_scalar_hex_element tests/verify_scalar_hex_element.cpp)
     target_link_libraries(verify_scalar_hex_element PRIVATE EONSim::kernels)
     add_test(NAME scalar_hex_element COMMAND verify_scalar_hex_element)
@@ -182,6 +268,10 @@
             ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_pc_plan> ${MPIEXEC_POSTFLAGS})
         set_tests_properties(pc_plan_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
             LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+        add_test(NAME schur_wall_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_schur_wall> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(schur_wall_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
+            LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
     add_executable(verify_coo_jacobian tests/verify_coo_jacobian.cpp)
     target_link_libraries(verify_coo_jacobian PRIVATE EONSim::algebra)
@@ -193,6 +283,28 @@
     endforeach()
     set_tests_properties(coo_jacobian coo_jacobian_mpi2 coo_jacobian_mpi4 PROPERTIES TIMEOUT 60
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_block_rows tests/verify_block_rows.cpp)
+    target_include_directories(verify_block_rows PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    add_test(NAME block_rows COMMAND verify_block_rows)
+    add_executable(verify_block_operators tests/verify_block_operators.cpp)
+    target_link_libraries(verify_block_operators PRIVATE EONSim::algebra)
+    foreach(ranks IN ITEMS 1 2)
+        add_test(NAME block_operators_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_block_operators> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(block_operators_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
+    foreach(format IN ITEMS bsr vbr)
+        set(block_args -eon_matrix_format ${format})
+        if(format STREQUAL "bsr")
+            list(APPEND block_args -eon_block_size 2)
+        endif()
+        add_test(NAME coo_${format}_mpi2 COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" 2
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_coo_jacobian> ${MPIEXEC_POSTFLAGS}
+            ${block_args} -ksp_type fgmres -pc_type jacobi -ksp_rtol 1e-12 -nonlinear_reuse)
+        set_tests_properties(coo_${format}_mpi2 PROPERTIES TIMEOUT 60 PROCESSORS 2
+            LABELS "core;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     add_executable(verify_linear_lifetime tests/verify_linear_lifetime.cpp)
     target_link_libraries(verify_linear_lifetime PRIVATE EONSim::algebra)
     add_test(NAME linear_lifetime COMMAND verify_linear_lifetime)
@@ -244,6 +356,9 @@
     target_link_libraries(verify_boundary_geometry PRIVATE EONSim::geometry)
     add_test(NAME boundary_geometry COMMAND verify_boundary_geometry)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME portable_profiles COMMAND "${Python3_EXECUTABLE}" -B
+             "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/portable/test_profiles.py")
+    set_tests_properties(portable_profiles PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     add_test(NAME scalar_p2_verification COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_scalar_p2.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}" --work "${CMAKE_CURRENT_BINARY_DIR}/scalar-p2")
     set_tests_properties(scalar_p2_verification PROPERTIES TIMEOUT 240 PROCESSORS 2 LABELS "core;rank-2"
@@ -387,9 +502,44 @@
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/svfsi_grad_div_lumen.tet"
         "${CMAKE_CURRENT_SOURCE_DIR}/cases/fsi/official_pipe3d_comparison.yaml")
     set_tests_properties(fsi_svfsi_grad_div PROPERTIES TIMEOUT 60 LABELS "core;rank-1")
+    add_test(NAME fsi_joined_materials
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_fsi_inclusion.py" $<TARGET_FILE:eonsim>)
+    set_tests_properties(fsi_joined_materials PROPERTIES TIMEOUT 300 LABELS "core;rank-1")
     add_executable(verify_fsi_element tests/verify_fsi_element.cpp)
     target_link_libraries(verify_fsi_element PRIVATE EONSim::physics)
     add_test(NAME fsi_element_jacobian COMMAND verify_fsi_element)
+    add_executable(verify_fsi_mapped tests/verify_fsi_mapped.cpp)
+    target_link_libraries(verify_fsi_mapped PRIVATE EONSim::physics)
+    add_executable(benchmark_fsi_mapped EXCLUDE_FROM_ALL benchmarks/kernels/benchmark_fsi_mapped.cpp)
+    target_link_libraries(benchmark_fsi_mapped PRIVATE EONSim::physics)
+    add_test(NAME fsi_mapped_jacobian COMMAND verify_fsi_mapped)
+    set_tests_properties(fsi_mapped_jacobian PROPERTIES TIMEOUT 60 LABELS "core;rank-1")
+    add_executable(verify_arnoldi_simd tests/verify_arnoldi_simd.cpp)
+    target_link_libraries(verify_arnoldi_simd PRIVATE eonsim_build_options)
+    add_test(NAME arnoldi_simd COMMAND verify_arnoldi_simd)
+    set_tests_properties(arnoldi_simd PROPERTIES LABELS "core;rank-1")
+    add_executable(verify_nest_simd tests/verify_nest_simd.cpp)
+    target_link_libraries(verify_nest_simd PRIVATE EONSim::algebra)
+    add_test(NAME nest_simd COMMAND verify_nest_simd)
+    set_tests_properties(nest_simd PROPERTIES LABELS "core;rank-1")
+    foreach(name IN ITEMS pressure_low_order pressure_gmg velocity_block_ilu ale_components)
+        add_executable(verify_${name} tests/verify_${name}.cpp)
+        target_link_libraries(verify_${name} PRIVATE EONSim::algebra)
+        foreach(ranks IN ITEMS 1 2 4)
+            add_test(NAME ${name}_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+                ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_${name}> ${MPIEXEC_POSTFLAGS})
+            set_tests_properties(${name}_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
+                LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+        endforeach()
+    endforeach()
+    add_executable(verify_bipn_product tests/verify_bipn_product.cpp)
+    target_link_libraries(verify_bipn_product PRIVATE EONSim::algebra)
+    foreach(ranks IN ITEMS 1 2 4)
+        add_test(NAME bipn_product_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_bipn_product> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(bipn_product_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
+            LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     add_executable(verify_time_integration tests/verify_time_integration.cpp)
     target_link_libraries(verify_time_integration PRIVATE EONSim::config eonsim_runtime)
     add_test(NAME time_integration COMMAND verify_time_integration)
@@ -521,6 +671,12 @@
         set(EONSIM_FSI_TEST_THREADS 2)
         set(EONSIM_FSI_TEST_PROCESSORS 4)
     endif()
+    add_test(NAME fsi_volume_verification
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fsi_volumes.py"
+        --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+        --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_volume_verification" --threads "${EONSIM_FSI_TEST_THREADS}")
+    set_tests_properties(fsi_volume_verification PROPERTIES TIMEOUT 360 PROCESSORS ${EONSIM_FSI_TEST_PROCESSORS}
+        LABELS "rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME fsi_coo_verification
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fsi_coo.py"
         --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"

@@ -1,0 +1,13 @@
+{
+  "ranks": 1,
+  "repeats": 3,
+  "timeout_s": 90,
+  "min_saving": 0.03,
+  "baseline": "base",
+  "profiles": {
+    "base": {},
+    "two": {"threads": {"assembly": 2}},
+    "h4": {"features": {"history": true, "depth": 4, "batched": true}},
+    "recycle": {"features": {"outer": true, "ritz": true, "history": true, "depth": 4}}
+  }
+}

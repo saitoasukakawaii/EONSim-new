@@ -1,4 +1,5 @@
 #include "assembly_plan.hpp"
+#include "eonsim/volume_view.hpp"
 #include "rcr_coupling.hpp"
 #include <algorithm>
 #include <limits>
@@ -19,20 +20,22 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
     constexpr std::size_t max_dofs=FsiCellComponents::max_dofs;
     static_assert(max_dofs*max_dofs-1<=std::numeric_limits<std::uint16_t>::max(),
                   "The largest local tangent index must fit the COO slot type");
-    if(mesh.general3d || mesh.topological_dimension!=3)
-        throw std::runtime_error("Monolithic FSI assembly requires a native Tet4 partition");
+    if(mesh.topological_dimension!=3)
+        throw std::runtime_error("Monolithic FSI assembly requires a volume mesh");
     const int nc=reduced.components;
     weighted=mesh.reference_projection;
     std::size_t slots=0;
-    for(const auto& cell:mesh.cells) {
+    const auto count=volume_size(mesh);
+    for(std::size_t e=0;e<count;++e) {
+        const auto cell=volume_cell(mesh,e);
         const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
         if(slots>std::numeric_limits<std::size_t>::max()-active.dofs())
             throw std::overflow_error("Too many local FSI assembly slots");
         slots+=active.dofs();
     }
-    cells.reserve(mesh.cells.size()); rows.reserve(slots); columns.reserve(slots); mesh_trace.reserve(slots);
-    for(std::size_t e=0;e<mesh.cells.size();++e) {
-        const auto& cell=mesh.cells[e];
+    cells.reserve(count); rows.reserve(slots); columns.reserve(slots); mesh_trace.reserve(slots);
+    for(std::size_t e=0;e<count;++e) {
+        const auto cell=volume_cell(mesh,e);
         const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
         const auto offset=rows.size();
         FsiCellAssembly entry{active,offset,0,0};
@@ -195,20 +198,45 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
     }
 }
 
+// Merge only after the global columns have been mapped to local COO slots.
+// Never merge across a cell, a trace multiplier or a repeated destination.
+void FsiAssemblyPlan::coalesce_runs() {
+    if(!run_scatter) return;
+    std::size_t end=0;
+    for(auto& cell:cells) {
+        auto i=cell.coo_begin;
+        cell.coo_begin=end;
+        for(;i<cell.coo_end;++i) {
+            const Run r=runs[i];
+            if(end!=cell.coo_begin) {
+                auto& last=runs[end-1];
+                if(last.trace==r.trace&&last.length+last.source==r.source&&
+                   last.target+last.length==r.target&&last.length+r.length<=255) {
+                    last.length=static_cast<std::uint8_t>(last.length+r.length);
+                    continue;
+                }
+            }
+            runs[end++]=r;
+        }
+        cell.coo_end=end;
+    }
+    runs.resize(end);
+}
+
 void FsiAssemblyPlan::prepare_runs(const MeshPartition& mesh,const ReducedLayout& reduced,
         FsiCouplingPattern blocks,std::vector<PetscInt>& coo_rows,std::vector<PetscInt>& coo_columns) {
     // Build a row list of intervals instead of allocating scalar contribution
     // rows, columns, order, sources and targets for every cell. During setup
     // target is the first global column, then the first local COO value slot.
     constexpr int fields=ElasticComponents::components;
-    constexpr int max_dofs=Tet4Topology::nodes*fields;
+    constexpr int max_dofs=FsiCellComponents::max_dofs;
     static_assert(max_dofs<=std::numeric_limits<std::uint8_t>::max());
     bool allowed[fields][fields]{};
     for(int i=0;i<fields;++i)for(int j=0;j<fields;++j) allowed[i][j]=fsi_cell_coupling(i,j,blocks);
     const auto visit=[&](const FsiCellAssembly& cell,const auto& emit) {
         const auto active=cell.active;
         const int nd=active.dofs();
-        // The four test nodes share the same trial map per component.
+        // All test nodes share the same trial map per component.
         std::array<std::array<Run,max_dofs>,fields> segments;
         std::array<int,fields> counts;
         counts.fill(-1);
@@ -303,3 +331,31 @@ void FsiAssemblyPlan::prepare_runs(const MeshPartition& mesh,const ReducedLayout
     run_scatter=true;
 }
 } // namespace eonsim::fsi_detail
+
+void eonsim::fsi_detail::FsiAssemblyPlan::route_leaves(const std::vector<std::uint32_t>& destination) {
+    for(auto& slot:value_slots) slot=destination.at(slot);
+    if(!run_scatter) return;
+    std::vector<Run> routed;
+    routed.reserve(runs.size());
+    for(auto& cell:cells) {
+        const auto first=cell.coo_begin,last=cell.coo_end;
+        cell.coo_begin=routed.size();
+        for(auto i=first;i<last;++i) {
+            const auto& run=runs[i];
+            for(int j=0;j<run.length;) {
+                const auto target=destination.at(run.target+j);
+                int n=1;
+                while(j+n<run.length&&destination.at(run.target+j+n)==target+n) ++n;
+                if(packed_cells&&routed.size()>cell.coo_begin&&routed.back().trace==run.trace&&
+                   routed.back().target+routed.back().length==target&&
+                   routed.back().source+routed.back().length==run.source+j&&routed.back().length+n<=255)
+                    routed.back().length+=n;
+                else routed.push_back({target,static_cast<std::uint16_t>(run.source+j),
+                                  static_cast<std::uint8_t>(n),run.trace});
+                j+=n;
+            }
+        }
+        cell.coo_end=routed.size();
+    }
+    runs.swap(routed);
+}

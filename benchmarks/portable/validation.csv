@@ -1,0 +1,29 @@
+case,ranks,repeats,profile,median_s,paired_ratio,wins,max_field_error_over_limit,ksp_median,inactive,fallback,regression,selected
+flow,1,3,base,0.058700354,1.0,0,0.0,17,,,False,False
+flow,1,3,two,0.050444446,0.8680773202832814,2,3.796232367473003e-09,17,,,False,False
+flow,1,3,h4,0.049445746,0.8423415300016759,2,3.5025580119661884e-09,17,,,False,False
+flow,1,3,recycle,0.061417756,1.1127951974762142,0,2.397699854794877e-09,17,-eon_p0_ritz,,False,False
+wall,1,3,base,0.012271511,1.0,0,0.0,4,,,False,False
+wall,1,3,two,0.012536112,1.0215622183771826,1,0.0,4,,assembly threads unavailable for solid or selected solver,False,False
+wall,1,3,h4,0.012203212,0.9944343447192444,2,3.337379645694405e-08,4,,,False,False
+wall,1,3,recycle,0.017812416,1.5439501960273423,1,3.2375831099616515e-08,4,-eon_p0_ritz,,True,False
+coupled,1,3,base,0.016342115,1.0,0,0.0,20,,,False,False
+coupled,1,3,two,0.025689223,1.0932070910038265,0,9.563656267132733e-09,20,,,False,False
+coupled,1,3,h4,0.016606915,1.0162035330188288,1,6.023254560970798e-09,20,,,False,False
+coupled,1,3,recycle,0.017011115,1.0334190061845576,1,9.20191788275324e-09,20,-eon_p0_ritz,,False,False
+flow,2,3,base,0.052701948,1.0,0,0.0,17,,,False,True
+flow,2,3,two,0.063191058,1.2138506200773025,0,4.852241548171904e-09,17,,,False,False
+flow,2,3,h4,0.055347151,1.0501917500279117,1,3.426340306928137e-09,17,,,False,False
+flow,2,3,recycle,0.056875752,0.9975729401928858,2,3.644635243460542e-09,17,-eon_p0_ritz,,False,False
+wall,2,3,base,0.015190914,1.0,0,0.0,4,,,False,True
+wall,2,3,two,0.018652517,1.1609491077274,1,0.0,4,,assembly threads unavailable for solid or selected solver,False,False
+wall,2,3,h4,0.018301317,1.1037912500983842,1,2.090644160148739e-07,4,,,False,False
+wall,2,3,recycle,0.016513115,1.0180832929136947,0,2.0782140450213784e-07,4,-eon_p0_ritz,,False,False
+coupled,2,3,base,0.024620023,1.0,0,0.0,20,,,False,True
+coupled,2,3,two,0.03287893,1.4852094038283965,0,1.2958274521542969e-08,20,,,False,False
+coupled,2,3,h4,0.023365622,1.0703533461361916,1,1.30142784158711e-08,20,,,False,False
+coupled,2,3,recycle,0.024874023,1.0167483908260053,1,1.637370916928292e-08,20,-eon_p0_ritz,,False,False
+wall,1,7,base,0.012657212,1.0,0,0.0,4,,,False,True
+wall,1,7,two,0.013102812,1.0508643609666963,3,0.0,4,,assembly threads unavailable for solid or selected solver,False,False
+wall,1,7,h4,0.011918311,0.9828634258749569,5,3.337379645694405e-08,4,,,False,False
+wall,1,7,recycle,0.012607812,0.9579012532525669,4,3.2375831099616515e-08,4,-eon_p0_ritz,,False,False

@@ -12,7 +12,7 @@ namespace eonsim::nonlinear_detail {
 inline bool history_gram(LinearPolicy& policy,KSP ksp,Mat a,Vec b,Vec x,
                          PetscInt n,Vec* d,Vec* y) {
 #if defined(PETSC_USE_REAL_DOUBLE) && !defined(PETSC_USE_COMPLEX)
-    constexpr PetscInt cap=LinearPolicy::max_history+1;
+    constexpr PetscInt cap=LinearPolicy::max_columns+1;
     Vec columns[cap]{};
     std::copy_n(y,n,columns);
     columns[n]=b;

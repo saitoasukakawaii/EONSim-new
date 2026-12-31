@@ -34,6 +34,12 @@ def summary(mode, names=('poisson_verification',)):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_topology_optimization_coverage(self):
+        self.assertEqual(s.classify(['src/topopt/halo.cpp'], POLICY)['tests'],
+                         ['topopt_halo_mpi1', 'topopt_halo_mpi2', 'topopt_verification'])
+        for path in ('src/physics/solid.cpp', 'include/eonsim/config.hpp', 'cases/topopt/cantilever.yaml'):
+            self.assertIn('topopt_verification', s.classify([path], POLICY)['tests'])
+
     def test_isolated_grad_div_verification(self):
         for path in ('tests/data/svfsi_grad_div_lumen.tet','tests/verify_svfsi_grad_div.cpp',
                      'src/physics/fsi_element.cpp','src/physics/fsi/state.cpp'):
@@ -380,8 +386,7 @@ class SelectionTests(unittest.TestCase):
         # reaction material values; retain both pre-existing consumer sets.
         existing=s.classify(['include/eonsim/config.hpp','include/eonsim/scalar_material.hpp'],POLICY)
         shared=s.classify(['include/eonsim/scalar_time_series.hpp'],POLICY)
-        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'stokes2d_verification','stokes2d_layout','scalar3d_verification','scalar_hex_verification','reference_interface','nonmatching_output','meshopt_fsi_tensor','meshopt_fsi_nonlinear',
-            'thermoelastic_element','thermoelastic_config','thermoelastic_verification'})
+        self.assertEqual(set(shared['tests']),set(existing['tests'])-{'topopt_verification','stokes2d_verification','stokes2d_layout','scalar3d_verification','scalar_hex_verification','reference_interface','nonmatching_output','meshopt_fsi_tensor','meshopt_fsi_nonlinear','thermoelastic_config','thermoelastic_element','thermoelastic_verification'})
         self.assertIn('scalar_time_series_oracles',shared['tests'])
         self.assertEqual(s.classify(['tests/verify_scalar_time_reaction.py'],POLICY)['tests'],
                          ['scalar_time_reaction', 'scalar_time_robin'])
@@ -502,6 +507,40 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(got['tests'],[])
         self.assertEqual(got['python'],['tests/test_benchmark_layout.py','tests/test_script_entrypoints.py'])
 
+    def test_vem_selects_kernel_and_polygon_solver(self):
+        for path in ('src/fem/vem.cpp', 'src/mesh/vem_mesh.cpp', 'cases/vem/poisson.yaml',
+                     'apps/vem_main.cpp', 'src/core/vem_config.cpp', 'tests/verify_vem.py'):
+            selected = s.classify([path], POLICY)['tests']
+            self.assertTrue({'vem_element', 'vem_polygon'} <= set(selected))
+            self.assertTrue({'eonsim-vem', 'verify_vem_element'} <=
+                            set(s.targets_for(selected, POLICY['tests'])))
+
+    def test_valve_source_selection(self):
+        names = {f'verify_valve_{part}' for part in
+                 ('shell', 'contact', 'immersed', 'seal', 'dry', 'coupled')}
+        for path in ('include/eonsim/valve/types.hpp', 'src/physics/valve/shell.cpp',
+                     'tests/valve/immersed.cpp', 'apps/valve_main.cpp', 'cmake/EONSimValve.cmake'):
+            with self.subTest(path=path):
+                self.assertTrue(names <= set(s.classify([path], POLICY)['tests']))
+        self.assertEqual(set(s.targets_for(sorted(names), POLICY['tests'])), names | {'eonsim_valve'})
+        self.assertIn('eonsim_valve', POLICY['tests']['verify_valve_coupled']['targets'])
+        for name in names:
+            self.assertEqual(POLICY['tests'][name]['ranks'], [1])
+
+    def test_valve_distributed_source_selection(self):
+        names = {f'verify_valve_distributed_mpi{rank}': rank for rank in (1, 2, 4)}
+        for path in ('include/eonsim/valve/solve.hpp', 'src/physics/valve/partition.hpp',
+                     'src/physics/valve/solve.cpp', 'tests/valve/distributed.cpp',
+                     'apps/valve_main.cpp', 'cmake/EONSimValve.cmake'):
+            with self.subTest(path=path):
+                checks = s.classify([path], POLICY)['tests']
+                self.assertTrue(set(names) <= set(checks))
+                targets = s.targets_for(checks, POLICY['tests'])
+                self.assertTrue({'eonsim_valve', 'verify_valve_distributed'} <= set(targets))
+        for name, rank in names.items():
+            self.assertEqual(POLICY['tests'][name]['ranks'], [rank])
+            self.assertEqual(s.targets_for([name], POLICY['tests']), ['verify_valve_distributed'])
+
     def test_declared_targets_and_ranks(self):
         self.assertEqual(s.targets_for(['poisson_verification'],POLICY['tests']),['eonsim'])
         self.assertEqual(s.targets_for(['pc_plan_mpi1','pc_plan_mpi2'],POLICY['tests']),['verify_pc_plan'])
@@ -509,13 +548,23 @@ class SelectionTests(unittest.TestCase):
             self.assertTrue(entry['ranks'])
             self.assertTrue(set(entry['ranks']) <= {1,2,4})
             for target in entry['targets']:
-                # Installed applications have explicit source paths; keep all
-                # verification executables subject to the existing source check.
+                # Explicit paths for applications and verification targets
+                # in subdirectories. Every selected source must exist.
                 applications = {'eonsim': 'src/main.cpp',
+                                'eonsim-vem': 'apps/vem_main.cpp',
                                 'eonsim-meshopt': 'apps/meshopt_main.cpp',
                                 'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
                                 'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',
-                                'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp'}
+                                'eonsim-vem3d': 'apps/vem3d_main.cpp',
+                                'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp',
+                                'eonsim_valve': 'apps/valve_main.cpp',
+                                'verify_valve_shell': 'tests/valve/shell.cpp',
+                                'verify_valve_contact': 'tests/valve/contact.cpp',
+                                'verify_valve_immersed': 'tests/valve/immersed.cpp',
+                                'verify_valve_seal': 'tests/valve/seal.cpp',
+                                'verify_valve_dry': 'tests/valve/dry.cpp',
+                                'verify_valve_coupled': 'tests/valve/coupled.cpp',
+                                'verify_valve_distributed': 'tests/valve/distributed.cpp'}
                 source = applications.get(target, f'tests/{target}.cpp')
                 self.assertTrue((ROOT/source).is_file(), target)
 
@@ -524,6 +573,16 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 s.checked_names(names,POLICY['tests'])
         self.assertEqual(s.test_filter(['a','b']),['-R','^(a|b)$'])
+
+    def test_vem3d_solid(self):
+        for path in ('src/mesh/vem3d_partition.cpp', 'src/physics/vem3d.cpp',
+                     'apps/vem3d_main.cpp', 'cases/vem3d/impact.yaml'):
+            self.assertIn('vem3d_solid', s.classify([path], POLICY)['tests'])
+        self.assertEqual(set(s.classify(['src/physics/vem3d_element.cpp'], POLICY)['tests']),
+                         {'vem3d_element', 'vem3d_solid', 'vem3d_contact', 'vem3d_interfaces', 'vem3d_scaling'})
+        for path in ('src/physics/vem3d_contact.cpp', 'include/eonsim/vem3d_contact.hpp'):
+            self.assertTrue({'vem3d_contact', 'vem3d_interfaces', 'vem3d_scaling'} <= set(s.classify([path], POLICY)['tests']))
+        self.assertIn('vem3d_scaling', s.classify(['benchmarks/vem3d/scaling.py'], POLICY)['tests'])
 
     def test_inventory_drift_and_missing_selected_name(self):
         catalog={'a':{},'b':{}}
