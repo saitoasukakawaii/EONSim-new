@@ -16,6 +16,10 @@ struct Topology {
 
 Topology topology(const Mesh& mesh);
 
+/// Gradient of the vertex diameter, in xyz order. At a tie, use the
+/// average of the active derivatives for every column of one linearization.
+Vector diameter_gradient(const std::vector<Point>& vertices);
+
 /// Signed outward swept volume. Also rejects in-step collapse of a cell.
 double swept(const Element& old,const Element& now);
 } // namespace eonsim::flow3d::detail

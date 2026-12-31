@@ -332,6 +332,25 @@ void outlet_patch(int rank) {
     check(error<1e-8,"P2 open boundary lost absolute pressure or prescribed rim flux");
 }
 
+void diameter_branch() {
+    // Both diagonals of a square are active. Stretching its right edge
+    // by 1e-7 at one corner leaves only one active pair, despite a gap
+    // smaller than the coordinate probe step.
+    std::vector<Point> x{{0,0,0},{1,0,0},{1,1,0},{0,1,0}};
+    const auto tied=detail::diameter_gradient(x);
+    const double scale=.5/std::sqrt(2.);
+    for(int i=0;i<4;++i) for(int d=0;d<3;++d) {
+        const double target=d==2?0:(x[i][d]?scale:-scale);
+        check(std::abs(tied[3*i+d]-target)<1e-14,"Asymmetric diameter derivative");
+    }
+    x[2][0]+=1e-7;
+    const auto g=detail::diameter_gradient(x);
+    const double h=std::hypot(x[2][0],x[2][1]);
+    for(int d=0;d<3;++d)
+        check(g[3+d]==0&&g[9+d]==0&&g[d]==-g[6+d]&&std::abs(g[6+d]-x[2][d]/h)<1e-14,
+              "P2 diameter derivative changed branch");
+}
+
 void schedules(int rank) {
     auto p=problem();
     p.steps=2;
@@ -368,6 +387,7 @@ int main(int argc,char** argv) {
     MPI_Comm_rank(MPI_COMM_WORLD,&rank);
     try {
         port_trace();
+        diameter_branch();
         schedules(rank);
         outlet_patch(rank);
         stretch(rank,false);

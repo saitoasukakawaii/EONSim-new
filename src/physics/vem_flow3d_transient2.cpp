@@ -10,6 +10,32 @@
 #include <stdexcept>
 
 namespace eonsim::flow3d {
+Vector detail::diameter_gradient(const std::vector<Point>& vertices) {
+    // The largest pair can switch inside a finite-difference probe even
+    // at a differentiable base state. Freeze the active set at that state.
+    double h=0;
+    std::vector<std::pair<std::size_t,std::size_t>> active;
+    for(std::size_t i=0;i<vertices.size();++i) for(std::size_t j=0;j<i;++j) {
+        const auto& a=vertices[i];
+        const auto& b=vertices[j];
+        const double length=std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+        if(!std::isfinite(length)) throw std::runtime_error("Invalid diameter pair");
+        if(length>h) {
+            active.clear();
+            h=length;
+        }
+        if(length==h) active.emplace_back(i,j);
+    }
+    if(!(h>0)) throw std::runtime_error("Zero P2 diameter");
+    Vector g(3*vertices.size());
+    for(auto [i,j]:active) for(int d=0;d<3;++d) {
+        const double a=(vertices[i][d]-vertices[j][d])/h/active.size();
+        g[3*i+d]+=a;
+        g[3*j+d]-=a;
+    }
+    return g;
+}
+
 namespace {
 void need(bool ok,const char* message) { if(!ok) throw std::runtime_error(message); }
 void reduce(MPI_Comm comm,double* a,int n,MPI_Op op=MPI_SUM) {
@@ -306,9 +332,12 @@ enum Budget { missing,div2,volume,integral,kinetic,viscous,jump,advection,mesh_w
 // Rebuild all geometry-dependent terms at the same trial coordinates.
 // A shape probe holds the material trace and the pressure mean fixed.
 Frame frame(const Cell& c,const Problem& p,const FlowTime& scheme,const Vector& x,double time,
-            const std::vector<Point>& vertices,double* budget) {
+            const std::vector<Point>& vertices,double* budget,double probe_scale=0) {
     Frame f;
     f.element1=element(vertices,c.faces);
+    // Use the actual geometry for all moments. Only the probe's P2
+    // normalization and stabilization follow the chosen diameter branch.
+    if(probe_scale>0) f.element1.h=probe_scale;
     const auto& a=f.element1;
     const auto swept=detail::swept(c.old,a);
     f.gcl=std::abs((a.volume-c.old.volume)-swept)/std::max(a.volume,c.old.volume);
@@ -581,13 +610,14 @@ Tangent linearize(const Space& s,const Trial& trial,const Problem& p,bool blocks
         if(p.vessel) {
             auto a=positions(c,p,h.wall_displacement,h.time);
             const double delta=std::cbrt(std::numeric_limits<double>::epsilon())*f.q.h;
+            const auto dh=detail::diameter_gradient(a);
             for(int j=0;j<int(c.extension.size());++j) if(!c.extension[j].empty()) {
                 double& z=a[j/3][j%3];
                 const double center=z;
                 z=center+delta;
-                auto plus=frame(c,p,s.scheme,s.x,h.time,a,nullptr);
+                auto plus=frame(c,p,s.scheme,s.x,h.time,a,nullptr,f.q.h+delta*dh[j]);
                 z=center-delta;
-                const auto minus=frame(c,p,s.scheme,s.x,h.time,a,nullptr);
+                const auto minus=frame(c,p,s.scheme,s.x,h.time,a,nullptr,f.q.h-delta*dh[j]);
                 z=center;
                 const double factor=.5*s.scheme.q/delta;
                 add(plus.r,-1,minus.r);
