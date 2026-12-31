@@ -466,6 +466,17 @@ void mixed_projection() {
     // must modify the displacement block through D(cof F), not this row.
     const auto base=apply_incompressible_tangent(cube,u,0.,u,0.,E,SolidLaw::nhk_quad);
     const auto loaded=apply_incompressible_tangent(cube,u,7.,u,0.,E,SolidLaw::nhk_quad);
+    // Leave just one displacement component free. Its Schur eigenvalue
+    // must agree with the squared, mass-normalized constraint derivative.
+    std::vector<std::array<int,3>> mask(x.size(),{1,1,1});
+    mask[0][0]=0;
+    const auto spectrum=pressure_spectrum(x,{faces},mask,Formulation::sfvem_adaptive,6,u,{SolidLaw::nhk_quad});
+    const auto metric=evaluate_incompressible(cube,Points(x.size()),0.,3.,SolidLaw::linear,true);
+    const auto tangent=evaluate_incompressible(cube,u,0.,E,SolidLaw::nhk_quad,true);
+    const auto m=x.size()*3;
+    const double b0=metric.tangent[m],bt=tangent.tangent[m];
+    near(spectrum.beta,std::abs(bt)/std::sqrt(cube.volume*metric.tangent[0]+b0*b0),
+         "non-affine projected pressure spectrum");
     near(base.back(),-2*cube.volume*a*b/3,"non-affine incompressible constraint derivative");
     near(loaded.back(),base.back(),"pressure-independent constraint derivative");
     double geometric=0;
@@ -490,6 +501,20 @@ void mixed_projection() {
     const double v=a*b/3,J=1+v;
     const double quad=.5*bulk*v*v;
     c.volume=VolumeLaw::quad;
+    // The base gradient is constant, but the perturbation u is bilinear.
+    // Compare the modal contraction with full quadrature at nonzero p, dp.
+    const std::array<double,9> h{.1,.6,0.,0.,0.,.35,0.,0.,0.};
+    Points affine;
+    for(auto t:x) affine.push_back({.1*t[0]+.6*t[1],.35*t[2],0.});
+    for(auto law:{SolidLaw::linear,SolidLaw::nhk_quad,SolidLaw::hgo_ma}) {
+        auto full=apply_incompressible_tangent(cube,affine,1.3,u,.27,E,law,c);
+        auto modal=apply_affine_incompressible_tangent(cube,h,1.3,u,.27,E,law,c);
+        for(std::size_t i=0;i<full.size();++i)
+            near(modal[i],full[i],"affine saddle action",saddle_action_error);
+    }
+    rejects<std::domain_error>([&] {
+        apply_affine_incompressible_tangent(cube,{-2.},0.,u,0.,E,SolidLaw::nhk_quad);
+    });
     const auto fiber=evaluate(cube,u,E,nu,SolidLaw::hgo_ma,false,c);
     const auto local=evaluate(pointwise,u,E,nu,SolidLaw::hgo_ma,false,c);
     near(fiber.pressure,-bulk*v,"HGO-MA quad pressure");
@@ -648,6 +673,80 @@ void mixed_stability() {
 }
 
 
+void finite_pressure_spectrum() {
+    // Two tetrahedra have all boundary vertices clamped. Their common
+    // face supplies a single increment q along the reference normal.
+    const Points x{{0,0,0},{1,0,0},{0,1,0},{0,0,-1},{0,0,1},{1./3,1./3,0}};
+    std::vector<Faces> cells;
+    for(int a:{3,4}) cells.push_back({{0,1,5},{1,2,5},{2,0,5},{0,1,a},{1,2,a},{2,0,a}});
+    std::vector<std::array<int,3>> fixed(x.size(),{1,1,1});
+    fixed[5]={};
+    const std::vector<NormalFace> normal{{5,{0,1,2},{0,0,1}}};
+    const auto mode=Formulation::sfvem_adaptive;
+    const std::vector<SolidLaw> laws(2,SolidLaw::nhk_quad);
+    const auto ref=pressure_spectrum(x,cells,fixed,mode,6,{},{},normal);
+    if(ref.free_dofs!=1||ref.constant_modes!=1||ref.extra_null||!(ref.beta>0))
+        throw std::runtime_error("Incorrect normal pressure space");
+
+    // At det F=1 a homogeneous stretch diag(4,1,1/4) multiplies
+    // cof(F) n by 4. Keep the denominator in the reference configuration.
+    Points u;
+    for(auto p:x) u.push_back({3*p[0],0.,-.75*p[2]});
+    const auto stretched=pressure_spectrum(x,cells,fixed,mode,6,u,laws,normal);
+    near(stretched.beta,4*ref.beta,"deformed pressure coupling");
+    const std::vector<SolidLaw> linear(2,SolidLaw::linear);
+    near(pressure_spectrum(x,cells,fixed,mode,6,u,linear,normal).beta,ref.beta,"linear coupling");
+    // Unequal rows in the two cells destroy the constant gauge but
+    // leave a nonconstant null vector, which must be reported separately.
+    const auto mixed=pressure_spectrum(x,cells,fixed,mode,6,u,{laws[0],linear[0]},normal);
+    if(mixed.constant_modes||mixed.extra_null!=1||mixed.beta!=0)
+        throw std::runtime_error("Expected a nonconstant pressure kernel");
+
+    // A rigid quarter turn around y maps n to the x direction.
+    // The normal-only column then vanishes, unlike full xyz enrichment.
+    u.clear();
+    for(auto p:x) u.push_back({p[2]-p[0],0.,-p[0]-p[2]});
+    const auto rotated=pressure_spectrum(x,cells,fixed,mode,6,u,laws,normal);
+    const auto vector=pressure_spectrum(x,cells,fixed,mode,6,u,laws);
+    if(rotated.constant_modes!=1||rotated.extra_null!=1||rotated.beta!=0||
+       vector.free_dofs!=3||vector.constant_modes!=1||vector.extra_null||!(vector.beta>0))
+        throw std::runtime_error("Quarter turn must reveal the lost normal coupling");
+    std::cout<<"sfvem_finite_pressure reference="<<ref.beta<<" stretched="<<stretched.beta
+             <<" rotated_normal="<<rotated.beta<<" rotated_vector="<<vector.beta<<'\n';
+    rejects<std::invalid_argument>([&]{pressure_spectrum(x,cells,fixed,mode,6,u);});
+    rejects<std::invalid_argument>([&]{pressure_spectrum(x,cells,fixed,mode,6,u,laws,{normal[0],normal[0]});});
+    u[4][0]=-1.;
+    rejects<std::domain_error>([&]{pressure_spectrum(x,cells,fixed,mode,6,u,laws,normal);});
+}
+
+void small_face_pressure() {
+    // Two unequal frusta meet at a square of side 0.02. In-plane
+    // simple shear preserves its normal pressure traction exactly.
+    Points x,u;
+    for(int layer=0;layer<3;++layer) {
+        const double h=layer?layer:.01;
+        const double z=layer==0?0.:(layer==1?-1.:1.);
+        x.insert(x.end(),{{-h,-h,z},{h,-h,z},{h,h,z},{-h,h,z}});
+    }
+    x.push_back({0.,0.,0.});
+    for(const auto& p:x) u.push_back({.6*p[1],0.,0.});
+    std::vector<Faces> cells;
+    for(int a:{4,8}) {
+        Faces faces{{0,1,12},{1,2,12},{2,3,12},{3,0,12},{a,a+1,a+2,a+3}};
+        for(int i=0;i<4;++i) faces.push_back({i,(i+1)%4,(i+1)%4+a,i+a});
+        cells.push_back(faces);
+    }
+    std::vector<std::array<int,3>> fixed(x.size(),{1,1,1});
+    fixed.back()={};
+    const std::vector<NormalFace> normal{{12,{0,1,2,3},{0,0,1}}};
+    const auto mode=Formulation::sfvem_adaptive;
+    const auto ref=pressure_spectrum(x,cells,fixed,mode,6,{},{},normal);
+    const auto shear=pressure_spectrum(x,cells,fixed,mode,6,u,std::vector<SolidLaw>(2,SolidLaw::nhk_quad),normal);
+    if(shear.constant_modes!=1||shear.extra_null||!(ref.beta>0))
+        throw std::runtime_error("Spurious pressure mode on a small shared face");
+    near(shear.beta,ref.beta,"in-plane shear of small face");
+}
+
 void invalid_geometry() {
     auto faces=rings;
     faces.pop_back();
@@ -690,6 +789,8 @@ int main() {
         sfvem_rank_defect();
         star_geometry();
         mixed_stability();
+        finite_pressure_spectrum();
+        small_face_pressure();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
                  <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error

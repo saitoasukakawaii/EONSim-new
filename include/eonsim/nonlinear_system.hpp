@@ -109,7 +109,7 @@ struct NonlinearAssemblyPhases {
  */
 class NonlinearSystem {
 public:
-    enum class Storage { assembled, vector_jacobi, gamg, mixed_gamg };
+    enum class Storage { assembled, vector_jacobi, gamg, mixed_gamg, mixed_gamg_scalar };
     /** Consume an optional assembled AIJ pattern, without duplicating its graph.
      * Supply it on all ranks or none. Its communicator, row/column ownership and
      * global sizes must match layout; all later entries (including constraint
@@ -122,6 +122,8 @@ public:
      * constrained columns removed, preserving symmetry for aggregation.
      * Attach block and near-null-space metadata via after_jacobian.
      * mixed_gamg uses an additive displacement GAMG / pressure mass split.
+     * mixed_gamg_scalar uses scalar aggregation for heterogeneous displacement
+     * rows (e.g. vertex triples and one scalar per shared face).
      * Supply an SPD displacement metric and positive diagonal pressure mass
      * in P. after_jacobian receives only the extracted displacement block.
      */

@@ -53,19 +53,31 @@ struct Projection : CellGeometry {
 Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                    Formulation formulation=Formulation::standard,int max_order=6,bool mixed_pressure=false);
 
-/// 小网格参考构形的混合谱诊断。按连通分量排除确实为零模态的常压力。
+/// 内面心的位移为原角点位移算术平均值加上一个自由标量乘参考单位法向。
+struct NormalFace {
+    int center=-1;
+    std::vector<int> corners; ///< 与 center 使用同一套节点编号，不含其他面心。
+    Vec3 normal{};
+};
+
+/// 小网格的混合谱诊断。按连通分量排除当前确实为零模态的常压力。
 struct PressureSpectrum {
     int free_dofs=0,constant_modes=0,extra_null=0;
     double beta=0; ///< 额外核存在时为 0。若所有压力都是常数基准，商空间为空。
     std::vector<double> eigenvalues; ///< 质量归一化压力 Schur 矩阵升序特征值（含零）。
 };
 
-/// 以单元混合线性切线、单位剪切模量和参考体积压力质量计算 inf-sup 数值指标。
+/// 位移范数固定为参考线性混合切线的偏应变能加上平均散度平方，剪切模量取 1。
+/// 压力范数取参考体积质量。displacement 和 laws 同时留空时检查参考构形。
+/// 否则按完整节点位移和每个单元的材料类型检查当前体积约束导数，β 可以大于 1。
 /// cells 使用整个网格的顶点编号，每顶点 fixed 的三个非零分量分别约束对应位移。
+/// normal_faces 指定采用单法向自由度的共享面心，displacement 仍须给出其还原位移。
 /// 仅用于已校验的小型网格。稠密诊断最多 128 单元、1200 个自由位移分量。
-/// 未施加压力基准或接触约束，不含材料切线、载荷或已变形状态的影响。
+/// 不施加压力基准或接触约束，不检查当前材料切线的正定性。
 PressureSpectrum pressure_spectrum(const std::vector<Vec3>& points,const std::vector<std::vector<Face>>& cells,
-                                   const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order);
+                                   const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order,
+                                   const std::vector<Vec3>& displacement={},const std::vector<SolidLaw>& laws={},
+                                   const std::vector<NormalFace>& normal_faces={});
 
 struct Response {
     double energy=0;                     ///< 含稳定项的单元总应变能（J）。
@@ -114,6 +126,12 @@ std::vector<double> apply_incompressible_tangent(const Projection& geometry,
                                                 const std::vector<Vec3>& displacement,double pressure,
                                                 const std::vector<Vec3>& direction,double pressure_direction,
                                                 double young,SolidLaw law,const SolidCoefficients& coefficients={});
+
+/// 精确给定仿射基态 h = grad_X u（行主序），允许任意非仿射增量。
+/// 按正交模式施加恒定材料切线。非均匀基态不可用单元平均 h 替代。
+std::vector<double> apply_affine_incompressible_tangent(const Projection& geometry,
+    const std::array<double,9>& h,double pressure,const std::vector<Vec3>& direction,
+    double pressure_direction,double young,SolidLaw law,const SolidCoefficients& coefficients={});
 
 /// SFVEM 冻结构形的精确切线作用，方向为每个局部顶点的位移增量。
 /// 结果顺序同 Response::force，不构造单元刚度矩阵，包含凝聚压力的变化。

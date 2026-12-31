@@ -376,10 +376,11 @@ def mixed_frame(path, ranks, row, sliding, enriched):
 
 def mixed_contact(launch, work):
     source = CASES / "sfvem_incompressible_contact.yaml"
-    for sliding, enriched in ((False, False), (True, False), (False, True), (True, True)):
+    for enriched, sliding in ((e, s) for e in (False, True, "normal") for s in (False, True)):
+        normal = enriched == "normal"
         name = "mixed_sliding" if sliding else source.stem
         if enriched:
-            name += "_enriched"
+            name += "_normal" if normal else "_enriched"
         modes = ("reference", "gamg") if enriched else ("reference", "assembled", "gamg")
         for mode in modes:
             shell = mode != "reference"
@@ -388,7 +389,7 @@ def mixed_contact(launch, work):
             if sliding:
                 data = sliding_patch()
                 if enriched:
-                    data.update(formulation="sfvem_adaptive", enrich_internal_faces=True)
+                    data.update(formulation="sfvem_adaptive", enrich_internal_faces=enriched)
                 if shell:
                     data.update(matrix_free=True, matrix_free_pc=mode)
                 case.write_text(json.dumps(data))
@@ -397,7 +398,7 @@ def mixed_contact(launch, work):
             else:
                 text = source.read_text()
                 if enriched:
-                    text += "\nenrich_internal_faces: true\n"
+                    text += f"\nenrich_internal_faces: {str(enriched).lower()}\n"
                 if shell:
                     text = text.replace("matrix_free_pc: gamg", f"matrix_free_pc: {mode}")
                 else:
@@ -412,9 +413,10 @@ def mixed_contact(launch, work):
                       for i, (row, frame) in enumerate(zip(rows, frames), 1)}
             if mode == "gamg":
                 require(len(reports) == len(rows) and all(
-                    int(s["dofs"]) == (41 if enriched else 38) and
+                    int(s["dofs"]) == (39 if normal else 41 if enriched else 38) and
                     int(s["gamg_levels"]) >= 1 and int(s["gamg_modes"]) > 0 and
-                    int(s["gamg_block_size"]) == 3 and int(s["pressure_mass"]) == 1 for s in reports),
+                    int(s["gamg_block_size"]) == (1 if normal else 3) and int(s["pressure_mass"]) == 1
+                    for s in reports),
                     "missing displacement GAMG or pressure mass block")
             if shell:
                 compare(reference, (rows, states))

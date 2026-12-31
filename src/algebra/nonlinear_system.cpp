@@ -117,13 +117,14 @@ NonlinearSystem::NonlinearSystem(MPI_Comm comm,const AlgebraLayout& l,PetscOwner
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&selected,nullptr));
     split_only_=selected==5;
     const bool diagonal=storage==Storage::vector_jacobi;
-    const bool mixed=storage==Storage::mixed_gamg;
+    const bool scalar=storage==Storage::mixed_gamg_scalar;
+    const bool mixed=storage==Storage::mixed_gamg||scalar;
     const bool gamg=storage==Storage::gamg||mixed;
-    int local=(split_only_?1:2)|(matrix_.get()?4:8)|(diagonal?16:32)|(gamg?64:128)|(mixed?256:512),global=0;
+    int local=(split_only_?1:2)|(matrix_.get()?4:8)|(diagonal?16:32)|(gamg?64:128)|(mixed?256:512)|(scalar?1024:2048),global=0;
     collective::check(comm,MPI_Allreduce(&local,&global,1,MPI_INT,MPI_BOR,comm));
     if((global&3)==3||(global&12)==12) throw std::runtime_error("Inconsistent M5 selection or pattern ownership");
     if((global&48)==48) throw std::runtime_error("Inconsistent vector Jacobi selection");
-    if((global&192)==192||(global&768)==768||(gamg&&split_only_)) throw std::runtime_error("Inconsistent gamg selection or MatNest conflict");
+    if((global&192)==192||(global&768)==768||(global&3072)==3072||(gamg&&split_only_)) throw std::runtime_error("Inconsistent gamg selection or MatNest conflict");
     if(diagonal) {
         if(split_only_||matrix_.get()) throw std::runtime_error("Vector Jacobi cannot use MatNest or an assembled pattern");
         EONSIM_PETSC(VecCreateMPI(comm,l.owned,l.global,pc_diagonal_.put()));
@@ -433,7 +434,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     // explicitly; this requirement belongs to the nonlinear update contract.
     if(global[6]) throw std::runtime_error("Physical PCD requires an after_jacobian auxiliary update callback for every nonlinear solve");
     if(global[7]&&global[8]) throw std::runtime_error("Matrix-free action must be supplied on every rank or none");
-    const bool mixed_gamg=storage_==Storage::mixed_gamg;
+    const bool mixed_gamg=storage_==Storage::mixed_gamg||storage_==Storage::mixed_gamg_scalar;
     const bool gamg=storage_==Storage::gamg||mixed_gamg;
     if(gamg&&(global[8]||global[5]))
         throw std::runtime_error("gamg requires an exact matrix-free action and near-null-space callback");

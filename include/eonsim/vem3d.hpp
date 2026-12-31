@@ -26,6 +26,8 @@ struct Options {
     bool mixed_pressure=false;     ///< SFVEM 单元常压力，默认对有限体积模量局部凝聚。
     bool incompressible=false;    ///< 静力混合 SFVEM，保留每个单元的独立拉格朗日乘子。
     int internal_face_nodes=0;   ///< 分区前按原始内面追加的全局共享位移节点数。由 read_case 填写。
+    bool normal_enrichment=false; ///< 内面心仅保留相对角点平均位移的一个参考法向分量。
+    bool pressure_history=false;   ///< 单进程小网格，输出所有已接受步的压力谱。
     int pressure_pin=-1;          ///< 仅压力常数不定时指定置零的原始单元编号，-1 不指定。
     bool matrix_free=false;        ///< SFVEM 使用精确 Jacobian 作用，含当前接触分支。
     bool gamg=false;               ///< 位移块平滑聚合。独立压力用质量块，可与静态接触联用。
@@ -35,7 +37,11 @@ struct Options {
 struct Problem {
     Options options;
     Partition mesh;
+    std::vector<NormalFace> normal_faces; ///< 本地涉及的共享面，使用分区节点下标，含 ghost。
 };
+
+/// 单进程小网格。空位移检查参考态，否则用还原后的节点 xyz 和实际材料类型计算体积导数。
+PressureSpectrum case_pressure_spectrum(const Problem& problem,const std::vector<double>& displacement={});
 
 struct PressureRank {
     int components=0;     ///< 内面连通分量数。

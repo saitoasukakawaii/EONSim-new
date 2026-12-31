@@ -13,16 +13,19 @@ namespace {
 
 // The reference coordinates and support masks do not change during solve().
 // PETSc retains this space with the assembled P through numerical updates.
-void configure_gamg(MPI_Comm comm,const Partition& mesh,NonlinearAssemblyPhases& phases) {
-    phases.after_jacobian=[comm,&mesh](const std::vector<double>&,Mat p) {
+void configure_gamg(MPI_Comm comm,const Partition& mesh,NonlinearAssemblyPhases& phases,
+                    PetscInt scalar_faces=0,bool normal=false) {
+    phases.after_jacobian=[comm,&mesh,scalar_faces,normal](const std::vector<double>&,Mat p) {
         MatNullSpace existing=nullptr;
         EONSIM_PETSC(MatGetNearNullSpace(p,&existing));
         if(existing) return;
-        EONSIM_PETSC(MatSetBlockSize(p,3));
+        EONSIM_PETSC(MatSetBlockSize(p,normal?1:3));
 
         // Translate and scale positions to avoid coordinate-origin dependent
         // loss of rank. Empty ranks participate without duplicating ghosts.
-        const PetscInt n=mesh.layout.owned/3;
+        // q vanishes for every affine motion, since X_c is the mean of
+        // the corners. Only the original vertex triples carry rigid modes.
+        const PetscInt n=mesh.layout.owned/3-scalar_faces;
         std::array<double,6> bounds;
         bounds.fill(std::numeric_limits<double>::lowest());
         for(PetscInt a=0;a<n;++a) for(int i=0;i<3;++i) {
@@ -47,6 +50,7 @@ void configure_gamg(MPI_Comm comm,const Partition& mesh,NonlinearAssemblyPhases&
             Vec v=vectors[k].get();
             PetscScalar* entries;
             EONSIM_PETSC(VecGetArrayWrite(v,&entries));
+            if(scalar_faces) std::fill_n(entries+3*n,scalar_faces,0.);
             for(PetscInt a=0;a<n;++a) {
                 const auto& node=mesh.nodes[a];
                 Vec3 motion{};
@@ -75,6 +79,7 @@ void configure_gamg(MPI_Comm comm,const Partition& mesh,NonlinearAssemblyPhases&
             EONSIM_PETSC(VecScale(v,1./norm));
             basis[count++]=v;
         }
+        if(!count&&normal) return; // Only scalar face corrections may be free.
         if(!count) throw std::runtime_error("No unconstrained gamg displacement modes");
         PetscOwner<MatNullSpace,MatNullSpaceDestroy> space;
         EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,count,basis.data(),space.put()));
@@ -86,6 +91,44 @@ struct Element {
     Projection geometry;
     std::vector<PetscInt> dofs;
     const Material* material=nullptr; // borrowed for solve(), fixed before Newton
+
+    // Centers follow the original corners in the sorted local element.
+    // Overwrite from left to right: no unread xyz triple can be clobbered.
+    std::vector<NormalFace> traces;
+    void pull(double* data,std::size_t stride,bool pressure) const {
+        const auto at=[&](std::size_t i)->double& {return data[i*stride];};
+        std::size_t removed=0;
+        for(const auto& face:traces) {
+            double normal=0.;
+            const auto start=3*face.center;
+            for(int c=0;c<3;++c) {
+                const double f=at(start+c);
+                normal+=face.normal[c]*f;
+                for(int corner:face.corners) at(3*corner+c)+=f/face.corners.size();
+            }
+            at(start-removed)=normal;
+            removed+=2;
+        }
+        if(pressure) at(dofs.size()-1)=at(dofs.size()-1+removed);
+    }
+
+    void pull_force(std::vector<double>& f) const {
+        if(traces.empty()) return;
+        pull(f.data(),1,true);
+        f.resize(dofs.size());
+    }
+
+    // T^T K T for the assembled Newton matrix or the displacement
+    // metric. Jv itself uses only the vector transforms.
+    void pull_matrix(std::vector<double>& k,bool pressure) const {
+        if(traces.empty()) return;
+        const auto n=dofs.size()-(pressure?0:1),full=n+2*traces.size();
+        for(std::size_t i=0;i<full;++i) pull(k.data()+i*full,1,pressure);
+        for(std::size_t j=0;j<n;++j) pull(k.data()+j,full,pressure);
+        for(std::size_t i=1;i<n;++i)
+            for(std::size_t j=0;j<n;++j) k[i*n+j]=k[i*full+j];
+        k.resize(n*n);
+    }
 
     Response response(const std::vector<Vec3>& u,bool tangent) const {
         const auto& m=*material;
@@ -176,37 +219,63 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
     int rank=0,ranks=0;
     collective::check(comm,MPI_Comm_rank(comm,&rank));
     collective::check(comm,MPI_Comm_size(comm,&ranks));
-    using Counts=std::array<long long,2>;
-    const Counts mine{l.owned,static_cast<long long>(cells)};
+    // The geometric partition and VTK always store xyz. In each owner's
+    // sorted node list, appended centers form a suffix, so the three prefix
+    // sums also locate ghost scalars without a global numbering table.
+    const auto first=l.global/3-o.internal_face_nodes;
+    const auto is_face=[&](int i){return o.normal_enrichment&&mesh.ids[i]>=first;};
+    PetscInt owned_faces=0;
+    for(PetscInt i=0;i<l.owned/3;++i) if(is_face(i)) ++owned_faces;
+    const PetscInt nu=l.owned-2*owned_faces;
+    using Counts=std::array<long long,3>;
+    const Counts mine{l.owned,static_cast<long long>(cells),owned_faces};
     std::vector<Counts> prefix(ranks+1);
-    collective::check(comm,MPI_Allgather(mine.data(),2,MPI_LONG_LONG_INT,prefix[1].data(),
-                                        2,MPI_LONG_LONG_INT,comm));
-    for(int k=0;k<ranks;++k) for(int j=0;j<2;++j) prefix[k+1][j]+=prefix[k][j];
-    if(prefix.back()[0]!=l.global||prefix.back()[1]>std::numeric_limits<PetscInt>::max()-l.global)
+    collective::check(comm,MPI_Allgather(mine.data(),3,MPI_LONG_LONG_INT,prefix[1].data(),
+                                        3,MPI_LONG_LONG_INT,comm));
+    for(int k=0;k<ranks;++k) for(int j=0;j<3;++j) prefix[k+1][j]+=prefix[k][j];
+    const auto total_u=l.global-2*prefix.back()[2];
+    if(prefix.back()[0]!=l.global||prefix.back()[2]!=(o.normal_enrichment?o.internal_face_nodes:0)||
+       prefix.back()[1]>std::numeric_limits<PetscInt>::max()-total_u)
         throw std::runtime_error("Invalid VEM3D mixed layout size");
     if(o.pressure_pin>=prefix.back()[1]) throw std::invalid_argument("pressure_pin outside mesh");
     AlgebraLayout mixed;
     const bool exact_contact=o.contact.penalty&&!o.gamg;
     std::vector<double> scale,trial,increment,initial,prescribed;
-    std::vector<PetscInt> rows,columns;
+    std::vector<PetscInt> rows,columns,slot;
+    std::vector<const NormalFace*> trace;
     collective::local_stage(comm,"VEM3D independent pressure layout",[&] {
         const auto renumber=[&](PetscInt d)->PetscInt {
-            auto it=std::upper_bound(prefix.begin(),prefix.end(),d,
+            const auto end=std::upper_bound(prefix.begin(),prefix.end(),d,
                          [](PetscInt row,const Counts& start){return row<start[0];});
-            return d+(it-1)->at(1);
+            const auto& begin=*(end-1);
+            const auto first_center=(*end)[0]-3*((*end)[2]-begin[2]);
+            const auto row=d<first_center?d:first_center+(d-first_center)/3;
+            return static_cast<PetscInt>(row-2*begin[2]+begin[1]);
         };
-        mixed.begin=l.begin+prefix[rank][1];
-        mixed.global=l.global+prefix.back()[1];
-        mixed.owned=l.owned+static_cast<PetscInt>(cells);
+        mixed.begin=l.begin-2*prefix[rank][2]+prefix[rank][1];
+        mixed.global=total_u+prefix.back()[1];
+        mixed.owned=nu+static_cast<PetscInt>(cells);
         auto& displacements=mixed.fields["displacement"];
         auto& pressure=mixed.fields["pressure"];
         auto& ids=mixed.local_to_global;
         for(PetscInt j=0;j<mixed.owned;++j) {
             ids.push_back(mixed.begin+j);
-            (j<l.owned?displacements:pressure).push_back(ids.back());
+            (j<nu?displacements:pressure).push_back(ids.back());
         }
-        for(std::size_t j=l.owned;j<l.local_to_global.size();++j)
-            ids.push_back(renumber(l.local_to_global[j]));
+        if(o.normal_enrichment) {
+            trace.resize(mesh.nodes.size());
+            for(const auto& f:problem.normal_faces) trace.at(f.center)=&f;
+            slot.resize(trace.size());
+        }
+        for(std::size_t i=0;i<mesh.nodes.size();++i) {
+            const bool center=is_face(i);
+            const auto base=renumber(l.local_to_global[3*i]);
+            if(o.normal_enrichment) {
+                if(center!=bool(trace[i])) throw std::runtime_error("Incomplete shared normal face layout");
+                slot[i]=3*i<std::size_t(l.owned)?base-mixed.begin:static_cast<PetscInt>(ids.size());
+            }
+            if(3*i>=std::size_t(l.owned)) for(int c=0;c<(center?1:3);++c) ids.push_back(base+c);
+        }
         if(o.contact.penalty) {
             auto contact_rows=l.local_to_global;
             for(auto& d:contact_rows) d=renumber(d);
@@ -222,7 +291,27 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             const double s=el.material->young/std::cbrt(el.geometry.volume);
             if(!(s>0&&std::isfinite(s))) throw std::invalid_argument("Invalid pressure scale");
             scale.push_back(s);
-            for(auto& d:el.dofs) d=renumber(d);
+            if(o.normal_enrichment) {
+                const auto& nodes=mesh.cells[e].nodes;
+                el.dofs.clear();
+                for(std::size_t a=0;a<nodes.size();++a) {
+                    const int i=nodes[a];
+                    if(!trace[i]) {
+                        if(!el.traces.empty()) throw std::runtime_error("Noncanonical face numbering");
+                        for(int c=0;c<3;++c) el.dofs.push_back(ids[slot[i]+c]);
+                        continue;
+                    }
+                    auto f=*trace[i];
+                    f.center=static_cast<int>(a);
+                    for(int& corner:f.corners) {
+                        const auto it=std::find(nodes.begin(),nodes.end(),corner);
+                        if(it==nodes.end()||trace[corner]) throw std::runtime_error("Missing face corner");
+                        corner=static_cast<int>(it-nodes.begin());
+                    }
+                    el.traces.push_back(std::move(f));
+                    el.dofs.push_back(ids[slot[i]]);
+                }
+            } else for(auto& d:el.dofs) d=renumber(d);
             el.dofs.push_back(pressure[e]);
             if(mesh.cells[e].id==o.pressure_pin) fixed.push_back(pressure[e]);
             if(exact_contact) continue;
@@ -243,7 +332,7 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
         trial.resize(l.local_to_global.size());
         if(o.matrix_free) increment.resize(trial.size());
         state.pressure.resize(cells);
-        state.pressure_dofs=mixed.global-l.global;
+        state.pressure_dofs=static_cast<PetscInt>(prefix.back()[1]);
     });
     // The direct baseline needs off-body couplings, including candidates
     // which are initially inactive and may belong to a different rank.
@@ -269,16 +358,27 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
         EONSIM_PETSC(MatPreallocatorPreallocate(graph.get(),PETSC_TRUE,pattern.get()));
     }
     using Storage=NonlinearSystem::Storage;
-    NonlinearSystem system(comm,mixed,std::move(pattern),o.gamg?Storage::mixed_gamg:Storage::assembled);
+    const auto split=o.normal_enrichment?Storage::mixed_gamg_scalar:Storage::mixed_gamg;
+    NonlinearSystem system(comm,mixed,std::move(pattern),o.gamg?split:Storage::assembled);
     if(!exact_contact) system.set_jacobian_coo(rows,columns);
     std::vector<PetscInt>().swap(rows);
     std::vector<PetscInt>().swap(columns);
     const auto unpack=[&](const std::vector<double>& x,std::vector<double>& u) {
+        if(o.normal_enrichment) {
+            for(std::size_t i=0;i<trace.size();++i) if(!trace[i])
+                std::copy_n(x.begin()+slot[i],3,u.begin()+3*i);
+            for(const auto& face:problem.normal_faces) for(int c=0;c<3;++c) {
+                double value=face.normal[c]*x[slot[face.center]];
+                for(int i:face.corners) value+=u[3*i+c]/face.corners.size();
+                u[3*face.center+c]=value;
+            }
+            return;
+        }
         std::copy_n(x.begin(),l.owned,u.begin());
         std::copy(x.begin()+mixed.owned,x.end(),u.begin()+l.owned);
     };
     NonlinearAssemblyPhases phases;
-    if(o.gamg) configure_gamg(comm,mesh,phases);
+    if(o.gamg) configure_gamg(comm,mesh,phases,owned_faces,o.normal_enrichment);
     if(o.matrix_free) phases.jacobian_action=[&](const auto& base,const auto& direction,Vec out) {
         unpack(base,trial);
         unpack(direction,increment);
@@ -286,8 +386,9 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             const auto& el=plan[e];
             const auto& m=*el.material;
             const auto& cell=mesh.cells[e];
-            auto action=apply_incompressible_tangent(el.geometry,gather(cell,trial),scale[e]*base[l.owned+e],
-                        gather(cell,increment),scale[e]*direction[l.owned+e],m.young,m.law,m.coefficients);
+            auto action=apply_incompressible_tangent(el.geometry,gather(cell,trial),scale[e]*base[nu+e],
+                        gather(cell,increment),scale[e]*direction[nu+e],m.young,m.law,m.coefficients);
+            el.pull_force(action);
             action.back()*=scale[e];
             EONSIM_PETSC(VecSetValues(out,static_cast<PetscInt>(el.dofs.size()),el.dofs.data(),
                                       action.data(),ADD_VALUES));
@@ -299,7 +400,7 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
         const double factor=double(step)/o.steps;
         for(std::size_t i=0;i<fixed.size();++i) {
             auto d=fixed[i]-mixed.begin;
-            prescribed[i]=d<l.owned?factor*mesh.nodes[d/3].fixed[d%3]:0.;
+            prescribed[i]=d<nu?factor*mesh.nodes[d/3].fixed[d%3]:0.;
         }
         const auto assemble=[&](const std::vector<double>& x,Vec residual,Mat jacobian) {
             unpack(x,trial);
@@ -310,12 +411,13 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
                 const auto& cell=mesh.cells[e];
                 Response r;
                 try {
-                    r=evaluate_incompressible(el.geometry,gather(cell,trial),scale[e]*x[l.owned+e],
+                    r=evaluate_incompressible(el.geometry,gather(cell,trial),scale[e]*x[nu+e],
                                               m.young,m.law,jacobian&&!o.gamg,m.coefficients);
                 } catch(const std::domain_error& error) {
                     throw StepRejected("VEM3D cell "+std::to_string(cell.id)+": "+error.what());
                 }
                 const auto n=el.dofs.size();
+                el.pull_force(r.force);
                 r.force.back()*=scale[e];
                 EONSIM_PETSC(VecSetValues(residual,static_cast<PetscInt>(n),el.dofs.data(),r.force.data(),ADD_VALUES));
                 if(jacobian&&o.gamg) {
@@ -324,9 +426,11 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
                     // V(E/h)^2/E = E h. Both blocks exclude contact.
                     auto metric=evaluate(el.geometry,std::vector<Vec3>(cell.nodes.size()),
                                          m.young*(5./6.),.25,SolidLaw::linear,true);
+                    el.pull_matrix(metric.tangent,false);
                     entries=std::copy(metric.tangent.begin(),metric.tangent.end(),entries);
                     *entries++=m.young*std::cbrt(el.geometry.volume);
                 } else if(jacobian) {
+                    el.pull_matrix(r.tangent,true);
                     for(std::size_t i=0;i+1<n;++i) {
                         r.tangent[i*n+n-1]*=scale[e];
                         r.tangent[(n-1)*n+i]*=scale[e];
@@ -342,16 +446,31 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             for(PetscInt d=0;d<l.owned;d+=3) {
                 auto load=mesh.nodes[d/3].load;
                 for(auto& v:load) v*=-factor;
-                EONSIM_PETSC(VecSetValues(residual,3,&mixed.local_to_global[d],load.data(),ADD_VALUES));
+                const auto i=d/3;
+                if(o.normal_enrichment&&trace[i]) {
+                    // Body loads are accumulated on the owner in physical
+                    // xyz. Distribute once, including to remote corners.
+                    const auto& f=*trace[i];
+                    const double q=std::inner_product(load.begin(),load.end(),f.normal.begin(),0.);
+                    EONSIM_PETSC(VecSetValues(residual,1,&mixed.local_to_global[slot[i]],&q,ADD_VALUES));
+                    for(double& v:load) v/=f.corners.size();
+                    for(int j:f.corners)
+                        EONSIM_PETSC(VecSetValues(residual,3,&mixed.local_to_global[slot[j]],load.data(),ADD_VALUES));
+                } else EONSIM_PETSC(VecSetValues(residual,3,&mixed.local_to_global[d],load.data(),ADD_VALUES));
             }
         };
         auto result=system.solve(solver,initial,fixed,prescribed,assemble,phases);
         unpack(result.values,trial);
         state.displacement.swap(trial);
         // Reaction output follows the original displacement-only numbering.
-        result.raw_residual.erase(result.raw_residual.begin()+l.owned,result.raw_residual.begin()+mixed.owned);
+        if(o.normal_enrichment) {
+            std::vector<double> physical(state.displacement.size());
+            for(std::size_t i=0;i<trace.size();++i) if(!trace[i])
+                std::copy_n(result.raw_residual.begin()+slot[i],3,physical.begin()+3*i);
+            result.raw_residual.swap(physical);
+        } else result.raw_residual.erase(result.raw_residual.begin()+l.owned,result.raw_residual.begin()+mixed.owned);
         initial.swap(result.values);
-        for(std::size_t e=0;e<cells;++e) state.pressure[e]=scale[e]*initial[l.owned+e];
+        for(std::size_t e=0;e<cells;++e) state.pressure[e]=scale[e]*initial[nu+e];
         state.index=step;
         state.time=factor;
         report(comm,problem,plan,result,state);
@@ -381,6 +500,11 @@ PressureRank enriched_pressure_rank(const Problem& problem) {
         int cell=-1,uses=0;
     };
     std::vector<Flux> flux(mesh.nodes.size());
+    std::vector<const NormalFace*> trace;
+    if(o.normal_enrichment) {
+        trace.resize(mesh.nodes.size());
+        for(const auto& f:problem.normal_faces) trace.at(f.center)=&f;
+    }
     std::vector<int> parent(mesh.cells.size());
     std::iota(parent.begin(),parent.end(),0);
     const auto root=[&](int i) {
@@ -416,6 +540,11 @@ PressureRank enriched_pressure_rank(const Problem& problem) {
             if(mesh.ids[i]<first) continue;
             if(!(norm>0)||mesh.nodes[i].mask!=std::array<int,3>{}||f.uses>2)
                 throw std::runtime_error("Expected an unconstrained shared face center with nonzero flux");
+            // A scalar center can probe only its normal component. The
+            // corner-mean terms cancel in B^T 1 by the paired-flux check.
+            if(o.normal_enrichment&&(!trace[i]||
+               !(std::abs(std::inner_product(b.begin(),b.end(),trace[i]->normal.begin(),0.))>tol*norm)))
+                throw std::runtime_error("Vanishing reference normal pressure coupling");
             if(f.uses==2) {
                 if(f.cell==static_cast<int>(e)||std::hypot(f.sum[0],f.sum[1],f.sum[2])>tol*f.scale)
                     throw std::runtime_error("Unbalanced enriched face flux");

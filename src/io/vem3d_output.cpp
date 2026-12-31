@@ -123,6 +123,8 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
     collective::check(comm,MPI_Comm_rank(comm,&rank));
     collective::check(comm,MPI_Comm_size(comm,&ranks));
     const auto& o=problem.options;
+    if(o.pressure_history&&(ranks!=1||!o.incompressible))
+        throw std::invalid_argument("-pressure_history requires a single-rank incompressible solve");
     std::vector<std::pair<double,fs::path>> frames;
     std::ostringstream history;
     collective::local_stage(comm,"VEM3D output directory",[&] {
@@ -142,6 +144,21 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
                          <<s.active_nodes<<','<<s.linear_iterations<<','<<s.rejections<<','
                          <<s.friction_force<<','<<s.friction_dissipation<<','<<s.sliding_nodes<<','
                          <<s.matrix_free_actions<<','<<s.diagonal_updates<<','<<s.pressure_dofs<<','<<s.volume_constraint<<'\n';
+        if(o.pressure_history) {
+            const auto diag=case_pressure_spectrum(problem,s.displacement);
+            std::ostringstream line;
+            line<<std::setprecision(16)<<"sfvem_pressure_history step="<<s.index
+                <<" cells="<<problem.mesh.cells.size()<<" free_dofs="<<diag.free_dofs
+                <<" internal_face_nodes="<<o.internal_face_nodes
+                <<" constant_modes="<<diag.constant_modes<<" extra_null="<<diag.extra_null<<" beta=";
+            if(diag.constant_modes==s.pressure_dofs) line<<"undefined";
+            else line<<diag.beta;
+            line<<" eigenvalues=";
+            for(std::size_t i=0;i<diag.eigenvalues.size();++i) line<<(i?",":"")<<diag.eigenvalues[i];
+            std::cout<<line.str()<<std::endl;
+            if(diag.extra_null)
+                throw std::runtime_error("Additional pressure null mode at accepted step "+std::to_string(s.index));
+        }
         if(s.index!=o.steps&&(!o.output_interval||s.index%o.output_interval)) return;
         auto path=output;
         if(s.index!=o.steps)
@@ -163,7 +180,7 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
             pvd<<"</Collection></VTKFile>\n";
             pvd.close();
         }
-        std::cout<<"vem3d ranks="<<ranks<<" dofs="<<problem.mesh.layout.global+last.pressure_dofs<<" steps="<<last.index
+        std::cout<<"vem3d ranks="<<ranks<<" dofs="<<(problem.mesh.layout.global-(o.normal_enrichment?2*o.internal_face_nodes:0)+last.pressure_dofs)<<" steps="<<last.index
                  <<" residual="<<last.residual<<" min_J="<<last.min_j<<" contact_force="<<last.contact_force<<'\n';
     });
 }
