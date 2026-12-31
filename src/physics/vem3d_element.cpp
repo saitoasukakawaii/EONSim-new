@@ -1253,7 +1253,8 @@ std::vector<double> tangent_diagonal(const Projection& g,const std::vector<Vec3>
 namespace {
 // Use exactly the projected F and quadrature of the element pressure
 // equation. Only the derivative of volume is needed, even for fiber laws.
-std::vector<double> volume_row(const Projection& g,const std::vector<Vec3>& u,SolidLaw law) {
+std::vector<double> volume_row(const Projection& g,const std::vector<Vec3>& u,SolidLaw law,
+                               std::vector<double>& affine_flux) {
     const auto& q=incompressible_projection(g,u,0.,2.,law);
     const auto H=gradient_modes(q,u);
     Modes moments(H.size());
@@ -1261,6 +1262,19 @@ std::vector<double> volume_row(const Projection& g,const std::vector<Vec3>& u,So
     // so quadrature roundoff on large neighbors cannot swamp tiny faces.
     const auto mean=cofactor(H[0]);
     moments.front()=mean;
+    // For an affine state the exact face flux involves the constant
+    // gradient only. Roundoff in the higher modes can exceed the flux
+    // tolerance on a very small face next to two large cells. Use this
+    // identity only for the gauge test, comparing L2 norms in the
+    // orthonormal basis. The actual Schur matrix keeps every mode.
+    double uniform=0.,variation=0.;
+    for(double v:H.front()) uniform=std::hypot(uniform,v);
+    for(std::size_t k=1;k<H.size();++k)
+        for(double v:H[k]) variation=std::hypot(variation,v);
+    if(variation<=tol*uniform) {
+        affine_flux.assign(3*u.size(),0.);
+        scatter(affine_flux,mean,q.mode.front(),-g.volume);
+    }
     samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
         auto f=h;
         for(int c=0;c<3;++c) f[4*c]+=1.;
@@ -1395,16 +1409,17 @@ PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<
         const auto r=evaluate_incompressible(g,std::vector<Vec3>(local.size()),0.,3.,SolidLaw::linear,true);
         const int m=static_cast<int>(rows.size());
         const auto* p=r.tangent.data()+m*(m+1);
-        std::vector<double> current;
-        if(!laws.empty()&&laws[e]!=SolidLaw::linear) current=volume_row(g,u,laws[e]);
+        std::vector<double> current,affine_flux;
+        if(!laws.empty()&&laws[e]!=SolidLaw::linear) current=volume_row(g,u,laws[e],affine_flux);
         const auto* coupling=current.empty()?p:current.data();
+        const auto* gauge=affine_flux.empty()?coupling:affine_flux.data();
         for(int i=0;i<m;++i) for(const auto& [d,w]:*rows[i]) {
             const double t=w*coupling[i];
-            flux[d]+=t;
+            flux[d]+=w*gauge[i];
             // Scale before projecting onto n. Even if a quarter turn
             // annihilates the normal coupling, its roundoff is measured
             // against the magnitude of the full pressure traction.
-            const auto* f=coupling+3*(i/3);
+            const auto* f=gauge+3*(i/3);
             magnitude[source[d]]+=std::abs(w)*(std::abs(f[0])+std::abs(f[1])+std::abs(f[2]));
             b[e][d]+=t/std::sqrt(g.volume);
             for(int j=0;j<m;++j) for(const auto& [other,v]:*rows[j])

@@ -809,6 +809,25 @@ void small_face_pressure() {
     if(shear.constant_modes!=1||shear.extra_null||!(ref.beta>0))
         throw std::runtime_error("Spurious pressure mode on a small shared face");
     near(shear.beta,ref.beta,"in-plane shear of small face");
+
+    // Halve the side again, shear, then rotate 90 degrees. Roundoff
+    // in the high modes used to misclassify the hydrostatic gauge.
+    for(int i=0;i<4;++i) for(double& v:x[i]) v*=.5;
+    for(std::size_t i=0;i<x.size();++i) {
+        const auto& p=x[i];
+        u[i]={p[2]-p[0],0.,-p[0]-.6*p[1]-p[2]};
+    }
+    auto follower=normal;
+    follower[0].follower=true;
+    const auto spectrum=[&] {
+        return pressure_spectrum(x,cells,fixed,mode,6,u,std::vector<SolidLaw>(2,SolidLaw::nhk_quad),follower);
+    };
+    const auto turn=spectrum();
+    if(turn.constant_modes!=1||turn.extra_null||!(turn.beta>0.))
+        throw std::runtime_error("Lost gauge on rotated small face");
+    u[4][1]+=1.e-8; // tangential perturbation on the outer base
+    if(spectrum().constant_modes!=0)
+        throw std::runtime_error("Ignored non-affine flux on small face");
 }
 
 void normal_kinematics() {

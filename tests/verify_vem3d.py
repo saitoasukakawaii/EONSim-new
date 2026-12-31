@@ -948,7 +948,8 @@ def follower_patch(launch, work):
             case.write_text(json.dumps(config))
             spectra, reports = [], []
             path = launch(case, ranks, spectra=spectra if ranks == 1 else None, reports=reports,
-                          options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
+                          options=("-ksp_rtol", "1e-12", "-nonlinear_matrix_free_pc_interval", "2")
+                          if ranks == 2 else ())
             report, = reports
             require(int(report["dofs"]) == 39, "expected 36+1+2 unknowns")
             if ranks == 1:
@@ -958,6 +959,7 @@ def follower_patch(launch, work):
             else:
                 require(int(report["gamg_block_size"]) == 1 and int(report["pressure_mass"]) == 1 and
                         int(report["gamg_modes"]) > 0, "missing follower GAMG split")
+                require(int(report["assembled_pc_reuses"]) > 0, "missing follower PC reuse")
             row, = history(path, 1, 0, matrix_free=ranks == 2)
             require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10, "warped face volume")
             energies(row, .960394473409, .663253437153)

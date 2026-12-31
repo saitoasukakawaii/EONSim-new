@@ -601,9 +601,10 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             }
         };
         auto result=system.solve(solver,initial,fixed,prescribed,assemble,phases);
-        collective::local_stage(comm,"VEM3D accepted mixed displacement",[&] {
+        if(o.follower_enrichment) collective::local_stage(comm,"VEM3D accepted mixed displacement",[&] {
             unpack(result.values,trial,current);
         });
+        else unpack(result.values,trial,current);
         state.displacement.swap(trial);
         // Reaction output follows the original displacement-only numbering.
         if(o.normal_enrichment) {
