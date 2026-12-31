@@ -20,8 +20,9 @@ namespace {
 using namespace eonsim::flow3d;
 constexpr const char* usage =
     "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex|quadratic|quadratic-ns|vessel|quadratic-ale|quadratic-vessel}"
-    " output_prefix [n] [steps] [--matrix-free|--petsc-fieldsplit]\n"
-    "  n >= 3 (default 3, vessel uses 8 sectors). FieldSplit is for quadratic-ale and quadratic-vessel.\n";
+    " output_prefix [n] [steps] [--bdf2] [--step-sizes=h1,h2,...]"
+    " [--matrix-free|--petsc-fieldsplit|--petsc-schur-gmres]\n"
+    "  n >= 3 (default 3, vessel uses 8 sectors). Time flags and PETSc require quadratic-ale or quadratic-vessel.\n";
 
 int positive(std::string_view arg) {
     int n=0;
@@ -30,6 +31,23 @@ int positive(std::string_view arg) {
     if(parsed.ec!=std::errc{}||parsed.ptr!=end||n<1)
         throw std::runtime_error("Expected a positive integer");
     return n;
+}
+
+Vector schedule(std::string_view args) {
+    Vector sizes;
+    for(;;) {
+        const auto comma=args.find(',');
+        const auto token=args.substr(0,comma);
+        std::size_t end=0;
+        const double h=std::stod(std::string(token),&end);
+        if(end!=token.size()||!std::isfinite(h)||h<=0)
+            throw std::runtime_error("Invalid time interval");
+        sizes.push_back(h);
+        if(comma==args.npos) break;
+        args.remove_prefix(comma+1);
+    }
+    if(sizes.size()>std::numeric_limits<int>::max()) throw std::runtime_error("Too many time intervals");
+    return sizes;
 }
 
 Problem example(std::string_view name,int n,int steps) {
@@ -176,6 +194,8 @@ void report(const Result& result) {
                  <<" wall_strain_energy="<<s.wall_strain_energy<<" wall_energy="<<s.wall_energy<<" wall_be_dissipation="<<s.wall_be_dissipation
                  <<" wall_load_power="<<s.wall_load_power<<" body_power="<<s.body_power
                  <<" prescribed_power="<<s.prescribed_power<<" pressure_power="<<s.pressure_power
+                 <<" step_size="<<s.step_size<<" bdf2="<<s.bdf2<<" energy_rate="<<s.energy_rate
+                 <<" fluid_time_remainder="<<s.fluid_time_remainder<<" wall_time_remainder="<<s.wall_time_remainder
                  <<" energy_residual="<<s.energy_residual<<'\n';
         for(std::size_t i=0;i<s.wall_displacement.size();++i)
             std::cout<<"control="<<i<<" displacement="<<s.wall_displacement[i]
@@ -185,11 +205,27 @@ void report(const Result& result) {
 } // namespace
 
 int main(int argc,char** argv) {
-    const bool split=argc>3&&std::string_view(argv[argc-1])=="--petsc-fieldsplit";
+    bool split=false,nested=false,matrix_free=false,bdf2=false,invalid=false;
+    std::string sizes;
+    constexpr std::string_view prefix_sizes="--step-sizes=";
+    while(argc>3) {
+        const std::string_view flag=argv[argc-1];
+        if(flag=="--matrix-free"||flag=="--petsc-fieldsplit"||flag=="--petsc-schur-gmres") {
+            if(split||matrix_free) invalid=true;
+            matrix_free=flag=="--matrix-free";
+            split=!matrix_free;
+            nested=flag=="--petsc-schur-gmres";
+        } else if(flag=="--bdf2") {
+            if(bdf2) invalid=true;
+            bdf2=true;
+        } else if(flag.substr(0,prefix_sizes.size())==prefix_sizes) {
+            if(!sizes.empty()||flag.size()==prefix_sizes.size()) invalid=true;
+            sizes=flag.substr(prefix_sizes.size());
+        } else break;
+        argv[--argc]=nullptr;
+    }
 #ifdef EONSIM_VEM_WITH_PETSC
     if(split) {
-        --argc;
-        argv[argc]=nullptr;
         if(PetscInitialize(&argc,&argv,nullptr,nullptr)) return 1;
     } else
 #endif
@@ -206,28 +242,37 @@ int main(int argc,char** argv) {
         return 1;
     }
     Result result;
+    long long pressure_iterations=0;
     try {
-        const bool matrix_free=argc>3 && std::string_view(argv[argc-1])=="--matrix-free";
-        if(matrix_free) --argc;
-        if(argc<3||argc>5) throw std::runtime_error(usage);
+        if(invalid||argc<3||argc>5) throw std::runtime_error(usage);
+#ifndef EONSIM_VEM_WITH_PETSC
+        if(split) throw std::runtime_error("This build has no PETSc backend");
+#endif
         const std::string_view name=argv[1];
         const auto prefix=std::filesystem::path(argv[2]).filename();
         if(prefix.empty()||prefix=="."||prefix=="..") throw std::runtime_error("Invalid output prefix");
         const bool transient=name=="quadratic-ale"||name=="quadratic-vessel";
-        if(split&&(!transient||matrix_free)) throw std::runtime_error(usage);
+        if(!transient&&(split||bdf2||!sizes.empty())) throw std::runtime_error(usage);
         const bool second_order=transient||name=="quadratic"||name=="quadratic-ns";
         const bool steady=(second_order&&!transient) || name=="shear" || name=="centroid" || name=="gradient";
-        const auto p=example(name,argc>3?positive(argv[3]):((name=="vessel"||name=="quadratic-vessel")?8:3),
-                             argc>4?positive(argv[4]):(steady?1:2));
+        Vector intervals=sizes.empty()?Vector{}:schedule(sizes);
+        const int count=argc>4?positive(argv[4]):(!intervals.empty()?int(intervals.size()):(steady?1:2));
+        auto p=example(name,argc>3?positive(argv[3]):((name=="vessel"||name=="quadratic-vessel")?8:3),count);
+        p.bdf2=bdf2;
+        p.step_sizes=std::move(intervals);
         std::vector<QuadraticProjection> fields;
         if(second_order) {
             BlockSolver2 backend;
 #ifdef EONSIM_VEM_WITH_PETSC
-            if(split) backend=make_petsc_fieldsplit_solver();
+            auto stats=std::make_shared<FieldSplitStats>();
+            if(split) backend=make_petsc_fieldsplit_solver(nested?PressurePC::gmres:PressurePC::jacobi,stats);
 #endif
             auto solved=transient?solve_quadratic_transient(MPI_COMM_WORLD,p,backend):
                 (p.convection?solve_quadratic_navier_stokes(MPI_COMM_WORLD,p):
                               solve_quadratic_stokes(MPI_COMM_WORLD,p));
+#ifdef EONSIM_VEM_WITH_PETSC
+            pressure_iterations=stats->pressure_iterations;
+#endif
             fields=std::move(solved.projections);
             result=std::move(static_cast<Result&>(solved));
         } else result=matrix_free?solve_matrix_free(MPI_COMM_WORLD,p):solve(MPI_COMM_WORLD,p);
@@ -243,7 +288,10 @@ int main(int argc,char** argv) {
         local=1;
     }
     if(MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,MPI_COMM_WORLD)!=MPI_SUCCESS) global=1;
-    if(!global && rank==0) report(result);
+    if(!global && rank==0) {
+        report(result);
+        if(nested) std::cout<<"pressure_iterations="<<pressure_iterations<<'\n';
+    }
     if(!finish()) return 1;
     return global;
 }

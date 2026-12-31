@@ -69,32 +69,59 @@ Update columns(MPI_Comm comm,int n,int primal,const Action& op,const std::vector
     check(ok&&symmetry<1e-10&&wall>1e-5&&diff>1e-7,"P2 block preconditioner or pressure coupling");
     return distributed_solve(comm,n,jac,rhs,ids,tolerance);
 }
-void verify(int rank,bool sectors) {
+void verify(int rank,bool sectors,bool variable=false) {
     auto p=pulse(sectors);
+    if(variable) {
+        p.bdf2=true;
+        p.step_sizes={.04,.032,.048};
+        p.steps=int(p.step_sizes.size());
+    }
     const auto& w=*p.vessel;
     const auto r=solve_quadratic_transient(MPI_COMM_WORLD,p);
-    Vector d(w.size),v(w.size);
+    Vector d(w.size),v(w.size),dm(d),vm(v);
+    double prior=0,older_energy=0,kinematics=0;
+    int step=0;
+    check(int(r.history.size())==p.steps,"Missing P2 vessel steps");
     double div=0,force=0,balance=0,work=0,grid=0,energy=0,trace=0,pressure=0;
     int krylov=0;
     for(const auto& h:r.history) {
-        Vector dv=h.wall_velocity;
+        const double dt=variable?p.step_sizes[step]:p.dt;
+        const double ratio=variable&&step?dt/prior:0;
+        check(h.step_size==dt&&h.bdf2==(ratio>0)&&
+              (!h.bdf2||(h.be_dissipation==0&&h.wall_be_dissipation==0)),
+              "Wrong vessel startup or BDF2 diagnostics");
+        // Independently differentiate the returned states, without the
+        // implementation's q and b or its reconstructed displacement.
+        auto rate=[&](double a,double b,double c) {
+            return ((1+2*ratio)*a/(1+ratio)-(1+ratio)*b+ratio*ratio*c/(1+ratio))/dt;
+        };
+        Vector dv(w.size);
         for(int i=0;i<w.size;++i) {
-            d[i]+=p.dt*dv[i];
-            dv[i]-=v[i];
+            const double speed=rate(h.wall_displacement[i],d[i],dm[i]);
+            kinematics=std::max(kinematics,std::abs(speed-h.wall_velocity[i]));
+            dv[i]=rate(h.wall_velocity[i],v[i],vm[i]);
         }
+        dm=d;
+        vm=v;
+        d=h.wall_displacement;
         v=h.wall_velocity;
         const auto f=w.force(d),inertia=w.mass(dv);
         for(int i=0;i<w.size;++i) {
-            force=std::max(force,std::abs(f[i]+inertia[i]/p.dt-h.fluid_on_wall[i]));
+            force=std::max(force,std::abs(f[i]+inertia[i]-h.fluid_on_wall[i]));
             if(i>=24) force=std::max(force,std::abs(h.fluid_on_wall[i]));
         }
         const double next=h.kinetic_energy+w.energy(d)+.5*dot(v,w.mass(v));
         // Remove the mesh part of convection and close the balance with
         // the independently integrated boundary sweep, not mass_change_power.
-        balance=std::max(balance,std::abs((next-energy)/p.dt+h.viscous_dissipation+
-            h.be_dissipation+h.wall_be_dissipation+h.convective_power-h.mesh_power-
+        const double power=rate(next,energy,older_energy);
+        check(std::abs(power-h.energy_rate)<1e-10,"P2 vessel energy derivative");
+        balance=std::max(balance,std::abs(power+h.viscous_dissipation+
+            h.fluid_time_remainder+h.wall_time_remainder+h.convective_power-h.mesh_power-
             h.mesh_boundary_power-h.prescribed_power));
+        older_energy=energy;
         energy=next;
+        prior=dt;
+        ++step;
         div=std::max(div,h.divergence_l2);
         grid=std::max(grid,std::abs(h.grid_power_defect));
         work=std::max(work,std::abs(dot(v,h.fluid_on_wall)));
@@ -159,8 +186,8 @@ void verify(int rank,bool sectors) {
     pressure=maximum(pressure);
     if(!rank) std::cout<<"P2 vessel cells="<<p.mesh.cells.size()<<" krylov="<<krylov
         <<" div_L2="<<div<<" trace="<<trace<<" force="<<force<<" grid="<<grid<<" work="<<work
-        <<" energy="<<balance<<" pressure_modes="<<pressure<<std::endl;
-    check(div<p.tolerance&&trace<1e-11&&force<1e-8&&grid<1e-10&&balance<1e-8&&
+        <<" bdf2="<<variable<<" kinematics="<<kinematics<<" energy="<<balance<<" pressure_modes="<<pressure<<std::endl;
+    check(kinematics<1e-11&&div<p.tolerance&&trace<1e-11&&force<1e-8&&grid<1e-10&&balance<1e-8&&
           work>1e-6&&pressure>1e-6,"P2 FSI continuity, kinematics or mechanical balance");
     if(!sectors) {
         const auto ref=solve_quadratic_transient(MPI_COMM_WORLD,p,columns);
@@ -190,6 +217,8 @@ int main(int argc,char** argv) {
     try {
         verify(rank,false);
         verify(rank,true);
+        verify(rank,false,true);
+        verify(rank,true,true);
     } catch(const std::exception& e) {
         if(!rank) std::cerr<<e.what()<<'\n';
         status=1;

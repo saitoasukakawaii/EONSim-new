@@ -40,7 +40,7 @@ def shear_power(s, dt):
         near(s[key], value, 1e-8, f"moving shear {key}")
 
 
-def history(case, stdout):
+def history(case, stdout, intervals=()):
     steps, controls = [], []
     for line in stdout.splitlines():
         if not line.startswith(("time=", "control=")):
@@ -57,11 +57,18 @@ def history(case, stdout):
     dt = 0 if steady else (.025 if case == "vortex" else .05)
     if case in VESSELS:
         dt = .04
-    require(len(steps) == (1 if steady else 2), "incomplete or duplicated history")
+    require(len(steps) == (len(intervals) or (1 if steady else 2)), "incomplete or duplicated history")
     nwall = 48 if case in VESSELS else (4 if case in MEMBRANES else 0)
     previous = [0.]*nwall
     for i, (step, wall) in enumerate(zip(steps, controls)):
-        near(step["time"], dt*(i+1), 1e-14, "time")
+        ratio = 0.
+        if intervals:
+            dt = intervals[i]
+            ratio = dt/intervals[i-1] if i else 0.
+            require(step["bdf2"] == int(i > 0) and step["step_size"] == dt, "BDF2 startup")
+            near(step["time"], math.fsum(intervals[:i+1]), 1e-14, "variable time")
+        else:
+            near(step["time"], dt*(i+1), 1e-14, "time")
         for key, limit in (("residual", 1e-9), ("divergence_l2", 1e-9),
                            ("gcl", 1e-10), ("power_defect", 1e-11)):
             require(0 <= step[key] <= limit, f"step {i}: {key}={step[key]}")
@@ -92,7 +99,9 @@ def history(case, stdout):
         require(len(wall) == nwall, "wrong number of controls")
         if wall:
             for j, c in enumerate(wall):
-                near(c["displacement"], previous[j]+dt*c["velocity"], 1e-11, "wall time update")
+                older = controls[i-2][j]["displacement"] if i >= 2 else 0.
+                slope = (1+2*ratio)*c["displacement"] - (1+ratio)**2*previous[j] + ratio**2*older
+                near(slope, (1+ratio)*dt*c["velocity"], 1e-11, "wall time update")
                 previous[j] = c["displacement"]
             for key in ("displacement", "velocity", "fluid_on_wall"):
                 require(max(abs(c[key]) for c in wall) > 1e-6, f"missing {key}")
@@ -234,15 +243,25 @@ def fields(case, prefix, ranks, step, wall):
     return cells
 
 
-def run(args, case, ranks, split=False):
+def run(args, case, ranks, split=False, intervals=()):
     with tempfile.TemporaryDirectory() as temp:
         prefix = Path(temp)/case
         command = [args.mpiexec, args.numproc_flag, str(ranks), args.executable, case, prefix]
+        if intervals:
+            command.extend(["--bdf2", "--step-sizes="+",".join(map(str, intervals))])
         if case in VESSELS:
-            command.append("--petsc-fieldsplit" if split else "--matrix-free")
+            if split:
+                command.append("--petsc-schur-gmres" if intervals else "--petsc-fieldsplit")
+            else:
+                command.append("--matrix-free")
         proc = subprocess.run(command, text=True, stdout=subprocess.PIPE, timeout=90)
         require(proc.returncode == 0, f"{case} on {ranks} ranks failed: {proc.stdout}")
-        steps, controls = history(case, proc.stdout)
+        steps, controls = history(case, proc.stdout, intervals)
+        if intervals and split and case in VESSELS:
+            counts = [int(line.split("=")[1]) for line in proc.stdout.splitlines()
+                      if line.startswith("pressure_iterations=")]
+            require(len(counts) == 1 and counts[0] > 0, "missing Schur inner iteration count")
+            print(f"  pressure_iterations={counts[0]}")
         cells = fields(case, prefix, ranks, steps[-1], controls[-1])
         # Compare physical fields by global cell and control ID. Iteration
         # counts may change with reduction order and rank decomposition.
@@ -255,7 +274,7 @@ def run(args, case, ranks, split=False):
                                for k in ("residual", "divergence_l2", "gcl", "power_defect",
                                          "grid_power_defect", "energy_residual"))
         counts = sum(int(s["krylov"]) for s in steps)
-        print(f"{case} ranks={ranks} split={split} Krylov={counts} {diagnostics}")
+        print(f"{case} ranks={ranks} split={split} bdf2={bool(intervals)} Krylov={counts} {diagnostics}")
         return values
 
 
@@ -287,6 +306,16 @@ def main():
             key = max(diff, key=diff.get)
             near(actual[key], baseline[key], 1e-9, f"{case} MPI field {key}")
             print(f"  max MPI difference={diff[key]:.3g}")
+
+    intervals = (.04, .032, .048)
+    for case in ("quadratic-ale", "quadratic-vessel"):
+        native = run(args, case, args.ranks[0], intervals=intervals)
+        if args.check_fieldsplit and case == "quadratic-vessel":
+            nested = run(args, case, 2, split=True, intervals=intervals)
+            require(nested.keys() == native.keys(), "nested Schur result shape mismatch")
+            error = max(abs(nested[k]-v) for k, v in native.items())
+            near(error, 0., 1e-8, "BDF2 nested Schur versus native")
+            print(f"  max BDF2 FieldSplit difference={error:.3g}")
 
 
 if __name__ == "__main__":
