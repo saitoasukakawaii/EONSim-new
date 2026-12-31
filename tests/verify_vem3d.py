@@ -144,7 +144,7 @@ def topology(piece, gids, ids, cells, points, star=False):
 
 
 def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_minima=None,
-           order=0, pressures=None, stretches=None, original_points=None):
+           order=0, pressures=None, stretches=None, original_points=None, boundary=False):
     points, cells = shape if isinstance(shape, tuple) else mesh(shape)
     grid = ET.parse(path).find("PUnstructuredGrid")
     for name, dtype in (("material_id", "Int32"), ("J_min", "Float64"),
@@ -152,6 +152,8 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
                         ("fiber_stretch", "Float64"), ("sheet_stretch", "Float64")):
         require(grid.find(f"PCellData/PDataArray[@Name='{name}'][@type='{dtype}']") is not None,
                 f"missing PVTU {name}")
+    has_boundary = grid.find("PCellData/PDataArray[@Name='J_boundary'][@type='Float64']") is not None
+    require(has_boundary == boundary, "unexpected PVTU boundary volume fields")
     if original_points is not None:
         require(grid.find("PPointData/PDataArray[@Name='internal_face_node'][@type='Int32']") is not None,
                 "missing PVTU internal_face_node")
@@ -190,6 +192,8 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
                 for actual, other in zip(value, nodes[gid]):
                     close(actual, other, f"{src} shared node {gid}", 1e-11)
             nodes[gid] = value
+        if boundary:
+            close(array(piece, "CellData", "J_boundary", m), [1]*m, f"{src} closed volumes", 1e-10)
         jac = array(piece, "CellData", "J", m)
         minima = array(piece, "CellData", "J_min", m)
         if sampled_minima is not None:
@@ -992,6 +996,78 @@ def follower_patch(launch, work):
               f"actions={row['matrix_free_actions']:g} max_constraint={row['volume_constraint']:.3g}", flush=True)
 
 
+def boundary_volume(launch, work):
+    # Shear a cube and a flared frustum. The total volume is fixed, even
+    # when vertex 4 slides along the common edge of the y=0 and z=0 walls.
+    source = CASES / "sfvem_boundary_volume.yaml"
+    pinned = work / "boundary_pin1.yaml"
+    pinned.write_text(source.read_text().replace("pressure_pin: 0", "pressure_pin: 1"))
+    shell = work / "boundary_gamg.yaml"
+    shell.write_text(source.read_text()+"\nmatrix_free: true\nmatrix_free_pc: gamg\n")
+    overlapped = work / "boundary_overlap.yaml"
+    overlapped.write_text(shell.read_text()+"matrix_free_overlap: true\n")
+    points, faces = mesh(2)
+    shape = enriched_mesh([(x, 2*y, 2*z) if x == 2 else (x, y, z) for x, y, z in points], faces)
+
+    # Independent scalar reduction. With corner shift z and face area vector A,
+    # the cube gains m + |A| q / 3. Eliminate q, find the stationary point of
+    # the projected isochoric energy, then recover p1-p0 from the center force.
+    # Columns: z, pressure jump, reaction 0x at p0=0, energy, min J, mean J1, beta.
+    expected = [
+        (.056661105169, 134.228027740, -18.123232614, 26.931716407, .894387184261, 1.000001306530, .389354498),
+        (.105288624249, 275.237739345, -34.028007863, 108.199398298, .785537226814, 1.000008432652, .405867846),
+        (.141538987240, 425.722980627, -47.941270016, 244.760854791, .683812198217, 1.000020376222, .432127519),
+    ]
+    for case, ranks, pin in ((source, 1, 0), (pinned, 1, 1), (shell, 2, 0), (overlapped, 2, 0)):
+        spectra, reports = [], []
+        path = launch(case, ranks, spectra=spectra if ranks == 1 else None, reports=reports,
+                      options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
+        rows = history(path, 3, 0, matrix_free=ranks == 2)
+        frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
+        require(len(frames) == len(reports) == 3 and all(int(s["dofs"]) == 39 for s in reports),
+                "boundary volume fields and algebraic size")
+        if ranks == 2:
+            for stats in reports:
+                expected_count = int(stats["matrix_free_actions"]) if case == overlapped else 0
+                require(int(stats["matrix_free_overlapped_actions"]) == expected_count, "boundary overlap count")
+            require(all(int(s["gamg_block_size"]) == 1 and int(s["pressure_mass"]) == 1
+                        and int(s["gamg_modes"]) > 0 for s in reports), "boundary GAMG blocks")
+        else:
+            require(len(spectra) == 3, "missing boundary pressure history")
+        states = {}
+        for step, (row, frame, target) in enumerate(zip(rows, frames, expected), 1):
+            z, jump, reaction, energy, minimum, mean, beta = target
+            if ranks == 1:
+                s = spectra[step-1]
+                require(int(s["step"]) == step and int(s["free_dofs"]) == 2 and int(s["constant_modes"]) == 1
+                        and int(s["extra_null"]) == 0, "lost hydrostatic gauge on curved patch")
+                close([float(s["beta"])], [beta], "boundary pressure beta", 1e-6)
+            require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1e-10, "geometric volume error")
+            energies(row, minimum, energy)
+            pressures = [-jump, 0] if pin else [0, jump]
+            nodes, cells = fields(path.parent/frame.get("file"), ranks, shape, order=2, pressures=pressures,
+                                  sampled_minima={}, original_points=12, boundary=True)
+            close([cells[0][0], cells[1][0]], [1, mean], "projected cell Jacobians")
+            for cid, (_, *stress) in cells.items():
+                close([sum(stress[::4])], [-3*pressures[cid]], "mean pressure stress")
+            close([nodes[0][3][0]], [reaction+pressures[0]/4], "pressure gauge reaction")
+            node_check(nodes, 4, (z, 0, 0), reaction=None)
+            a, gamma = .0525*step/3, .6*step/3
+            m = (z+3*a)/4
+            area = (1, (z-a)/2, (z-a)/2-gamma)
+            q = -3*m/math.hypot(*area)
+            center = [v+q*n/math.hypot(*area) for v, n in zip((m+gamma/2, 0, 0), area)]
+            node_check(nodes, 12, center)
+            states[step] = nodes, cells
+        if case == source:
+            reference = rows, states
+        elif ranks == 2:
+            compare(reference, (rows, states))
+        print(f"boundary_volume ranks={ranks} overlap={int(case == overlapped)} pin={pin} q={q:.10g} J={cells[1][0]:.12g} "
+              f"actions={sum(r['matrix_free_actions'] for r in rows):g} "
+              f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
+
+
 def enriched_shear(launch, work, executable):
     # Preserve the cube geometry, boundary constraints and pressure space.
     # Only the independent interior face displacements change.
@@ -1025,13 +1101,15 @@ def enriched_shear(launch, work, executable):
             # Beyond the dense spectrum cell limit. Check the actual
             # mixed field split and nontrivial halo on four ranks.
             large = work / "normal_distributed.yaml"
-            large.write_text(json.dumps(dict(data, enrich_internal_faces="normal",
+            large.write_text(json.dumps(dict(data, enrich_internal_faces="normal", matrix_free_overlap=True,
                                             matrix_free=True, matrix_free_pc="gamg")))
             reports = []
             path = launch(large, 4, options=("-ksp_gmres_restart", "200", "-ksp_rtol", "1e-12"),
                           reports=reports)
             row, = history(path, 1, 0, matrix_free=True)
             info, = reports
+            require(int(info["matrix_free_overlapped_actions"]) == row["matrix_free_actions"] > 0,
+                    "distributed normal-face overlap")
             require(int(info["dofs"]) == 3*w**3+added+n**3 and int(info["gamg_levels"]) > 1
                     and int(info["gamg_modes"]) == 6 and int(info["gamg_block_size"]) == 1
                     and int(info["pressure_mass"]) == 1, "distributed normal-face GAMG")
@@ -1165,7 +1243,7 @@ def mixed_multilevel(launch, work, executable):
     case = work / "mixed_multilevel.yaml"
     case.write_text(json.dumps(dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5,
                model="linear", formulation="sfvem_adaptive", incompressible=True, matrix_free=True,
-               matrix_free_pc="gamg", contact=dict(normal=[-1, 0, 0], offset=-1.03, penalty=1200, faces=faces))))
+               matrix_free_overlap=True, matrix_free_pc="gamg", contact=dict(normal=[-1, 0, 0], offset=-1.03, penalty=1200, faces=faces))))
     # Reuse the exact same topology for a closed-boundary negative control.
     closed = work / "closed_spectrum.yaml"
     data = json.loads(case.read_text())
@@ -1181,6 +1259,8 @@ def mixed_multilevel(launch, work, executable):
     path = launch(case, 2, options=("-ksp_gmres_restart", "180", "-ksp_rtol", "1e-12"), reports=reports)
     row, = history(path, 1, 0, matrix_free=True)
     stats, = reports
+    require(int(stats["matrix_free_overlapped_actions"]) == row["matrix_free_actions"] > 0,
+            "multilevel contact overlap count")
     require(int(stats["gamg_levels"]) > 1 and int(stats["gamg_modes"]) == 6 and
             int(stats["gamg_block_size"]) == 3 and int(stats["pressure_mass"]) == 1,
             "missing mixed multilevel PC")
@@ -1496,6 +1576,13 @@ def rejections(launch, work):
         ("incompressible_diagonal", dict(formulation="sfvem", incompressible=True, matrix_free=True,
                                           matrix_free_pc="jacobi"), 1, "zero diagonal"),
         ("incompressible_dt", dict(formulation="sfvem", incompressible=True, dt=.01), 1, "statics"),
+        ("overlap_assembled", dict(matrix_free_overlap=True), 2,
+         "matrix_free_overlap requires matrix_free and incompressible"),
+        ("boundary_linear", dict(model="linear", formulation="sfvem_adaptive", poisson=.5,
+                                 incompressible=True, boundary_volume=True), 2,
+         "boundary_volume requires finite-strain materials"),
+        ("boundary_compressible", dict(formulation="sfvem_adaptive", boundary_volume=True), 1,
+         "boundary_volume requires incompressible and sfvem_adaptive"),
         ("follower_linear", dict(model="linear", formulation="sfvem_adaptive", poisson=.5,
                                  incompressible=True, enrich_internal_faces="follower"), 2,
          "follower requires finite-strain materials"),
@@ -1621,6 +1708,7 @@ def main():
         normal_oblique(launch, work, args.executable.resolve())
         follower_turn(launch, work, args.executable.resolve())
         follower_patch(launch, work)
+        boundary_volume(launch, work)
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

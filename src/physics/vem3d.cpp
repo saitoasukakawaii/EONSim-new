@@ -459,16 +459,38 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             frozen_forces.resize(cells);
         }
     });
+    // Every pressure is local. An owned center can still depend on
+    // remote corners. Classify the complete trace before reading its q.
+    enum class Phase { all, owned, halo };
+    struct Work { std::vector<std::size_t> cells,faces; };
+    Work owned,halo;
+    const std::size_t local_nodes=l.owned/3;
+    if(o.matrix_free_overlap) collective::local_stage(comm,"VEM3D mixed overlap plan",[&] {
+        const auto local=[&](int i){return std::size_t(i)<local_nodes;};
+        for(std::size_t e=0;e<cells;++e) {
+            const auto& nodes=mesh.cells[e].nodes;
+            (std::all_of(nodes.begin(),nodes.end(),local)?owned:halo).cells.push_back(e);
+        }
+        for(std::size_t a=0;a<problem.normal_faces.size();++a) {
+            const auto& f=problem.normal_faces[a];
+            const bool ready=local(f.center)&&std::all_of(f.corners.begin(),f.corners.end(),local);
+            (ready?owned:halo).faces.push_back(a);
+        }
+    });
     const auto unpack=[&](const std::vector<double>& x,std::vector<double>& u,Frames& frames,
-                          bool direction=false) {
+                          bool direction=false,Phase phase=Phase::all) {
         if(!o.normal_enrichment) {
-            std::copy_n(x.begin(),l.owned,u.begin());
-            std::copy(x.begin()+mixed.owned,x.end(),u.begin()+l.owned);
+            if(phase!=Phase::halo) std::copy_n(x.begin(),l.owned,u.begin());
+            if(phase!=Phase::owned) std::copy(x.begin()+mixed.owned,x.end(),u.begin()+l.owned);
             return;
         }
-        for(std::size_t i=0;i<trace.size();++i) if(!trace[i])
+        const auto end=phase==Phase::owned?local_nodes:trace.size();
+        for(std::size_t i=phase==Phase::halo?local_nodes:0;i<end;++i) if(!trace[i])
             std::copy_n(x.begin()+slot[i],3,u.begin()+3*i);
-        for(std::size_t a=0;a<problem.normal_faces.size();++a) {
+        const auto& list=phase==Phase::owned?owned.faces:halo.faces;
+        const auto count=phase==Phase::all?problem.normal_faces.size():list.size();
+        for(std::size_t k=0;k<count;++k) {
+            const auto a=phase==Phase::all?k:list[k];
             const auto& face=problem.normal_faces[a];
             const auto q=x[slot[face.center]];
             if(!face.follower) {
@@ -518,11 +540,16 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             }
         }
     };
-    if(o.matrix_free) phases.jacobian_action=[&](const auto& base,const auto& direction,Vec out) {
-        if(!o.follower_enrichment) unpack(base,trial,current);
+    const auto apply=[&](const auto& base,const auto& direction,Vec out,Phase phase) {
+        // The base is complete before either callback. Hold the lifted
+        // owned direction until the ghost update fills the remaining slots.
+        if(!o.follower_enrichment&&phase!=Phase::halo) unpack(base,trial,current);
         const auto& at=o.follower_enrichment?frozen_u:trial;
-        unpack(direction,increment,frozen,true);
-        for(std::size_t e=0;e<cells;++e) {
+        unpack(direction,increment,frozen,true,phase);
+        const auto& list=phase==Phase::owned?owned.cells:halo.cells;
+        const auto count=phase==Phase::all?cells:list.size();
+        for(std::size_t k=0;k<count;++k) {
+            const auto e=phase==Phase::all?k:list[k];
             const auto& el=plan[e];
             const auto& m=*el.material;
             const auto& cell=mesh.cells[e];
@@ -535,8 +562,16 @@ Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Eleme
             EONSIM_PETSC(VecSetValues(out,static_cast<PetscInt>(el.dofs.size()),el.dofs.data(),
                                       action.data(),ADD_VALUES));
         }
-        contact.apply_tangent(at,state.displacement,increment,out,1.);
+        // Contact may reference off-body ghosts. Apply it exactly once.
+        if(phase!=Phase::owned) contact.apply_tangent(at,state.displacement,increment,out,1.);
     };
+    if(o.matrix_free) {
+        phases.jacobian_action=[&](const auto& x,const auto& v,Vec y){apply(x,v,y,Phase::all);};
+        if(o.matrix_free_overlap) {
+            phases.jacobian_action_owned=[&](const auto& x,const auto& v,Vec y){apply(x,v,y,Phase::owned);};
+            phases.jacobian_action_halo=[&](const auto& x,const auto& v,Vec y){apply(x,v,y,Phase::halo);};
+        }
+    }
     for(int step=1;step<=o.steps;++step) {
         phases.step=step;
         const double factor=double(step)/o.steps;
@@ -728,6 +763,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     const auto& layout=mesh.layout;
     const auto count=layout.local_to_global.size();
     const double dt=o.dt;
+    if(o.matrix_free_overlap&&(!o.matrix_free||!o.incompressible))
+        throw std::invalid_argument("matrix_free_overlap requires matrix_free and incompressible");
     if(o.boundary_volume&&(!o.incompressible||o.formulation!=Formulation::sfvem_adaptive))
         throw std::invalid_argument("boundary_volume requires incompressible and sfvem_adaptive");
     if(o.follower_enrichment&&(!o.normal_enrichment||!o.incompressible||o.formulation!=Formulation::sfvem_adaptive))

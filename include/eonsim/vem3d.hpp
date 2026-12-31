@@ -32,6 +32,7 @@ struct Options {
     bool pressure_history=false;   ///< 单进程小网格，输出所有已接受步的压力谱。
     int pressure_pin=-1;          ///< 仅压力常数不定时指定置零的原始单元编号，-1 不指定。
     bool matrix_free=false;        ///< SFVEM 使用精确 Jacobian 作用，含当前接触分支。
+    bool matrix_free_overlap=false; ///< 独立压力 MatShell 在前向增量通信期间计算纯本地单元。
     bool gamg=false;               ///< 位移块平滑聚合。独立压力用质量块，可与静态接触联用。
     bool jacobi=false;             ///< 仅限 matrix_free。true 只计算并归约切线对角，默认保留组装 P。
 };
