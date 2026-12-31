@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <type_traits>
 #include <utility>
 
 namespace eonsim::iga {
@@ -37,35 +38,43 @@ struct Geometry {
     std::array<Hessian,3> curvature{};
 };
 
-struct Volume {
+template<bool fluid> struct Volume {
     std::vector<Span> spans;
     Orientation orientation;
-    std::vector<Geometry> reference;
+    std::vector<Map<double>> maps;
+    std::vector<Geometry> reference; // Only the fluid needs a moving, curved map.
     explicit Volume(const Patch& p):spans(make_spans(p)),orientation(p) {
         Vector local;
         std::vector<Sample> sample;
         std::vector<Hessian> h;
         for(const auto& span:spans) {
             const auto& ids=span.indices();
-            const auto start=reference.size();
-            reference.resize(start+span.weights().size());
+            const auto start=maps.size();
+            std::vector<Matrix<double>> jac(span.weights().size());
+            if constexpr(fluid) reference.resize(start+jac.size());
             local.resize(ids.size());
             for(int i=0;i<3;++i) {
                 // Center before differentiation to remove the coordinate origin.
                 for(std::size_t a=0;a<ids.size();++a)
                     local[a]=p.control[ids[a]][i]-p.control[ids.front()][i];
-                span.evaluate_second(local,sample,h);
+                if constexpr(fluid) span.evaluate_second(local,sample,h);
+                else span.evaluate(local,sample);
                 for(std::size_t q=0;q<sample.size();++q) {
-                    reference[start+q].jac[i]=sample[q].grad;
-                    reference[start+q].curvature[i]=h[q];
+                    jac[q][i]=sample[q].grad;
+                    if constexpr(fluid) reference[start+q].curvature[i]=h[q];
                 }
+            }
+            for(std::size_t q=0;q<jac.size();++q) {
+                maps.emplace_back(jac[q]);
+                if constexpr(fluid) reference[start+q].jac=jac[q];
             }
         }
     }
 };
 
 struct PatchPair {
-    Volume fluid,solid;
+    Volume<true> fluid;
+    Volume<false> solid;
     std::size_t nf,ns,nt,inner,n;
     PatchPair(const Patch& f,const Patch& s):fluid(f),solid(s),nf(f.control.size()),
         ns(s.control.size()),nt(f.shape()[0]*f.shape()[1]),inner(nf-nt),n(4*nf+3*inner+3*(ns-nt)) {
@@ -98,12 +107,12 @@ struct Flow {
 struct Frozen {
     std::shared_ptr<const PatchPair> pair;
     FsiParameters p;
-    Vector scale;
+    Vector scale,residual;
     std::vector<Flow> flow;
     std::vector<M94TangentFactors> material;
     Frozen(std::shared_ptr<const PatchPair> g,const FsiParameters& params)
-        :pair(std::move(g)),p(params),scale(pair->n),
-         flow(pair->fluid.reference.size()),material(pair->solid.reference.size()) {}
+        :pair(std::move(g)),p(params),scale(pair->n),residual(pair->n),
+         flow(pair->fluid.reference.size()),material(pair->solid.maps.size()) {}
 };
 
 namespace {
@@ -113,28 +122,28 @@ bool finite(const Vector& v) {
 
 struct Motion {
     std::vector<Vec3> fluid,solid;
-    Motion(const PatchPair& g,const FsiParameters& p,const Vector& x,const FsiHistory* old)
-        :fluid(g.nf),solid(g.ns) {
+    Motion(const PatchPair& g,const FsiParameters& p,const Vector& x,const FsiHistory* old) {
         if(x.size()!=g.n) throw std::invalid_argument("Wrong NURBS state or direction size");
         if(!finite(x)) throw StepRejected("Nonfinite NURBS trial or direction");
-        if(old) {
-            for(double a:{p.dt,p.fluid_density,p.viscosity,p.solid_density,p.young,p.mesh_stiffness})
-                if(!(a>0) || !std::isfinite(a)) throw std::invalid_argument("Invalid NURBS coefficients");
-            if(!(p.poisson>-1 && p.poisson<.5) ||
-               (p.law!=SolidLaw::neo_hookean && !is_split_nhk(p.law)))
-                throw std::invalid_argument("Invalid NURBS solid law or Poisson ratio");
-            if(old->state.size()!=g.n || old->displacement.size()!=g.ns || !finite(old->state))
-                throw std::invalid_argument("Invalid NURBS history");
-            for(const auto& d:old->displacement) for(double v:d)
-                if(!std::isfinite(v)) throw std::invalid_argument("Nonfinite accepted displacement");
-        }
+        // Tangent applications read increments directly from the reduced vector.
+        if(!old) return;
+        fluid.resize(g.nf);
+        solid.resize(g.ns);
+        for(double a:{p.dt,p.fluid_density,p.viscosity,p.solid_density,p.young,p.mesh_stiffness})
+            if(!(a>0) || !std::isfinite(a)) throw std::invalid_argument("Invalid NURBS coefficients");
+        if(!(p.poisson>-1 && p.poisson<.5) ||
+           (p.law!=SolidLaw::neo_hookean && !is_split_nhk(p.law)))
+            throw std::invalid_argument("Invalid NURBS solid law or Poisson ratio");
+        if(old->state.size()!=g.n || old->displacement.size()!=g.ns || !finite(old->state))
+            throw std::invalid_argument("Invalid NURBS history");
+        for(const auto& d:old->displacement) for(double v:d)
+            if(!std::isfinite(v)) throw std::invalid_argument("Nonfinite accepted displacement");
         for(std::size_t b=0;b<g.ns;++b) for(int i=0;i<3;++i)
-            solid[b][i]=(old?old->displacement[b][i]:0.)+p.dt*x[g.velocity(b)+i];
+            solid[b][i]=old->displacement[b][i]+p.dt*x[g.velocity(b)+i];
         for(std::size_t a=0;a<g.inner;++a) for(int i=0;i<3;++i)
             fluid[a][i]=x[g.mesh(a)+i];
         std::copy_n(solid.begin(),g.nt,fluid.begin()+g.inner);
-        // A Krylov vector is a direction, not a trial geometry.
-        if(old && (!g.fluid.orientation.positive(fluid) || !g.solid.orientation.positive(solid)))
+        if(!g.fluid.orientation.positive(fluid) || !g.solid.orientation.positive(solid))
             throw StepRejected("Uncertified NURBS trial orientation");
     }
 };
@@ -145,6 +154,7 @@ struct Work {
     std::vector<Sample> values;
     std::vector<Hessian> h;
     std::array<std::vector<Sample>,7> flux;
+    std::array<std::vector<Sample>,3> scaling; // velocity, pressure, mesh
     template<class Get>
     void gather(const Span& span,Get get,bool second=false) {
         const auto& ids=span.indices();
@@ -156,8 +166,8 @@ struct Work {
         for(auto& v:values) v.value+=offset;
     }
     template<class Row>
-    void scatter(const Span& span,int k,Vector& out,Row row) {
-        span.transpose(flux[k],local);
+    void scatter(const Span& span,const std::vector<Sample>& in,Vector& out,Row row) {
+        span.transpose(in,local);
         for(std::size_t a=0;a<local.size();++a) {
             const auto r=row(span.indices()[a]);
             if(r<out.size()) out[r]+=local[a];
@@ -181,7 +191,7 @@ double extract(double v) { return v; }
 double extract(const D& v) { return v.derivative[0]; }
 
 template<class S>
-double flow_flux(const Flow& f,const Flow& df,const LawData& law_data,const Span& span,
+law::Coefficients flow_flux(const Flow& f,const Flow& df,const LawData& law_data,const Span& span,
                  std::size_t q,Work& work) {
     Matrix<S> jac{};
     for(int i=0;i<3;++i) for(int a=0;a<3;++a)
@@ -232,7 +242,7 @@ double flow_flux(const Flow& f,const Flow& df,const LawData& law_data,const Span
             r.grad[a]=extract(weight*pull);
         }
     }
-    return coefficients.tau;
+    return coefficients;
 }
 
 double trace_metric(const Map<double>& map,const Span& span) {
@@ -268,6 +278,7 @@ void fluid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
         const auto n=span.weights().size();
         points.assign(n,Flow{});
         for(auto& ch:w.flux) ch.resize(n);
+        if(setup) for(auto& ch:w.scaling) ch.resize(n);
         for(int i=0;i<3;++i) {
             w.gather(span,[&](auto a){return x[4*a+i];},true);
             for(std::size_t q=0;q<n;++q) {
@@ -283,7 +294,10 @@ void fluid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
                 return x[4*a+i]-(x[g.mesh(a)+i]-(old?old->state[g.mesh(a)+i]:0.))/p.dt;
             });
             for(std::size_t q=0;q<n;++q) points[q].relative[i]=w.values[q].value;
-            w.gather(span,[&](auto a){return motion.fluid[a][i];},true);
+            w.gather(span,[&](auto a){
+                if constexpr(action) return a<g.inner?x[g.mesh(a)+i]:p.dt*x[4*a+i];
+                else return motion.fluid[a][i];
+            },true);
             displacement_grad[i].resize(n);
             for(std::size_t q=0;q<n;++q) {
                 auto& geom=points[q].x;
@@ -300,41 +314,37 @@ void fluid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
         for(std::size_t q=0;q<n;++q) {
             Flow& f=points[q];
             f.pressure=w.values[q];
-            const Map<double> ref(g.fluid.reference[start+q].jac);
+            const auto& ref=g.fluid.maps[start+q];
             const double weight=p.mesh_stiffness*span.weights()[q]*ref.det;
             if constexpr(action) {
                 flow_flux<D>(base->flow[start+q],f,data,span,q,w);
-            } else if(setup) {
-                setup->flow[start+q]=f;
-                // A positive, mass-lumped scaling for the shell's P. Includes
-                // a local inverse-length scale but no dense control adjacency.
-                const Map<double> map(f.x.jac);
-                const double tr=trace_metric(map,span);
-                double gg=0.;
-                for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
-                    double gij=0.;
-                    for(int a=0;a<3;++a)
-                        gij+=(map.inverse[a][i]/span.lengths()[a])*(map.inverse[a][j]/span.lengths()[a]);
-                    gg+=gij*gij;
-                }
-                const double inv_tau=std::hypot(2*p.fluid_density/p.dt,6*p.viscosity*std::sqrt(gg));
-                const double dv=map.det*span.weights()[q];
-                for(int i=0;i<3;++i) {
-                    w.flux[i][q]={dv*(p.fluid_density/p.dt+p.viscosity*tr+inv_tau),{}};
-                    w.flux[4+i][q]={weight*trace_metric(ref,span),{}};
-                }
-                w.flux[3][q]={dv*tr/inv_tau,{}};
             } else {
-                flow_flux<double>(f,zero,data,span,q,w);
+                const auto c=flow_flux<double>(f,zero,data,span,q,w);
+                if(setup) {
+                    setup->flow[start+q]=f;
+                    // Positive lumped scaling for P using current stabilization.
+                    const Map<double> map(f.x.jac);
+                    const double tr=trace_metric(map,span),dv=map.det*span.weights()[q];
+                    w.scaling[0][q]={dv*(p.fluid_density/p.dt+(p.viscosity+c.grad_div)*tr),{}};
+                    w.scaling[1][q]={dv*tr*c.tau,{}};
+                    w.scaling[2][q]={weight*trace_metric(ref,span),{}};
+                }
             }
-            if(!setup) for(int i=0;i<3;++i)
+            for(int i=0;i<3;++i)
                 harmonic(ref,displacement_grad[i][q],weight,w.flux[4+i][q]);
         }
-        for(int i=0;i<4;++i) w.scatter(span,i,result,[&](auto a){return 4*a+i;});
+        for(int i=0;i<4;++i) {
+            const auto row=[&](auto a){return 4*a+i;};
+            w.scatter(span,w.flux[i],result,row);
+            if(setup) w.scatter(span,w.scaling[i==3?1:0],setup->scale,row);
+        }
         // Eliminate mesh test functions on the wall, never add artificial
         // mesh reactions to the physical interface momentum.
-        for(int i=0;i<3;++i)
-            w.scatter(span,4+i,result,[&](auto a){return a<g.inner?g.mesh(a)+i:g.n;});
+        for(int i=0;i<3;++i) {
+            const auto row=[&](auto a){return a<g.inner?g.mesh(a)+i:g.n;};
+            w.scatter(span,w.flux[4+i],result,row);
+            if(setup) w.scatter(span,w.scaling[2],setup->scale,row);
+        }
         start+=n;
     }
 }
@@ -364,11 +374,14 @@ void solid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
     for(const auto& span:g.solid.spans) {
         const auto n=span.weights().size();
         grad.resize(n);
+        if(setup) w.scaling[0].resize(n);
         for(int i=0;i<3;++i) {
             w.flux[i].resize(n);
-            w.gather(span,[&](auto b){return motion.solid[b][i];});
+            w.gather(span,[&](auto b){
+                if constexpr(action) return p.dt*x[g.velocity(b)+i];
+                else return motion.solid[b][i];
+            });
             for(std::size_t q=0;q<n;++q) grad[q][i]=w.values[q].grad;
-            if(setup) continue;
             w.gather(span,[&](auto b){
                 const auto row=g.velocity(b)+i;
                 return (x[row]-(old?old->state[row]:0.))*(p.solid_density/p.dt);
@@ -376,7 +389,7 @@ void solid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
             for(std::size_t q=0;q<n;++q) w.flux[i][q]={w.values[q].value,{}};
         }
         for(std::size_t q=0;q<n;++q) {
-            const Map<double> ref(g.solid.reference[start+q].jac);
+            const auto& ref=g.solid.maps[start+q];
             const double weight=span.weights()[q]*ref.det;
             Tensor h{},stress{};
             for(int i=0;i<3;++i) for(int j=0;j<3;++j) for(int a=0;a<3;++a)
@@ -387,8 +400,7 @@ void solid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
             if(setup) {
                 const double stiffness=p.young*(1-p.poisson)/((1+p.poisson)*(1-2*p.poisson));
                 const double scale=weight*(p.solid_density/p.dt+p.dt*stiffness*trace_metric(ref,span));
-                for(int i=0;i<3;++i) w.flux[i][q]={scale,{}};
-                continue;
+                w.scaling[0][q]={scale,{}};
             }
             for(int i=0;i<3;++i) {
                 auto& r=w.flux[i][q];
@@ -397,7 +409,11 @@ void solid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
                     r.grad[a]+=weight*ref.inverse[a][j]*stress[3*i+j];
             }
         }
-        for(int i=0;i<3;++i) w.scatter(span,i,result,[&](auto b){return g.velocity(b)+i;});
+        for(int i=0;i<3;++i) {
+            const auto row=[&](auto b){return g.velocity(b)+i;};
+            w.scatter(span,w.flux[i],result,row);
+            if(setup) w.scatter(span,w.scaling[0],setup->scale,row);
+        }
         start+=n;
     }
 }
@@ -430,8 +446,8 @@ std::vector<double> FsiPatch::residual(const FsiParameters& p,const FsiHistory& 
 FsiLinearization FsiPatch::linearize(const FsiParameters& p,const FsiHistory& old,
                                      const std::vector<double>& x) const {
     auto setup=std::make_shared<detail::Frozen>(pair_,p);
-    detail::evaluate<false>(*pair_,p,&old,x,setup->scale,setup.get(),nullptr);
-    for(double v:setup->scale) if(!(v>0.)) throw StepRejected("Invalid NURBS FSI scaling");
+    detail::evaluate<false>(*pair_,p,&old,x,setup->residual,setup.get(),nullptr);
+    for(double v:setup->scale) if(!(v>0.) || !std::isfinite(v)) throw StepRejected("Invalid NURBS FSI scaling");
     return FsiLinearization(std::move(setup));
 }
 
@@ -442,6 +458,7 @@ FsiHistory FsiPatch::advance(const FsiParameters& p,const FsiHistory& old,
 }
 
 FsiLinearization::FsiLinearization(std::shared_ptr<const detail::Frozen> data):data_(std::move(data)) {}
+const std::vector<double>& FsiLinearization::residual() const { return data_->residual; }
 const std::vector<double>& FsiLinearization::diagonal() const { return data_->scale; }
 std::vector<double> FsiLinearization::apply(const std::vector<double>& direction) const {
     std::vector<double> r(data_->pair->n);

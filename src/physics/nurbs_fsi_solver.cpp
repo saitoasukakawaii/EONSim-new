@@ -100,9 +100,14 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
         if(p) phases.prepare_jacobian_action(x);
         for(std::size_t k=0;k<patches_.size();++k) {
             const auto& rows=rows_[k];
-            gather(patches_[k],x,local);
-            const auto values=patches_[k].patch.residual(parameters,accepted[k],local);
-            EONSIM_PETSC(VecSetValues(r,static_cast<PetscInt>(rows.size()),rows.data(),values.data(),ADD_VALUES));
+            const auto insert=[&](const std::vector<double>& values) {
+                EONSIM_PETSC(VecSetValues(r,static_cast<PetscInt>(rows.size()),rows.data(),values.data(),ADD_VALUES));
+            };
+            if(p) insert(frozen[k].residual());
+            else {
+                gather(patches_[k],x,local);
+                insert(patches_[k].patch.residual(parameters,accepted[k],local));
+            }
             if(p) {
                 const auto& scale=frozen[k].diagonal();
                 for(std::size_t i=0;i<rows.size();++i)

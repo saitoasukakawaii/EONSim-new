@@ -27,6 +27,8 @@ namespace detail { struct PatchPair; struct Frozen; }
 class FsiLinearization {
 public:
     std::vector<double> apply(const std::vector<double>& direction) const;
+    /// Raw residual computed in the same quadrature pass as the frozen data.
+    const std::vector<double>& residual() const;
     /// Positive lumped field scaling for P. This is an approximation, not diag(J).
     const std::vector<double>& diagonal() const;
 private:
