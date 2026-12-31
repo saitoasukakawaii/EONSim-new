@@ -18,7 +18,7 @@ struct Branched {
     // nonempty interval, including the nine axial spans of the main vessel.
     int level;
     bool elastic;
-    Index n,trunk_layers,panel_layers,branch_stations,stations,ring,inner,width;
+    Index n,trunk_layers,panel_layers,branch_stations,mouth_width,stations,ring,inner,width;
     static constexpr std::array<Index,3> mouth{4,8,12};
     static constexpr std::array<double,3> taper{.55,.42,.46};
     std::vector<FsiPatch> patches;
@@ -33,8 +33,10 @@ struct Branched {
     std::array<Weights,3> branch_weights; // +y displacement at each panel's parametric center.
     static constexpr double panel_thickness=.5*thickness;
 
-    Index root(Index k) const { return mouth.at(k)*(n-1)/2; }
-    Index crown() const { return 5*(n-1); }
+    // Count ordinary and open arcs separately, including when a mouth
+    // has fewer subdivisions than the surrounding arch.
+    Index root(Index k) const { return (mouth.at(k)/2-k)*(n-1)+k*(mouth_width-1); }
+    Index crown() const { return 3*(n-1)+2*(mouth_width-1); }
 
     // Make every mouth a whole quadratic Bezier face. Double knots keep
     // the free center basis supported only within its own opening.
@@ -70,25 +72,31 @@ struct Branched {
         return p;
     }
 
-    // Every unrefined patch here has one [0,1] span on its last axis.
-    static Patch layers(Patch p,Index count,std::vector<double>* speed=nullptr) {
+    // Split a single [0,1] interval in homogeneous coordinates.
+    static Patch uniform(Patch p,int axis,Index count,std::vector<double>* speed=nullptr) {
         if(count==1) return p;
         std::vector<double> knots;
         for(Index i=1;i<count;++i) knots.push_back(double(i)/count);
-        return insert_knots(p,2,knots,speed);
+        return insert_knots(p,axis,knots,speed);
     }
 
-    // The first two directions determine the shared trace. In the third
-    // direction fluid, trunk wall and branches may refine independently.
+    // All five fluid blocks and the three solid sectors share the same
+    // axial knot vector. Only the three arcs supporting open mouths take
+    // the transverse branch subdivision instead of the parent setting.
     Patch refine(Patch p,Index count,std::vector<double>* speed=nullptr) const {
-        if(level) for(int d=0;d<2;++d) {
-            const auto& t=p.knots[d];
-            std::vector<double> mid;
-            for(Index i=1;i<t.size();++i)
-                if(t[i]>t[i-1]) mid.push_back((t[i]+t[i-1])*.5);
-            p=insert_knots(p,d,mid,speed);
+        p=uniform(std::move(p),0,n-2,speed);
+        const auto& t=p.knots[1];
+        std::vector<double> knots;
+        for(Index i=2;i+1<t.size();++i) if(t[i+1]>t[i]) {
+            const bool open=std::find(mouth.begin(),mouth.end(),i-2)!=mouth.end();
+            const Index parts=(open?mouth_width:n)-2;
+            for(Index j=1;j<parts;++j) {
+                const double s=double(j)/parts;
+                knots.push_back((1.-s)*t[i]+s*t[i+1]);
+            }
         }
-        return layers(std::move(p),count,speed);
+        if(!knots.empty()) p=insert_knots(p,1,knots,speed);
+        return uniform(std::move(p),2,count,speed);
     }
 
     Patch trunk_wall(int side) const { return refine(trunk(side,true),trunk_layers); }
@@ -107,10 +115,12 @@ struct Branched {
     }
 
     Patch branch_reference(const Patch& roof,Index k) const {
-        auto p=refine(branch(trunk(0),k),branch_stations-2);
+        auto p=uniform(branch(trunk(0),k),0,n-2);
+        p=uniform(std::move(p),1,mouth_width-2);
+        p=uniform(std::move(p),2,branch_stations-2);
         // A normalized root span and its non-unit parent can round the
         // midpoint differently. Share one homogeneous trace after checking.
-        for(Index a=0;a<n*n;++a) {
+        for(Index a=0;a<n*mouth_width;++a) {
             const Index b=n*((n-1)*stations+root(k)+a/n)+a%n;
             for(int d=0;d<3;++d)
                 if(std::abs(p.control.at(a)[d]-roof.control.at(b)[d])>1.e-13)
@@ -135,8 +145,8 @@ struct Branched {
             rotated.degree[d]=p.degree[(d+1)%3];
             rotated.knots[d]=p.knots[(d+1)%3];
         }
-        for(Index u=0;u<n;++u) for(Index w=0;w<branch_stations;++w) for(Index v=0;v<n;++v) {
-            const auto i=u+n*(v+n*w);
+        for(Index u=0;u<n;++u) for(Index w=0;w<branch_stations;++w) for(Index v=0;v<mouth_width;++v) {
+            const auto i=u+n*(v+mouth_width*w);
             rotated.control.push_back(p.control[i]);
             rotated.weights.push_back(p.weights[i]);
         }
@@ -150,19 +160,19 @@ struct Branched {
         Patch wall;
         wall.degree={2,2,1};
         wall.knots={fluid.knots[0],fluid.knots[1],{0.,0.,1.,1.}};
-        const auto start=fluid.control.size()-n*branch_stations;
+        const auto start=fluid.control.size()-mouth_width*branch_stations;
         const auto& t=fluid.knots[1];
         for(double h:{0.,panel_thickness}) for(Index i=start;i<fluid.control.size();++i) {
             auto point=fluid.control[i];
-            const auto j=(i-start)/n;
+            const auto j=(i-start)/mouth_width;
             const double s=.5*(t[j+1]+t[j+2]),radial=(1.-s)*h*std::sqrt(.5);
-            const auto& root_point=fluid.control[start+(i-start)%n];
+            const auto& root_point=fluid.control[start+(i-start)%mouth_width];
             for(int d:{0,2}) point[d]+=radial*root_point[d]/(bend+std::sqrt(.5));
             point[1]+=radial+s*h;
             wall.control.push_back(point);
             wall.weights.push_back(fluid.weights[i]);
         }
-        return layers(std::move(wall),panel_layers);
+        return uniform(std::move(wall),2,panel_layers);
     }
 
 private:
@@ -199,7 +209,7 @@ private:
     bool opening(Index u,Index v) const {
         if(u==0||u+1==n) return false;
         for(Index k=0;k<mouth.size();++k)
-            if(v>root(k)&&v<root(k)+n-1) return true;
+            if(v>root(k)&&v<root(k)+mouth_width-1) return true;
         return false;
     }
 
@@ -231,17 +241,17 @@ private:
     Index branch_rows() const {
         // Shared mouths add no rows. At the trace, omit independent
         // mesh slots and add each non-interface layer of the wall.
-        const auto sites=n*n*(branch_stations-1);
-        const auto mesh=n*(n-1)*(branch_stations-1);
-        return elastic?4*sites+3*mesh+3*n*branch_stations*panel_layers:7*sites;
+        const auto sites=n*mouth_width*(branch_stations-1);
+        const auto mesh=mouth_width*(n-1)*(branch_stations-1);
+        return elastic?4*sites+3*mesh+3*mouth_width*branch_stations*panel_layers:7*sites;
     }
 
     void panel_probe(Index k,const Patch& p) {
         double sum=0.;
-        const auto nt=n*branch_stations;
+        const auto nt=mouth_width*branch_stations;
         for(Index i=0;i<nt;++i) {
             const auto a=p.control.size()-nt+i;
-            const double w=midpoint(i%n,n)*midpoint(i/n,branch_stations)*p.weights[a];
+            const double w=midpoint(i%mouth_width,mouth_width)*midpoint(i/mouth_width,branch_stations)*p.weights[a];
             if(w==0.) continue;
             branch_weights[k].emplace_back(rows.back().at(4*a+1),w);
             sum+=w;
@@ -253,13 +263,15 @@ public:
     // -1 retains the original joint refinement. The two thickness levels
     // split the solid layers only. The axial level splits each branch from
     // mouth to outlet, maintaining its fluid/solid trace and root geometry.
+    // The mouth level also splits the corresponding axial arcs of the trunk.
     explicit Branched(int fluid_min_rule=0,int refinement=0,bool flexible=false,
-                      int trunk_level=-1,int panel_level=-1,int axial_level=-1)
+                      int trunk_level=-1,int panel_level=-1,int axial_level=-1,int mouth_level=-1)
         :level(refinement),elastic(flexible),n(section_width(level)),
          trunk_layers(subdivisions_for(trunk_level,level,3)),
          panel_layers(subdivisions_for(panel_level,level,3)),
          branch_stations(2+subdivisions_for(axial_level,level,2)),
-         stations(19+9*level),ring(4*(n-1)),inner(n*n+ring*(n-2)),
+         mouth_width(2+subdivisions_for(mouth_level,level,2)),
+         stations(1+6*(n-1)+3*(mouth_width-1)),ring(4*(n-1)),inner(n*n+ring*(n-2)),
          width(7*inner+4*ring+3*n+3*trunk_layers*(ring-n+2)),
          fields(stations*width+3*branch_rows(),nullptr) {
         std::vector<std::array<double,4>> site(fields.size());
@@ -324,29 +336,29 @@ public:
             if(elastic) patches.emplace_back(p,wall,fluid_min_rule);
             else patches.emplace_back(p,fluid_min_rule);
             rows.emplace_back().reserve(patches.back().size());
-            const auto trace_size=n*branch_stations;
+            const auto trace_size=mouth_width*branch_stations;
             auto next=stations*width+k*branch_rows();
             for(bool mesh:{false,true}) {
                 const auto count=p.control.size()-(mesh&&elastic?trace_size:0);
                 for(Index a=0;a<count;++a) {
                     // Use the original axes to identify the opening and walls.
-                    const auto u=elastic?a/trace_size:a%n,v=elastic?a%n:a/n%n;
-                    const auto w=elastic?a/n%branch_stations:a/(n*n);
+                    const auto u=elastic?a/trace_size:a%n,v=elastic?a%mouth_width:a/n%mouth_width;
+                    const auto w=elastic?a/mouth_width%branch_stations:a/(n*mouth_width);
                     const bool edge=u==0||u+1==n,trace=elastic&&u+1==n;
-                    const bool rigid=u==0||v==0||v+1==n||(!elastic&&edge);
+                    const bool rigid=u==0||v==0||v+1==mouth_width||(!elastic&&edge);
                     const bool pin=rigid||(mesh&&!elastic)||((mesh||trace)&&(w==0||w+1==branch_stations));
                     const bool solid=trace||(w==0&&edge);
                     Index base;
                     if(w==0) base=(root(k)+v)*width+trunk_base(0,u,n-1,u,mesh,false);
-                    else if(!elastic) base=next+7*(a-n*n)+(mesh?4:0); // Original interleaving.
+                    else if(!elastic) base=next+7*(a-n*mouth_width)+(mesh?4:0); // Original interleaving.
                     else { base=next; next+=mesh?3:4; }
                     for(int d=0;d<(mesh?3:4);++d)
                         add(base+d,p,a,d==3?"pressure":mesh?"mesh":solid?"solid":"fluid",d!=3&&pin);
                 }
             }
             for(Index b=trace_size;b<wall.control.size();++b) {
-                const auto i=b%n,j=b/n%branch_stations;
-                const bool fixed_edge=i==0||i+1==n||j==0||j+1==branch_stations;
+                const auto i=b%mouth_width,j=b/mouth_width%branch_stations;
+                const bool fixed_edge=i==0||i+1==mouth_width||j==0||j+1==branch_stations;
                 for(int d=0;d<3;++d) add(next++,wall,b,"solid",fixed_edge);
             }
             if(elastic) panel_probe(k,p);

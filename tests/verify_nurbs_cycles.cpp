@@ -309,7 +309,7 @@ void verify(MPI_Comm comm) {
     MPI_Comm_size(comm,&ranks);
     require(ranks==1||ranks==2||ranks==4,"Use 1, 2 or 4 MPI ranks");
     PetscInt cycles=8,steps=16,rule=0,level=0;
-    PetscInt trunk=-1,panel=-1,axial=-1,sweeps=1;
+    PetscInt trunk=-1,panel=-1,axial=-1,mouth=-1,sweeps=1;
     PetscReal tol=.005,volume_tol=0.;
     PetscBool enabled=PETSC_TRUE,require_periodic=PETSC_FALSE,trace=PETSC_FALSE;
     PetscBool elastic=PETSC_FALSE,flow=PETSC_FALSE;
@@ -331,10 +331,12 @@ void verify(MPI_Comm comm) {
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_trunk_wall_level",&trunk,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_panel_level",&panel,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_branch_axial_level",&axial,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_mouth_level",&mouth,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_solid_sweeps",&sweeps,nullptr));
     require(level==0 || level==1,"Expected branch level zero or one");
     require(trunk>=-1 && trunk<=3 && panel>=-1 && panel<=3 && axial>=-1 && axial<=2,
             "Invalid NURBS wall or branch axial refinement");
+    require(mouth>=-1 && mouth<=2,"Invalid NURBS mouth refinement");
     require(elastic || panel==-1,"Panel refinement requires elastic branches");
     require(rule>=0 && rule<=4 && volume_tol>=0. && std::isfinite(volume_tol),
             "Invalid NURBS quadrature or volume tolerance");
@@ -353,7 +355,8 @@ void verify(MPI_Comm comm) {
     option("-pc_type","none");
 
     const aorta::Branched arch(static_cast<int>(rule),static_cast<int>(level),elastic,
-                               static_cast<int>(trunk),static_cast<int>(panel),static_cast<int>(axial));
+                               static_cast<int>(trunk),static_cast<int>(panel),static_cast<int>(axial),
+                               static_cast<int>(mouth));
     Partition part(arch,rank,ranks);
     FsiParameters p;
     p.dt=dt;
@@ -493,7 +496,8 @@ void verify(MPI_Comm comm) {
     if(rank==0) std::cout<<"nurbs_cycles ranks="<<ranks<<" cycles="<<cycles<<" steps="<<steps
         <<" level="<<level<<" dt="<<dt<<" tol="<<tol<<" gauss="<<std::max<PetscInt>(3,rule)
         <<" trunk_layers="<<arch.trunk_layers<<" panel_layers="<<(elastic?arch.panel_layers:0)
-        <<" branch_spans="<<arch.branch_stations-2<<" solid_sweeps="<<sweeps
+        <<" branch_spans="<<arch.branch_stations-2<<" mouth_spans="<<arch.mouth_width-2
+        <<" solid_sweeps="<<sweeps
         <<" solid_corrections="<<corrections
         <<" elastic_branches="<<elastic<<" flow_frequency="<<flow
         <<(flow?" next_stabilization_dt=":" stabilization_dt=")<<p.metric_time_step()<<" volume_tol="<<volume_tol<<" iterations="<<iterations<<" rcr_updates="<<updates
