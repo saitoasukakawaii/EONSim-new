@@ -573,6 +573,160 @@ void star_geometry() {
     rejects([&]{cell_geometry(crossed,rings,star);});
 }
 
+// Small, dense, closed-domain regression. Cell faces use global vertex
+// indices. A negative free index imposes homogeneous Dirichlet conditions.
+using Dense=std::vector<std::vector<double>>;
+std::vector<double> mixed_spectrum(const Points& x,const std::vector<Faces>& cells,
+                                   const std::vector<int>& free_node) {
+    const int nd=3*(1+*std::max_element(free_node.begin(),free_node.end()));
+    const int np=static_cast<int>(cells.size());
+    Dense a(nd,std::vector<double>(nd)),b(np,std::vector<double>(nd));
+    std::vector<double> flux(nd),magnitude(nd/3);
+    for(int e=0;e<np;++e) {
+        auto faces=cells[e];
+        std::vector<int> ids,rows;
+        Points local;
+        for(auto& face:faces) for(auto& i:face) {
+            const int j=static_cast<int>(std::find(ids.begin(),ids.end(),i)-ids.begin());
+            if(j==static_cast<int>(ids.size())) {
+                ids.push_back(i);
+                local.push_back(x[i]);
+                for(int k=0;k<3;++k) rows.push_back(3*free_node[i]+k);
+            }
+            i=j;
+        }
+        // At mu=1 use the discrete strain norm A = Kdev + B^T M^-1 B.
+        // This norm weights the mean divergence only in the test metric.
+        // The element's pressure block stays identically zero.
+        const auto g=project(local,faces,Formulation::sfvem_adaptive,6,true);
+        const auto r=evaluate_incompressible(g,Points(local.size()),0.,3.,SolidLaw::linear,true);
+        const int m=static_cast<int>(rows.size());
+        const auto* p=r.tangent.data()+m*(m+1);
+        for(int i=0;i<m;++i) if(rows[i]>=0) {
+            const int d=rows[i];
+            flux[d]+=p[i];
+            magnitude[d/3]+=std::abs(p[i]);
+            b[e][d]=p[i]/std::sqrt(g.volume);
+            for(int j=0;j<m;++j) if(rows[j]>=0)
+                a[d][rows[j]]+=r.tangent[i*(m+1)+j]+p[i]*p[j]/g.volume;
+        }
+    }
+    // Establish the constant gauge explicitly before quotienting it out.
+    for(int i=0;i<nd;++i) if(!(std::abs(flux[i])<=1.e-11*magnitude[i/3]))
+        throw std::runtime_error("Mixed SFVEM constant pressure is not a null mode");
+
+    // A=LL^T. The Gram matrix of M^(-1/2) B L^(-T) has eigenvalues beta^2.
+    for(int i=0;i<nd;++i) {
+        for(int j=0;j<=i;++j) {
+            double d=a[i][j];
+            for(int k=0;k<j;++k) d-=a[i][k]*a[j][k];
+            if(i==j&&!(d>1.e-12*a[i][i]&&d>0.)) throw std::runtime_error("Singular SFVEM strain norm");
+            a[i][j]=i==j?std::sqrt(d):d/a[j][j];
+        }
+        for(auto& v:b) {
+            for(int k=0;k<i;++k) v[i]-=a[i][k]*v[k];
+            v[i]/=a[i][i];
+        }
+    }
+    Dense s(np,std::vector<double>(np));
+    for(int i=0;i<np;++i) for(int j=0;j<=i;++j) {
+        for(int k=0;k<nd;++k) s[i][j]+=b[i][k]*b[j][k];
+        s[j][i]=s[i][j];
+    }
+    // Cyclic symmetric Jacobi rotations for the small pressure space.
+    for(int sweep=0;sweep<50;++sweep) {
+        bool converged=true;
+        for(int i=0;i<np;++i) for(int j=0;j<i;++j) {
+            if(std::abs(s[i][j])<=1.e-14) continue;
+            converged=false;
+            const double z=.5*(s[j][j]-s[i][i])/s[i][j];
+            const double t=std::copysign(1./(std::abs(z)+std::hypot(1.,z)),z);
+            const double c=1./std::hypot(1.,t);
+            s[i][i]-=t*s[i][j];
+            s[j][j]+=t*s[i][j];
+            s[i][j]=s[j][i]=0.;
+            for(int k=0;k<np;++k) if(k!=i&&k!=j) {
+                const double u=s[k][i],v=s[k][j];
+                s[k][i]=s[i][k]=c*(u-t*v);
+                s[k][j]=s[j][k]=c*(v+t*u);
+            }
+        }
+        if(converged) {
+            std::vector<double> values;
+            for(int i=0;i<np;++i) {
+                const double d=s[i][i];
+                if(!(d>=-1.e-11&&d<=1.+1.e-11)) throw std::runtime_error("Invalid pressure spectrum");
+                values.push_back(d);
+            }
+            std::sort(values.begin(),values.end());
+            return values;
+        }
+    }
+    throw std::runtime_error("Pressure spectrum did not converge");
+}
+
+std::vector<double> mixed_grid(int n,bool irregular,double length) {
+    // Each interior square in the irregular family becomes four triangles
+    // sharing an off-plane vertex. Both cells use exactly the same trace.
+    // The resulting star-shaped polyhedra include re-entrant edges.
+    const int width=2*n+1;
+    Points x(width*width*width);
+    std::vector<int> free_node(x.size(),-1);
+    int count=0;
+    auto vertex=[&](const std::array<int,3>& p,int axis=-1) {
+        const int id=(p[0]*width+p[1])*width+p[2];
+        bool fixed=false;
+        for(int k=0;k<3;++k) {
+            if(p[k]==0||p[k]==2*n) fixed=true;
+            const double perturb=axis<0?0.:(axis==k?.13:.06)*std::sin(.7*id+1.3*k);
+            x[id][k]=length*(.5*p[k]+perturb)/n;
+        }
+        if(!fixed&&free_node[id]<0) free_node[id]=count++;
+        return id;
+    };
+    std::vector<Faces> cells;
+    for(int i=1;i<2*n;i+=2) for(int j=1;j<2*n;j+=2) for(int k=1;k<2*n;k+=2) {
+        Faces faces;
+        for(int axis=0;axis<3;++axis) for(int sign:{-1,1}) {
+            std::array<int,3> p{i,j,k};
+            p[axis]+=sign;
+            Face ring;
+            for(int l=0;l<4;++l) {
+                auto q=p;
+                q[(axis+1)%3]+=(l==0||l==3)?-1:1;
+                q[(axis+2)%3]+=l<2?-1:1;
+                ring.push_back(vertex(q));
+            }
+            if(irregular&&p[axis]!=0&&p[axis]!=2*n) {
+                const int center=vertex(p,axis);
+                for(int l=0;l<4;++l) faces.push_back({ring[l],ring[(l+1)%4],center});
+            } else faces.push_back(ring);
+        }
+        cells.push_back(faces);
+    }
+    return mixed_spectrum(x,cells,free_node);
+}
+
+void mixed_stability() {
+    for(int n:{2,3,4}) for(bool irregular:{false,true}) {
+        const auto eig=mixed_grid(n,irregular,1.);
+        const int extra=static_cast<int>(std::count_if(eig.begin(),eig.end(),
+            [](double x){return x<=1.e-10;}))-1;
+        // The regular hexahedral grid has 3n-2 spurious modes: checkerboards
+        // in two axes times any vector in the third, with a shared triple mode.
+        if(extra!=(irregular?0:3*n-2)) throw std::runtime_error("Unexpected pressure nullity");
+        const double beta=std::sqrt(std::max(0.,eig[1]));
+        if(irregular&&!(beta>.35)) throw std::runtime_error("Small polyhedral inf-sup constant");
+        if(irregular&&n==3) {
+            const auto small=mixed_grid(n,true,.001);
+            for(std::size_t k=0;k<eig.size();++k) near(small[k],eig[k],"pressure spectrum scale");
+        }
+        std::cout<<"sfvem_inf_sup grid="<<(irregular?"polyhedra":"hex")<<" n="<<n
+                 <<" extra_null="<<extra<<" beta="<<(extra?0.:beta)<<'\n';
+    }
+}
+
+
 void invalid_geometry() {
     auto faces=rings;
     faces.pop_back();
@@ -614,6 +768,7 @@ int main() {
         sfvem_cube();
         sfvem_rank_defect();
         star_geometry();
+        mixed_stability();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
                  <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error
