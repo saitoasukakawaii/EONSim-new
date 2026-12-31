@@ -20,6 +20,12 @@ struct FsiHistory {
     std::vector<std::array<double,3>> displacement; ///< All solid controls, including the trace.
 };
 
+/// Patch-local CSR for the auxiliary trilinear operator. Sorted, zero-based
+/// columns in the same reduced layout as FsiPatch, before physical constraints.
+struct LowOrderPattern {
+    std::vector<std::size_t> offsets,columns;
+};
+
 namespace detail { struct PatchPair; struct Frozen; }
 
 /// Immutable Newton point. Owns the shared geometry and point coefficients.
@@ -31,6 +37,10 @@ public:
     const std::vector<double>& residual() const;
     /// Positive lumped field scaling for P. This is an approximation, not diag(J).
     const std::vector<double>& diagonal() const;
+    /// Assemble P on the Greville grid using frozen flow and material data.
+    /// Supply the pattern from this patch. Only required on a P refresh.
+    /// apply() always uses the full high-order moving-domain derivative.
+    std::vector<double> low_order_values(const LowOrderPattern&) const;
 private:
     friend class FsiPatch;
     explicit FsiLinearization(std::shared_ptr<const detail::Frozen> data);
@@ -51,6 +61,9 @@ public:
     FsiPatch(const Patch& fluid,const Patch& solid);
     std::size_t size() const;
     FsiHistory rest() const;
+    /// A coefficient couples only to adjacent controls on the same volume
+    /// and through shared wall rows. Reuse the graph across time steps.
+    LowOrderPattern low_order_pattern() const;
     std::vector<double> residual(const FsiParameters&,const FsiHistory&,
                                  const std::vector<double>& trial) const;
     FsiLinearization linearize(const FsiParameters&,const FsiHistory&,

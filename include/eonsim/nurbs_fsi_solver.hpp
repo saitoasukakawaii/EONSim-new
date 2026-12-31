@@ -13,6 +13,9 @@ struct LocalFsiPatch {
     std::vector<PetscInt> local;
 };
 
+/// Controls only the assembled P. The full coupled J is always matrix-free.
+enum class FsiPreconditioner { diagonal, low_order };
+
 struct FsiStepResult {
     NonlinearResult nonlinear;       ///< Synchronized solution and raw reactions.
     std::vector<FsiHistory> next;    ///< Candidate histories, in local patch order.
@@ -20,13 +23,15 @@ struct FsiStepResult {
 
 /** Collective on a borrowed communicator. Layout and connectivity are fixed
  * for the session. The caller supplies conforming patch traces, ownership and
- * disjoint physical fields. The solver builds its own diagonal AIJ graph for P.
- * Use FGMRES with -pc_type jacobi. J is the exact coupled shell action.
+ * disjoint physical fields. Choose the same P on all ranks. Diagonal scaling
+ * works with -pc_type jacobi. The low-order AIJ graph also supports local
+ * factorization, e.g. -pc_type bjacobi -sub_pc_type ilu. Use FGMRES for J.
  * Destroy before PetscFinalize. A rank may own no patches.
  */
 class FsiSolver {
 public:
-    FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatch> patches);
+    FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatch> patches,
+              FsiPreconditioner preconditioner=FsiPreconditioner::diagonal);
 
     /** One backward Euler step. accepted is read-only and must agree on shared
      * controls. initial is in owned+ghost order. constraints are owned global
@@ -44,6 +49,7 @@ private:
     std::vector<LocalFsiPatch> patches_;
     std::vector<std::vector<PetscInt>> rows_;
     std::vector<PetscInt> owned_rows_;
+    std::vector<LowOrderPattern> patterns_; ///< Local CSR order also defines the COO producer order.
     std::unique_ptr<NonlinearSystem> system_;
 };
 

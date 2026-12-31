@@ -151,6 +151,7 @@ eonsim_module(kernels SOURCES
     src/physics/hex_fluid_element.cpp
     src/physics/fsi_element.cpp
     src/physics/nurbs_fsi.cpp
+    src/physics/nurbs_low_order.cpp
     src/physics/fsi/mapped_element.cpp
     src/physics/hyperelastic.cpp
     src/physics/solid_element.cpp
@@ -245,3 +246,5 @@ target_link_libraries(eonsim_core
     PUBLIC eonsim_headers eonsim_build_options PETSc::PETSc MPI::MPI_CXX Threads::Threads
     PRIVATE EONSimBLAS::BLASLAPACK yaml-cpp::yaml-cpp EONSimMetis EONSimHDF5 ${_eonsim_gpu_deps})
 add_library(EONSim::core ALIAS eonsim_core)
+
+include("${CMAKE_CURRENT_LIST_DIR}/EONSimValve.cmake")

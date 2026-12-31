@@ -15,9 +15,20 @@ void gather(const LocalFsiPatch& pair,const std::vector<double>& x,std::vector<d
 }
 }
 
-FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatch> patches)
+FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatch> patches,
+                     FsiPreconditioner preconditioner)
     :comm_(comm),patches_(std::move(patches))
 {
+    // The low-order path has an extra collective COO registration. Agree
+    // before entering it, including ranks that integrate no patch pairs.
+    const bool sparse=preconditioner==FsiPreconditioner::low_order;
+    const int mode=sparse?1:preconditioner==FsiPreconditioner::diagonal?2:4;
+    int modes=0;
+    collective::check(comm,MPI_Allreduce(&mode,&modes,1,MPI_INT,MPI_BOR,comm));
+    if(modes!=1&&modes!=2)
+        throw std::runtime_error("NURBS FSI preconditioner must be valid and identical on every rank");
+    std::vector<PetscInt> coo_rows,coo_columns;
+
     // Check the owner offsets before creating VecGhost. An invalid map on
     // just one rank must not leave other ranks waiting in PETSc setup.
     int rank=0;
@@ -52,10 +63,38 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
                 rows.push_back(global[slot]);
             }
         }
-        layout.diagonal.assign(layout.owned,1);
+        layout.diagonal.assign(layout.owned,sparse?0:1);
         layout.off_diagonal.assign(layout.owned,0);
+        if(!sparse) return;
+
+        // Preserve duplicates between patches. PETSc sums them at the row
+        // owner, including columns that the owner does not have as ghosts.
+        std::size_t count=0;
+        patterns_.reserve(patches_.size());
+        for(const auto& pair:patches_) {
+            patterns_.push_back(pair.patch.low_order_pattern());
+            const auto& graph=patterns_.back();
+            if(graph.offsets.size()!=pair.local.size()+1||graph.offsets.front()!=0||
+               graph.offsets.back()!=graph.columns.size()||!std::is_sorted(graph.offsets.begin(),graph.offsets.end()))
+                throw std::runtime_error("Invalid NURBS FSI low-order CSR offsets");
+            if(graph.columns.size()>coo_rows.max_size()-count)
+                throw std::length_error("NURBS FSI COO size overflow");
+            count+=graph.columns.size();
+        }
+        coo_rows.reserve(count);
+        coo_columns.reserve(count);
+        for(std::size_t k=0;k<patterns_.size();++k) {
+            const auto& graph=patterns_[k];
+            const auto& rows=rows_[k];
+            for(std::size_t i=0;i<rows.size();++i)
+                for(auto j=graph.offsets[i];j<graph.offsets[i+1];++j) {
+                    coo_rows.push_back(rows[i]);
+                    coo_columns.push_back(rows.at(graph.columns[j]));
+                }
+        }
     });
     system_=std::make_unique<NonlinearSystem>(comm,layout);
+    if(sparse) system_->set_jacobian_coo(coo_rows,coo_columns);
 }
 
 FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector<FsiHistory>& accepted,
@@ -98,6 +137,7 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
     };
     const auto assemble=[&](const std::vector<double>& x,Vec r,Mat p) {
         if(p) phases.prepare_jacobian_action(x);
+        auto* coo=p?system_->jacobian_coo_values():nullptr;
         for(std::size_t k=0;k<patches_.size();++k) {
             const auto& rows=rows_[k];
             const auto insert=[&](const std::vector<double>& values) {
@@ -108,7 +148,15 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
                 gather(patches_[k],x,local);
                 insert(patches_[k].patch.residual(parameters,accepted[k],local));
             }
-            if(p) {
+            if(p&&!patterns_.empty()) {
+                // Only refresh P here. The shell may prepare several new J
+                // states before the next P update. The driver owns the
+                // zeroed constraint slots after all patch contributions.
+                const auto entries=frozen[k].low_order_values(patterns_[k]);
+                if(!coo||entries.size()!=patterns_[k].columns.size())
+                    throw std::runtime_error("NURBS FSI low-order COO buffer mismatch");
+                coo=std::copy(entries.begin(),entries.end(),coo);
+            } else if(p) {
                 const auto& scale=frozen[k].diagonal();
                 for(std::size_t i=0;i<rows.size();++i)
                     EONSIM_PETSC(MatSetValue(p,rows[i],rows[i],scale[i],ADD_VALUES));

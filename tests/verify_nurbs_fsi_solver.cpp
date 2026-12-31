@@ -116,42 +116,81 @@ void verify(MPI_Comm comm) {
     config.maximum_iterations=12;
     config.absolute_tolerance=1e-12;
     config.relative_tolerance=1e-10;
-    FsiSolver solver(comm,layout,pairs);
     const std::vector<double> initial(layout.local_to_global.size(),0.);
-    auto bad=load;
-    if(rank==ranks-1) bad.pop_back();
-    bool rejected=false;
-    try { (void)solver.solve(parameters,accepted,config,initial,constraints,prescribed,bad); }
-    catch(const std::runtime_error&) { rejected=true; }
-    require(rejected,"Rank-local load size error was not rejected collectively");
-
-    const auto result=solver.solve(parameters,accepted,config,initial,constraints,prescribed,load);
-    const auto& solve=result.nonlinear;
-    require(solve.matrix_free_actions>0&&solve.matrix_free_preparations==solve.jacobian_callbacks&&
-            solve.assembled_pc_reuses>0&&solve.true_residual_checks>0,"Missing shell, frozen J, P reuse or Krylov check");
-    require(solve.field_residuals.size()==4,"Missing physical fields");
-    double error=0.;
-    for(std::size_t i=0;i<layout.local_to_global.size();++i) {
-        const auto row=layout.local_to_global[i];
-        const auto delta=std::abs(solve.values.at(i)-target(row));
-        require(delta<2e-8,"Incorrect owned or ghost solution");
-        error=std::max(error,delta);
-        require(std::abs(solve.raw_residual.at(i)-(row==width?.125:0.))<2e-9,"Incorrect shared load or reaction");
+    if(ranks==2) {
+        bool rejected=false;
+        try {
+            FsiSolver invalid(comm,layout,pairs,rank==0?FsiPreconditioner::diagonal:FsiPreconditioner::low_order);
+        } catch(const std::runtime_error&) { rejected=true; }
+        require(rejected,"Inconsistent preconditioners reached collective COO setup");
     }
-    for(std::size_t k=0;k<pairs.size();++k) {
-        const auto& next=result.next.at(k);
-        for(std::size_t i=0;i<pairs[k].local.size();++i) {
-            require(next.state.at(i)==solve.values.at(pairs[k].local[i]),"Accepted state map changed");
-            require(accepted[k].state.at(i)==0.,"Input history was mutated");
+    const auto run=[&](FsiSolver& solver,const char* mode) {
+        auto result=solver.solve(parameters,accepted,config,initial,constraints,prescribed,load);
+        const auto& solve=result.nonlinear;
+        require(solve.matrix_free_actions>0&&solve.matrix_free_preparations==solve.jacobian_callbacks&&
+                solve.assembled_pc_reuses>0&&solve.true_residual_checks>0,"Missing shell, frozen J, P reuse or Krylov check");
+        require(solve.field_residuals.size()==4,"Missing physical fields");
+        double error=0.,reaction_error=0.;
+        for(std::size_t i=0;i<layout.local_to_global.size();++i) {
+            const auto row=layout.local_to_global[i];
+            const auto delta=std::abs(solve.values.at(i)-target(row));
+            require(delta<2e-8,"Incorrect owned or ghost solution");
+            error=std::max(error,delta);
+            const double raw_error=std::abs(solve.raw_residual.at(i)-(row==width?.125:0.));
+            require(raw_error<2e-9,"Incorrect shared load or reaction");
+            reaction_error=std::max(reaction_error,raw_error);
         }
-        for(int i=0;i<3;++i)
-            require(std::abs(next.displacement.at(0)[i]-parameters.dt*next.state.at(32+i))<1e-14,
-                    "Interface kinematics missing from accepted history");
+        for(std::size_t k=0;k<pairs.size();++k) {
+            const auto& next=result.next.at(k);
+            for(std::size_t i=0;i<pairs[k].local.size();++i) {
+                require(next.state.at(i)==solve.values.at(pairs[k].local[i]),"Accepted state map changed");
+                require(accepted[k].state.at(i)==0.,"Input history was mutated");
+            }
+            for(int i=0;i<3;++i)
+                require(std::abs(next.displacement.at(0)[i]-parameters.dt*next.state.at(32+i))<1e-14,
+                        "Interface kinematics missing from accepted history");
+        }
+        const double errors[]{error,reaction_error};
+        double maximum[2]{};
+        MPI_Reduce(errors,maximum,2,MPI_DOUBLE,MPI_MAX,0,comm);
+        if(rank==0) std::cout<<"nurbs_fsi ranks="<<ranks<<" p="<<mode<<" max_error="<<maximum[0]
+            <<" raw_error="<<maximum[1]<<" shared_reaction="<<solve.raw_residual.at(width)
+            <<" newton="<<solve.iterations<<" linear_iterations="<<solve.linear_iterations
+            <<" actions="<<solve.matrix_free_actions<<" true_checks="<<solve.true_residual_checks
+            <<" p_assemblies="<<solve.jacobian_assemblies<<" pc_reuses="<<solve.assembled_pc_reuses<<'\n';
+        return std::move(result.nonlinear);
+    };
+
+    NonlinearResult baseline;
+    {
+        FsiSolver solver(comm,layout,pairs);
+        auto bad=load;
+        if(rank==ranks-1) bad.pop_back();
+        bool rejected=false;
+        try { (void)solver.solve(parameters,accepted,config,initial,constraints,prescribed,bad); }
+        catch(const std::runtime_error&) { rejected=true; }
+        require(rejected,"Rank-local load size error was not rejected collectively");
+        baseline=run(solver,"diagonal");
     }
-    double maximum=0.;
-    MPI_Reduce(&error,&maximum,1,MPI_DOUBLE,MPI_MAX,0,comm);
-    if(rank==0) std::cout<<"nurbs_fsi ranks="<<ranks<<" max_error="<<maximum
-                         <<" actions="<<solve.matrix_free_actions<<" pc_reuses="<<solve.assembled_pc_reuses<<'\n';
+
+    // Factor only the assembled P. MPI uses one ILU(0) per owned subdomain.
+    if(ranks==1) {
+        option("-pc_type","ilu");
+        option("-pc_factor_levels","0");
+    } else {
+        option("-pc_type","bjacobi");
+        option("-sub_ksp_type","preonly");
+        option("-sub_pc_type","ilu");
+        option("-sub_pc_factor_levels","0");
+    }
+    FsiSolver sparse(comm,layout,pairs,FsiPreconditioner::low_order);
+    const auto alternative=run(sparse,"low_order");
+    for(std::size_t i=0;i<layout.local_to_global.size();++i) {
+        require(std::abs(alternative.values.at(i)-baseline.values.at(i))<2e-8,
+                "Low-order P changed the coupled solution");
+        require(std::abs(alternative.raw_residual.at(i)-baseline.raw_residual.at(i))<2e-9,
+                "Low-order P changed the unconstrained reactions");
+    }
 }
 }
 
