@@ -218,7 +218,9 @@ void impedance_action(MPI_Comm comm,int rank,int ranks) {
         for(PetscInt i=0;i<2;++i) set(pc.response(i),base(gather(pc.column(i))));
         pc.factor();
         const Triple rhs{.6,-.4,1.3};
-        set(y.get(),rhs);
+        // TensorPc first evaluates B r. correct() only applies the
+        // low-rank update to that result. Check x = B(r - U U^T x).
+        set(y.get(),base(rhs));
         pc.correct(y.get());
         const auto x=gather(y.get());
         const double p=(.5+dt/(.3+dt/1.5))*(x[0]+.5*x[1]);
