@@ -19,6 +19,13 @@ struct Patch {
     std::array<std::size_t,3> shape() const;
 };
 
+/// Refine one axis (0=u, 1=v, 2=w) without changing the rational volume.
+/// Insertions must be nondecreasing, strictly interior, with total multiplicity
+/// at most the degree. Optionally prolong one scalar control field in place.
+/// The field must be separate from the patch and is unchanged on failure.
+Patch insert_knots(const Patch& patch, int axis, const std::vector<double>& knots,
+                   std::vector<double>* field=nullptr);
+
 /// First derivatives in knot coordinates, before physical pullback.
 struct Sample {
     double value{};

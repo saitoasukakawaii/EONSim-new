@@ -137,7 +137,8 @@ std::array<std::size_t,3> Patch::shape() const {
     return count;
 }
 
-std::vector<Span> make_spans(const Patch& patch) {
+namespace {
+std::array<std::size_t,3> validate_patch(const Patch& patch) {
     const auto count = patch.shape();
     const auto total = patch.control.size();
     if(total!=patch.weights.size() || count[0]>total/count[1] ||
@@ -150,6 +151,90 @@ std::vector<Span> make_spans(const Patch& patch) {
             if(!std::isfinite(x)) throw std::invalid_argument("Nonfinite NURBS control point");
     }
 
+    return count;
+}
+} // namespace
+
+Patch insert_knots(const Patch& patch, int axis, const std::vector<double>& knots,
+                   std::vector<double>* field) {
+    const auto n = validate_patch(patch);
+    if(axis<0 || axis>2) throw std::invalid_argument("Invalid NURBS refinement axis");
+    if(field && (field==&patch.weights || field==&patch.knots[0] ||
+                 field==&patch.knots[1] || field==&patch.knots[2] ||
+                 field->size()!=patch.control.size() ||
+                 !std::all_of(field->begin(),field->end(),[](double v){return std::isfinite(v);})))
+        throw std::invalid_argument("Invalid NURBS refinement field");
+    if(knots.empty()) return patch;
+    const auto& old = patch.knots[axis];
+    if(!std::all_of(knots.begin(),knots.end(),[&](double x){return old.front()<x && x<old.back();})
+       || !std::is_sorted(knots.begin(),knots.end()))
+        throw std::invalid_argument("Expected ordered interior NURBS knots");
+    if(knots.size()>old.max_size()-old.size()) throw std::length_error("NURBS knot count overflow");
+    Patch out;
+    out.degree=patch.degree;
+    out.knots=patch.knots;
+    auto& t=out.knots[axis];
+    t.resize(old.size()+knots.size());
+    std::merge(old.begin(),old.end(),knots.begin(),knots.end(),t.begin());
+    const auto width=out.shape()[axis]; // Check the combined multiplicities.
+    const auto lines=patch.control.size()/n[axis];
+    if(width>out.control.max_size()/lines) throw std::length_error("NURBS control count overflow");
+    out.control.resize(lines*width);
+    out.weights.resize(lines*width);
+    std::vector<double> refined(field?lines*width:0);
+
+    // Stream the original controls up to each insertion. Boehm's update
+    // affects only the last p controls of this prefix. Sorting ensures the
+    // left knots are already final and the right knots still come from old.
+    const std::size_t p=patch.degree[axis], stride=axis==0?1:axis==1?n[0]:n[0]*n[1];
+    std::size_t copied=0;
+    for(std::size_t j=0; j<=knots.size(); ++j) {
+        std::size_t end=copied;
+        long double left[3]{},right[3]{};
+        if(j==knots.size()) end=n[axis];
+        else {
+            const long double x=knots[j];
+            while(old[end]<=x) ++end;
+            for(std::size_t m=0; m<p; ++m) {
+                const long double lo=t[end-1+j-m], hi=old[end-1+p-m];
+                left[m]=(hi-x)/(hi-lo);
+                right[m]=(x-lo)/(hi-lo);
+            }
+        }
+        for(std::size_t l=0; l<lines; ++l) {
+            const auto src=(l/stride)*n[axis]*stride+l%stride;
+            const auto dst=(l/stride)*width*stride+l%stride;
+            for(auto i=copied; i<end; ++i) {
+                const auto a=src+i*stride, b=dst+(i+j)*stride;
+                out.control[b]=patch.control[a];
+                out.weights[b]=patch.weights[a];
+                if(field) refined[b]=(*field)[a];
+            }
+            if(j==knots.size()) continue;
+            auto i=dst+(end-1+j)*stride;
+            out.control[i+stride]=out.control[i];
+            out.weights[i+stride]=out.weights[i];
+            if(field) refined[i+stride]=refined[i];
+            for(std::size_t m=0; m<p; ++m,i-=stride) {
+                // Normalize before multiplying by the Cartesian coordinate,
+                // so a common large weight scale does not overflow w*x.
+                const auto a=left[m]*out.weights[i-stride], b=right[m]*out.weights[i];
+                const auto weight=a+b;
+                const auto blend=[&](double u,double v){return double((a/weight)*u+(b/weight)*v);};
+                out.weights[i]=double(weight);
+                for(int d=0; d<3; ++d)
+                    out.control[i][d]=blend(out.control[i-stride][d],out.control[i][d]);
+                if(field) refined[i]=blend(refined[i-stride],refined[i]);
+            }
+        }
+        copied=end;
+    }
+    if(field) field->swap(refined);
+    return out;
+}
+
+std::vector<Span> make_spans(const Patch& patch) {
+    const auto count = validate_patch(patch);
     std::array<std::vector<std::shared_ptr<const Span::Axis>>,3> tables;
     for(int d=0; d<3; ++d)
         for(std::size_t s=patch.degree[d]; s<count[d]; ++s)

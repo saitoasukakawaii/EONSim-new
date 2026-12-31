@@ -172,6 +172,76 @@ void circle() {
     }
 }
 
+// Evaluate homogeneous coordinates and a weighted scalar independently of
+// the insertion stencil. Including the denominator detects changes that
+// would otherwise cancel when projecting back to Cartesian coordinates.
+using Homogeneous=std::array<long double,5>;
+Homogeneous sample(const Patch& p,const std::vector<double>& field,std::array<double,3> point) {
+    const auto n=p.shape();
+    std::array<std::vector<long double>,3> b;
+    for(int d=0;d<3;++d)
+        for(std::size_t i=0;i<n[d];++i)
+            b[d].push_back(basis(p.knots[d],i,p.degree[d],point[d],0));
+    Homogeneous result{};
+    std::size_t a=0;
+    for(auto w:b[2]) for(auto v:b[1]) for(auto u:b[0]) {
+        const auto weight=u*v*w*p.weights[a];
+        for(int d=0;d<3;++d) result[d]+=weight*p.control[a][d];
+        result[3]+=weight*field[a];
+        result[4]+=weight;
+        ++a;
+    }
+    return result;
+}
+
+void refinement(Patch p) {
+    const auto n=p.shape();
+    std::vector<double> original;
+    for(std::size_t i=0;i<n[0]*n[1]*n[2];++i) {
+        p.control.push_back({std::cos(.29*i),std::sin(.73*i),.03*i});
+        p.weights.push_back(1.+.83*std::cos(.37*i));
+        original.push_back(std::sin(.19*i)-.3);
+    }
+    const std::array<std::vector<double>,3> add{{
+        {-.72,-.65,-.25,.3,.3,.8},{2.05,2.7,2.7,3.8},{.25,.5,.9}
+    }};
+    auto fine=p;
+    auto expected=n;
+    auto field=original;
+    for(int axis=0;axis<3;++axis) {
+        fine=insert_knots(fine,axis,add[axis],&field);
+        expected[axis]+=add[axis].size();
+        check(fine.shape()==expected && field.size()==fine.control.size(),"Refined control counts");
+        for(double u:{-1.,-.88,-.65,-.38,.3,.46,.92}) for(double v:{2.,2.1,2.4,2.7,3.6,3.92})
+            for(double w:{0.,.1,.31,.58,.7,.94}) {
+                const auto a=sample(p,original,{u,v,w}), b=sample(fine,field,{u,v,w});
+                for(std::size_t i=0;i<a.size();++i) near(a[i],b[i],"NURBS refinement changed field");
+            }
+    }
+    // Projection is unchanged by a common weight rescaling even when the
+    // homogeneous numerator would be too large for a double.
+    auto ring=annulus();
+    for(auto& x:ring.control) x[2]*=8.;
+    const auto unit=insert_knots(ring,1,{.2,.3,.9});
+    for(auto& w:ring.weights) w*=1.e308;
+    const auto scaled=insert_knots(ring,1,{.2,.3,.9});
+    for(std::size_t i=0;i<unit.control.size();++i) {
+        near(unit.weights[i],scaled.weights[i]/1.e308,"Knot insertion weight scale");
+        for(int d=0;d<3;++d) near(unit.control[i][d],scaled.control[i][d],"Knot insertion overflow");
+    }
+    field=original;
+    reject([&]{insert_knots(p,3,{.5},&field);});
+    reject([&]{insert_knots(p,0,{-.65,-.65},&field);});
+    reject([&]{insert_knots(p,1,{2.,3.},&field);});
+    reject([&]{insert_knots(p,1,{3.,4.},&field);});
+    reject([&]{insert_knots(p,2,{.6,.1},&field);});
+    reject([&]{insert_knots(p,2,{std::numeric_limits<double>::quiet_NaN()},&field);});
+    reject([&]{insert_knots(p,1,{3.},&p.weights);});
+    check(insert_knots(p,0,{},&field).control==p.control && field==original,"Insertion rollback");
+    field.pop_back();
+    reject([&]{insert_knots(p,0,{.5},&field);});
+}
+
 void invalid_inputs() {
     auto p=annulus();
     const auto s=make_spans(p).at(0);
@@ -207,6 +277,7 @@ int main() try {
     p.knots[1]={2.,2.,2.,2.4,2.4,4.,4.,4.};
     p.knots[2]={0.,0.,0.7,1.,1.};
     compare(p,true,12);
+    refinement(p);
     p.degree={3,3,3};
     for(auto& t:p.knots) t={0.,0.,0.,0.,1.,1.,1.,1.};
     compare(p,false,1);
