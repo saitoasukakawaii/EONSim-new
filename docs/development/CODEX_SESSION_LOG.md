@@ -4,6 +4,15 @@
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
 
+## 2026-12-31 | 流体 VEM 的变步长 BDF2 与压力 Schur 预条件
+
+从 5f59dd9 起，29b6f98 与 03e6b10 加入统一时间系数和双段扫掠，7a0e1ec 提供 SELFP 的可选内迭代，5dd49ce 将流体和管壁历史接入整体残量与切线，0a5742c 提供命令行选项及独立平衡检验，7af3620 修正交叉项，129ad7a 加入四级流固时间自收敛。复现参见[算例入口](../../cases/vem_flow3d/README.md)与[算法记录](../../website/drafts/vem-flow3d-bdf2.md)。
+
+- 本地 GCC 14.2、C++17、Open MPI 5.0.7，以 `-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror` 直接编译，使用临时 MPI 头和 `libmpi.so.40`。执行 `build/bdf/ale2` 和 `mpiexec -n 2 build/bdf/bdf2`、`mpiexec -n 2 build/bdf/transient2`、`mpiexec -n 2 build/bdf/vessel2` 通过。输出保存在本地临时目录的 `build/bdf/final.log` 和 `build/bdf/refinement.log`。提交的 CTest 对应名称为 `vem_flow3d_ale2`、`vem_flow3d_bdf2_mpi2`、`vem_flow3d_transient2_mpi2` 和 `vem_flow3d_vessel2_mpi2`。
+- 固定畸变参考单元，只沿轴向拉伸时，原先把全部非常数项放在一起分配对称修正，横向剪切的最大速度或压力误差达 3.32e-6。将一次与二次之间的修正分配给二次试函数后为 9.20e-12。九组一次向量场检验已纳入局部回归。此修改同时作用于两种时间格式，增加了网格算子局部计算。
+- 双进程、三步变步长、线性容差 1e-11。两单元直管对照逐列组装的最大差为 1.09e-11，两个 Lamé 参数增大十倍时末步压力变化最大为 0.00419715。16 单元直管的散度 L²、控制点运动学误差、机械功率收支残差最大值依次为 8.10e-12、6.94e-18 和 1.51e-13 W。
+- `python3 tests/test_ci_selection.py -k vem` 通过 3 项。执行 `python3 tests/verify_vem_flow3d.py --executable build/bdf/flow3d --mpiexec mpiexec --ranks 1 2 4`，原有 13 例各 3 个进程规模，另加 2 次单进程 BDF2，共 41 次通过。输出见本地 `build/bdf/cli.log`。原 13 例跨进程数最大绝对差为 8.55e-11。无本地 PETSc 运行库，CLI、PETSc 后端与回归用 3.23.7 头执行语法检查，数值结果以 PR 对应的 Release CI 为准。
+
 ## 2026-12-31 | 瞬态二阶流体 VEM、ALE、实体壁与 FieldSplit
 
 基于 c27fca3，1d40bb7 复用迹编号和步内体积检查，fe02ab5 增加质量与对称应变投影，116b55e 构造 P₂ 扫掠输运，808cac0 引入 MatShell 和 FieldSplit 会话，65be476 联立瞬态虚元和三维实体壁，11beec4 接入命令行及 PETSc 对照，fa8f574 增加初值约束、时间加密和全部界面样点验证。

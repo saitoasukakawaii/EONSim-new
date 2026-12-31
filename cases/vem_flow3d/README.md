@@ -9,7 +9,7 @@ cmake --build --preset release --parallel 2 --target eonsim-vem-flow3d \
   verify_vem_flow3d_reconstruction verify_vem_flow3d_robust verify_vem_flow3d_rotation_ale \
   verify_vem_flow3d_matrix_free verify_vem_flow3d_quadratic verify_vem_flow3d_stokes2 \
   verify_vem_flow3d_transport2 verify_vem_flow3d_ns2 verify_vem_flow3d_vessel \
-  verify_vem_flow3d_ale2 verify_vem_flow3d_transient2 verify_vem_flow3d_vessel2 \
+  verify_vem_flow3d_ale2 verify_vem_flow3d_transient2 verify_vem_flow3d_bdf2 verify_vem_flow3d_vessel2 \
   verify_vem_flow3d_vessel_fsi verify_vem_flow3d_coupled verify_vem_flow3d_petsc
 ctest --test-dir build/release -R '^vem_flow3d_' --output-on-failure
 mkdir -p results
@@ -27,6 +27,8 @@ mpiexec -n 4 ./build/release/eonsim-vem-flow3d vessel results/vessel 8 2 --matri
 mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-ale results/ale2 3 2
 mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-vessel results/tube2 8 2
 mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-vessel results/split2 8 2 --petsc-fieldsplit
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-ale results/grid 3 4 --bdf2
+mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-vessel results/bdf 8 3 --bdf2 --step-sizes=.04,.032,.048 --petsc-schur-gmres
 ```
 
 输出前缀之后的两个整数为网格分辨率和步数。立方体默认每方向 3 个单元，直管默认周向 8 个扇区、轴向固定两层。稳态只做一步，瞬态默认两步。时间步长为 0.05，涡流为 0.025，直管为 0.04。每个进程把末步归属单元写入 `<prefix>.rank<rank>.csv`。跨分区比较按 `cell_id` 对齐。进程 0 报告每步真实非线性残量、单元散度的全域 L² 范数、最大相对扫掠体积误差、总体积、界面功率差和膜壁控制变量。若 Newton 迭代或几何检查失败，程序返回非零状态。
@@ -51,7 +53,13 @@ mpiexec -n 2 ./build/release/eonsim-vem-flow3d quadratic-vessel results/split2 8
 
 `quadratic-ale` 验证变形网格上的匀速流保持。初值已经满足残量时无需 Krylov 迭代。用 `quadratic-vessel` 验证实际流固分块求解。它与 `vessel` 共享几何、材料、端面速度函数和时间步长。低阶采用旋转形式，二阶采用直接投影对流和静压。两种离散的端面速度插值和流量不同，不能把它们的结果差直接当作离散误差。
 
-包含 `eonsim/vem_flow3d_transient2.hpp` 并调用 `solve_quadratic_transient(comm,p)`。给定 `dt>0`，支持固定网格、给定 `motion` 或三维 `vessel` 驱动的网格。给定速度时初始插值必须满足离散散度约束，压力归零体积均值。实体壁从静止启动，端面只在开口内部施加给定速度，两端边缘夹持，压力常数由耦合方程确定。管壁自由控制量和界面速度均由整体方程求解。该路径始终使用旧质量与扫掠输运配对，未支持低阶旋转形式、载荷重构和张力膜。
+包含 `eonsim/vem_flow3d_transient2.hpp` 并调用 `solve_quadratic_transient(comm,p)`。支持固定网格、给定 `motion` 或三维 `vessel` 驱动的网格。给定速度时初始插值必须满足离散散度约束，压力归零体积均值。实体壁从静止启动，端面只在开口内部施加给定速度，两端边缘夹持，压力常数由耦合方程确定。管壁自由控制量和界面速度均由整体方程求解。该路径未支持低阶旋转形式、载荷重构和张力膜。
+
+两个二阶瞬态算例默认用后向 Euler 和固定步长。指定 `--bdf2` 后首步仍用后向 Euler，从第二步起对流体速度、网格运动、结构速度和位移采用相同的变步长 BDF2。后向 Euler 在惯性项用旧质量，BDF2 使用当前质量和两段扫掠历史。轴向拉伸时网格输运单独处理一次和二次项的交叉作用，两种时间格式均采用这一修正。
+
+- C++ 中可设 `p.bdf2=true`。给出正的 `p.dt` 或用 `p.step_sizes` 覆盖它。步长表长度须等于 `p.steps`。命令行 `--step-sizes` 可单独用于变步长后向 Euler，省略步数时从列表推断。
+- 各进程须给出相同的步数、格式和步长，BDF2 相邻步长比不得超过 2。求解器拒绝无效输入，当前不做自动调步。两个时间选项仅供二阶瞬态使用。
+- `bdf2` 记录本步是否实际使用双步公式。`step_size` 为当前步长。`energy_rate` 是流固总能量的离散时间导数。`fluid_time_remainder` 和 `wall_time_remainder` 为可正可负的时间离散功率余项。双步阶段的两个旧 BE 耗散字段置零。
 
 两种求解方式都不组装完整 Jacobian。PETSc 方式在初始化后创建会话，在 `PetscFinalize` 之前销毁。链接 `EONSim::flow3d_petsc` 并额外包含 `eonsim/vem_flow3d_petsc.hpp`。
 
@@ -70,7 +78,7 @@ auto backend = make_petsc_fieldsplit_solver();
 const auto result = solve_quadratic_transient(PETSC_COMM_WORLD,p,backend);
 ```
 
-`--petsc-fieldsplit` 位于命令末尾，适用于两个二阶瞬态算例。FGMRES 通过 MatShell 计算方向导数。预条件矩阵保留质量、对称应变、结构切线与散度耦合。FieldSplit 的第一组为流体速度和管壁控制速度，使用 GAMG。第二组为单元压力均值，使用 SELFP 近似 Schur 补上的 Jacobi。收敛以未缩放的完整方程残量为准。参见[算法与验证](../../website/drafts/vem-flow3d-transient-schur.md)。
+`--petsc-fieldsplit` 位于命令末尾，适用于两个二阶瞬态算例。FGMRES 通过 MatShell 计算方向导数。预条件矩阵保留质量、对称应变、结构切线与散度耦合。FieldSplit 的第一组为流体速度和管壁控制速度，使用 GAMG。第二组为单元压力均值，默认使用 SELFP 近似 Schur 补上的 Jacobi。用 `--petsc-schur-gmres` 替换 `--petsc-fieldsplit` 可对显式 SELFP 做左 Jacobi 预条件的 GMRES，内层相对容差 0.01，最多 12 次。每步的 `krylov` 和最终 `pressure_iterations` 分别统计外层和累计内层工作量。收敛以未缩放的完整方程残量为准。C++ 接口为 `make_petsc_fieldsplit_solver(PressurePC::gmres, stats)`，其中 `stats` 由 `std::make_shared<FieldSplitStats>()` 构造。参见[整体耦合](../../website/drafts/vem-flow3d-transient-schur.md)和[变步长推导与验证](../../website/drafts/vem-flow3d-bdf2.md)。
 
 ## 二阶固定域流动
 
@@ -142,4 +150,4 @@ const auto result = solve(MPI_COMM_WORLD, p);
 
 膜壁用单位方形上的二次有理张量积基函数表示横向位移，周边固支位移为零。示例采用每方向 4 个控制点、边界权重 1、内部权重 1.125、面密度 1、预张力 3。传递算子在流体顶点取值，面心取角点平均，竖向网格位移按参考高度线性延拓。膜壁方程使用流体约束反力的转置映射，压力常数随闭腔体积约束一同求解。每次 Newton 迭代均重建结构质量和刚度项，流体速度与压力用解析导数，结构方向对完整局部 ALE 残量取中心差分。
 
-已支持小位移线性张力膜和直圆管可压缩 Neo-Hookean 实体壁。流体界面为分片平面，尚无任意 CAD 曲壁、自动重网格、大规模分区读入或临床工况验证。两种 ALE 时间离散均采用后向 Euler。扫掠体积检查及步内体积极小值检查不能排除所有局部自交。高雷诺数稳定性与多节点扩展性还需独立评估。
+已支持小位移线性张力膜和直圆管可压缩 Neo-Hookean 实体壁。流体界面为分片平面，尚无任意 CAD 曲壁、自动重网格、大规模分区读入或临床工况验证。低阶 ALE 使用后向 Euler，二阶空间路径可选 BDF2。扫掠体积检查及步内体积极小值检查不能排除所有局部自交。高雷诺数稳定性与多节点扩展性还需独立评估。

@@ -4,6 +4,10 @@
 
 [Womersley 与壁面运动](FSI_INITIAL_MOTION.md)支持匹配双域的同相位初始速度、壁面和 ALE 加速度以及检查点签名。4 套网格的 1D 校准、初场、128 核两步试跑已验证。长期周期性留待正式计算完成后检查。
 
+## 2026-12-31 | 流体 VEM 的变步长 BDF2 与压力 Schur 预条件
+
+129ad7a 的[二阶瞬态流体](../../cases/vem_flow3d/README.md)已支持给定变步长、后向 Euler 启动的 BDF2、两段 ALE 扫掠和三维 NURBS 管壁整体推进。修正了畸变单元轴向拉伸时一次剪切场的网格输运。PETSc 可选显式 SELFP 上的内层 GMRES。平移网格制造解验证速度和压力的二阶时间精度。两单元流固时间加密中，壁位移的末组自收敛阶为 1.77。详见[验证记录](../../website/drafts/vem-flow3d-bdf2.md)。
+
 ## 2026-12-31 | 瞬态二阶流体 VEM、ALE、实体壁与 FieldSplit
 
 fa8f574 的[二阶三维流体](../../cases/vem_flow3d/README.md)已把瞬态 P₂/P₁、ALE 与三维 NURBS 实体壁接入同一 Newton 系统。新增可复用的 PETSc MatShell、FieldSplit、GAMG 和 SELFP 分块接口。原生 MPI 单机 1、2、4 进程验证了时间加密、通量、功率及刚度反馈。PETSc 的实际链接与运行由 PR #239 的 Release 工作流检查，不能从本地语法检查推断。
