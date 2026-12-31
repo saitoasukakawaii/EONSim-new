@@ -1,5 +1,39 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | 高阶 NURBS 的低阶预条件与壁面传递
+
+[PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 基于 ecd8d8ea。cbd9cbc3 增加三线性稀疏近似，[6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 引入有理 Greville 传递。沿用精确的矩阵自由高阶 Jv，单独按需刷新 P。流体冻结相对输运速度和稳定化系数，保留速度压力耦合、SUPG/PSPG、散度控制及混合黏性导数。固体取冻结的材料切线。P 省略网格向流体的反馈及额外 VMS 交叉项。按高阶参数空间邻近积分点取几何与物理数据，避免将控制网当作有效六面体网格。
+
+直接在控制系数上使用 Q1 使两组曲管的迭代都增多。加入有理配点后发现对称使用同一传递会破坏刚体平移。内层网格配点仍受壁面基支撑，试函数列须计入 Δt 乘壁速。网格测试函数保持零界面迹，避免引入人工反力。补上这项后，两组试算的网格平移残量最大绝对值从 1.43e-2 降至 7.66e-17 以内。
+
+### 本地验证
+
+GCC 14.2，C++17 单进程。用以下命令编译对象，随后分别链接运行。五项通过，张量作用最大缩放误差 9.14521e-14，几何翻转检查通过，Jv 最大相对误差 5.4262e-10，仿射一次体 Q1 最大缩放误差 8.19661e-16，传递系数最大绝对误差 2.22045e-16。另检查非均匀与重复结点、非可分权重、变步长投影、错误几何复用及刚体平移。
+
+```bash
+mkdir -p ../build
+flags="-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude"
+for src in src/fem/{nurbs,nurbs_orientation}.cpp src/physics/{hyperelastic,nurbs_fsi,nurbs_low_order,nurbs_transfer,nurbs_projection}.cpp; do
+    g++ $flags -fPIC -c "$src" -o "../build/$(basename "$src" .cpp).pic.o"
+done
+for t in nurbs nurbs_orientation nurbs_fsi nurbs_low_order nurbs_transfer; do
+    g++ $flags tests/verify_$t.cpp ../build/*.pic.o -o ../build/verify_$t && ../build/verify_$t
+done
+```
+
+另从工作区父目录通过临时驱动 `python3 pcbench/curved.py --levels 0 2 --repeat 1 --production --compare --lift` 调用同一批 C++ 对象。NumPy 2.3.5 与 SciPy 1.17.0，单线程，右预条件 GMRES 在自由行上求解，重启长度为自由行数，相对和绝对容差分别为 1e-10 和 1e-14，核查真实残量。两种稀疏 P 均用 SuperLU。四步入口脉冲从静止开始，轴向插入结点，几何保持不变。两组均每步三次 Newton 更新。
+
+| 缩减未知量 / 自由行 | 对角迭代 | Q1 迭代 | 投影迭代 | Q1 / 投影完整 CSR 槽数 | 投影相对对角最大状态差 / 位移差 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 465 / 221 | 1467 | 1589 | 407 | 21658 / 81900 | 1.59e-12 / 7.90e-14 以内 |
+| 1023 / 587 | 2282 | 2574 | 473 | 51646 / 258804 | 4.12e-12 / 1.43e-14 以内 |
+
+24 次 C++ 投影与 SciPy 独立样条稀疏乘积的最大相对 Frobenius 误差 9.66e-16 以内。完整投影 CSR 约 1.31 / 4.15 MB，按 64 位索引及双精度数值计算，未计入传递、辅助图、PETSc 和分解存储。该比较只度量此处的小例，不能推断多节点加速或内存峰值。
+
+### 原生回归
+
+临时 SciPy 驱动不进入依赖。本机缺少 PETSc 开发环境。仓库中可直接运行的等价物理算例为 [verify_nurbs_pulse.cpp](../../tests/verify_nurbs_pulse.cpp)，在 PETSc 3.23.7 Release 中使用 FGMRES 和 Jacobi 或 LU，显式约束行、绝对容差及停止准则与上述独立驱动有别。默认 465 行，另可运行 `mpiexec -n 1 <build>/verify_nurbs_pulse -nurbs_pulse_level 2`。比较三种 P 的状态、位移历史和重算的自由行残量，迭代次数只记录。单、双进程制造解还比较反力和 P 复用，三步变步长盖板验证独立厚向积分及仅持有方程的进程。使用 `ctest --test-dir <build> -R '^nurbs' --output-on-failure`，本次原生执行结果以 PR 对应的 Release 收据为准。未执行手动 Debug、3.19.6 或患者模型。
+
 ## 2026-12-31 | 三维 NURBS 单体 FSI 与精确方向作用
 
 源码 [474a9634](https://github.com/saitoasukakawaii/EONSim-new/commit/474a963494c97d10d2b8ebf22d51b6134a17de2d)，基于 e6aec7aa 开发并同步 31c8cebf。固定拓扑流体核的节点数组及混合二阶导数假设不适用于有理样条。沿用点响应和固体材料，将参数 Hessian 的六个分量及坐标曲率一起拉回。初版在刷新 P 时重复计算残量和检查构形，现将原始残量、冻结系数和缩放合并，方向应用直接读缩减增量。调和网格反力在回传处丢弃。

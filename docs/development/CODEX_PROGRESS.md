@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | NURBS 单体 FSI 稀疏预条件
+
+[6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 增加 Q1 及 Greville 投影两种可选 P，保留精确矩阵自由 Jv 和默认对角缩放。五项本地 C++ 检查通过，独立四步曲管驱动的迭代和存储见[会话日志](CODEX_SESSION_LOG.md)。原生 PETSc 增加脉冲管及变步长盖板回归，执行状态见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。
+
 ## 2026-12-31 | NURBS 体单元与矩阵自由单体 FSI
 
 474a9634 加入一至三次三维 NURBS、整段局部正向检查、共形 BE/ALE 流固残量、精确方向作用及 PETSc 求解接口。三项本地数值检查通过，[测试和边界](CODEX_SESSION_LOG.md)已记录。入口为 C++ 接口，现有 YAML 路径保持不变。

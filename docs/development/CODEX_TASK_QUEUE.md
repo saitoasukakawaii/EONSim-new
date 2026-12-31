@@ -2,7 +2,7 @@
 
 ## 2026-12-31 | NURBS 体单元与矩阵自由单体 FSI
 
-474a9634 已完成共形双域张量积、冻结 Jv、曲面切线检查与六步剪切流。按 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 核对 PETSc 单、双进程验证。后续先比较高阶对角缩放与低阶稀疏 P 的收敛和内存，再考虑输入导入及更大管段。
+[6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 已加入原始 Q1 和 Greville 投影，完成独立四步曲管的迭代和 CSR 对比。原生回归跟踪 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。下一步在相同的真实残量约束下对比显式投影与分开施加的稀疏传递，测量分解填充、峰值内存、迭代与每步耗时，再扩展多体块管段和输入导入。
 
 ## 2026-12-28 | 1D 周期到运动壁面
 

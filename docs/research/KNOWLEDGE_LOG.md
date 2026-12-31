@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | 高阶系数到低阶节点的有理传递
+
+[6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 在[矩阵自由切线草稿](../../website/drafts/nurbs-matrix-free-fsi.md)补入 Q1 辅助算子、两种传递和刚体平移诊断。[数值记录](../development/CODEX_SESSION_LOG.md)列出四步曲管的迭代与 CSR 存储。
+
 ## 2026-12-31 | NURBS 体单元与矩阵自由单体 FSI
 
 [三维 NURBS 流固耦合中的矩阵自由切线](../../website/drafts/nurbs-matrix-free-fsi.md)记录曲率修正、界面消元、方向作用和几何检查。源码 474a9634，[验证记录](../development/CODEX_SESSION_LOG.md)区分局部数值证据与分布式测试。
