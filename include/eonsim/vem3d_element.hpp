@@ -33,7 +33,7 @@ CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<F
 
 struct Projection : CellGeometry {
     int order=0;                                    ///< 梯度多项式次数，standard 为 0。
-    bool mixed_pressure=false;                      ///< 在单元内静态凝聚一个常压力自由度。
+    bool mixed_pressure=false;                      ///< 单元常压力投影。可凝聚或保留独立压力。
     std::shared_ptr<const QuadraticProjection> quadratic; ///< 仅 sfvem 预计算，跨 Newton 迭代只读。
     std::vector<double> complement;                  ///< 行主序 n×n 的 I-P，P 为标量仿射投影。
 };
@@ -53,6 +53,20 @@ struct Projection : CellGeometry {
 Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                    Formulation formulation=Formulation::standard,int max_order=6,bool mixed_pressure=false);
 
+/// 小网格参考构形的混合谱诊断。按连通分量排除确实为零模态的常压力。
+struct PressureSpectrum {
+    int free_dofs=0,constant_modes=0,extra_null=0;
+    double beta=0; ///< 额外核存在时为 0。若所有压力都是常数基准，商空间为空。
+    std::vector<double> eigenvalues; ///< 质量归一化压力 Schur 矩阵升序特征值（含零）。
+};
+
+/// 以单元混合线性切线、单位剪切模量和参考体积压力质量计算 inf-sup 数值指标。
+/// cells 使用整个网格的顶点编号，每顶点 fixed 的三个非零分量分别约束对应位移。
+/// 仅用于已校验的小型网格。稠密诊断最多 128 单元、1200 个自由位移分量。
+/// 未施加压力基准或接触约束，不含材料切线、载荷或已变形状态的影响。
+PressureSpectrum pressure_spectrum(const std::vector<Vec3>& points,const std::vector<std::vector<Face>>& cells,
+                                   const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order);
+
 struct Response {
     double energy=0;                     ///< 含稳定项的单元总应变能（J）。
     double pressure=0;                   ///< 混合离散的单元压力（Pa，压缩为正），纯位移时为 0。
@@ -60,8 +74,8 @@ struct Response {
     double jacobian=1;                   ///< 投影变形梯度行列式的参考体积平均值。
     double min_jacobian=1;               ///< 各积分点 J 的最小值。
     std::array<double,9> cauchy{};         ///< 参考体积平均材料 Cauchy 应力，行主序（Pa）。
-    std::vector<double> force;             ///< 内力 dW/du（N），每个顶点依次为 x,y,z。
-    std::vector<double> tangent;           ///< d(force)/du（N/m），行主序，未请求时为空。
+    std::vector<double> force;             ///< 位移方程内力（N），每顶点 x,y,z，独立压力模式另附一行。
+    std::vector<double> tangent;           ///< 残量对未知量的导数，行主序，未请求时为空。
 };
 
 /**
@@ -80,6 +94,26 @@ struct Response {
 Response evaluate(const Projection& geometry,const std::vector<Vec3>& displacement,
                   double young,double poisson,SolidLaw law,bool tangent,
                   const SolidCoefficients& coefficients={});
+
+/**
+ * @brief 完全不可压缩 SFVEM 的位移与独立 P₀ 压力残量及切线。
+ * @pre 以 mixed_pressure=true 构造投影。支持 linear、分裂 NHK 和参数化材料。
+ * @param[in] pressure 本单元压力（Pa），压缩为正。young 提供 μ=E/3，独立材料系数保持原义。
+ * @return 节点位移内力后接 −V〈θ〉（m³）。小应变 θ=div u，有限变形 θ=J−1。
+ * 切线按同序排列，尺寸 (3n+1)²，压力对角为 0。energy 不计拉格朗日乘子项。
+ * @throws std::domain_error 非有限压力、非正投影 J 或不可表示的试算响应。
+ */
+Response evaluate_incompressible(const Projection& geometry,const std::vector<Vec3>& displacement,
+                                 double pressure,double young,SolidLaw law,bool tangent,
+                                 const SolidCoefficients& coefficients={});
+
+/// 完全不可压缩单元的精确切线作用，冻结状态的要求同 evaluate_incompressible。
+/// 输入为节点位移增量（m）和独立压力增量（Pa）。返回相同顺序的内力增量（N）
+/// 和负体积约束增量（m³），不含求解器的压力缩放，不构造单元切线矩阵。
+std::vector<double> apply_incompressible_tangent(const Projection& geometry,
+                                                const std::vector<Vec3>& displacement,double pressure,
+                                                const std::vector<Vec3>& direction,double pressure_direction,
+                                                double young,SolidLaw law,const SolidCoefficients& coefficients={});
 
 /// SFVEM 冻结构形的精确切线作用，方向为每个局部顶点的位移增量。
 /// 结果顺序同 Response::force，不构造单元刚度矩阵，包含凝聚压力的变化。

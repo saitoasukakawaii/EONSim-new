@@ -259,6 +259,214 @@ def verify(launch, path, shape, steps, check, ranks, dynamic=None, materials=Non
     return rows, frames
 
 
+def contact_shells(launch, work, impact):
+    # Compare the same projected bulk law on both sides. At free flight
+    # Newton can converge before requesting a Jacobian.
+    for name, shape, steps, dt, check in (
+            ("friction", mesh(1), 4, 0, plane),
+            ("bodies", blocks(), 8, 0, compression),
+            ("loaded_pinch", u_shape(), 1, 0, lambda *a: pinch(*a, loaded=True)),
+            ("sliding_impact", (impact["points"], impact["cells"]), impact["steps"], impact["dt"], None)):
+        if name == "loaded_pinch":
+            data = json.loads(loaded_pinch(work / "pinch.json").read_text())
+            data.update(formulation="sfvem")
+            source = json.dumps(data)
+        else:
+            source = (CASES / f"{name}.yaml").read_text()+"\nformulation: sfvem\n"
+        for mode in ("reference", "assembled", "jacobi"):
+            shell = mode != "reference"
+            case = work / f"{name}_{mode}.yaml"
+            if name == "loaded_pinch":
+                data = json.loads(source)
+                if shell:
+                    data.update(matrix_free=True, matrix_free_pc=mode)
+                case.write_text(json.dumps(data))
+            else:
+                case.write_text(source+(f"matrix_free: true\nmatrix_free_pc: {mode}\n" if shell else ""))
+            ranks = 2 if shell else 1
+            output = launch(case, ranks)
+            rows = history(output, steps, dt, shell, mode == "jacobi", allow_idle=True)
+            samples = ET.parse(output.with_suffix(".pvd")).findall("Collection/DataSet")
+            require(len(samples) == steps, "missing contact frame")
+            frames = {}
+            for step, (frame, row) in enumerate(zip(samples, rows), 1):
+                minima = {}
+                frames[step] = fields(output.parent / frame.get("file"), ranks, shape, order=2,
+                                      sampled_minima=minima)
+                close([min(minima.values())], [row["min_J"]], "contact sampled minimum J")
+                if check:
+                    check(row, *frames[step])
+            if not shell:
+                ref = rows, frames
+                continue
+            compare(ref, (rows, frames))
+            for a, b in zip(ref[0], rows):
+                close([a[k] for k in FRICTION], [b[k] for k in FRICTION], "projected friction")
+            calls = sum(r["matrix_free_actions"] for r in rows)
+            require(calls > 0 and any(r["active_nodes"] > 0 for r in rows), "missing contact or Jv")
+            if dt:
+                require(any(r["sliding_nodes"] for r in rows) and not rows[-1]["active_nodes"],
+                        "expected sliding and release")
+            print(f"{case.stem} ranks={ranks} actions={calls:g}", flush=True)
+
+
+def sliding_patch():
+    # The right face penetrates the zero-gap stop by .025*t. Each corner
+    # can sustain a friction force of at most .2*50*t/4.
+    # Balance the Coulomb traction on three free corners to keep the
+    # displacement affine. The fourth lies on both symmetry planes.
+    points, cells = mesh(2)
+    fixed = [[i, d, .145 if d == 0 else 0] for i, point in enumerate(points)
+             for d, x in enumerate(point) if x == 0]
+    diag = 2.5/math.sqrt(2)
+    return dict(points=points, cells=cells, dirichlet=fixed, model="linear", young=1200, poisson=.5,
+                formulation="sfvem", incompressible=True, steps=3, output_interval=1,
+                traction=[dict(face=[8, 9, 10, 11], value=[-22, 0, 0])],
+                loads=[[9, 0, 2.5, 0], [10, 0, diag, diag], [11, 0, 0, 2.5]],
+                contact=dict(normal=[-1, 0, 0], offset=-2, penalty=2000, faces=[[8, 9, 10, 11]],
+                             friction=.2, tangential_penalty=1000))
+
+
+def mixed_frame(path, ranks, row, sliding):
+    t = row["time"]
+    require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10,
+            "expected two independent volume constraints")
+    if sliding:
+        # Linear incompressibility enforces div u = 0. J remains geometric.
+        drive, axial, lateral = .145*t, -.06*t, .03*t
+        normal, shear, stress = 50*t, 2.5*t, -72*t
+        j, energy = (1+axial)*(1+lateral)**2, stress*axial
+        # Each returned spring extends by .01*t. Dissipation uses slip
+        # in this increment, including the diagonal corner's longer path.
+        loss = shear*(.03*(2+math.sqrt(2))-3*.01)/3
+        friction_summary(row, 3*shear, loss, 3)
+        energies(row, j, energy, penalty=.5*(normal*.025*t+3*shear*.01*t), force=normal, active=4)
+    else:
+        # Neo-Hookean nominal traction plus the stop force balances the
+        # applied traction. The two free sides set the pressure datum.
+        drive, shear, j = .18*t, 0., 1.
+        lo, hi = .5, 1.
+        for _ in range(60):
+            stretch = .5*(lo+hi)
+            normal = 5000*max(0., drive+2*(stretch-1)-.07)
+            if 400*(stretch-stretch**-2)+normal < -24*t:
+                lo = stretch
+            else:
+                hi = stretch
+        axial, lateral = stretch-1, stretch**(-.5)-1
+        stress = -stretch*(24*t+normal)
+        energy = 400*(stretch**2+2/stretch-3)
+        friction_summary(row)
+        energies(row, 1., energy, penalty=normal**2/10000, force=normal, active=4 if normal else 0)
+    nodes, elements = fields(path, ranks, 2, order=2, pressures=[-stress/3]*2)
+    cell_check(elements, j, xx=stress)
+    support = (22 if sliding else 24)*t+normal
+    for i, (x, y, z) in enumerate(mesh(2)[0]):
+        tangential = shear/math.hypot(y, z) if y or z else 0.
+        node_check(nodes, i, (drive+axial*x, lateral*y, lateral*z),
+                   reaction=(support/4 if x == 0 else 0, 0, 0),
+                   contact=(-normal/4, -tangential*y, -tangential*z) if x == 2 else ZERO)
+    return nodes, elements
+
+
+def mixed_contact(launch, work):
+    source = CASES / "sfvem_incompressible_contact.yaml"
+    for sliding in (False, True):
+        name = "mixed_sliding" if sliding else source.stem
+        for mode in ("reference", "assembled", "gamg"):
+            shell = mode != "reference"
+            ranks = 2 if shell else 1
+            case = work / f"{name}_{mode}.yaml"
+            if sliding:
+                data = sliding_patch()
+                if shell:
+                    data.update(matrix_free=True, matrix_free_pc=mode)
+                case.write_text(json.dumps(data))
+            elif mode == "gamg":
+                case = source
+            else:
+                text = source.read_text()
+                if shell:
+                    text = text.replace("matrix_free_pc: gamg", "matrix_free_pc: assembled")
+                else:
+                    text = "\n".join(line for line in text.splitlines() if not line.startswith("matrix_free"))
+                case.write_text(text)
+            reports = []
+            output = launch(case, ranks, reports=reports if mode == "gamg" else None)
+            rows = history(output, 3, 0, shell)
+            frames = ET.parse(output.with_suffix(".pvd")).findall("Collection/DataSet")
+            require(len(frames) == len(rows), "missing mixed contact frame")
+            states = {i: mixed_frame(output.parent/frame.get("file"), ranks, row, sliding)
+                      for i, (row, frame) in enumerate(zip(rows, frames), 1)}
+            if mode == "gamg":
+                require(len(reports) == len(rows) and all(
+                    int(s["gamg_levels"]) >= 1 and int(s["gamg_modes"]) > 0 and
+                    int(s["gamg_block_size"]) == 3 and int(s["pressure_mass"]) == 1 for s in reports),
+                    "missing displacement GAMG or pressure mass block")
+            if shell:
+                compare(reference, (rows, states))
+            else:
+                reference = rows, states
+            print(f"{case.stem} ranks={ranks} actions={sum(r['matrix_free_actions'] for r in rows):g} "
+                  f"normal={rows[-1]['contact_force']:.10g} sliding={rows[-1]['sliding_nodes']:g} "
+                  f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
+
+
+def mixed_bodies(launch, work):
+    # A 2 x 2 master and a 1 x 1 slave have different pressures. Doubling
+    # the slave modulus keeps their centres aligned under lateral expansion.
+    unit, cells = mesh(1)
+    points, cells = pair(([(2*x, 2*y, z) for x, y, z in unit], cells),
+                         ([(.5+x, .5+y, 1.02+z) for x, y, z in unit], cells))
+    fixed = [[i, k, 0] for i, p in enumerate(points) for k in (0, 1) if p[k] == (0 if i < 8 else .5)]
+    fixed += [[i, 2, -.065 if z > 2 else 0] for i, (_, _, z) in enumerate(points) if z == 0 or z > 2]
+    problem = dict(points=points, cells=cells, dirichlet=fixed, steps=4, output_interval=1,
+                   formulation="sfvem_adaptive", incompressible=True, cell_materials=[0, 1],
+                   materials=[dict(model="linear", young=e, poisson=.5) for e in (1200, 2400)],
+                   contact=dict(type="deformable", search_distance=.2, penalty=2000,
+                                faces=[[8, 9, 13, 12]], master_faces=[[2, 3, 7, 6]]))
+    for mode in ("reference", "assembled", "gamg"):
+        shell = mode != "reference"
+        ranks = 2 if shell else 1
+        case = work / f"mixed_bodies_{mode}.yaml"
+        config = dict(problem, matrix_free=True, matrix_free_pc=mode) if shell else problem
+        case.write_text(json.dumps(config))
+        path = launch(case, ranks)
+        rows = history(path, 4, 0, shell)
+        frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
+        require(len(frames) == len(rows), "missing two-body frame")
+        states = {}
+        for step, (row, frame) in enumerate(zip(rows, frames), 1):
+            require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10, "mixed body constraints")
+            approach = .065*row["time"]
+            force = max(0., approach-.02)/(1/4800+1/2400+1/2000)
+            strain = (force/4800, force/2400)
+            jac = [(1-e)*(1+e/2)**2 for e in strain]
+            energies(row, min(jac), .5*force*sum(strain), penalty=force**2/4000,
+                     force=force, active=4 if force else 0)
+            friction_summary(row)
+            nodes, elements = fields(path.parent/frame.get("file"), ranks, (points, cells), (0, 1),
+                                     order=2, pressures=[force/12, force/3])
+            for k, stress in enumerate((-force/4, -force)):
+                cell_check({k: elements[k]}, jac[k], zz=stress)
+            for i, (x, y, z) in enumerate(points):
+                top = i >= 8
+                e, origin = strain[top], .5 if top else 0
+                uz = -approach+e*(2.02-z) if top else -e*z
+                held = z == 0 or z > 2
+                f = force/4 if top else -force/4
+                node_check(nodes, i, (e*(x-origin)/2, e*(y-origin)/2, uz),
+                           reaction=(0, 0, -f if held else 0), contact=(0, 0, 0 if held else f))
+            states[step] = nodes, elements
+        if shell:
+            compare(reference, (rows, states))
+        else:
+            reference = rows, states
+        print(f"{case.stem} ranks={ranks} actions={sum(r['matrix_free_actions'] for r in rows):g} "
+              f"normal={rows[-1]['contact_force']:.10g} "
+              f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
+
+
 def rejections(launch, work, impact):
     base = impact["contact"]
     invalid = (
@@ -293,9 +501,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vem3d-interfaces-") as tmp:
         work = Path(tmp)
 
-        def launch(case, ranks, reject=False):
+        def launch(case, ranks, reject=False, reports=None):
             output = work / f"{case.stem}_{ranks}.pvtu"
             cmd = [args.executable.resolve(), case, output]
+            if reports is not None:
+                cmd.append("-solver_report")
             if ranks > 1:
                 cmd = [args.mpiexec, "-n", str(ranks), *cmd]
             result = subprocess.run(cmd, cwd=work, text=True, timeout=60,
@@ -306,6 +516,9 @@ def main():
                 print(f"rejected {case.stem}", flush=True)
             else:
                 require(result.returncode == 0, f"{case} failed: {result.stdout}")
+                if reports is not None:
+                    reports.extend(dict(item.split("=", 1) for item in line.split()[1:] if "=" in item)
+                                   for line in result.stdout.splitlines() if line.startswith("solver_report "))
             return output
 
         impact = impact_case()
@@ -343,6 +556,9 @@ def main():
             cell_materials=[0, 0, 1, 1])))
         verify(launch, heterogeneous, blocks(), 8, lambda *data: compression(*data, upper_modulus=2000),
                2, materials=(0, 0, 1, 1))
+        contact_shells(launch, work, impact)
+        mixed_contact(launch, work)
+        mixed_bodies(launch, work)
         rejections(launch, work, impact)
 
 

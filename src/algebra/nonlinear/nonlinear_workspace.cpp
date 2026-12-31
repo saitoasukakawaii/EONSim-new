@@ -70,7 +70,9 @@ NonlinearSystem::Workspace::Workspace(MPI_Comm comm,const AlgebraLayout& layout,
     config.progress=nullptr; // Never retain a caller's observer across solves.
 }
 
-void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free,bool diagonal_pc) {
+void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free,Storage storage) {
+    const bool diagonal_pc=storage==Storage::vector_jacobi,mixed_gamg=storage==Storage::mixed_gamg;
+    const bool gamg=storage==Storage::gamg||mixed_gamg;
     matrix_free=use_matrix_free;
     gpu_options=gpu::options(comm);
     if(gpu_options.enabled&&matrix_free)
@@ -104,6 +106,20 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     EONSIM_PETSC(SNESGetKSP(snes.get(),&ksp)); EONSIM_PETSC(KSPGetPC(ksp,&pc));
     if(diagonal_pc) {
         EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+    } else if(mixed_gamg) {
+        int bad=l.fields.size()!=2||!l.fields.count("displacement")||!l.fields.count("pressure")||
+                l.fields.at("displacement").size()%3!=0;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("Mixed gamg needs displacement triples and pressure rows");
+        EONSIM_PETSC(PCSetType(pc,PCFIELDSPLIT));
+        EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_ADDITIVE));
+    } else if(gamg) {
+        EONSIM_PETSC(PCSetType(pc,PCGAMG));
+        EONSIM_PETSC(PCGAMGSetType(pc,PCGAMGAGG));
+        // Keep the AIJ pattern stable across Newton updates but remove
+        // stored zero couplings from the aggregation strength graph.
+        PetscReal threshold=0.;
+        EONSIM_PETSC(PCGAMGSetThreshold(pc,&threshold,1));
     } else {
         EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY)); EONSIM_PETSC(PCSetType(pc,PCLU));
         EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERSUPERLU_DIST));
@@ -141,6 +157,8 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
                       fsi_sweep,!fsi_sweep};
     int flags[20]{};
     collective::check(comm,MPI_Allreduce(mode,flags,20,MPI_INT,MPI_MAX,comm));
+    if(gamg&&(flags[1]||flags[3]||flags[5]))
+        throw std::runtime_error("gamg cannot be combined with split PC recipes");
     if(diagonal_pc&&(flags[1]||flags[3]||flags[5]))
         throw std::runtime_error("Vector jacobi does not support assembled or split PC recipes");
     if(flags[18]&&(flags[19]||flags[17]||flags[6]))
@@ -237,6 +255,14 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     // PETSc 优化构建默认可能不检查 Jacobian domain error；结果有效性检查在两种构建都启用。
     EONSIM_PETSC(SNESSetCheckJacobianDomainError(snes.get(),PETSC_TRUE));
     PCType type; EONSIM_PETSC(PCGetType(pc,&type));
+    if(mixed_gamg) {
+        int bad=!type||std::strcmp(type,PCFIELDSPLIT);
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("Mixed gamg requires -pc_type fieldsplit");
+        EONSIM_PETSC(PCFieldSplitSetType(pc,PC_COMPOSITE_ADDITIVE));
+        EONSIM_PETSC(PCFieldSplitSetDiagUseAmat(pc,PETSC_FALSE));
+        EONSIM_PETSC(PCFieldSplitSetOffDiagUseAmat(pc,PETSC_FALSE));
+    }
     if(!schur&&!semantic&&std::strcmp(type,PCFIELDSPLIT)==0) {
         auto fields=l.fields;
         if(fields.count("velocity")&&fields.count("pressure")) {
@@ -248,6 +274,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
         for(const auto& field:fields) {
             PetscOwner<IS,ISDestroy> is;
             EONSIM_PETSC(ISCreateGeneral(comm,field.second.size(),field.second.data(),PETSC_COPY_VALUES,is.put()));
+            if(mixed_gamg&&field.first=="displacement") EONSIM_PETSC(ISSetBlockSize(is.get(),3));
             EONSIM_PETSC(PCFieldSplitSetIS(pc,field.first.c_str(),is.get()));
             if(block) {
                 auto option_default=[&](const std::string& suffix,const char* value) {
@@ -427,6 +454,13 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     collective::check(comm,MPI_Allreduce(&vote,&min_vote,1,MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(&vote,&max_vote,1,MPI_INT,MPI_MAX,comm));
     if(min_vote!=max_vote) throw std::runtime_error("Inconsistent Krylov postsolve verification");
+    if(gamg) {
+        PCGAMGType aggregation=nullptr;
+        if(type&&!std::strcmp(type,PCGAMG)) EONSIM_PETSC(PCGAMGGetType(pc,&aggregation));
+        int bad=(!mixed_gamg&&(!aggregation||std::strcmp(aggregation,PCGAMGAGG)))||scaled||permutation||deflation_capacity;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&bad,1,MPI_INT,MPI_MAX,comm));
+        if(bad) throw std::runtime_error("gamg requires aggregation without KSP scaling, permutation or deflation");
+    }
     if(lu_reuse) {
         int bad=!true_residual||scaled||!method||std::strcmp(method,KSPFGMRES)||!type||
             std::strcmp(type,PCLU)||side!=PC_RIGHT||deflation_capacity||post;

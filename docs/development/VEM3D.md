@@ -29,12 +29,14 @@ ctest --preset release -R '^vem3d_.*$' -V
 | 顶层字段 | 约定 |
 |---|---|
 | `points`、`cells` | 坐标为 `[X,Y,Z]`。每个单元是面环数组，面环为全局顶点整数编号，从 0 开始，首点不重复。每个面可独立选取绕向。支持闭合凸多面体、平面凸多边形和一致的共线分段。`sfvem_adaptive` 还允许下述星形凹单元和凹面。共面相邻单元须共享同一整面和节点编号。 |
-| `formulation` | 整个网格统一取 `standard`（默认）、`sfvem`（固定 P₂）或 `sfvem_adaptive`（逐单元选阶）。全局未知量均为顶点位移或加速度。 |
+| `formulation` | 整个网格统一取 `standard`（默认）、`sfvem`（固定 P₂）或 `sfvem_adaptive`（逐单元选阶）。全局未知量为顶点位移或加速度，完全不可压缩静力另含每单元一个压力。 |
 | `max_order` | 仅限 `sfvem_adaptive`，整数 1 至 6，默认 6。控制梯度投影的最高次数。 |
 | `mixed_pressure` | 默认 false。两种 SFVEM 均可开启单元 P₀ 压力静态凝聚，支持 `linear`、`nhk_quad`、`nhk_m94`、`nhk_st91` 和下表中全部六种带参数模型。材料表中的每一项都须符合此条件。 |
-| `matrix_free` | 默认 false。两种 SFVEM 在无接触时可用精确切线作用，支持静力和 Newmark。 |
-| `matrix_free_pc` | 仅在 `matrix_free: true` 时设置。`assembled`（默认）组装预条件矩阵，`jacobi` 只归并分布式切线对角。 |
-| `model`、`young`、`poisson`、`material_parameters` | 均匀材料在顶层给定。E > 0，−1 < ν < 0.5。模型及参数见下表。 |
+| `incompressible` | 默认 false。true 时自动启用 `mixed_pressure`，每种材料必须有 ν=0.5。限静力 SFVEM，可与接触和 Matrix-Free 联用。 |
+| `pressure_pin` | 仅完全不可压缩时可选，指定置零的单元压力，输入原始单元编号，从 0 开始。 |
+| `matrix_free` | 默认 false。两种 SFVEM 的位移系统支持静力和 Newmark 的切线作用，含接触。 |
+| `matrix_free_pc` | 仅在 `matrix_free: true` 时设置。`assembled`（默认）组装预条件矩阵，`jacobi` 只归并分布式切线对角，`gamg` 使用位移多重网格，含接触时要求独立压力。独立压力不支持标量 `jacobi`。 |
+| `model`、`young`、`poisson`、`material_parameters` | 均匀材料在顶层给定。E > 0，通常 −1 < ν < 0.5。模型及参数见下表。 |
 | `materials`、`cell_materials` | 多材料时同时给出非空材料表和编号数组。按 `cells` 顺序每单元一个零基材料编号。禁止混用顶层模型、模量、泊松比、密度或本构参数。 |
 | `steps`、`max_iterations` | 正整数，默认分别为 1 和 40。静力步 s 的位移和外力乘以 s/steps；罚面固定。SNES 绝对和相对容差均为 10⁻¹⁰，另做物理场验收。 |
 | `dt`、`density`、`velocity` | 省略 dt 表示静力。正 dt 选择固定步长的隐式 Newmark 法，必须给正密度 (kg/m³)。初始位移为零，初速按 `[节点,vx,vy,vz]` 给定，省略为零。动力学外力从初始时刻起保持全值，按节点质量和初值净力计算初加速度。 |
@@ -91,7 +93,7 @@ poisson: 0.25
 
 ### 单元压力和矩阵自由算子
 
-压力取压缩为正，体积模量 K = E/[3(1−2ν)] 须有限且为正。小应变恢复 p = −K〈div u〉，有限变形令 t = 〈J〉，恢复 p = −U′(t)，尖括号表示参考体积平均。每个单元的常压力由局部方程消去，不增加全局压力行。此法只约束平均体积变化，不保证任意网格满足混合稳定性条件或完全消除锁定，不适用于 ν = 0.5。
+有限体积模量的凝聚压力取压缩为正，体积模量 K = E/[3(1−2ν)] 须有限且为正。小应变恢复 p = −K〈div u〉，有限变形令 t = 〈J〉，恢复 p = −U′(t)，尖括号表示参考体积平均。每个单元的常压力由局部方程消去，不增加全局压力行。此法只约束平均体积变化，不保证任意网格满足混合稳定性条件或完全消除锁定，不适用于 ν = 0.5。
 
 | 体积律 | U(t)/K | p/K | U″(t)/K |
 |---|---|---|---|
@@ -101,9 +103,9 @@ poisson: 0.25
 
 仅把单独的体积势替换为 U(t)。其余本构项仍在各积分点计算，`hgo_ma` 和 `ho_ma` 保留原有完整不变量。此时 `pressure` 只代表体积势的贡献，不能直接用 −tr(σ)/3 代替。令 b = ∂t/∂u，凝聚后在固定压力切线上加 V U″(t) b bᵀ。推导与验证见[混合纤维材料说明](../../website/drafts/vem3d-mixed-fiber-pressure.md)。
 
-`matrix_free: true` 令 PETSc MatShell 在冻结的 Newton 状态上计算精确 Jv，非线性混合计算包含余子式导数与凝聚压力的变化。纤维材料和 Mooney–Rivlin 的切线作用直接用单方向自动微分计算，无需形成积分点 9×9 本构切线。Newmark 加速度方程使用 Mv + Δt² Kv/4。接触请关闭 `matrix_free`。
+`matrix_free: true` 令 PETSc MatShell 在冻结的 Newton 状态上计算精确 Jv，非线性混合计算包含余子式导数与凝聚压力的变化。纤维材料和 Mooney–Rivlin 的切线作用直接用单方向自动微分计算，无需形成积分点 9×9 本构切线。Newmark 加速度方程使用 Mv + Δt² Kv/4。接触项按当前扇区和粘滑分支收缩，摩擦历史只在接受步提交。
 
-默认采用 FGMRES 和组装预条件矩阵，配合 SuperLU_DIST。要省去单元刚度矩阵与全局 AIJ 矩阵，在算例中设置以下两项。
+默认采用 FGMRES 和组装预条件矩阵，配合 SuperLU_DIST。对不含独立压力的系统，要省去单元刚度矩阵与全局 AIJ 矩阵，在算例中设置以下两项。
 
 ```yaml
 matrix_free: true
@@ -113,6 +115,49 @@ matrix_free_pc: jacobi
 Jacobi 使用第二个 MatShell 提供分布式对角。单元直接收缩积分点材料切线或线性模态，有限变形混合模式再加 V U″(t) bᵢ²。Newmark 的对角为 Mᵢ + Δt² Kᵢᵢ/4，约束行统一为 1。`-nonlinear_matrix_free_pc_interval` 控制同一次求解内的刷新间隔，默认 1，复用期间仍用当前状态计算 Jv。无须指定 `-pc_type`。该模式要求 Jacobi 对角缩放，不支持额外 KSP 对角缩放、矩阵置换或分块预条件。投影、通信和 Krylov 基仍需内存，近不可压缩或高材料反差下可能需要更多迭代。
 
 可在[双层受限拉伸](../../cases/vem3d/sfvem_fiber_layers.yaml)运行命令后追加 `-solver_report`，检查 `nnz_allocated=0`、`jacobian_assemblies=0` 和 `diagonal_entries=36`。见[对角推导](../../website/drafts/vem3d-vector-jacobi.md)。
+
+### 独立压力与完全不可压缩
+
+[双单元拉伸](../../cases/vem3d/sfvem_incompressible.yaml)用 `incompressible: true` 和 `poisson: 0.5` 保留 P₀ 独立压力。求解器直接施加单元平均 div u = 0（小应变）或平均 J = 1（超弹性）。每步所有单元的最大约束误差须不超过 10⁻⁹。CSV 的 `pressure_dofs` 为全局独立压力个数，`volume_constraint` 为最大绝对约束误差。仅凝聚压力时这两列均为零。
+
+```bash
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_incompressible.yaml results/iso.pvtu
+```
+
+自由表面或已知牵引能确定压力时保留全部压力方程。仅在压力差唯一、压力常数不定时指定 `pressure_pin`。所有单元包括指定单元都要通过约束复核。网格、支承必须允许独立压力约束。暂未处理多余的压力零模态或证明任意网格上的混合稳定性。
+
+### 联合求解与压力谱
+
+[两单元刚性挡板压缩](../../cases/vem3d/sfvem_incompressible_contact.yaml)同时启用 `incompressible: true`、`matrix_free: true`、`matrix_free_pc: gamg`。加载三步，第一步保留间隙。末步单轴解析接触合力为 40.483287 N，压缩压力为 20.399252 Pa。
+
+```bash
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_incompressible_contact.yaml results/stop.pvtu -solver_report
+./build/release/verify_vem3d_element
+```
+
+FGMRES 对精确混合 MatShell 迭代。方向作用保留压力及其几何切线、当前接触和粘滑分支。组装的 P 仅含参考弹性位移块和按 E·V^(1/3) 缩放的压力质量，分别由 GAMG 和对角逆处理。`pressure_mass=1` 表示本步实际使用质量块。去掉 `matrix_free_pc` 可改用完整组装切线预条件。两项一起去掉可用直接组装解进行核对。独立压力模式暂不支持动力学。
+
+#### 检查自有网格的压力谱
+
+```bash
+./build/release/eonsim-vem3d cases/vem3d/sfvem_incompressible_voronoi.yaml --pressure-spectrum
+```
+
+把算例路径换成待检查的 `incompressible: true` 算例。此命令按 YAML 的投影方式、顶点约束分量和原始单元连接计算参考构形压力谱，不启动 Newton，也不写解文件。仅限单进程、最多 128 个单元、8192 个顶点和 1200 个自由位移分量。诊断采用单位剪切模量和未变形线性切线，忽略载荷、接触活动集及 `pressure_pin`，用于检查离散空间。它不能判定加载后材料是否稳定。
+
+- `constant_modes` 逐个连通体检查常压力是否确为零模态，自由面可能使压力唯一。
+- `extra_null` 为扣除上述基准后的数值零模态数，按质量归一化特征值 ≤10⁻¹⁰ 判定。大于 0 时退出码为 3，`beta=0`。不会自动添加压力稳定项。
+- `beta` 为商空间最小特征值的平方根。商空间为空时输出 `undefined`。`eigenvalues` 按升序给出全谱。若位移应变范数奇异，先检查刚体约束。
+
+[Voronoi 剪切算例](../../cases/vem3d/sfvem_incompressible_voronoi.yaml)有八个单元，每个单元 8 至 16 个顶点。自适应选取 P₁ 和 P₂，β 约 0.352236。外边界给定 uₓ=0.02 y，解析剪应力 8 Pa、应变能 0.08 J。单元 0 的基准只在求解时使用。
+
+对同一非均匀 27 单元网格，三面对称约束下 β 约 0.434252，全边界固定位移时有一个常压力和 7 个额外零模态。三档全约束边界规则六面体有 4、7、10 个额外零模态，相同单元数的内面分片星形多面体未发现额外零模态。见[离散范数和压力谱](../../website/drafts/vem3d-saddle-contact-spectrum.md)。
+
+### GAMG 和接触切线
+
+无接触 SFVEM 可用 `matrix_free: true`、`matrix_free_pc: gamg`。预条件矩阵按每节点三分量分块，提供扣除约束和线性相关项后的刚体近零空间。`-solver_report` 输出 `gamg_levels`、`gamg_modes` 和 `gamg_block_size`。小网格可能只有一层，选项本身不能证明层数或加速。
+
+给 [双体受压](../../cases/vem3d/bodies.yaml)或[斜撞](../../cases/vem3d/sliding_impact.yaml)增加 `formulation: sfvem`、`matrix_free: true` 和 `matrix_free_pc: jacobi` 可使用接触方向导数与对角。保留平面或三角形的固定局部导数，免去整个多边形接触矩阵和全局 AIJ。`assembled` 仍可用。细节见[独立压力、GAMG 与接触推导](../../website/drafts/vem3d-pressure-gamg-contact.md)。
 
 ## 接触和摩擦
 
@@ -138,7 +183,7 @@ contact:
 ## 输出与接口
 
 - `.pvtu` 引用每个进程的 ASCII `.vtu`，VTK 类型 42，保留参考坐标及向外的原始多面体面环。`GlobalId` 对应输入的节点或单元编号。共享节点会在多个分片出现，跨片求和须按原始编号去重。每个单元只在一个分片出现。`material_id` 保留原始材料编号，均匀材料为 0。
-- 单元场 `projection_order` 是实际梯度阶次，`standard` 为 0。`pressure` 为凝聚压力 (Pa)，未启用常压力时输出 0。CSV 的 `matrix_free_actions` 为该步实际切线作用次数。`diagonal_updates` 为该步成功刷新向量对角的次数，未启用时为 0。
+- 单元场 `projection_order` 是实际梯度阶次，`standard` 为 0。`pressure` 为凝聚或独立压力 (Pa)，未启用常压力时输出 0。CSV 的 `matrix_free_actions` 为该步实际切线作用次数。`diagonal_updates` 为该步成功刷新向量对角的次数，未启用时为 0。
 - 单元场 `fiber_stretch`、`sheet_stretch` 是两条参考单位方向的物理伸长比。分别在积分点求 ‖F f₀‖ 和 ‖F s₀‖，按参考体积加权平均。未变形纤维取 1，无方向的材料取 0。
 - 节点场为 `displacement`、`velocity`、`acceleration`、`reaction`、`contact_force`。约束反力是消元前的内力加惯性力减外载和接触力，自由分量记零。单元场 `J` 和 `cauchy` 分别为投影变形梯度行列式、行主序 9 分量材料 Cauchy 应力 (Pa) 的参考体积加权平均值。应力不含稳定力。`J_min` 是该单元积分点的最小 J，`standard` 下等于 `J`。
 - CSV 的 `time` 是静力载荷因子或动力学时间 (s)。`residual` 是约束替换后的残量二范数。`min_J` 是全局各单元 `J_min` 的最小值。`strain_energy` 在 `standard` 下含稳定能，`kinetic_energy`、`contact_energy` 单独列出 (J)。接触储能包括法向和弹性切向部分。`domain_rejections` 记录拒绝的试探评价。失败返回非零，重复运行请用不同的输出名。
@@ -150,6 +195,7 @@ contact:
 | 算例 | 核对量 |
 |---|---|
 | [混合纤维双层拉伸](../../cases/vem3d/sfvem_fiber_layers.yaml) | HGO 配 ST91，HGO-MA 配 M94。逐步核对单进程组装、双进程 MatShell 与 2/4 进程向量 Jacobi 的轴向平衡、应力、压力、反力、两族伸长比与总能。末步两层压力约 −223.714 和 −169.526 Pa，总能 27.0991 J |
+| [完全不可压缩拉伸](../../cases/vem3d/sfvem_incompressible.yaml) | 三步解析平衡。180 Pa 时轴向伸长比 1.17469089，压力 −70.48145 Pa，总能 32.98970 J。另测线性散度约束、压力基准和不相容位移拒绝 |
 | [近不可压弯曲与压缩](../../cases/vem3d/sfvem_mixed.yaml) | ν = 0.4999。两单元压力均为 14.999 Pa，能量 0.39015003 J。对照组装与 MatShell，再在相同位移场下核对逐点体积能 |
 | [凹棱柱受限压缩](../../cases/vem3d/sfvem_star.yaml) | 面积 8 m²，反力合计 576 N，压力 40 Pa，能量 14.4 J。两进程同时启用自适应、常压力与 MatShell |
 | 正八棱柱 | `tests/verify_vem3d.py` 生成，固定 P₂ 秩亏，自适应选 P₄。`nhk_quad` 受限压缩后 J = 0.99、压力 200 Pa。比较单进程组装与双进程 MatShell |
@@ -169,4 +215,4 @@ contact:
 | [U 形体自接触](../../cases/vem3d/self_contact.yaml) | 两臂闭合 0.11 m，初始缝宽 0.10 m，最终 50 N。另用等效载荷释放两侧共 8 个法向自由度 |
 | [双体斜撞](../../cases/vem3d/sliding_impact.yaml) | 30 步 Neo-Hookean 自由碰撞，核对逐步力矩、冲量、摩擦限、材料应力、能量和脱离 |
 
-[固体测试](../../tests/verify_vem3d.py)还生成四层正五棱柱，体力使第一层首次 Newton 试算出现非正 J，检验共同回溯。[接触测试](../../tests/verify_vem3d_interfaces.py)另含线弹性自由碰撞、力控自接触和非法输入。计算采用一阶位移型投影和正的集总质量。近不可压缩时可能锁定。投影 J 为正不能保证任意局部面始终无翻转。暂未实现变步长重试、重启或 FSI。普通 YAML 路径仍按输入顺序均分单元。分布式规则网格基准及实际并行边界见[扩展测试](VEM3D_SCALING.md)。
+[固体测试](../../tests/verify_vem3d.py)还生成四层正五棱柱，体力使第一层首次 Newton 试算出现非正 J，检验共同回溯。[接触测试](../../tests/verify_vem3d_interfaces.py)另含线弹性自由碰撞、力控自接触和非法输入。计算采用一阶顶点位移，动力学使用正的集总质量。近不可压缩时可能锁定。投影 J 为正不能保证任意局部面始终无翻转。暂未实现变步长重试、重启或 FSI。普通 YAML 路径仍按输入顺序均分单元。分布式规则网格基准及实际并行边界见[扩展测试](VEM3D_SCALING.md)。

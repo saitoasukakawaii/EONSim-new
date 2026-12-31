@@ -37,6 +37,43 @@ PetscErrorCode copy_pc_diagonal(Mat matrix,Vec out) {
     return VecCopy(diagonal,out);
 }
 
+// The pressure mass belongs exclusively to P. Never extract blocks from
+// the exact MatShell, whose pressure diagonal is zero. The ordered field
+// map registers displacement first and pressure second, on every rank.
+std::array<KSP,2> mixed_solvers(PC pc) {
+    KSP* split=nullptr;
+    PetscInt count=0;
+    EONSIM_PETSC(PCFieldSplitGetSubKSP(pc,&count,&split));
+    std::array<KSP,2> solvers{};
+    if(count==2) std::copy_n(split,2,solvers.begin());
+    EONSIM_PETSC(PetscFree(split));
+    if(count!=2) throw std::runtime_error("Expected displacement and pressure splits");
+    return solvers;
+}
+
+Mat prepare_mixed_metric(PC pc,Mat action,Mat metric) {
+    EONSIM_PETSC(PCSetOperators(pc,action,metric));
+    EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+    EONSIM_PETSC(PCSetUp(pc));
+    const auto parts=mixed_solvers(pc);
+    PC elastic,mass;
+    EONSIM_PETSC(KSPGetPC(parts[0],&elastic));
+    EONSIM_PETSC(KSPGetPC(parts[1],&mass));
+    for(KSP solver:parts) EONSIM_PETSC(KSPSetType(solver,KSPPREONLY));
+    EONSIM_PETSC(PCSetType(mass,PCJACOBI));
+    EONSIM_PETSC(PCSetType(elastic,PCGAMG));
+    // Re-selecting the current type destroys the aggregation data in PETSc.
+    PCGAMGType aggregation=nullptr;
+    EONSIM_PETSC(PCGAMGGetType(elastic,&aggregation));
+    if(!aggregation||std::strcmp(aggregation,PCGAMGAGG))
+        EONSIM_PETSC(PCGAMGSetType(elastic,PCGAMGAGG));
+    PetscReal threshold=0.;
+    EONSIM_PETSC(PCGAMGSetThreshold(elastic,&threshold,1));
+    Mat block=nullptr;
+    EONSIM_PETSC(KSPGetOperators(parts[0],nullptr,&block));
+    return block;
+}
+
 PetscErrorCode report_iteration(SNES,PetscInt iteration,PetscReal norm,void* pointer) {
     auto& diagnostics=*static_cast<LinearDiagnostics*>(pointer);
     auto& d=diagnostics;
@@ -74,16 +111,19 @@ void require_prediction_jacobian(MPI_Comm comm,SNES snes,Mat assembled,Mat actio
 }
 
 NonlinearSystem::NonlinearSystem(MPI_Comm comm,const AlgebraLayout& l,PetscOwner<Mat,MatDestroy> pattern,Storage storage)
-    :communicator_(comm),layout_(l),matrix_(std::move(pattern)),local_trial_(l.local_to_global.size())
+    :communicator_(comm),layout_(l),storage_(storage),matrix_(std::move(pattern)),local_trial_(l.local_to_global.size())
 {
     PetscInt selected=0;
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&selected,nullptr));
     split_only_=selected==5;
     const bool diagonal=storage==Storage::vector_jacobi;
-    int local=(split_only_?1:2)|(matrix_.get()?4:8)|(diagonal?16:32),global=0;
+    const bool mixed=storage==Storage::mixed_gamg;
+    const bool gamg=storage==Storage::gamg||mixed;
+    int local=(split_only_?1:2)|(matrix_.get()?4:8)|(diagonal?16:32)|(gamg?64:128)|(mixed?256:512),global=0;
     collective::check(comm,MPI_Allreduce(&local,&global,1,MPI_INT,MPI_BOR,comm));
     if((global&3)==3||(global&12)==12) throw std::runtime_error("Inconsistent M5 selection or pattern ownership");
     if((global&48)==48) throw std::runtime_error("Inconsistent vector Jacobi selection");
+    if((global&192)==192||(global&768)==768||(gamg&&split_only_)) throw std::runtime_error("Inconsistent gamg selection or MatNest conflict");
     if(diagonal) {
         if(split_only_||matrix_.get()) throw std::runtime_error("Vector Jacobi cannot use MatNest or an assembled pattern");
         EONSIM_PETSC(VecCreateMPI(comm,l.owned,l.global,pc_diagonal_.put()));
@@ -187,7 +227,7 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
     const std::vector<double>& prescribed,const std::function<void(const std::vector<double>&,Vec,Mat)>& assemble,
     const BlockIteration& iteration)
 {
-    if(pc_diagonal_.get()) throw std::runtime_error("Vector Jacobi needs a matrix-free Newton solve");
+    if(storage_!=Storage::assembled) throw std::runtime_error("Vector Jacobi and gamg require a matrix-free Newton solve");
     if(split_only_) throw std::runtime_error("M5 requires the monolithic FSI Newton solve");
     if(gpu::options(communicator_).enabled) throw std::runtime_error("-eon_gpu requires a monolithic Newton solve");
     if(solving_) throw std::runtime_error("NonlinearSystem is not reentrant");
@@ -393,6 +433,10 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     // explicitly; this requirement belongs to the nonlinear update contract.
     if(global[6]) throw std::runtime_error("Physical PCD requires an after_jacobian auxiliary update callback for every nonlinear solve");
     if(global[7]&&global[8]) throw std::runtime_error("Matrix-free action must be supplied on every rank or none");
+    const bool mixed_gamg=storage_==Storage::mixed_gamg;
+    const bool gamg=storage_==Storage::gamg||mixed_gamg;
+    if(gamg&&(global[8]||global[5]))
+        throw std::runtime_error("gamg requires an exact matrix-free action and near-null-space callback");
     if(global[9]) throw std::runtime_error("-nonlinear_matrix_free_pc_interval requires a matrix-free Jacobian action");
     if(global[10]&&global[11]) throw std::runtime_error("Matrix-free action phases must agree on every rank");
     if(global[12]&&global[13]) throw std::runtime_error("Matrix-free preparation must agree on every rank");
@@ -401,7 +445,7 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         workspace_.reset();
         workspace_=std::make_unique<Workspace>(comm,l,config,constraints);
         ++solver_generation_;
-        workspace_->initialize(comm,l,r.get(),j.get(),bool(phases.jacobian_action),pc_diagonal_.get()!=nullptr);
+        workspace_->initialize(comm,l,r.get(),j.get(),bool(phases.jacobian_action),storage_);
         auto& split=workspace_->nest;
         if(split_only_!=(split.mode==5)) throw std::runtime_error("M5 layout selection changed after graph creation");
         if(split_only_) {
@@ -484,7 +528,17 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         residual_coo_enabled_?&residual_coo_values_:nullptr,residual_coo_vectors_,
         workspace.operator_state,workspace.direction,{}};
     context.phases=&phases;
+    std::optional<NonlinearAssemblyPhases> split_phases;
+    if(mixed_gamg) {
+        split_phases=phases;
+        split_phases->after_jacobian=[&](const auto& state,Mat metric) {
+            auto displacement=prepare_mixed_metric(pc,workspace.action_matrix.get(),metric);
+            phases.after_jacobian(state,displacement);
+        };
+        context.phases=&*split_phases;
+    }
     context.pc_diagonal=pc_diagonal_.get();
+    context.symmetric_pc_constraints=gamg;
     context.progress=config.progress;
     context.adaptive_pc=&workspace.adaptive_pc;
     context.forcing=&workspace.linear_policy;
@@ -908,6 +962,28 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         std::ostringstream effective;
         if(workspace.linear_policy.krylov_predict)
             effective<<" krylov_predict=1 krylov_history="<<workspace.linear_policy.prediction_depth;
+        if(gamg) {
+            PetscInt levels=0,modes=0,block_size=0;
+            MatNullSpace space=nullptr;
+            Mat metric=j.get();
+            PC elastic=pc;
+            if(mixed_gamg) {
+                metric=nullptr;
+                if(result.linear_iterations>0) {
+                    auto parts=mixed_solvers(pc);
+                    EONSIM_PETSC(KSPGetPC(parts[0],&elastic));
+                    EONSIM_PETSC(KSPGetOperators(parts[0],nullptr,&metric));
+                }
+                effective<<" pressure_mass="<<int(metric!=nullptr);
+            }
+            if(result.linear_iterations>0) EONSIM_PETSC(PCMGGetLevels(elastic,&levels));
+            if(metric) {
+                EONSIM_PETSC(MatGetNearNullSpace(metric,&space));
+                if(space) EONSIM_PETSC(MatNullSpaceGetVecs(space,nullptr,&modes,nullptr));
+                EONSIM_PETSC(MatGetBlockSize(metric,&block_size));
+            }
+            effective<<" gamg_levels="<<levels<<" gamg_modes="<<modes<<" gamg_block_size="<<block_size;
+        }
         if(pc_diagonal_.get()) effective<<" diagonal_entries="<<l.global<<" diagonal_updates="<<result.diagonal_updates;
         if(workspace.linear_policy.batched_prediction) effective<<" krylov_batched=1";
         if(workspace.linear_policy.spmm_prediction)

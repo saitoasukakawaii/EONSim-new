@@ -10,6 +10,77 @@
 namespace eonsim::vem3d {
 namespace {
 
+// The reference coordinates and support masks do not change during solve().
+// PETSc retains this space with the assembled P through numerical updates.
+void configure_gamg(MPI_Comm comm,const Partition& mesh,NonlinearAssemblyPhases& phases) {
+    phases.after_jacobian=[comm,&mesh](const std::vector<double>&,Mat p) {
+        MatNullSpace existing=nullptr;
+        EONSIM_PETSC(MatGetNearNullSpace(p,&existing));
+        if(existing) return;
+        EONSIM_PETSC(MatSetBlockSize(p,3));
+
+        // Translate and scale positions to avoid coordinate-origin dependent
+        // loss of rank. Empty ranks participate without duplicating ghosts.
+        const PetscInt n=mesh.layout.owned/3;
+        std::array<double,6> bounds;
+        bounds.fill(std::numeric_limits<double>::lowest());
+        for(PetscInt a=0;a<n;++a) for(int i=0;i<3;++i) {
+            const double x=mesh.nodes[a].x[i];
+            bounds[i]=std::max(bounds[i],x);
+            bounds[3+i]=std::max(bounds[3+i],-x);
+        }
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,bounds.data(),6,MPI_DOUBLE,MPI_MAX,comm));
+        Vec3 center{};
+        double radius=0.;
+        for(int i=0;i<3;++i) {
+            center[i]=.5*bounds[i]-.5*bounds[3+i];
+            radius=std::max(radius,.5*bounds[i]+.5*bounds[3+i]);
+        }
+        if(!(radius>0&&std::isfinite(radius))) throw std::runtime_error("Invalid gamg reference extent");
+
+        std::array<PetscOwner<Vec,VecDestroy>,6> vectors;
+        std::array<Vec,6> basis{};
+        PetscInt count=0;
+        for(int k=0;k<6;++k) {
+            EONSIM_PETSC(MatCreateVecs(p,vectors[k].put(),nullptr));
+            Vec v=vectors[k].get();
+            PetscScalar* entries;
+            EONSIM_PETSC(VecGetArrayWrite(v,&entries));
+            for(PetscInt a=0;a<n;++a) {
+                const auto& node=mesh.nodes[a];
+                Vec3 motion{};
+                if(k<3) motion[k]=1.;
+                else {
+                    // e_i cross (X - center)
+                    const int j=(k+1)%3,l=(k+2)%3;
+                    motion[j]=-(node.x[l]-center[l])/radius;
+                    motion[l]= (node.x[j]-center[j])/radius;
+                }
+                for(int i=0;i<3;++i) entries[3*a+i]=node.mask[i]?0.:motion[i];
+            }
+            EONSIM_PETSC(VecRestoreArrayWrite(v,&entries));
+            // Supports can remove a translation or make a rotation dependent.
+            // Reorthogonalize the remaining modes in the global owned norm.
+            PetscReal original,norm;
+            EONSIM_PETSC(VecNorm(v,NORM_2,&original));
+            for(int pass=0;pass<2&&count;++pass) {
+                std::array<PetscScalar,6> dots{};
+                EONSIM_PETSC(VecMDot(v,count,basis.data(),dots.data()));
+                for(PetscInt i=0;i<count;++i) dots[i]=-dots[i];
+                EONSIM_PETSC(VecMAXPY(v,count,dots.data(),basis.data()));
+            }
+            EONSIM_PETSC(VecNorm(v,NORM_2,&norm));
+            if(norm<=1.e-12*original) continue;
+            EONSIM_PETSC(VecScale(v,1./norm));
+            basis[count++]=v;
+        }
+        if(!count) throw std::runtime_error("No unconstrained gamg displacement modes");
+        PetscOwner<MatNullSpace,MatNullSpaceDestroy> space;
+        EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,count,basis.data(),space.put()));
+        EONSIM_PETSC(MatSetNearNullSpace(p,space.get()));
+    };
+}
+
 struct Element {
     Projection geometry;
     std::vector<PetscInt> dofs;
@@ -32,7 +103,7 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
             const NonlinearResult& result,Step& state) {
     const auto& mesh=problem.mesh;
     double local[2]={},sum[2]={};
-    double min_j=std::numeric_limits<double>::infinity();
+    double min_j=std::numeric_limits<double>::infinity(),constraint=0;
     collective::local_stage(comm,"VEM3D accepted fields",[&] {
         state.reaction.resize(state.displacement.size());
         state.jacobian.resize(mesh.cells.size());
@@ -42,7 +113,14 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
         state.sheet_stretch.resize(mesh.cells.size());
         state.cauchy.resize(mesh.cells.size()*9);
         for(std::size_t e=0;e<mesh.cells.size();++e) {
-            auto r=plan[e].response(gather(mesh.cells[e],state.displacement),false);
+            const auto& el=plan[e];
+            const auto& m=*el.material;
+            const auto u=gather(mesh.cells[e],state.displacement);
+            auto r=problem.options.incompressible
+                ?evaluate_incompressible(el.geometry,u,state.pressure[e],m.young,m.law,false,m.coefficients)
+                :el.response(u,false);
+            if(problem.options.incompressible)
+                constraint=std::max(constraint,std::abs(r.force.back())/el.geometry.volume);
             min_j=std::min(min_j,r.min_jacobian);
             state.min_jacobian[e]=r.min_jacobian;
             state.jacobian[e]=r.jacobian;
@@ -67,6 +145,13 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
     collective::check(comm,MPI_Allreduce(local,sum,2,MPI_DOUBLE,MPI_SUM,comm));
     collective::check(comm,MPI_Allreduce(&min_j,&state.min_j,1,MPI_DOUBLE,MPI_MIN,comm));
     for(double x:sum) if(!std::isfinite(x)) throw std::runtime_error("Non-finite VEM3D energy or force");
+    if(problem.options.incompressible) {
+        // A pressure gauge replaces a potentially redundant equation. Never
+        // accept a step that violates that cell's original constraint.
+        collective::check(comm,MPI_Allreduce(&constraint,&state.volume_constraint,1,MPI_DOUBLE,MPI_MAX,comm));
+        if(!(state.volume_constraint<=1.e-9))
+            throw std::runtime_error("Incompressible volume constraint failed; check loading and pressure_pin");
+    }
     state.strain=sum[0];
     state.kinetic=sum[1];
     state.residual=result.residual_norm;
@@ -76,6 +161,206 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
     state.matrix_free_actions=result.matrix_free_actions;
     state.diagonal_updates=result.diagonal_updates;
 }
+
+// Rank-local order [owned displacement, owned cell pressure, ghost displacement].
+// Only the displacement numbering needs a prefix shift across subdomains.
+// COO includes the structural pressure diagonal, whose numerical value is zero.
+Step solve_incompressible(MPI_Comm comm,const Problem& problem,std::vector<Element>& plan,Interface& contact,
+                          Step state,std::vector<PetscInt> fixed,const SolverConfig& solver,
+                          const std::function<void(const Step&)>& accepted) {
+    const auto& o=problem.options;
+    const auto& mesh=problem.mesh;
+    const auto& l=mesh.layout;
+    const auto cells=plan.size();
+    int rank=0,ranks=0;
+    collective::check(comm,MPI_Comm_rank(comm,&rank));
+    collective::check(comm,MPI_Comm_size(comm,&ranks));
+    using Counts=std::array<long long,2>;
+    const Counts mine{l.owned,static_cast<long long>(cells)};
+    std::vector<Counts> prefix(ranks+1);
+    collective::check(comm,MPI_Allgather(mine.data(),2,MPI_LONG_LONG_INT,prefix[1].data(),
+                                        2,MPI_LONG_LONG_INT,comm));
+    for(int k=0;k<ranks;++k) for(int j=0;j<2;++j) prefix[k+1][j]+=prefix[k][j];
+    if(prefix.back()[0]!=l.global||prefix.back()[1]>std::numeric_limits<PetscInt>::max()-l.global)
+        throw std::runtime_error("Invalid VEM3D mixed layout size");
+    if(o.pressure_pin>=prefix.back()[1]) throw std::invalid_argument("pressure_pin outside mesh");
+    AlgebraLayout mixed;
+    const bool exact_contact=o.contact.penalty&&!o.gamg;
+    std::vector<double> scale,trial,increment,initial,prescribed;
+    std::vector<PetscInt> rows,columns;
+    collective::local_stage(comm,"VEM3D independent pressure layout",[&] {
+        const auto renumber=[&](PetscInt d)->PetscInt {
+            auto it=std::upper_bound(prefix.begin(),prefix.end(),d,
+                         [](PetscInt row,const Counts& start){return row<start[0];});
+            return d+(it-1)->at(1);
+        };
+        mixed.begin=l.begin+prefix[rank][1];
+        mixed.global=l.global+prefix.back()[1];
+        mixed.owned=l.owned+static_cast<PetscInt>(cells);
+        auto& displacements=mixed.fields["displacement"];
+        auto& pressure=mixed.fields["pressure"];
+        auto& ids=mixed.local_to_global;
+        for(PetscInt j=0;j<mixed.owned;++j) {
+            ids.push_back(mixed.begin+j);
+            (j<l.owned?displacements:pressure).push_back(ids.back());
+        }
+        for(std::size_t j=l.owned;j<l.local_to_global.size();++j)
+            ids.push_back(renumber(l.local_to_global[j]));
+        if(o.contact.penalty) {
+            auto contact_rows=l.local_to_global;
+            for(auto& d:contact_rows) d=renumber(d);
+            contact.set_equations(std::move(contact_rows));
+        }
+        for(auto& d:fixed) d=renumber(d);
+        for(std::size_t e=0;e<cells;++e) {
+            auto& el=plan[e];
+            if(el.material->poisson!=.5)
+                throw std::invalid_argument("incompressible requires poisson = 0.5");
+            // p = (E/h) q. Use a congruent scaling so q has length units
+            // and both residual blocks have force units, without a penalty.
+            const double s=el.material->young/std::cbrt(el.geometry.volume);
+            if(!(s>0&&std::isfinite(s))) throw std::invalid_argument("Invalid pressure scale");
+            scale.push_back(s);
+            for(auto& d:el.dofs) d=renumber(d);
+            el.dofs.push_back(pressure[e]);
+            if(mesh.cells[e].id==o.pressure_pin) fixed.push_back(pressure[e]);
+            if(exact_contact) continue;
+            // GAMG sees two uncoupled SPD blocks. The pressure mass never
+            // contributes to the exact saddle residual or its derivative.
+            const auto end=el.dofs.end()-(o.gamg?1:0);
+            for(auto j=el.dofs.begin();j!=end;++j) {
+                rows.insert(rows.end(),end-el.dofs.begin(),*j);
+                columns.insert(columns.end(),el.dofs.begin(),end);
+            }
+            if(o.gamg) {
+                rows.push_back(pressure[e]);
+                columns.push_back(pressure[e]);
+            }
+        }
+        initial.resize(ids.size());
+        prescribed.resize(fixed.size());
+        trial.resize(l.local_to_global.size());
+        if(o.matrix_free) increment.resize(trial.size());
+        state.pressure.resize(cells);
+        state.pressure_dofs=mixed.global-l.global;
+    });
+    // The direct baseline needs off-body couplings, including candidates
+    // which are initially inactive and may belong to a different rank.
+    PetscOwner<Mat,MatDestroy> pattern;
+    if(exact_contact) {
+        PetscOwner<Mat,MatDestroy> graph;
+        EONSIM_PETSC(MatCreate(comm,graph.put()));
+        EONSIM_PETSC(MatSetSizes(graph.get(),mixed.owned,mixed.owned,mixed.global,mixed.global));
+        EONSIM_PETSC(MatSetType(graph.get(),MATPREALLOCATOR));
+        EONSIM_PETSC(MatSetUp(graph.get()));
+        collective::local_stage(comm,"VEM3D mixed contact graph",[&] {
+            for(const auto& el:plan) {
+                const PetscInt n=static_cast<PetscInt>(el.dofs.size());
+                EONSIM_PETSC(MatSetValues(graph.get(),n,el.dofs.data(),n,el.dofs.data(),nullptr,ADD_VALUES));
+            }
+            contact.seed(graph.get());
+        });
+        EONSIM_PETSC(MatAssemblyBegin(graph.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(graph.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatCreate(comm,pattern.put()));
+        EONSIM_PETSC(MatSetSizes(pattern.get(),mixed.owned,mixed.owned,mixed.global,mixed.global));
+        EONSIM_PETSC(MatSetType(pattern.get(),MATAIJ));
+        EONSIM_PETSC(MatPreallocatorPreallocate(graph.get(),PETSC_TRUE,pattern.get()));
+    }
+    using Storage=NonlinearSystem::Storage;
+    NonlinearSystem system(comm,mixed,std::move(pattern),o.gamg?Storage::mixed_gamg:Storage::assembled);
+    if(!exact_contact) system.set_jacobian_coo(rows,columns);
+    std::vector<PetscInt>().swap(rows);
+    std::vector<PetscInt>().swap(columns);
+    const auto unpack=[&](const std::vector<double>& x,std::vector<double>& u) {
+        std::copy_n(x.begin(),l.owned,u.begin());
+        std::copy(x.begin()+mixed.owned,x.end(),u.begin()+l.owned);
+    };
+    NonlinearAssemblyPhases phases;
+    if(o.gamg) configure_gamg(comm,mesh,phases);
+    if(o.matrix_free) phases.jacobian_action=[&](const auto& base,const auto& direction,Vec out) {
+        unpack(base,trial);
+        unpack(direction,increment);
+        for(std::size_t e=0;e<cells;++e) {
+            const auto& el=plan[e];
+            const auto& m=*el.material;
+            const auto& cell=mesh.cells[e];
+            auto action=apply_incompressible_tangent(el.geometry,gather(cell,trial),scale[e]*base[l.owned+e],
+                        gather(cell,increment),scale[e]*direction[l.owned+e],m.young,m.law,m.coefficients);
+            action.back()*=scale[e];
+            EONSIM_PETSC(VecSetValues(out,static_cast<PetscInt>(el.dofs.size()),el.dofs.data(),
+                                      action.data(),ADD_VALUES));
+        }
+        contact.apply_tangent(trial,state.displacement,increment,out,1.);
+    };
+    for(int step=1;step<=o.steps;++step) {
+        phases.step=step;
+        const double factor=double(step)/o.steps;
+        for(std::size_t i=0;i<fixed.size();++i) {
+            auto d=fixed[i]-mixed.begin;
+            prescribed[i]=d<l.owned?factor*mesh.nodes[d/3].fixed[d%3]:0.;
+        }
+        const auto assemble=[&](const std::vector<double>& x,Vec residual,Mat jacobian) {
+            unpack(x,trial);
+            auto* entries=jacobian?system.jacobian_coo_values():nullptr;
+            for(std::size_t e=0;e<cells;++e) {
+                const auto& el=plan[e];
+                const auto& m=*el.material;
+                const auto& cell=mesh.cells[e];
+                Response r;
+                try {
+                    r=evaluate_incompressible(el.geometry,gather(cell,trial),scale[e]*x[l.owned+e],
+                                              m.young,m.law,jacobian&&!o.gamg,m.coefficients);
+                } catch(const std::domain_error& error) {
+                    throw StepRejected("VEM3D cell "+std::to_string(cell.id)+": "+error.what());
+                }
+                const auto n=el.dofs.size();
+                r.force.back()*=scale[e];
+                EONSIM_PETSC(VecSetValues(residual,static_cast<PetscInt>(n),el.dofs.data(),r.force.data(),ADD_VALUES));
+                if(jacobian&&o.gamg) {
+                    // Reference metric with mu=E/3 and longitudinal modulus
+                    // E. For p=(E/h)q the matching pressure mass is
+                    // V(E/h)^2/E = E h. Both blocks exclude contact.
+                    auto metric=evaluate(el.geometry,std::vector<Vec3>(cell.nodes.size()),
+                                         m.young*(5./6.),.25,SolidLaw::linear,true);
+                    entries=std::copy(metric.tangent.begin(),metric.tangent.end(),entries);
+                    *entries++=m.young*std::cbrt(el.geometry.volume);
+                } else if(jacobian) {
+                    for(std::size_t i=0;i+1<n;++i) {
+                        r.tangent[i*n+n-1]*=scale[e];
+                        r.tangent[(n-1)*n+i]*=scale[e];
+                    }
+                    if(exact_contact) {
+                        const PetscInt count=static_cast<PetscInt>(n);
+                        EONSIM_PETSC(MatSetValues(jacobian,count,el.dofs.data(),count,el.dofs.data(),
+                                                  r.tangent.data(),ADD_VALUES));
+                    } else entries=std::copy(r.tangent.begin(),r.tangent.end(),entries);
+                }
+            }
+            contact.assemble(trial,state.displacement,residual,exact_contact?jacobian:nullptr,1.);
+            for(PetscInt d=0;d<l.owned;d+=3) {
+                auto load=mesh.nodes[d/3].load;
+                for(auto& v:load) v*=-factor;
+                EONSIM_PETSC(VecSetValues(residual,3,&mixed.local_to_global[d],load.data(),ADD_VALUES));
+            }
+        };
+        auto result=system.solve(solver,initial,fixed,prescribed,assemble,phases);
+        unpack(result.values,trial);
+        state.displacement.swap(trial);
+        // Reaction output follows the original displacement-only numbering.
+        result.raw_residual.erase(result.raw_residual.begin()+l.owned,result.raw_residual.begin()+mixed.owned);
+        initial.swap(result.values);
+        for(std::size_t e=0;e<cells;++e) state.pressure[e]=scale[e]*initial[l.owned+e];
+        state.index=step;
+        state.time=factor;
+        report(comm,problem,plan,result,state);
+        // trial now contains the previous accepted displacement. Commit slip
+        // only after all volume constraints (including a pinned cell) pass.
+        contact.accept(state,trial);
+        if(accepted) collective::local_stage(comm,"VEM3D mixed output",[&]{accepted(state);});
+    }
+    return state;
+}
 } // namespace
 
 Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const Step&)>& accepted) {
@@ -84,9 +369,13 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     const auto& layout=mesh.layout;
     const auto count=layout.local_to_global.size();
     const double dt=o.dt;
+    if(o.incompressible&&(!o.mixed_pressure||o.jacobi||dt))
+        throw std::invalid_argument("incompressible requires mixed statics without scalar Jacobi");
+    if(o.gamg&&(!o.matrix_free||o.jacobi||(!o.incompressible&&(o.contact.penalty||o.search_distance))))
+        throw std::invalid_argument("gamg requires matrix_free and, for contact, incompressible");
     if(o.jacobi&&!o.matrix_free) throw std::invalid_argument("Jacobi diagonal requires matrix_free");
-    if(o.matrix_free&&(o.formulation==Formulation::standard||o.contact.penalty||o.search_distance))
-        throw std::invalid_argument("matrix_free requires SFVEM without contact");
+    if(o.matrix_free&&o.formulation==Formulation::standard)
+        throw std::invalid_argument("matrix_free requires SFVEM");
     if(o.mixed_pressure&&o.formulation==Formulation::standard)
         throw std::invalid_argument("mixed_pressure requires SFVEM");
     // Dynamic unknown = a_{n+1}. This avoids subtracting two almost identical
@@ -150,8 +439,10 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     solver.maximum_iterations=o.max_iterations;
     solver.absolute_tolerance=1.e-10;
     solver.relative_tolerance=1.e-10;
+    if(o.incompressible)
+        return solve_incompressible(comm,problem,plan,contact,std::move(state),std::move(fixed),solver,accepted);
     using Storage=NonlinearSystem::Storage;
-    NonlinearSystem system(comm,layout,{},o.jacobi?Storage::vector_jacobi:Storage::assembled);
+    NonlinearSystem system(comm,layout,{},o.jacobi?Storage::vector_jacobi:o.gamg?Storage::gamg:Storage::assembled);
     // Map either a residual trial or the frozen Newton state through the
     // same Newmark predictor. A line search can overwrite the scratch u.
     const auto displacement_at=[&](const std::vector<double>& x)->const std::vector<double>& {
@@ -160,6 +451,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
         return u;
     };
     NonlinearAssemblyPhases phases;
+    if(o.gamg) configure_gamg(comm,mesh,phases);
     // NonlinearSystem selects MatShell + FGMRES with either assembled P
     // or a distributed diagonal. It supplies synchronized state and direction,
     // sums off-rank contributions and replaces the constrained rows.
@@ -176,6 +468,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
             EONSIM_PETSC(VecSetValues(out,static_cast<PetscInt>(el.dofs.size()),el.dofs.data(),
                                      action.data(),ADD_VALUES));
         }
+        contact.apply_tangent(frozen,state.displacement,direction,out,du);
         // For an acceleration increment, J v = du K v + M v. Shared
         // nodal masses are already summed and belong to the owner once.
         if(dt) for(PetscInt d=0;d<layout.owned;d+=3) {
@@ -220,7 +513,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
                     EONSIM_PETSC(MatSetValues(jacobian,n,ids,n,ids,r.tangent.data(),ADD_VALUES));
                 }
             }
-            contact.assemble(trial,state.displacement,residual,jacobian,du);
+            contact.assemble(trial,state.displacement,residual,jacobian,du,diagonal);
             // Dead loads and lumped inertia were integrated before partitioning.
             for(PetscInt d=0;d<layout.owned;d+=3) {
                 const auto& node=mesh.nodes[d/3];
