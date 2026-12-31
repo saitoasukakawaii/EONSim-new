@@ -919,8 +919,36 @@ def enriched_shear(launch, work, executable):
         normal.write_text(json.dumps(dict(data, enrich_internal_faces="normal")))
         check_face_rank(normal, work, executable, n**3, added, 1)
         if n == 6:
-            # 216 cells and 1,995 free displacement components exceed both
-            # dense spectrum caps. The face graph needs neither dense matrix.
+            # Beyond the dense spectrum cell limit. Check the actual
+            # mixed field split and nontrivial halo on four ranks.
+            large = work / "normal_distributed.yaml"
+            large.write_text(json.dumps(dict(data, enrich_internal_faces="normal",
+                                            matrix_free=True, matrix_free_pc="gamg")))
+            reports = []
+            path = launch(large, 4, options=("-ksp_gmres_restart", "200", "-ksp_rtol", "1e-12"),
+                          reports=reports)
+            row, = history(path, 1, 0, matrix_free=True)
+            info, = reports
+            require(int(info["dofs"]) == 3*w**3+added+n**3 and int(info["gamg_levels"]) > 1
+                    and int(info["gamg_modes"]) == 6 and int(info["gamg_block_size"]) == 1
+                    and int(info["pressure_mass"]) == 1, "distributed normal-face GAMG")
+            require(row["pressure_dofs"] == n**3 and row["volume_constraint"] < 1.e-10,
+                    "distributed normal-face constraints")
+            energies(row, 1, .08)
+            shape = enriched_mesh(points, cells)
+            # P2 has an extra projected strain kernel for the four-
+            # and six-center cube patterns. Those cells require P3.
+            orders = [3 if len(faces) in (18, 24) else 2 for faces in shape[1]]
+            nodes, elements = fields(path, 4, shape, order=orders, pressures=[0]*len(cells),
+                                     original_points=len(points))
+            for i, (_, y, _) in enumerate(shape[0]):
+                close(nodes[i][0], (.02*y, 0, 0), "distributed shear displacement", 1.e-9)
+            for cid, cell in elements.items():
+                close(cell, (1, 0, 8, 0, 8, 0, 0, 0, 0, 0), f"distributed shear stress {cid}")
+            print(f"normal_distributed ranks=4 dofs={info['dofs']} levels={info['gamg_levels']} "
+                  f"iterations={row['linear_iterations']:g} actions={row['matrix_free_actions']:g} "
+                  f"solve_s={info['solve_seconds']} peak_rank_bytes={info['peak_rss_max_bytes']} "
+                  f"max_constraint={row['volume_constraint']:.3g}", flush=True)
             continue
         free = 3*(n-1)**3
         reduced = pressure_stats(normal, work, executable)
