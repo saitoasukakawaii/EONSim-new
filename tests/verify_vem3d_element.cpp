@@ -19,7 +19,7 @@ const Points prism{{0,0,0},{3,0,0},{3,1,0},{1,2,0},{0,2,0},
                    {.5,-.25,2},{3.5,-.25,2},{3.5,.75,2},{1.5,1.75,2},{.5,1.75,2}};
 const Faces rings{{0,1,2,3,4},{8,7,6,5,9},{0,5,6,1},{1,2,7,6},{2,3,8,7},{4,9,8,3},{4,0,5,9}};
 constexpr double E=28,nu=.25;
-double value_error=0,work_error=0,tangent_error=0,action_error=0;
+double value_error=0,work_error=0,tangent_error=0,action_error=0,diagonal_error=0;
 
 void near(double actual,double expected,const char* label,double& worst=value_error,double tol=2e-11) {
     const double error=std::abs(actual-expected)/std::max(1.0,std::abs(expected));
@@ -100,6 +100,13 @@ Points rotate(const Points& u) {
     return out;
 }
 
+void check_diagonal(const Response& r,const std::vector<double>& diagonal) {
+    const auto m=r.force.size();
+    if(diagonal.size()!=m||r.tangent.size()!=m*m) throw std::runtime_error("SFVEM diagonal dimensions");
+    for(std::size_t i=0;i<m;++i)
+        near(diagonal[i],r.tangent[i*m+i],"SFVEM diagonal vs assembled",diagonal_error);
+}
+
 void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
     Points u(prism.size());
     const auto sample=[&](const Points& displacement,bool tangent=false) {
@@ -164,6 +171,18 @@ void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
         }
     }
     if(g.quadratic) {
+        std::vector<double> force;
+        check_diagonal(r,tangent_diagonal(g,u,E,nu,law,p,&force));
+        for(std::size_t i=0;i<m;++i) near(force.at(i),r.force[i],"SFVEM force with diagonal");
+        if(law!=SolidLaw::linear) {
+            // A superposed quarter turn exchanges the x and y diagonal entries.
+            const auto rotated=tangent_diagonal(g,rotate(u),E,nu,law,p);
+            constexpr int perm[3]={1,0,2};
+            for(std::size_t a=0;a<m;a+=3) for(int i=0;i<3;++i) {
+                const auto j=a+perm[i];
+                near(rotated.at(a+i),r.tangent[j*m+j],"rotated SFVEM diagonal",diagonal_error);
+            }
+        }
         Points v(u.size());
         for(std::size_t j=0;j<m;++j) v[j/3][j%3]=std::sin(1.3*j+.17);
         const auto action=apply_tangent(g,u,v,E,nu,law,p);
@@ -189,6 +208,11 @@ void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
     }
     for(std::size_t i=0;i<u.size();++i)u[i]={0,0,-2*prism[i][2]};
     rejects<std::domain_error>([&]{sample(u);});
+    if(g.quadratic) {
+        auto force=r.force;
+        rejects<std::domain_error>([&]{tangent_diagonal(g,u,E,nu,law,p,&force);});
+        if(force!=r.force) throw std::runtime_error("Rejected SFVEM diagonal overwrote force");
+    }
 }
 
 void materials(const Projection& g) {
@@ -348,11 +372,19 @@ void sfvem_rank_defect() {
         Points twist;
         for(const auto& x:vertices) twist.push_back({0.,0.,.01*x[0]});
         const auto r=evaluate(a,twist,E,nu,SolidLaw::linear,true);
+        check_diagonal(r,tangent_diagonal(a,twist,E,nu,SolidLaw::linear));
         near(r.energy,.5*a.volume*E/(2*(1+nu))*1.e-4,"adaptive prism shear");
         near(r.jacobian,1.,"adaptive prism shear J");
         near(r.pressure,0.,"adaptive prism shear pressure");
         const auto kv=apply_tangent(a,twist,twist,E,nu,SolidLaw::linear);
         for(std::size_t i=0;i<kv.size();++i) near(kv[i],r.force[i],"linear adaptive action");
+        if(n==8) {
+            // Non-affine P4 compression makes the condensed pressure curvature
+            // dominate the diagonal near incompressibility.
+            twist.back()[2]-=.03;
+            check_diagonal(evaluate(a,twist,E,.4999,SolidLaw::nhk_m94,true),
+                           tangent_diagonal(a,twist,E,.4999,SolidLaw::nhk_m94));
+        }
     }
 }
 
@@ -483,6 +515,7 @@ void invalid_geometry() {
     x[6][0]=std::numeric_limits<double>::infinity();
     rejects([&]{project(x,rings);});
     const auto g=project(prism,rings);
+    rejects<std::invalid_argument>([&]{tangent_diagonal(g,prism,E,nu,SolidLaw::linear);});
     rejects<std::invalid_argument>([&]{evaluate(g,prism,E,.5,SolidLaw::stvk,false);});
     rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,SolidLaw::mooney_rivlin,false);});
 }
@@ -502,7 +535,7 @@ int main() {
         star_geometry();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
-                 <<" tangent="<<tangent_error<<" action="<<action_error<<'\n';
+                 <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error<<'\n';
         return 0;
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';

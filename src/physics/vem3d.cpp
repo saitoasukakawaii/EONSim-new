@@ -74,6 +74,7 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
     state.linear_iterations=result.linear_iterations;
     state.rejections=result.domain_rejections;
     state.matrix_free_actions=result.matrix_free_actions;
+    state.diagonal_updates=result.diagonal_updates;
 }
 } // namespace
 
@@ -83,6 +84,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     const auto& layout=mesh.layout;
     const auto count=layout.local_to_global.size();
     const double dt=o.dt;
+    if(o.jacobi&&!o.matrix_free) throw std::invalid_argument("Jacobi diagonal requires matrix_free");
     if(o.matrix_free&&(o.formulation==Formulation::standard||o.contact.penalty||o.search_distance))
         throw std::invalid_argument("matrix_free requires SFVEM without contact");
     if(o.mixed_pressure&&o.formulation==Formulation::standard)
@@ -148,7 +150,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     solver.maximum_iterations=o.max_iterations;
     solver.absolute_tolerance=1.e-10;
     solver.relative_tolerance=1.e-10;
-    NonlinearSystem system(comm,layout);
+    using Storage=NonlinearSystem::Storage;
+    NonlinearSystem system(comm,layout,{},o.jacobi?Storage::vector_jacobi:Storage::assembled);
     // Map either a residual trial or the frozen Newton state through the
     // same Newmark predictor. A line search can overwrite the scratch u.
     const auto displacement_at=[&](const std::vector<double>& x)->const std::vector<double>& {
@@ -157,8 +160,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
         return u;
     };
     NonlinearAssemblyPhases phases;
-    // NonlinearSystem selects MatShell + FGMRES and uses the assembled
-    // tangent below for P. It supplies synchronized state and direction,
+    // NonlinearSystem selects MatShell + FGMRES with either assembled P
+    // or a distributed diagonal. It supplies synchronized state and direction,
     // sums off-rank contributions and replaces the constrained rows.
     if(o.matrix_free) phases.jacobian_action=[&](const std::vector<double>& base,
                                                 const std::vector<double>& direction,Vec out) {
@@ -190,21 +193,29 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
             const auto d=fixed[i]-layout.begin;
             prescribed[i]=factor*mesh.nodes[d/3].fixed[d%3];
         }
-        const auto assemble=[&](const std::vector<double>& x,Vec residual,Mat jacobian) {
+        const auto assemble=[&](const std::vector<double>& x,Vec residual,Mat jacobian,Vec diagonal=nullptr) {
             const auto& trial=displacement_at(x);
             for(std::size_t e=0;e<mesh.cells.size();++e) {
                 const auto& el=plan[e];
                 const auto* ids=el.dofs.data();
                 const auto n=static_cast<PetscInt>(el.dofs.size());
                 Response r;
+                std::vector<double> diag;
                 try {
-                    r=el.response(gather(mesh.cells[e],trial),jacobian!=nullptr);
+                    auto local=gather(mesh.cells[e],trial);
+                    if(diagonal) {
+                        const auto& m=*el.material;
+                        diag=tangent_diagonal(el.geometry,local,m.young,m.poisson,m.law,m.coefficients,&r.force);
+                    } else r=el.response(local,jacobian!=nullptr);
                 } catch(const std::domain_error& error) {
                     // SNES drains remote insertions and rejects this trial collectively.
                     throw StepRejected("VEM3D cell "+std::to_string(mesh.cells[e].id)+": "+error.what());
                 }
                 EONSIM_PETSC(VecSetValues(residual,n,ids,r.force.data(),ADD_VALUES));
-                if(jacobian) {
+                if(diagonal) {
+                    if(dt) for(auto& entry:diag) entry*=du;
+                    EONSIM_PETSC(VecSetValues(diagonal,n,ids,diag.data(),ADD_VALUES));
+                } else if(jacobian) {
                     if(dt) for(auto& entry:r.tangent) entry*=du;
                     EONSIM_PETSC(MatSetValues(jacobian,n,ids,n,ids,r.tangent.data(),ADD_VALUES));
                 }
@@ -218,11 +229,17 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
                 Vec3 rhs{};
                 for(int c=0;c<3;++c) rhs[c]=mass*x[d+c]-factor*node.load[c];
                 EONSIM_PETSC(VecSetValues(residual,3,ids,rhs.data(),ADD_VALUES));
-                if(jacobian&&mass) {
+                if(diagonal&&mass) {
+                    const Vec3 lumped{mass,mass,mass};
+                    EONSIM_PETSC(VecSetValues(diagonal,3,ids,lumped.data(),ADD_VALUES));
+                } else if(jacobian&&mass) {
                     const double block[9]={mass,0,0,0,mass,0,0,0,mass};
                     EONSIM_PETSC(MatSetValues(jacobian,3,ids,3,ids,block,ADD_VALUES));
                 }
             }
+        };
+        if(o.jacobi) phases.residual_and_diagonal=[assemble](const auto& x,Vec residual,Vec diagonal) {
+            assemble(x,residual,nullptr,diagonal);
         };
         auto result=system.solve(solver,dt?state.acceleration:state.displacement,fixed,prescribed,assemble,phases);
         state.displacement.swap(u); // keep previous accepted coordinates for friction

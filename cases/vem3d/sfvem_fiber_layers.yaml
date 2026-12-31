@@ -2,6 +2,8 @@
 # The HGO pair is symmetric in xy. The HGO-MA families are along z and x.
 formulation: sfvem_adaptive
 mixed_pressure: true
+matrix_free: true
+matrix_free_pc: jacobi
 output_interval: 1
 materials:
   - model: hgo

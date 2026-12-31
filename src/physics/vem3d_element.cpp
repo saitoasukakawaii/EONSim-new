@@ -6,6 +6,7 @@
 #include <map>
 #include <numeric>
 #include <stdexcept>
+#include <utility>
 
 namespace eonsim::vem3d {
 
@@ -528,14 +529,24 @@ HyperelasticResponse material(const Tensor& h,double young,double nu,SolidLaw la
     return r;
 }
 
+enum class TangentStorage { none, full, diagonal };
+
 void accumulate(Response& out,const HyperelasticResponse& r,const std::vector<Vec3>& grad,
-                double weight) {
+                double weight,TangentStorage storage) {
     const auto n=grad.size(),m=3*n;
     out.energy+=weight*r.energy;
     for(std::size_t a=0;a<n;++a) for(int i=0;i<3;++i) {
         for(int j=0;j<3;++j) out.force[3*a+i]+=weight*r.first_piola[3*i+j]*grad[a][j];
-        if(out.tangent.empty()) continue;
+        if(storage==TangentStorage::none) continue;
         // The shared dP/dF already includes the geometric contribution.
+        if(storage==TangentStorage::diagonal) {
+            // Only row/column (a,i) is needed: grad_a^T (dP_i/dF_i) grad_a.
+            Vec3 row{};
+            for(int j=0;j<3;++j) for(int l=0;l<3;++l)
+                row[l]+=grad[a][j]*r.tangent[9*(3*i+j)+3*i+l];
+            out.tangent[3*a+i]+=weight*dot(row,grad[a]);
+            continue;
+        }
         Tensor row{};
         for(int j=0;j<3;++j) for(int l=0;l<9;++l)
             row[l]+=grad[a][j]*r.tangent[9*(3*i+j)+l];
@@ -621,12 +632,13 @@ void scatter(std::vector<double>& force,const Tensor& flux,const std::vector<Vec
 // including full-invariant HGO-MA and HO-MA. For small strains only
 // the zero mode keeps its bulk stiffness.
 Response projected_response(const Projection& g,const std::vector<Vec3>& u,double young,
-                            double nu,SolidLaw law,bool tangent,const SolidCoefficients& coeff,
+                            double nu,SolidLaw law,TangentStorage storage,const SolidCoefficients& coeff,
                             const std::vector<Vec3>* direction=nullptr) {
     const auto& q=*g.quadratic;
     const auto n=u.size(),m=3*n;
     if(q.mode.empty()||q.mode.front().size()!=n) throw std::invalid_argument("Inconsistent SFVEM projection");
     const bool linear=law==SolidLaw::linear,mixed=g.mixed_pressure;
+    const bool tangent=storage!=TangentStorage::none,diagonal=storage==TangentStorage::diagonal;
     if(mixed&&!linear&&!has_split_volume(law))
         throw std::invalid_argument("mixed_pressure requires linear or a split volumetric energy");
     const double bulk=young/(3*(1-2*nu));
@@ -634,7 +646,7 @@ Response projected_response(const Projection& g,const std::vector<Vec3>& u,doubl
     if(mixed&&!(bulk>0&&std::isfinite(bulk))) throw std::invalid_argument("Invalid SFVEM bulk modulus");
     Response out;
     out.force.resize(m);
-    if(tangent) out.tangent.resize(m*m);
+    if(tangent) out.tangent.resize(diagonal?m:m*m);
     // The linear operator is state independent. An action only needs
     // its modal strains; the residual already checked the frozen J.
     const auto H=gradient_modes(q,linear&&direction?*direction:u);
@@ -642,7 +654,7 @@ Response projected_response(const Projection& g,const std::vector<Vec3>& u,doubl
         for(std::size_t k=0;k<H.size();++k) {
             const auto r=linear_material(H[k],young,nu,tangent,mixed&&k!=0);
             if(direction) scatter(out.force,r.first_piola,q.mode[k],g.volume);
-            else accumulate(out,r,q.mode[k],g.volume);
+            else accumulate(out,r,q.mode[k],g.volume,storage);
             if(k==0) out.cauchy=r.cauchy;
         }
         if(direction) {
@@ -724,9 +736,11 @@ Response projected_response(const Projection& g,const std::vector<Vec3>& u,doubl
                 for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
                     stress_action[k][i]+=w*phi[k]*dp[i];
             } else {
-                accumulate(out,r,grad,g.volume*w);
-                add_stretches(out,h,law,coeff,w);
-                for(int i=0;i<9;++i) out.cauchy[i]+=w*r.cauchy[i];
+                accumulate(out,r,grad,g.volume*w,storage);
+                if(!diagonal) {
+                    add_stretches(out,h,law,coeff,w);
+                    for(int i=0;i<9;++i) out.cauchy[i]+=w*r.cauchy[i];
+                }
             }
         }
         out.jacobian+=w*j;
@@ -741,6 +755,9 @@ Response projected_response(const Projection& g,const std::vector<Vec3>& u,doubl
             double dv=0;
             for(std::size_t i=0;i<m;++i) dv+=coupling[i]*(*direction)[i/3][i%3];
             for(std::size_t i=0;i<m;++i) out.force[i]+=g.volume*curvature*coupling[i]*dv;
+        } else if(diagonal) {
+            for(std::size_t i=0;i<m;++i)
+                out.tangent[i]+=g.volume*curvature*coupling[i]*coupling[i];
         } else {
             for(std::size_t i=0;i<m;++i) for(std::size_t j=0;j<m;++j)
                 out.tangent[i*m+j]+=g.volume*curvature*coupling[i]*coupling[j];
@@ -895,7 +912,8 @@ Response evaluate(const Projection& g,const std::vector<Vec3>& displacement,doub
                   double poisson,SolidLaw law,bool tangent,const SolidCoefficients& coefficients) {
     const auto n=g.gradient.size(),m=3*n;
     validate_state(g,displacement,young,poisson);
-    if(g.quadratic) return projected_response(g,displacement,young,poisson,law,tangent,coefficients);
+    if(g.quadratic) return projected_response(g,displacement,young,poisson,law,
+                                tangent?TangentStorage::full:TangentStorage::none,coefficients);
     Tensor h{};
     std::vector<Vec3> residual(n);
     for(std::size_t a=0;a<n;++a) {
@@ -946,6 +964,16 @@ std::vector<double> apply_tangent(const Projection& g,const std::vector<Vec3>& u
     validate_state(g,u,young,poisson);
     if(!g.quadratic||direction.size()!=u.size())
         throw std::invalid_argument("Expected an SFVEM projection and a full nodal direction");
-    return projected_response(g,u,young,poisson,law,false,coefficients,&direction).force;
+    return projected_response(g,u,young,poisson,law,TangentStorage::none,coefficients,&direction).force;
+}
+
+std::vector<double> tangent_diagonal(const Projection& g,const std::vector<Vec3>& u,
+                                     double young,double poisson,SolidLaw law,
+                                     const SolidCoefficients& coefficients,std::vector<double>* force) {
+    validate_state(g,u,young,poisson);
+    if(!g.quadratic) throw std::invalid_argument("Expected an SFVEM projection");
+    auto r=projected_response(g,u,young,poisson,law,TangentStorage::diagonal,coefficients);
+    if(force) *force=std::move(r.force);
+    return std::move(r.tangent);
 }
 } // namespace eonsim::vem3d

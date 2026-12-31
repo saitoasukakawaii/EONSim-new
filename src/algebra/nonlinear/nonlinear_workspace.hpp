@@ -59,6 +59,6 @@ struct NonlinearSystem::Workspace {
 
     Workspace(MPI_Comm comm,const AlgebraLayout& layout,const SolverConfig& settings,
               const std::vector<PetscInt>& constraints);
-    void initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free);
+    void initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free,bool diagonal_pc);
 };
 }

@@ -169,7 +169,7 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
     return nodes, elements
 
 
-def history(path, steps, dt, matrix_free=False):
+def history(path, steps, dt, matrix_free=False, jacobi=False):
     with path.with_suffix(".csv").open(newline="") as f:
         rows = [{key: float(v) for key, v in r.items()} for r in csv.DictReader(f)]
     require(len(rows) == steps, f"{path} expects {steps} accepted steps")
@@ -180,6 +180,9 @@ def history(path, steps, dt, matrix_free=False):
         actions = row["matrix_free_actions"]
         require(actions.is_integer() and (actions > 0 if matrix_free else actions == 0),
                 f"{path} step {i} unexpected MatShell action count {actions}")
+        updates = row["diagonal_updates"]
+        require(updates.is_integer() and (updates > 0 if jacobi else updates == 0),
+                f"{path} step {i} unexpected diagonal update count {updates}")
     return rows
 
 
@@ -261,13 +264,17 @@ def layered_cases(launch, work):
 
     # For uniaxial strain with nu=0, p=-sigma_xx/3. Retain the analytic
     # two-mode Newmark reference while exercising the shifted shell operator.
-    shell = work / "mixed_newmark.yaml"
-    shell.write_text(dynamic.read_text()+"formulation: sfvem\nmixed_pressure: true\nmatrix_free: true\n")
-    output = launch(shell, 2)
-    rows = history(output, 4, .01, matrix_free=True)
-    frame = fields(output, 2, 2, materials=(1, 0), order=2, pressures=pressures)
-    layered(rows, *frame, .01)
-    compare(dynamic_reference, (rows, {4: frame}))
+    # Four ranks leave two partitions empty during the diagonal reduction.
+    for pc, ranks in (("assembled", 2), ("jacobi", 4)):
+        shell = work / f"mixed_newmark_{pc}.yaml"
+        shell.write_text(dynamic.read_text()+"formulation: sfvem\nmixed_pressure: true\n"
+                         f"matrix_free: true\nmatrix_free_pc: {pc}\n")
+        output = launch(shell, ranks)
+        rows = history(output, 4, .01, matrix_free=True, jacobi=pc == "jacobi")
+        frame = fields(output, ranks, 2, materials=(1, 0), order=2, pressures=pressures)
+        layered(rows, *frame, .01)
+        compare(dynamic_reference, (rows, {4: frame}))
+        print(f"{shell.stem} ranks={ranks} updates={sum(r['diagonal_updates'] for r in rows):g}", flush=True)
 
 
 def fiber_layers(launch, case, order=0):
@@ -345,12 +352,26 @@ def mixed_fiber_layers(launch, work):
                 hi = j
         return j, *response(j, modified)
 
-    source = CASES / "sfvem_fiber_layers.yaml"
+    jacobi = CASES / "sfvem_fiber_layers.yaml"
+    assembled = work / "fiber_assembled.yaml"
     shell = work / "fiber_shell.yaml"
-    shell.write_text(source.read_text()+"\nmatrix_free: true\n")
-    for case, ranks in ((source, 1), (shell, 2)):
-        path = launch(case, ranks)
-        rows = history(path, 3, 0, matrix_free=case == shell)
+    shell.write_text(jacobi.read_text().replace("matrix_free_pc: jacobi\n", ""))
+    assembled.write_text(shell.read_text().replace("matrix_free: true\n", ""))
+    for case, ranks in ((assembled, 1), (shell, 2), (jacobi, 2), (jacobi, 4)):
+        reports = [] if case == jacobi else None
+        options = ("-nonlinear_matrix_free_pc_interval", "2") if ranks == 4 else ()
+        path = launch(case, ranks, options=options, reports=reports)
+        rows = history(path, 3, 0, matrix_free=case != assembled, jacobi=case == jacobi)
+        if reports is not None:
+            require(len(reports) == len(rows), "missing Jacobi solver report")
+            for row, stats in zip(rows, reports):
+                require(all(float(stats[key]) == 0 for key in ("nnz", "nnz_allocated", "jacobian_assemblies")),
+                        "Jacobi allocated or assembled a sparse matrix")
+                updates = int(stats["diagonal_updates"])
+                require(int(stats["diagonal_entries"]) == 36 and updates == row["diagonal_updates"],
+                        "wrong Jacobi storage or update count")
+                calls = int(stats["jacobian_callbacks"])
+                require(updates < calls if ranks == 4 else updates == calls, "Jacobi refresh interval")
         frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
         require(len(frames) == len(rows), "missing mixed fiber step")
         snapshots = {}
@@ -379,7 +400,8 @@ def mixed_fiber_layers(launch, work):
         else:
             compare(serial, (rows, snapshots))
         print(f"{case.stem} ranks={ranks} J={j0:.9g},{j1:.9g} p={pressure[0]:.9g},{pressure[1]:.9g} "
-              f"actions={sum(r['matrix_free_actions'] for r in rows):g}", flush=True)
+              f"actions={sum(r['matrix_free_actions'] for r in rows):g} "
+              f"updates={sum(r['diagonal_updates'] for r in rows):g}", flush=True)
 
 
 def sfvem_twist(launch, ranks):
@@ -837,6 +859,8 @@ def rejections(launch, work):
         ("standard_mixed", dict(model="linear", mixed_pressure=True), 1, "mixed_pressure"),
         ("bad_mixed_law", dict(formulation="sfvem", mixed_pressure=True), 1, "mixed_pressure"),
         ("standard_shell", dict(matrix_free=True), 1, "matrix_free"),
+        ("pc_without_shell", dict(formulation="sfvem", matrix_free_pc="jacobi"), 1, "matrix_free_pc"),
+        ("bad_shell_pc", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="lu"), 1, "matrix_free_pc"),
         ("contact_shell", dict(formulation="sfvem", matrix_free=True, contact=dict(plane, faces=plane["faces"][:1])),
          1, "matrix_free"),
         ("bad_formulation", dict(formulation="unknown"), 1, "formulation"),
@@ -853,6 +877,9 @@ def rejections(launch, work):
         case = work / f"{label}.yaml"
         case.write_text(json.dumps(dict(base, **change)))
         launch(case, ranks, why)
+
+    # A command-line PC override must fail before attempting a factorization.
+    launch(CASES / "sfvem_fiber_layers.yaml", 1, "jacobi", options=("-pc_type", "lu"))
 
     params = dict(fiber=[1, 0, 0], sheet=[0, 1, 0], a4=60, b4=1.5, a6=200, b6=2, kappa=0)
     for label, model, bad, why in (
@@ -888,9 +915,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vem3d-") as tmp:
         work = Path(tmp)
 
-        def launch(case, ranks, error=None):
+        def launch(case, ranks, error=None, options=(), reports=None):
             output = work / f"{case.stem}_{ranks}.pvtu"
-            cmd = [args.executable.resolve(), case, output]
+            cmd = [args.executable.resolve(), case, output, *options]
+            if reports is not None:
+                cmd.append("-solver_report")
             if ranks > 1:
                 cmd = [args.mpiexec, "-n", str(ranks), *cmd]
             result = subprocess.run(cmd, cwd=work, text=True, timeout=45,
@@ -901,6 +930,9 @@ def main():
                 print(f"rejected {case.stem} ranks={ranks}", flush=True)
             else:
                 require(result.returncode == 0, f"{case} failed: {result.stdout}")
+                if reports is not None:
+                    reports.extend(dict(item.split("=", 1) for item in line.split()[1:] if "=" in item)
+                                   for line in result.stdout.splitlines() if line.startswith("solver_report "))
             return output
 
         for name, shape, steps, dt, verify, extra_ranks in (
