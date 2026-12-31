@@ -716,7 +716,7 @@ def check_face_rank(case, work, executable, cells, added, gauges, components=1):
     print(line, flush=True)
 
 
-def enriched_pressure_jump(launch, work, executable):
+def enriched_pressure_jump(launch, work, executable, enrichment=True):
     # A continuous affine displacement gives different deviatoric stresses
     # in the two materials. The pressure jump preserves sigma_xx = 12 Pa.
     points, cells = mesh(2)
@@ -726,19 +726,21 @@ def enriched_pressure_jump(launch, work, executable):
         traction.append(dict(face=[a+1, a+2, a+6, a+5], value=[0, t, 0]))
         traction.append(dict(face=[a+2, a+3, a+7, a+6], value=[0, 0, t]))
     data = dict(points=points, cells=cells, dirichlet=fixed, traction=traction,
-                formulation="sfvem_adaptive", incompressible=True, enrich_internal_faces=True,
+                formulation="sfvem_adaptive", incompressible=True, enrich_internal_faces=enrichment,
                 materials=[dict(model="linear", young=e, poisson=.5) for e in (1200, 2400)],
                 cell_materials=[0, 1])
     shape = enriched_mesh(points, cells)
     require(shape[0][12] == (1., .5, .5), "missing material interface center")
+    name = "normal_pressure_jump" if enrichment == "normal" else "enriched_pressure_jump"
     for ranks in (1, 2):
-        case = work / f"enriched_pressure_jump_{ranks}.yaml"
+        case = work / f"{name}_{ranks}.yaml"
         config = data if ranks == 1 else dict(data, matrix_free=True, matrix_free_pc="gamg")
         case.write_text(json.dumps(config))
         if ranks == 1:
             check_face_rank(case, work, executable, 2, 1, 0)
             stats = pressure_stats(case, work, executable)
-            require(stats["constant_modes"] == "0", "traction must determine the pressure")
+            require(stats["constant_modes"] == "0" and int(stats["free_dofs"]) ==
+                    (21 if enrichment == "normal" else 23), "pressure jump space or traction datum")
         path = launch(case, ranks, options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
         row, = history(path, 1, 0, matrix_free=ranks == 2)
         require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10, "pressure jump constraints")
@@ -757,8 +759,134 @@ def enriched_pressure_jump(launch, work, executable):
             reference = [row], {1: (nodes, elements)}
         else:
             compare(reference, ([row], {1: (nodes, elements)}))
-    print(f"enriched_pressure_jump ranks=2 actions={row['matrix_free_actions']:g} "
+    print(f"{name} ranks=2 actions={row['matrix_free_actions']:g} "
           f"max_constraint={row['volume_constraint']:.3g}", flush=True)
+
+
+def normal_shear(launch, work, shape):
+    # Fully prescribed boundary, ux = gamma*y. For J = 1 and pinned p=0,
+    # sigma = mu dev(F F^T), first Piola stress = sigma F^(-T).
+    source = CASES / "sfvem_normal.yaml"
+    launch(source, 2, "-pressure_history requires a single-rank", options=("-pressure_history",))
+    direct = work / "normal_direct.yaml"
+    direct.write_text("\n".join(s for s in source.read_text().splitlines() if not s.startswith("matrix_free")))
+    spectra = []
+    for ranks, case in ((1, direct), (2, source)):
+        reports = []
+        path = launch(case, ranks, reports=reports, spectra=spectra if ranks == 1 else None,
+                      options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
+        require(len(reports) == 3 and all(int(s["dofs"]) == 101 for s in reports), "expected 81+12+8 unknowns")
+        if ranks == 2:
+            require(all(int(s["gamg_block_size"]) == 1 and int(s["pressure_mass"]) == 1
+                        and int(s["gamg_modes"]) > 0 for s in reports), "normal-face GAMG blocks")
+        rows = history(path, 3, 0, matrix_free=ranks == 2)
+        frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
+        require(len(frames) == len(spectra) == 3, "missing normal shear snapshot or spectrum")
+        states = {}
+        # For this homogeneous shear B_y(gamma) = B_y(0) - gamma B_x(0)
+        # before reducing the face columns. Keep the reference strain norm.
+        expected = (.437578573, .421782977, .409943990)
+        for step, (row, frame, spec) in enumerate(zip(rows, frames, spectra), 1):
+            require(int(spec["step"]) == step and int(spec["cells"]) == 8 and int(spec["free_dofs"]) == 15
+                    and int(spec["constant_modes"]) == 1 and int(spec["extra_null"]) == 0, "pressure history")
+            close([float(spec["beta"])], [expected[step-1]], "deformed beta", 1.e-6)
+            require(row["pressure_dofs"] == 8 and row["volume_constraint"] < 1.e-10, "finite shear constraints")
+            gamma = .2*step
+            energies(row, 1, 200*gamma**2)
+            nodes, cells = fields(path.parent/frame.get("file"), ranks, shape, order=2, original_points=27)
+            a, b = 400*gamma**2/3, 400*gamma
+            for cid, value in cells.items():
+                close(value, (1, 2*a, b, 0, b, -a, 0, 0, 0, -a), f"finite shear cell {cid}")
+            for i, pt in enumerate(shape[0]):
+                # Integrate traction P n over the nodal patch on each
+                # exterior face. All internal vertices have zero reaction.
+                dx, dy, dz = [(2*t-1)*math.prod(.5 if s == .5 else .25 for j, s in enumerate(pt) if j != d)
+                              if t in (0, 1) else 0 for d, t in enumerate(pt)]
+                reaction = (-a*dx+b*dy, (b+gamma*a)*dx-a*dy, -a*dz)
+                node_check(nodes, i, (gamma*pt[1], 0, 0), reaction=reaction)
+            states[step] = nodes, cells
+        if ranks == 1:
+            reference = rows, states
+        else:
+            compare(reference, (rows, states))
+    print(f"normal_shear ranks=2 beta={[s['beta'] for s in spectra]} energy={row['strain_energy']:g} "
+          f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
+
+
+def normal_oblique(launch, work, executable):
+    # Rotate a two-cube patch so that every component of its common
+    # normal is nonzero. The four shared corners move 0.01 along n.
+    # A linear tent integrates to A/3, so incompressibility enforces
+    # u_center - shift = -0.02 n, i.e. q = -0.03, independent of its sign convention.
+    vertices, cells = mesh(2)
+    def rotate(x, y, z):
+        return ((x-2*y-2*z)/3, (2*x+2*y-z)/3, (2*x-y+2*z)/3)
+
+    points = [rotate(*pt) for pt in vertices]
+    normal = (1/3, 2/3, 2/3)
+    shift = (.02, -.01, .015)
+
+    def motion(dx):
+        return [a+dx*b for a, b in zip(shift, normal)]
+
+    fixed = [[i, d, v] for i, (x, _, _) in enumerate(vertices)
+             for d, v in enumerate(motion(.01 if x == 1 else 0))]
+    shape = enriched_mesh(points, cells)
+    for mode in (True, "normal"):
+        case = work / f"oblique_face_{mode}.yaml"
+        case.write_text(json.dumps(dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5,
+                            model="linear", formulation="sfvem_adaptive", incompressible=True,
+                            enrich_internal_faces=mode, pressure_pin=0)))
+        stats = pressure_stats(case, work, executable)
+        require(int(stats["free_dofs"]) == (3 if mode is True else 1)
+                and stats["constant_modes"] == "1", "oblique patch pressure kernel")
+        path = launch(case, 1)
+        row, = history(path, 1, 0)
+        require(row["volume_constraint"] < 1.e-10 and row["strain_energy"] > 0, "oblique patch equilibrium")
+        # At the interface the total reaction is p_right*A*n; by virtual
+        # work the imposed displacement times this force equals 2*energy.
+        pressure = 2*row["strain_energy"]/.01
+        minima = {}
+        nodes, elements = fields(path, 1, shape, order=2, pressures=[0, pressure],
+                                 original_points=12, sampled_minima=minima)
+        close([row["min_J"]], [min(minima.values())], "oblique minimum J")
+        cell_check({0: elements[0]}, 1)
+        cell_check({1: elements[1]}, 1, -pressure, -pressure, -pressure)
+        for i, (x, _, _) in enumerate(vertices):
+            node_check(nodes, i, motion(.01 if x == 1 else 0), reaction=None)
+        node_check(nodes, 12, motion(-.02))
+        for start, force in ((0, 0), (4, pressure), (8, -pressure)):
+            total = [sum(nodes[i][3][d] for i in range(start, start+4)) for d in range(3)]
+            close(total, [force*s for s in normal], "rotated section reaction")
+        if mode is True:
+            reference = [row], {1: (nodes, elements)}
+        else:
+            compare(reference, ([row], {1: (nodes, elements)}))
+    print(f"normal_oblique q_abs=.03 pressure={pressure:.10g} energy={row['strain_energy']:.10g}", flush=True)
+
+    # Fix all corners. The scalar tests a body force with both normal
+    # and tangential components. Its volume weight on each side is
+    # (4/9)*(1/3)/4 + 1/36 = 7/108. Thus p_right/3 = 2*(7/108)*(n dot b).
+    body = (12, -3, 24)
+    fixed = [[i, d, 0] for i in range(12) for d in range(3)]
+    case = work / "normal_body.yaml"
+    case.write_text(json.dumps(dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5,
+                        model="linear", formulation="sfvem_adaptive", incompressible=True, body=body,
+                        enrich_internal_faces="normal", pressure_pin=0)))
+    path = launch(case, 1)
+    row, = history(path, 1, 0)
+    energies(row, 1, 0)
+    nodes, elements = fields(path, 1, shape, order=2, pressures=[0, 7], original_points=12)
+    cell_check({0: elements[0]}, 1)
+    cell_check({1: elements[1]}, 1, -7, -7, -7)
+    node_check(nodes, 12, ZERO)
+    for i, (x, y, z) in enumerate(vertices):
+        # T^T distributes the center load equally to all four corners.
+        # Each incident cube then contributes 1/8 of its total body force.
+        area = rotate(2*x-3, 2*y-1, 2*z-1) if x else ZERO
+        reaction = [-7*a/4-b*(2 if x == 1 else 1)/8 for a, b in zip(area, body)]
+        node_check(nodes, i, ZERO, reaction=reaction)
+    print("normal_body ranks=1 pressure=7", flush=True)
 
 
 def enriched_shear(launch, work, executable):
@@ -787,11 +915,21 @@ def enriched_shear(launch, work, executable):
         direct = work / f"enriched_{n}.yaml"
         direct.write_text(json.dumps(dict(data, enrich_internal_faces=True)))
         check_face_rank(direct, work, executable, n**3, added, 1)
+        normal = work / f"normal_{n}.yaml"
+        normal.write_text(json.dumps(dict(data, enrich_internal_faces="normal")))
+        check_face_rank(normal, work, executable, n**3, added, 1)
         if n == 6:
             # 216 cells and 1,995 free displacement components exceed both
             # dense spectrum caps. The face graph needs neither dense matrix.
             continue
         free = 3*(n-1)**3
+        reduced = pressure_stats(normal, work, executable)
+        require(int(reduced["free_dofs"]) == free+added and int(reduced["internal_face_nodes"]) == added
+                and reduced["constant_modes"] == "1", "incorrect normal face space")
+        # Independent dense reduction of the vector-face strain metric by
+        # u_c = mean(u_corner) + n*q. Compare beta before pinning pressure.
+        beta = {2: .458258487, 3: .337262847, 4: .326913504}
+        close([float(reduced["beta"])], [beta[n]], "normal reference beta", 1.e-6)
         original = work / f"unenriched_{n}.yaml"
         original.write_text(json.dumps(data))
         before = pressure_stats(original, work, executable, extra=3*n-2)
@@ -821,6 +959,7 @@ def enriched_shear(launch, work, executable):
         launch(capped, 2, "rank insufficient")
         shape = enriched_mesh(points, cells)
         require(len(shape[0]) == 39 and all(len(c) == 15 for c in shape[1]), "enriched fan topology")
+        normal_shear(launch, work, shape)
         for ranks, source in ((1, direct), (2, case)):
             path = launch(source, ranks, options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
             row, = history(path, 1, 0, matrix_free=ranks == 2)
@@ -1291,11 +1430,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vem3d-") as tmp:
         work = Path(tmp)
 
-        def launch(case, ranks, error=None, options=(), reports=None):
+        def launch(case, ranks, error=None, options=(), reports=None, spectra=None):
             output = work / f"{case.stem}_{ranks}.pvtu"
             cmd = [args.executable.resolve(), case, output, *options]
             if reports is not None:
                 cmd.append("-solver_report")
+            if spectra is not None:
+                cmd.append("-pressure_history")
             if ranks > 1:
                 cmd = [args.mpiexec, "-n", str(ranks), *cmd]
             result = subprocess.run(cmd, cwd=work, text=True, timeout=45,
@@ -1306,6 +1447,9 @@ def main():
                 print(f"rejected {case.stem} ranks={ranks}", flush=True)
             else:
                 require(result.returncode == 0, f"{case} failed: {result.stdout}")
+                if spectra is not None:
+                    spectra.extend(dict(item.split("=", 1) for item in line.split()[1:] if "=" in item)
+                                   for line in result.stdout.splitlines() if line.startswith("sfvem_pressure_history "))
                 if reports is not None:
                     reports.extend(dict(item.split("=", 1) for item in line.split()[1:] if "=" in item)
                                    for line in result.stdout.splitlines() if line.startswith("solver_report "))
@@ -1339,6 +1483,8 @@ def main():
         mixed_voronoi(launch, work, args.executable.resolve())
         enriched_shear(launch, work, args.executable.resolve())
         enriched_pressure_jump(launch, work, args.executable.resolve())
+        enriched_pressure_jump(launch, work, args.executable.resolve(), "normal")
+        normal_oblique(launch, work, args.executable.resolve())
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

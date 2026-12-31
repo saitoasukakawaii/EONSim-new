@@ -127,6 +127,12 @@ std::vector<double> apply_incompressible_tangent(const Projection& geometry,
                                                 const std::vector<Vec3>& direction,double pressure_direction,
                                                 double young,SolidLaw law,const SolidCoefficients& coefficients={});
 
+/// 精确给定仿射基态 h = grad_X u（行主序），允许任意非仿射增量。
+/// 按正交模式施加恒定材料切线。非均匀基态不可用单元平均 h 替代。
+std::vector<double> apply_affine_incompressible_tangent(const Projection& geometry,
+    const std::array<double,9>& h,double pressure,const std::vector<Vec3>& direction,
+    double pressure_direction,double young,SolidLaw law,const SolidCoefficients& coefficients={});
+
 /// SFVEM 冻结构形的精确切线作用，方向为每个局部顶点的位移增量。
 /// 结果顺序同 Response::force，不构造单元刚度矩阵，包含凝聚压力的变化。
 std::vector<double> apply_tangent(const Projection& geometry,const std::vector<Vec3>& displacement,

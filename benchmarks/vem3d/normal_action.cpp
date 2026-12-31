@@ -18,6 +18,7 @@ using namespace eonsim::vem3d;
 namespace {
 constexpr int ring[6][4]={{0,2,6,4},{1,3,7,5},{0,1,5,4},{2,3,7,6},{0,1,3,2},{4,5,7,6}};
 constexpr double p=.3, young=3.;
+constexpr std::array<double,9> shear{0.,.6,0.,0.,0.,.35,0.,0.,0.}; // Grad u, not F
 
 // Identical translated geometries share projection data. Only internal faces
 // are enriched. The base state F is a double shear with determinant one.
@@ -25,6 +26,7 @@ constexpr double p=.3, young=3.;
 struct Shape {
     Projection g;
     std::vector<Vec3> u,v;
+    double oracle_error=-1.;
     explicit Shape(int mask) {
         std::vector<Vec3> x;
         std::vector<Face> faces;
@@ -42,6 +44,19 @@ struct Shape {
         g=project(x,faces,Formulation::sfvem_adaptive,6,true);
         for(auto a:x) u.push_back({.6*a[1],.35*a[2],0.});
         v.resize(u.size());
+    }
+
+    // Compare every component, including the volume row, before restriction.
+    // One unabridged quadrature evaluation per local fan pattern in warm-up.
+    void compare(const std::vector<double>& r,double dp,SolidLaw law) {
+        const auto full=apply_incompressible_tangent(g,u,p,v,dp,young,law);
+        if(full.size()!=r.size()) throw std::runtime_error("Different Jv dimensions");
+        oracle_error=0.;
+        for(std::size_t a=0;a<r.size();++a) {
+            const double error=std::abs(r[a]-full[a])/std::max(1.,std::abs(full[a]));
+            if(!(error<1.e-10)) throw std::runtime_error("Affine Jv disagrees with quadrature");
+            oracle_error=std::max(oracle_error,error);
+        }
     }
 };
 
@@ -76,7 +91,7 @@ struct Grid {
         return (i>0)+2*(i+1<n)+4*(j>0)+8*(j+1<n)+16*(k>0)+32*(k+1<n);
     }
 
-    void cell(int i,int j,int k,SolidLaw law,bool check) {
+    void cell(int i,int j,int k,SolidLaw law,bool affine,bool check) {
         const int pattern=mask(i,j,k);
         auto& shape=shapes.at(pattern);
         auto& v=shape.v;
@@ -99,8 +114,10 @@ struct Grid {
             u[f/2]+=x[q[f]];
             v[id++]=u;
         }
-        auto r=apply_incompressible_tangent(shape.g,shape.u,p,v,x[pressure],young,law);
+        auto r=affine?apply_affine_incompressible_tangent(shape.g,shear,p,v,x[pressure],young,law)
+                     :apply_incompressible_tangent(shape.g,shape.u,p,v,x[pressure],young,law);
         if(check) {
+            if(affine&&shape.oracle_error<0.) shape.compare(r,x[pressure],law);
             local_work+=r.back()*x[pressure];
             for(std::size_t b=0;b<v.size();++b) for(int d=0;d<3;++d)
                 local_work+=r[3*b+d]*v[b][d];
@@ -116,7 +133,7 @@ struct Grid {
         for(int b=0;b<8;++b) for(int d=0;d<3;++d) y[indices[b]+d]+=r[3*b+d];
     }
 
-    double action(SolidLaw law,bool check) {
+    double action(SolidLaw law,bool affine,bool check) {
         std::fill(y.begin(),y.end(),0.);
         const auto halo=(hi-lo)*stride;
         double start=MPI_Wtime();
@@ -124,7 +141,7 @@ struct Grid {
                      MPI_COMM_WORLD,MPI_STATUS_IGNORE);
         double elapsed=MPI_Wtime()-start;
         local_work=0;
-        for(int k=lo;k<hi;++k) for(int j=0;j<n;++j) for(int i=0;i<n;++i) cell(i,j,k,law,check);
+        for(int k=lo;k<hi;++k) for(int j=0;j<n;++j) for(int i=0;i<n;++i) cell(i,j,k,law,affine,check);
         start=MPI_Wtime();
         MPI_Sendrecv(y.data()+halo,plane,MPI_DOUBLE,next,2,incoming.data(),plane,MPI_DOUBLE,prev,2,
                      MPI_COMM_WORLD,MPI_STATUS_IGNORE);
@@ -147,17 +164,32 @@ struct Grid {
 };
 
 void run(int n,int repeats,const std::string& mode,int rank,int ranks) {
-    if(n<3||n<ranks||n>2048||repeats<1||(mode!="linear"&&mode!="nhk"))
-        throw std::runtime_error("Expected 3 <= n <= 2048, n >= ranks, repeats >= 1, linear or nhk");
+    const bool affine=mode=="nhk_affine";
+    if(n<3||n<ranks||n>2048||repeats<1||(mode!="linear"&&mode!="nhk"&&!affine))
+        throw std::runtime_error("Expected 3 <= n <= 2048, n >= ranks, repeats >= 1, linear, nhk or nhk_affine");
     const auto law=mode=="linear"?SolidLaw::linear:SolidLaw::nhk_quad;
     Grid grid(n,rank,ranks);
-    grid.action(law,true);
+    grid.action(law,affine,true);
     auto reference=grid.verify();
+    double error=0.;
+    int checked=0;
+    if(affine) {
+        std::array<double,64> errors;
+        errors.fill(-1.);
+        for(const auto& [mask,shape]:grid.shapes) errors[mask]=shape.oracle_error;
+        MPI_Allreduce(MPI_IN_PLACE,errors.data(),64,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
+        for(double e:errors) if(e>=0.) {
+            error=std::max(error,e);
+            ++checked;
+        }
+        // On each axis a cell touches the lower boundary, neither, or the upper.
+        if(checked!=27) throw std::runtime_error("Incomplete comparison of affine fan patterns");
+    }
     std::vector<double> times,communication;
     for(int i=0;i<repeats;++i) {
         MPI_Barrier(MPI_COMM_WORLD);
         double start=MPI_Wtime();
-        double halo=grid.action(law,false);
+        double halo=grid.action(law,affine,false);
         double data[2]={MPI_Wtime()-start,halo},peak[2];
         MPI_Allreduce(data,peak,2,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
         times.push_back(peak[0]);
@@ -181,6 +213,7 @@ void run(int n,int repeats,const std::string& mode,int rank,int ranks) {
              <<",\"min_s\":"<<times.front()<<",\"max_s\":"<<times.back()
              <<",\"halo_median_s\":"<<median(communication)<<",\"rank_peak_MiB\":"<<maxrss
              <<",\"work\":"<<reference[0]<<",\"norm\":"<<reference[1]
+             <<",\"checked_masks\":"<<checked<<",\"quadrature_error\":"<<error
              <<",\"work_relative_error\":"<<reference[2]<<"}\n";
 }
 }
@@ -191,7 +224,7 @@ int main(int argc,char** argv) {
     MPI_Comm_rank(MPI_COMM_WORLD,&rank);
     MPI_Comm_size(MPI_COMM_WORLD,&ranks);
     try {
-        if(argc!=4) throw std::runtime_error("Usage: normal_action n repeats linear|nhk");
+        if(argc!=4) throw std::runtime_error("Usage: normal_action n repeats linear|nhk|nhk_affine");
         run(std::stoi(argv[1]),std::stoi(argv[2]),argv[3],rank,ranks);
     } catch(const std::exception& error) {
         std::cerr<<"rank "<<rank<<": "<<error.what()<<std::endl;

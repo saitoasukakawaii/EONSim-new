@@ -1008,6 +1008,10 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
         for(std::size_t a=0;a<n;++a) for(int i=0;i<3;++i)
             coupling[3*a+i]=-g.volume*q.mode[0][a][i];
     }
+    // Integrate the constant part analytically, including for very
+    // small shared faces. Retain all nonconstant cofactor moments.
+    const auto uniform=linear?Tensor{}:cofactor(H[0]);
+    if(!linear) scatter(coupling,uniform,q.mode[0],-g.volume);
     std::vector<Vec3> grad(linear?0:n);
     samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
         double j;
@@ -1029,7 +1033,8 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
                 grad[a]={};
                 for(std::size_t k=0;k<phi.size();++k) add(grad[a],phi[k],q.mode[k][a]);
             }
-            const auto cof=cofactor(h,pressure,tangent?&r:nullptr);
+            auto cof=cofactor(h,pressure,tangent?&r:nullptr);
+            for(int j=0;j<9;++j) cof[j]-=uniform[j];
             scatter(coupling,cof,grad,-g.volume*w);
             accumulate(out,r,grad,g.volume*w,storage);
             add_stretches(out,h,law,coeff,w);
@@ -1070,7 +1075,12 @@ std::vector<double> apply_incompressible_tangent(const Projection& g,const std::
     } else {
         const auto H=gradient_modes(q,u);
         Modes moments(H.size());
+        const auto uniform=cofactor(H[0]);
         long double change=0;
+        for(int i=0;i<9;++i) {
+            moments[0][i]=-pressure_direction*uniform[i];
+            change+=uniform[i]*dH[0][i];
+        }
         samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
             const auto dh=reconstruct(dH,phi);
             // The fixed-p constitutive action already includes -p D(cof F)[dh].
@@ -1086,8 +1096,9 @@ std::vector<double> apply_incompressible_tangent(const Projection& g,const std::
             // Use the same cofactor for both off-diagonal blocks. No pp term.
             const auto cof=cofactor(h);
             for(int i=0;i<9;++i) {
-                dp[i]-=pressure_direction*cof[i];
-                change+=w*cof[i]*dh[i];
+                const double variation=cof[i]-uniform[i];
+                dp[i]-=pressure_direction*variation;
+                change+=w*variation*dh[i];
             }
             for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
                 moments[k][i]+=w*phi[k]*dp[i];
@@ -1096,6 +1107,39 @@ std::vector<double> apply_incompressible_tangent(const Projection& g,const std::
         action.back()=-g.volume*static_cast<double>(change);
     }
     for(double x:action) if(!std::isfinite(x)) throw std::domain_error("Nonfinite SFVEM saddle action");
+    return action;
+}
+
+std::vector<double> apply_affine_incompressible_tangent(const Projection& g,const Tensor& h,
+        double pressure,const std::vector<Vec3>& direction,double pressure_direction,
+        double young,SolidLaw law,const SolidCoefficients& coeff) {
+    if(law==SolidLaw::linear)
+        return apply_incompressible_tangent(g,direction,pressure,direction,pressure_direction,young,law,coeff);
+    const double twice_mu=2*(young/3);
+    const auto& q=incompressible_projection(g,direction,pressure,twice_mu,law);
+    if(!std::isfinite(pressure_direction)) throw std::domain_error("Nonfinite SFVEM pressure direction");
+    // <phi_i phi_j> = delta_ij. At constant F the fixed-pressure material
+    // tangent is shared by all modes. Only phi_0 = 1 couples to P0 pressure.
+    HyperelasticResponse r;
+    try {
+        r=is_split_nhk(law)?mixed_nhk_from_displacement_gradient(h,twice_mu,0.,pressure,true)
+            :mixed_passive_solid_from_gradient(h,twice_mu,0.,law,coeff,pressure,true);
+    } catch(const StepRejected& error) {
+        throw std::domain_error(error.what());
+    }
+    const auto dH=gradient_modes(q,direction);
+    const auto cof=cofactor(h);
+    std::vector<double> action(3*direction.size()+1);
+    for(std::size_t k=0;k<dH.size();++k) {
+        Tensor dp{};
+        for(int i=0;i<9;++i) {
+            for(int j=0;j<9;++j) dp[i]+=r.tangent[9*i+j]*dH[k][j];
+            if(!k) dp[i]-=pressure_direction*cof[i];
+        }
+        scatter(action,dp,q.mode[k],g.volume);
+    }
+    action.back()=-g.volume*std::inner_product(cof.begin(),cof.end(),dH[0].begin(),0.);
+    for(double x:action) if(!std::isfinite(x)) throw std::domain_error("Nonfinite SFVEM affine saddle action");
     return action;
 }
 
@@ -1125,13 +1169,17 @@ std::vector<double> volume_row(const Projection& g,const std::vector<Vec3>& u,So
     const auto& q=incompressible_projection(g,u,0.,2.,law);
     const auto H=gradient_modes(q,u);
     Modes moments(H.size());
+    // Only phi_0 has nonzero mean. Integrate a constant cofactor exactly
+    // so quadrature roundoff on large neighbors cannot swamp tiny faces.
+    const auto mean=cofactor(H[0]);
+    moments.front()=mean;
     samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
         auto f=h;
         for(int c=0;c<3;++c) f[4*c]+=1.;
         checked_jacobian(f);
         const auto cof=cofactor(h);
         for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
-            moments[k][i]+=w*phi[k]*cof[i];
+            moments[k][i]+=w*phi[k]*(cof[i]-mean[i]);
     });
     std::vector<double> row(3*u.size());
     for(std::size_t k=0;k<H.size();++k) scatter(row,moments[k],q.mode[k],-g.volume);
