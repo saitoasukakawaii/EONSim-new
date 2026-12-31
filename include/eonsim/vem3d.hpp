@@ -15,11 +15,12 @@ struct Plane {
 };
 
 struct Options {
-    SolidLaw law=SolidLaw::neo_hookean;
+    SolidLaw law=SolidLaw::neo_hookean; ///< law、young、poisson、coefficients 用于均匀材料。
     double young=0,poisson=0,dt=0;   ///< Pa、无量纲、秒。dt=0 表示比例静力加载。
     Plane contact;
     int steps=1,max_iterations=40,output_interval=0;
     double search_distance=0;       ///< 正值启用可变形主面，给出两侧总运动上限 (m)。
+    SolidCoefficients coefficients{};
 };
 
 struct Problem {

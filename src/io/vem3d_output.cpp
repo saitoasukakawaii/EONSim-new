@@ -38,6 +38,7 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s) {
     for(int i=0;i<5;++i) field(names[i],3,*fields[i],3*np);
     writer.markup("</PointData><CellData>\n");
     writer.array<int>("Int32","GlobalId",1,nc,[&](auto emit){for(const auto& e:m.cells) emit(e.id);});
+    writer.array<int>("Int32","material_id",1,nc,[&](auto emit){for(const auto& e:m.cells) emit(e.material_id);});
     field("J",1,s.jacobian,nc);
     field("cauchy",9,s.cauchy,9*nc);
     writer.markup("</CellData><Points>\n");
@@ -90,6 +91,7 @@ void index(const fs::path& path,int ranks) {
     for(const auto* name:names)
         out<<"<PDataArray type=\"Float64\" Name=\""<<name<<"\" NumberOfComponents=\"3\"/>\n";
     out<<"</PPointData><PCellData>\n<PDataArray type=\"Int32\" Name=\"GlobalId\"/>\n"
+        <<"<PDataArray type=\"Int32\" Name=\"material_id\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"cauchy\" NumberOfComponents=\"9\"/>\n"
         <<"</PCellData><PPoints><PDataArray type=\"Float64\" NumberOfComponents=\"3\"/></PPoints>\n";

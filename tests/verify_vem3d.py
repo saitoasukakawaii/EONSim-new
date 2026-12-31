@@ -101,9 +101,12 @@ def topology(piece, gids, ids, cells, points):
         require(pos == end and sorted(rings) == sorted(map(sorted, expected)), f"cell {cid} faces")
 
 
-def fields(path, ranks, shape):
+def fields(path, ranks, shape, materials=None):
     points, cells = shape if isinstance(shape, tuple) else mesh(shape)
-    sources = [p.attrib["Source"] for p in ET.parse(path).findall("PUnstructuredGrid/Piece")]
+    grid = ET.parse(path).find("PUnstructuredGrid")
+    require(grid.find("PCellData/PDataArray[@Name='material_id'][@type='Int32']") is not None,
+            "missing PVTU material_id")
+    sources = [p.attrib["Source"] for p in grid.findall("Piece")]
     require(len(sources) == len(set(sources)) == ranks, "PVTU partition count")
     nodes, elements = {}, {}
     for src in sources:
@@ -113,6 +116,8 @@ def fields(path, ranks, shape):
         ids = array(piece, "CellData", "GlobalId", m, dtype=int)
         require(len(set(gids)) == n and set(gids) <= set(range(len(points))), f"{src} point IDs")
         require(len(set(ids)) == m and set(ids) <= set(range(len(cells))), f"{src} cell IDs")
+        expected = [materials[i] for i in ids] if materials is not None else [0]*m
+        require(array(piece, "CellData", "material_id", m, dtype=int) == expected, f"{src} material IDs")
         topology(piece, gids, ids, cells, points)
         xyz = array(piece, "Points", "", n, 3)
         vectors = [array(piece, "PointData", name, n, 3) for name in POINT_FIELDS]
@@ -167,6 +172,54 @@ def tension(rows, nodes, elements):
     cell_check(elements, 1.25, xx=225)
     for i in nodes:
         node_check(nodes, i, (0.25*(i//4), 0, 0), reaction=(-225/4, 0, 0) if i < 4 else ZERO)
+
+
+def layered(rows, nodes, elements, dt):
+    # Along x each cross section moves as one. The interface receives half
+    # the mass of each cube, giving M=diag(4,3) and K=[[5000,-4000],[-4000,4000]].
+    for step, row in enumerate(rows, 1):
+        u, v, a = [0.]*3, [0.]*3, [0.]*3
+        if not dt:
+            u[1], u[2] = .04*row["time"], .05*row["time"]
+        else:
+            # det(K-lambda M)=0. Each mode (1,r) undergoes an exact
+            # Newmark rotation around the static response to the 40 N load.
+            for sign in (-1, 1):
+                lam = (31000+sign*math.sqrt(31000**2-4*12*4000000))/24
+                r = (5000-4*lam)/4000
+                omega = math.sqrt(lam)
+                phase = step*2*math.atan(.5*dt*omega)
+                amplitude = 40*r/((4+3*r*r)*lam)
+                for i, mode in ((1, 1), (2, r)):
+                    u[i] += amplitude*mode*(1-math.cos(phase))
+                    v[i] += amplitude*mode*omega*math.sin(phase)
+                    a[i] += amplitude*mode*lam*math.cos(phase)
+        e0, e1 = u[1], u[2]-u[1]
+        energies(row, 1+min(e0, e1), .5*(1000*e0**2+4000*e1**2), .5*(4*v[1]**2+3*v[2]**2))
+    cell_check({0: elements[0]}, 1+e0, xx=1000*e0)
+    cell_check({1: elements[1]}, 1+e1, xx=4000*e1)
+    for i in nodes:
+        j = i//4
+        node_check(nodes, i, (u[j], 0, 0), (v[j], 0, 0), (a[j], 0, 0),
+                   reaction=(-1000*e0/4, 0, 0) if j == 0 else ZERO)
+
+
+def layered_cases(launch, work):
+    static = CASES / "layered.yaml"
+    dynamic = work / "layered_dynamic.yaml"
+    dynamic.write_text(static.read_text()+"\ndt: 0.01\n")
+    for case, dt in ((static, 0), (dynamic, .01)):
+        for ranks in (1, 2):
+            output = launch(case, ranks)
+            rows = history(output, 4, dt)
+            frame = fields(output, ranks, 2, materials=(1, 0))
+            layered(rows, *frame, dt)
+            result = rows, {4: frame}
+            if ranks == 1:
+                serial = result
+            else:
+                compare(serial, result)
+            print(f"{case.stem} ranks={ranks} strain={rows[-1]['strain_energy']:.10g}", flush=True)
 
 
 def contact(rows, nodes, elements):
@@ -385,6 +438,20 @@ def rejections(launch, work):
         case.write_text(json.dumps(dict(base, **change)))
         launch(case, ranks, why)
 
+    material = dict(model="linear", young=1000, poisson=0)
+    mixed = dict(points=points, cells=cells, dirichlet=base["dirichlet"],
+                 materials=[material, dict(material, young=4000, density=6)], cell_materials=[0, 1])
+    for label, change, ranks, why in (
+        ("mixed_syntax", dict(young=1000), 1, "materials"),
+        ("short_material_map", dict(cell_materials=[0]), 1, "cell_materials"),
+        ("negative_material", dict(cell_materials=[-1, 0]), 1, "cell_materials"),
+        ("missing_material", dict(cell_materials=[0, 2]), 2, "cell_materials"),
+        ("missing_layer_density", dict(dt=.01), 2, "density"),
+    ):
+        case = work / f"{label}.yaml"
+        case.write_text(json.dumps(dict(mixed, **change)))
+        launch(case, ranks, why)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -420,6 +487,7 @@ def main():
             serial = run_case(launch, name, 1, shape, steps, dt, verify)
             for ranks in extra_ranks:
                 compare(serial, run_case(launch, name, ranks, shape, steps, dt, verify))
+        layered_cases(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)
 

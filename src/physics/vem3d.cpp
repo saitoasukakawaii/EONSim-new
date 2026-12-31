@@ -13,6 +13,12 @@ namespace {
 struct Element {
     Projection geometry;
     std::vector<PetscInt> dofs;
+    const Material* material=nullptr; // borrowed for solve(), fixed before Newton
+
+    Response response(const std::vector<Vec3>& u,bool tangent) const {
+        const auto& m=*material;
+        return evaluate(geometry,u,m.young,m.poisson,m.law,tangent,m.coefficients);
+    }
 };
 
 std::vector<Vec3> gather(const Cell& cell,const std::vector<double>& u) {
@@ -24,7 +30,6 @@ std::vector<Vec3> gather(const Cell& cell,const std::vector<double>& u) {
 
 void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& plan,
             const NonlinearResult& result,Step& state) {
-    const auto& o=problem.options;
     const auto& mesh=problem.mesh;
     double local[2]={},sum[2]={};
     double min_j=std::numeric_limits<double>::infinity();
@@ -33,8 +38,7 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
         state.jacobian.resize(mesh.cells.size());
         state.cauchy.resize(mesh.cells.size()*9);
         for(std::size_t e=0;e<mesh.cells.size();++e) {
-            auto r=evaluate(plan[e].geometry,gather(mesh.cells[e],state.displacement),
-                            o.young,o.poisson,o.law,false);
+            auto r=plan[e].response(gather(mesh.cells[e],state.displacement),false);
             min_j=std::min(min_j,r.jacobian);
             state.jacobian[e]=r.jacobian;
             std::copy(r.cauchy.begin(),r.cauchy.end(),state.cauchy.begin()+9*e);
@@ -75,6 +79,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     const double du=dt?.25*dt*dt:1.;
     Step state;
     Interface contact(comm,problem);
+    const Material uniform{o.law,o.young,o.poisson,0.,o.coefficients};
     std::vector<Element> plan;
     std::vector<PetscInt> fixed;
     std::vector<double> prescribed,predictor,u;
@@ -87,6 +92,9 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
         u.resize(count);
         for(const auto& cell:mesh.cells) {
             Element e;
+            if(mesh.materials.empty()&&cell.material_id!=0)
+                throw std::invalid_argument("Missing VEM3D material table");
+            e.material=mesh.materials.empty()?&uniform:&mesh.materials.at(cell.material_id);
             std::vector<Vec3> x;
             for(int i:cell.nodes) {
                 x.push_back(mesh.nodes[i].x);
@@ -137,7 +145,7 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
                 const auto n=static_cast<PetscInt>(el.dofs.size());
                 Response r;
                 try {
-                    r=evaluate(el.geometry,gather(mesh.cells[e],u),o.young,o.poisson,o.law,jacobian!=nullptr);
+                    r=el.response(gather(mesh.cells[e],u),jacobian!=nullptr);
                 } catch(const std::domain_error& error) {
                     // SNES drains remote insertions and rejects this trial collectively.
                     throw StepRejected("VEM3D cell "+std::to_string(mesh.cells[e].id)+": "+error.what());
