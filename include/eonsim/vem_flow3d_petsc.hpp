@@ -1,5 +1,6 @@
 #pragma once
 #include "eonsim/vem_flow3d_mpi.hpp"
+#include <memory>
 
 namespace eonsim::flow3d {
 /// Collective PETSc backend for solve(). Requires PETSc initialized with real
@@ -19,9 +20,20 @@ Update petsc_fieldsplit_solve(MPI_Comm comm,int n,int primal,const Action& actio
                              const std::vector<Term>& rhs,const std::vector<int>& requested,
                              double tolerance);
 
+/// Jacobi uses only the SELFP diagonal. GMRES applies the assembled SELFP
+/// with left Jacobi, relative tolerance 1e-2 and at most 12 inner iterations.
+enum class PressurePC { jacobi, gmres };
+
+struct FieldSplitStats {
+    long long pressure_iterations=0; ///< Cumulative inner GMRES work on successful solves.
+};
+
 /// Reuse KSP, Mat, COO and halo plans over successive linearizations. Copies
 /// share one session. Use collectively and sequentially on one communicator,
 /// and release all copies before PetscFinalize. Actions are borrowed only
 /// for the duration of each solve. A graph change on any rank rebuilds all.
-std::function<decltype(petsc_fieldsplit_solve)> make_petsc_fieldsplit_solver();
+/// Use the same pressure mode on all ranks. Optional statistics accumulate
+/// separately from the outer flexible GMRES iterations in Update.
+std::function<decltype(petsc_fieldsplit_solve)> make_petsc_fieldsplit_solver(
+    PressurePC pressure=PressurePC::jacobi,std::shared_ptr<FieldSplitStats> stats={});
 } // namespace eonsim::flow3d

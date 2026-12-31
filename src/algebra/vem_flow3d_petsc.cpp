@@ -155,12 +155,14 @@ namespace {
 // its KSP work vectors) after any failed solve. No stale action can be reused.
 struct SplitSystem {
     int n,primal;
+    PressurePC mode;
     Coo coo;
     Gather gather;
     const Action* action=nullptr;
     PetscOwner<Mat,MatDestroy> pmat,shell;
     PetscOwner<Vec,VecDestroy> b,x,r;
     PetscOwner<KSP,KSPDestroy> ksp;
+    KSP inner=nullptr; // Borrowed from the pressure PCKSP for this fixed graph.
     bool configured=false;
 
     static PetscErrorCode multiply(Mat a,Vec in,Vec out) {
@@ -191,7 +193,7 @@ struct SplitSystem {
     }
 
     SplitSystem(MPI_Comm comm,int rows,int split,const std::vector<Entry>& matrix,
-                const std::vector<int>& ids):n(rows),primal(split) {
+                const std::vector<int>& ids,PressurePC pressure_pc):n(rows),primal(split),mode(pressure_pc) {
         EONSIM_PETSC(VecCreateMPI(comm,PETSC_DECIDE,n,b.put()));
         EONSIM_PETSC(VecDuplicate(b.get(),x.put()));
         EONSIM_PETSC(VecDuplicate(b.get(),r.put()));
@@ -238,8 +240,8 @@ struct SplitSystem {
         EONSIM_PETSC(KSPSetUp(ksp.get()));
         if(configured||primal==n) return;
         // The two KSPs become available only after FieldSplit setup.
-        // One GAMG cycle approximates A00^{-1}. For the negative pressure
-        // Schur use Jacobi on A11 - A10 diag(A00)^{-1} A01, never on A11.
+        // One GAMG cycle approximates A00^{-1}. Both pressure modes use
+        // A11 - A10 diag(A00)^{-1} A01, never the zero A11 alone.
         PC pc=nullptr;
         EONSIM_PETSC(KSPGetPC(ksp.get(),&pc));
         KSP* sub=nullptr;
@@ -253,12 +255,29 @@ struct SplitSystem {
         EONSIM_PETSC(PCSetType(pc,PCGAMG));
         EONSIM_PETSC(KSPSetType(pressure,KSPPREONLY));
         EONSIM_PETSC(KSPGetPC(pressure,&pc));
-        EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+        if(mode==PressurePC::jacobi) {
+            EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+        } else {
+            // Use the assembled SELFP as both inner operator and Pmat.
+            // Applying the symbolic Schur operator here would also invoke
+            // GAMG for every pressure iteration. Preserve the negative
+            // Schur sign. Outer FGMRES permits a variable inner accuracy.
+            EONSIM_PETSC(PCSetType(pc,PCKSP));
+            EONSIM_PETSC(PCSetUseAmat(pc,PETSC_FALSE));
+            EONSIM_PETSC(PCKSPGetKSP(pc,&inner));
+            EONSIM_PETSC(KSPSetType(inner,KSPGMRES));
+            EONSIM_PETSC(KSPSetPCSide(inner,PC_LEFT));
+            EONSIM_PETSC(KSPSetNormType(inner,KSP_NORM_PRECONDITIONED));
+            EONSIM_PETSC(KSPGMRESSetRestart(inner,12));
+            EONSIM_PETSC(KSPSetTolerances(inner,1e-2,0.,PETSC_DEFAULT,12));
+            EONSIM_PETSC(KSPGetPC(inner,&pc));
+            EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+        }
         configured=true;
     }
 
     Update solve(const Action& apply,const std::vector<Entry>& matrix,
-                 const std::vector<Term>& rhs,double tolerance) {
+                 const std::vector<Term>& rhs,double tolerance,FieldSplitStats* stats) {
         coo.refresh(pmat.get(),matrix);
         assemble_rhs(b.get(),rhs);
         EONSIM_PETSC(VecSet(x.get(),0.));
@@ -269,6 +288,8 @@ struct SplitSystem {
         action=&apply;
         EONSIM_PETSC(KSPSetTolerances(ksp.get(),0.,0.25*tolerance,PETSC_DEFAULT,3600));
         setup();
+        PetscInt before=0;
+        if(inner&&stats) EONSIM_PETSC(KSPGetTotalIterations(inner,&before));
         EONSIM_PETSC(KSPSolve(ksp.get(),b.get(),x.get()));
         KSPConvergedReason reason;
         PetscInt iterations=0;
@@ -286,32 +307,41 @@ struct SplitSystem {
             throw LinearSolveFailure("VEM FieldSplit unscaled shell residual exceeded tolerance");
         gather.read(x.get());
         result.values=gather.values;
+        if(inner&&stats) {
+            PetscInt after=0;
+            EONSIM_PETSC(KSPGetTotalIterations(inner,&after));
+            stats->pressure_iterations+=after-before;
+        }
         return result;
     }
 };
 } // namespace
 
-std::function<decltype(petsc_fieldsplit_solve)> make_petsc_fieldsplit_solver() {
+std::function<decltype(petsc_fieldsplit_solve)> make_petsc_fieldsplit_solver(
+        PressurePC pressure,std::shared_ptr<FieldSplitStats> stats) {
     // Keep the slot shared, including across copies taken before the first
     // solve. Its pointee is never moved while referenced by a MatShell.
     auto session=std::make_shared<std::unique_ptr<SplitSystem>>();
-    return [session](MPI_Comm comm,int n,int primal,const Action& action,
+    return [session,pressure,stats](MPI_Comm comm,int n,int primal,const Action& action,
                     const std::vector<Entry>& matrix,const std::vector<Term>& rhs,
                     const std::vector<int>& requested,double tolerance) -> Update {
         auto& s=*session;
         try {
             validate(comm,n,matrix,rhs,requested,tolerance);
-            int largest=0;
-            if(MPI_Allreduce(&primal,&largest,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
+            const int fields[]={primal,static_cast<int>(pressure)};
+            int largest[2]{};
+            if(MPI_Allreduce(fields,largest,2,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
                 throw std::runtime_error("VEM PETSc field reduction failed");
-            int status=(primal!=largest||primal>n||primal<0||(n&&(!primal||!action)))?2:
+            const bool invalid=fields[1]!=largest[1]||
+                (pressure!=PressurePC::jacobi&&pressure!=PressurePC::gmres);
+            int status=(invalid||primal!=largest[0]||primal>n||primal<0||(n&&(!primal||!action)))?2:
                        (!s||s->n!=n||s->primal!=primal||s->gather.ids!=requested||!s->coo.matches(matrix));
             if(MPI_Allreduce(MPI_IN_PLACE,&status,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||status==2)
                 throw std::runtime_error("Invalid VEM PETSc fields or action");
             if(status) s.reset();
             if(!n) return {};
-            if(!s) s=std::make_unique<SplitSystem>(comm,n,primal,matrix,requested);
-            return s->solve(action,matrix,rhs,tolerance);
+            if(!s) s=std::make_unique<SplitSystem>(comm,n,primal,matrix,requested,pressure);
+            return s->solve(action,matrix,rhs,tolerance,stats.get());
         } catch(...) {
             s.reset();
             throw;
