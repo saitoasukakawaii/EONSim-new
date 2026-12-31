@@ -124,6 +124,10 @@ H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹�
 
 [算法草稿](../../website/drafts/solid-arc-length.md)记录 `9751ec7`、`ed01100`、`87fb821` 的静力增广方程、带指定位移的切线、升降载路径和残量尺度回归。单位切线起步必须给结构方程提供有意义的参考范数。含解析解、实现与小规模验证，未测性能。
 
+## 2026-12-31 | 混合 SFVEM 纤维材料
+
+[混合纤维材料的压力与物理伸长比](../../website/drafts/vem3d-mixed-fiber-pressure.md)。`d0d53e6` 从体积势推导凝聚曲率，区分 HGO-MA 的体积压力和平均正应力，说明非仿射伸长比与双层反力各能检验什么。[测试记录](../development/CODEX_SESSION_LOG.md#2026-12-31--混合-sfvem-纤维材料)。
+
 ## 2026-12-31 | 自适应混合 SFVEM
 
 [三维 SFVEM 怎样选投影阶次并消去单元压力](../../website/drafts/vem3d-mixed-adaptive-action.md)推导凝聚切线与非常数模态的偏应变秩判据，说明星形分解和 Newmark 方向导数。实现 `0ccea84`，[核验记录](../development/CODEX_SESSION_LOG.md#2026-12-31--自适应混合-sfvem)。待审查草稿。

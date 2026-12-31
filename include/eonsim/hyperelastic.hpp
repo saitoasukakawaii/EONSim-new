@@ -128,6 +128,16 @@ HyperelasticResponse split_nhk_from_displacement_gradient(const Space3::Tensor<d
 
 /// det(I+H)−1，保留小应变时直接相减会丢失的体积增量。
 double deformation_volume_change(const Space3::Tensor<double>& H);
+/// Whether a finite-strain law has a separable volumetric potential U(J).
+constexpr bool has_split_volume(SolidLaw law) {
+    return is_split_nhk(law)||uses_solid_coefficients(law);
+}
+struct CondensedVolume {
+    double energy,pressure,curvature; ///< U(Jbar), -U'(Jbar), U''(Jbar) in Pa.
+};
+/// Mean volume change is the reference average of J-1, not det(mean F)-1.
+CondensedVolume condensed_volume(double mean_change,double bulk,SolidLaw law,
+                                 const SolidCoefficients& coefficients);
 /// Isochoric nHK energy minus p*(J-1) and its derivatives at fixed p (compression positive).
 /// The caller adds the compliance term -p²/(2*K) and any pressure condensation.
 HyperelasticResponse mixed_nhk_from_displacement_gradient(const Space3::Tensor<double>& H,
@@ -141,6 +151,15 @@ HyperelasticResponse passive_solid(const Space3::Tensor<double>& F,double young,
 /// H=grad(d)；残量、牛顿切线和单方向乘法共享同一应力表达式。
 HyperelasticResponse passive_solid_from_gradient(const Space3::Tensor<double>& H,double young,double poisson,
     SolidLaw law,const SolidCoefficients& coefficients,bool compute_tangent);
+/// MR and tissue contributions minus p*(J-1). All fiber invariants retain
+/// their original full or isochoric kinematics. Pressure is held fixed.
+HyperelasticResponse mixed_passive_solid_from_gradient(const Space3::Tensor<double>& H,
+    double young,double poisson,SolidLaw law,const SolidCoefficients& coefficients,
+    double pressure,bool compute_tangent);
+/// Fixed-pressure derivative in a single direction, without forming the 9x9 tangent.
+Space3::Tensor<double> mixed_passive_solid_action(const Space3::Tensor<double>& H,
+    const Space3::Tensor<double>& direction,double young,double poisson,SolidLaw law,
+    const SolidCoefficients& coefficients,double pressure);
 /// For MR and the fiber laws, differentiate only the terms proportional to Young's modulus.
 Space3::Tensor<double> passive_young_piola(const Space3::Tensor<double>& H,double poisson,
     SolidLaw law,const SolidCoefficients& coefficients);

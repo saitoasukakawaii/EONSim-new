@@ -56,6 +56,7 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
 struct Response {
     double energy=0;                     ///< 含稳定项的单元总应变能（J）。
     double pressure=0;                   ///< 混合离散的单元压力（Pa，压缩为正），纯位移时为 0。
+    double fiber_stretch=0,sheet_stretch=0; ///< 参考体积平均的 |F f₀|、|F s₀|，无方向时均为 0。
     double jacobian=1;                   ///< 投影变形梯度行列式的参考体积平均值。
     double min_jacobian=1;               ///< 各积分点 J 的最小值。
     std::array<double,9> cauchy{};         ///< 参考体积平均材料 Cauchy 应力，行主序（Pa）。
@@ -71,7 +72,7 @@ struct Response {
  * 支持小应变 linear、Neo-Hookean 及其三种体积拆分、StVK 及其修改型、
  * Mooney-Rivlin、HGO、HGO-MA、Guccione、HO 和 HO-MA。
  * @param[in] coefficients 参数化材料与固体 FEM 共用的系数，纤维方向取参考构形。
- * @note 混合模式支持 linear 和 nhk_quad，有限体积模量，恢复压缩为正的 P0 压力。
+ * @note 混合模式支持 linear、三种分裂 NHK 和参数化材料，恢复压缩为正的 P0 压力。
  * @note standard 使用 young/(1+poisson) 作为稳定模量，sfvem 无附加稳定项。
  * @throws std::invalid_argument 材料参数或输入尺寸无效。
  * @throws std::domain_error 任一积分点的投影 J 非正或试算响应不可表示，可缩步重试。

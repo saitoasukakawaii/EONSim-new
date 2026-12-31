@@ -373,6 +373,21 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | 混合 SFVEM 纤维材料
+
+基于 `8b278ff`。`f893329` 扩展固定压力材料核。`fc11739` 接入 SFVEM、单方向本构导数和 VTU/PVTU。`d0d53e6` 增加回归和算例。原凝聚式把曲率固定为 K，直接套用到 M94、ST91 会在平均 J 偏离 1 时给出错误切线。改为在当前平均体积比计算 U″，固定压力时保留余子式导数。用单元非仿射变形区分平均伸长、平均梯度和均方根，见[推导](../../website/drafts/vem3d-mixed-fiber-pressure.md)。
+
+本地 GCC 14.2.0 单进程运行以下命令，通过。最大缩放误差为数值 9.37e−14、虚功 9.77e−9、切线 1.33e−8、切线作用 2.03e−14。
+
+```bash
+g++ -O2 -DNDEBUG -std=c++17 -Iinclude -Wall -Wextra -Wpedantic tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_sfvem_fibers
+../verify_sfvem_fibers
+python3 -B tests/verify_vem3d.py --help
+git diff --check
+```
+
+本地没有 PETSc。另在仓库外用临时 Newton-CG 驱动和 Open MPI 5.0.7 调用实际读入、单元、分区和输出代码，运行 `cd ../sf_fiber_tmp && UCX_VFS_ENABLE=n python3 -B test.py`。1 进程组装及 2 进程方向作用的三步双层解析对照通过，压力为 −223.713831 和 −169.526324 Pa，后者调用 18 次，末步残量 4.25e−12。临时驱动不进入仓库。正式 PETSc 3.23.7 MatShell 与共享本构的验证以本次 PR 的数值 CI 为准，本地未运行。
+
 ## 2026-12-31 | 自适应混合 SFVEM
 
 基于 `c9ecfab`。`f7f4f1e` 增加固定压力等容 nHK 响应，`a975ce5` 增加自适应梯度、P₀ 压力凝聚和单元切线作用，`a5544eb` 注册 MatShell、Newmark 与字段输出，`0ccea84` 接入严格星形几何。算法推导和失效模式见[草稿](../../website/drafts/vem3d-mixed-adaptive-action.md)。
