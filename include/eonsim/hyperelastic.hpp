@@ -126,6 +126,13 @@ HyperelasticResponse nhk_m94_from_displacement_gradient(const Space3::Tensor<dou
 HyperelasticResponse split_nhk_from_displacement_gradient(const Space3::Tensor<double>& H,double young,
     double poisson,SolidLaw law,bool compute_tangent=true);
 
+/// det(I+H)−1，保留小应变时直接相减会丢失的体积增量。
+double deformation_volume_change(const Space3::Tensor<double>& H);
+/// Isochoric nHK energy minus p*(J-1) and its derivatives at fixed p (compression positive).
+/// The caller adds the compliance term -p²/(2*K) and any pressure condensation.
+HyperelasticResponse mixed_nhk_from_displacement_gradient(const Space3::Tensor<double>& H,
+    double young,double poisson,double pressure,bool compute_tangent=true);
+
 /** StVK、modified StVK、MR、HGO、Guccione 与 HO。约定同 neo_hookean。
  * 各向异性项使用参考方向，HO 平滑开关采用精确的一阶、二阶导数。
  */
