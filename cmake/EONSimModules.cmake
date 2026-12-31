@@ -154,6 +154,7 @@ eonsim_module(kernels SOURCES
     src/physics/nurbs_low_order.cpp
     src/physics/nurbs_transfer.cpp
     src/physics/nurbs_projection.cpp
+    src/physics/nurbs_inverse.cpp
     src/physics/fsi/mapped_element.cpp
     src/physics/hyperelastic.cpp
     src/physics/solid_element.cpp

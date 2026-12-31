@@ -3,6 +3,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 
 namespace {
@@ -11,6 +12,11 @@ using Vector=std::vector<double>;
 using Index=std::size_t;
 void check(bool ok,const char* message) {
     if(!ok) throw std::runtime_error(message);
+}
+
+template<class Action> void reject(Action action) {
+    try { action(); } catch(const std::invalid_argument&) { return; }
+    throw std::runtime_error("Invalid Greville input accepted");
 }
 
 Patch linear(bool solid) {
@@ -27,19 +33,31 @@ Patch linear(bool solid) {
 
 void identity() {
     const FsiPatch patch(linear(false),linear(true));
+    const GrevilleInverse inv(patch);
+    Vector x(patch.size(),.7),bad(patch.size()-1);
+    reject([&]{inv.apply(bad,0.);});
+    reject([&]{inv.apply_transpose(bad);});
+    bad=x;
+    bad.back()=std::numeric_limits<double>::quiet_NaN();
+    reject([&]{inv.apply(bad,.1);});
+    reject([&]{inv.apply_transpose(bad);});
     for(double dt:{-1.,std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN()}) {
-        try { patch.greville_transfer(dt); } catch(const std::invalid_argument&) { continue; }
-        throw std::runtime_error("Invalid Greville time step accepted");
+        reject([&]{patch.greville_transfer(dt);});
+        reject([&]{inv.apply(x,dt);});
     }
+    inv.apply(x,.11);
+    inv.apply_transpose(x);
     const auto c=patch.greville_transfer();
     check(c.values.size()==patch.size() && c.graph.columns.size()==patch.size() &&
           c.graph.offsets.size()==patch.size()+1 && c.graph.offsets.back()==patch.size(),
           "Q1 identity extent");
-    for(Index i=0;i<patch.size();++i)
+    for(Index i=0;i<patch.size();++i) {
         check(c.graph.offsets[i]==i && c.graph.columns[i]==i && c.values[i]==1.,"Q1 identity");
+        check(std::abs(x[i]-.7)<1.e-14,"Q1 inverse identity");
+    }
 }
 
-// Repeated and nonuniform axial knots, with one cubic interior site on a simple
+// Repeated axial knots, with one cubic interior site on a simple
 // knot. Preserve a true quarter circle at z=0 and on the conforming trace.
 // Elsewhere perturb weights jointly across all three axes.
 Patch curved(bool solid) {
@@ -96,6 +114,84 @@ Vector dense(const Patch& p,Index site) {
     }
     for(auto& y:row) y/=den;
     return row;
+}
+
+Vector product(const LowOrderPattern& graph,const Vector& values,const Vector& x,bool transpose=false) {
+    Vector y(x.size());
+    for(Index i=0;i<x.size();++i)
+        for(Index k=graph.offsets[i];k<graph.offsets[i+1];++k) {
+            const auto j=graph.columns[k];
+            y[transpose?j:i]+=values[k]*x[transpose?i:j];
+        }
+    return y;
+}
+
+double inverse(const FsiPatch& patch) {
+    const GrevilleInverse inv(patch);
+    Vector x(patch.size()),y(x.size());
+    for(Index i=0;i<x.size();++i) {
+        x[i]=std::cos(1.27*i);
+        y[i]=std::sin(.415*i+.25);
+    }
+    double worst=0.;
+    const auto compare=[&](const Vector& got,const Vector& ref) {
+        for(Index i=0;i<ref.size();++i) {
+            const double err=std::abs(got.at(i)-ref[i])/(1.+std::abs(ref[i]));
+            check(err<5.e-13,"Tensor inverse or transformed operator mismatch");
+            worst=std::max(worst,err);
+        }
+    };
+    // Reuse one factorization while changing the wall-to-mesh lift.
+    const GrevillePreconditioner projected(patch);
+    const auto low=patch.low_order_pattern();
+    auto trial=x;
+    for(auto& v:trial) v*=.001;
+    for(double dt:{.073,1.2,0.}) {
+        const auto c=patch.greville_transfer(dt);
+        auto u=product(c.graph,c.values,x),v=x;
+        inv.apply(u,dt);
+        inv.apply(v,dt);
+        compare(u,x);
+        compare(product(c.graph,c.values,v),x);
+        if(dt!=0.) {
+            // C_0^{-T} P_projected C_dt^{-1} x = P_Q1 x at a moving state.
+            FsiParameters params;
+            params.dt=dt;
+            const auto frozen=patch.linearize(params,patch.rest(),trial);
+            auto result=product(projected.pattern(),projected.values(frozen),v);
+            inv.apply_transpose(result);
+            compare(result,product(low,frozen.low_order_values(low),x));
+            continue;
+        }
+        auto a=product(c.graph,c.values,y,true),b=y;
+        inv.apply_transpose(a);
+        inv.apply_transpose(b);
+        compare(a,y);
+        compare(product(c.graph,c.values,b,true),y);
+        const auto lhs=std::inner_product(v.begin(),v.end(),y.begin(),0.);
+        const auto rhs=std::inner_product(x.begin(),x.end(),b.begin(),0.);
+        check(std::abs(lhs-rhs)<2.e-12*(1.+std::abs(lhs)),"Inverse duality");
+    }
+    return worst;
+}
+
+// Grow only one cubic axis. Dense axis factors would exhibit quadratic growth.
+Index storage(Index n) {
+    auto volume=[&](bool solid) {
+        Patch p;
+        p.degree={3,1,1};
+        auto& t=p.knots[0];
+        t.assign(4,0.);
+        for(Index i=1;i<n;++i) t.push_back(double(i)/n);
+        t.insert(t.end(),4,1.);
+        p.knots[1]=p.knots[2]={0.,0.,1.,1.};
+        for(int k=0;k<2;++k) for(double y:{0.,1.}) for(Index i=0;i<n+3;++i) {
+            p.control.push_back({(t[i+1]+t[i+2]+t[i+3])/3,y,double(k+solid)});
+            p.weights.push_back(1.);
+        }
+        return p;
+    };
+    return GrevilleInverse(FsiPatch(volume(false),volume(true))).storage_bytes();
 }
 
 double verify(double dt) {
@@ -157,5 +253,16 @@ double verify(double dt) {
 int main() {
     identity();
     const auto error=std::max(verify(0.),verify(.073));
-    std::cout<<"Greville transfer max absolute coefficient error="<<error<<'\n';
+    auto f=curved(false),s=curved(true);
+    // Unequal nonzero spans on both sides of a simple cubic knot.
+    f.knots[1][7]=s.knots[1][7]=.4375;
+    const auto base=inverse(FsiPatch(f,s));
+    for(auto& w:f.weights) w=std::ldexp(w,200);
+    for(auto& w:s.weights) w=std::ldexp(w,-200);
+    const auto scaled=inverse(FsiPatch(f,s));
+    const auto small=storage(24),large=storage(144);
+    check(small>0 && large>small && large<8*small,"Greville inverse factor storage growth");
+    std::cout<<"Greville transfer max absolute coefficient error="<<error
+             <<" max scaled inverse and Q1 error="<<std::max(base,scaled)
+             <<" factor bytes="<<small<<"/"<<large<<'\n';
 }

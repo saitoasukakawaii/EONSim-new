@@ -84,7 +84,26 @@ public:
                        const std::vector<double>& accepted) const;
 private:
     friend class GrevillePreconditioner;
+    friend class GrevilleInverse;
     std::shared_ptr<const detail::PatchPair> pair_;
+};
+
+/** Tensor-product inverse of the rational Greville maps on one patch pair.
+ * Independent of the time step. Fields are in FsiPatch order and the input
+ * vector is overwritten. Apply global physical constraints separately.
+ */
+class GrevilleInverse {
+public:
+    explicit GrevilleInverse(const FsiPatch& patch);
+    /// Storage of the factor arrays, excluding shared patch geometry and scratch.
+    std::size_t storage_bytes() const;
+    /// C_dt^{-1}, including interior mesh samples of the lifted wall (dt >= 0).
+    void apply(std::vector<double>& x,double dt) const;
+    /// C_0^{-T} on the dual load. Mesh reactions never enter momentum.
+    void apply_transpose(std::vector<double>& x) const;
+private:
+    struct Data;
+    std::shared_ptr<const Data> data_;
 };
 
 /** Optional assembled auxiliary operator in spline coordinates, C_0^T P_Q1 C_dt.
