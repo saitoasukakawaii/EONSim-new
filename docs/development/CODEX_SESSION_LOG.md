@@ -420,6 +420,25 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | 三维 VEM 分区材料
+
+基于 `31c8ceb`。单元 `1ee48b3`、材料表和 MPI 分发 `d83b849`、附加验证 `0460aa9`。原先装配与应力恢复分别读取同一套全局参数，集总质量也只乘单一密度。现按单元预绑定材料，共享节点从各入射单元分别累加。材料表随分区去重，均匀输入保留旧路径。每项本构的能量、应力和切线均复用现有材料核，线弹性沿用 VEM 原公式。
+
+本地 GCC 14.2.0 的单元检查命令如下。
+
+```bash
+g++ -O2 -DNDEBUG -std=c++17 -Iinclude -Wall -Wextra -Wpedantic tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_vem3d_element
+../verify_vem3d_element
+```
+
+13 种材料通过。数值、能量导数、切线最大缩放误差分别为 4.57e−14、9.77e−9、2.14e−9。用独立两自由度加速度递推交叉检查双层杆的离散模态参考值，第 4 步界面位移 0.00131430352 m，端部 0.00887767775 m。
+
+本地缺少 PETSc 和开发头。临时检查用 yaml-cpp 0.8.0 与 Open MPI 5.0.7 运行库、对应版本头文件及仅供类型声明的 PETSc 占位头。以下为工作区临时命令，辅助程序不纳入仓库，未调用 PETSc。使用 `bash deps/read_case/run.sh` 与 `bash deps/read_case/run_hgo.sh`，各以 `mpiexec --oversubscribe -n 1/2/4` 分别核查输入、分区和给定位移的响应。双层杆总质量 8 kg、应变能 1 J、应力 40 Pa，原拉伸案例 225 Pa。空分区、节点归属和 7 类非法输入检查通过。等容 HGO-MA 测试应力最大绝对偏差 1.14e−13 Pa。
+
+`bash deps/read_case/compile_fiber.sh && bash deps/read_case/run_fiber.sh` 用两进程和真实单元内力、切线在两个截面位移组成的子空间迭代。40、80、120 Pa 各 4 次更新，末态伸长比 1.094699900 与 1.054975131，能量 9.042139402 J。与 `tests/verify_vem3d.py` 中独立二分解相比，三步侧向反力最大绝对偏差 2.31e−14 N。驱动与输出在本地只做语法检查。完整 PETSc 回归可按[手册](VEM3D.md)运行 `ctest --preset release -R '^vem3d_.*$' -V`。未做多节点性能测试。
+
+GitHub [Release 选测 52912252803](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52912252803) 对 `3ed7335` 与主线的测试合并版本 `caf3665` 执行 `scripts/cloud/run.sh 3.23.7 release explicit .cloud build/ci/plan.json`。核对 `evidence/ctest.log`，两项二维及五项三维 VEM 测试全部通过，无复用。双层杆 1、2 进程终态静力应变能 1 J、动态应变能 0.1152729562 J。两进程纤维层伸长比 1.0946999 和 1.05497513，异质双体接触峰值合力 129.411765 N。VTU/PVTU 材料编号读回与输入一致。
+
 ## 2026-12-22 | 三维 VEM 摩擦接触与并行验证
 
 `61d85bc` 引入库仑摩擦、可变形体间接触、自接触、分布式接触图和规则块基准。`b483075` 加入自由超弹性双体碰撞及逐步独立验收。原有固体 FEM 驱动未改。接触点由从节点拥有者处理，主面可以在其它进程。开口时显式保留后续闭合用的矩阵条目。罚穿透使简单的重心反力分配留下切向力偶，用重心梯度给主面增加法向力矩补偿。切向历史只随已接受的时间步提交。整体投影 J 为正不能排除主面局部折叠，因此还检查扇区朝向。持续粘滑跨非邻接面及搜索位移越界会拒绝试算或该步。

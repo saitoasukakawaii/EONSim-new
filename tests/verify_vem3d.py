@@ -101,9 +101,14 @@ def topology(piece, gids, ids, cells, points):
         require(pos == end and sorted(rings) == sorted(map(sorted, expected)), f"cell {cid} faces")
 
 
-def fields(path, ranks, shape):
+def fields(path, ranks, shape, materials=None, expected_minima=None):
     points, cells = shape if isinstance(shape, tuple) else mesh(shape)
-    sources = [p.attrib["Source"] for p in ET.parse(path).findall("PUnstructuredGrid/Piece")]
+    grid = ET.parse(path).find("PUnstructuredGrid")
+    require(grid.find("PCellData/PDataArray[@Name='material_id'][@type='Int32']") is not None,
+            "missing PVTU material_id")
+    require(grid.find("PCellData/PDataArray[@Name='J_min'][@type='Float64']") is not None,
+            "missing PVTU J_min")
+    sources = [p.attrib["Source"] for p in grid.findall("Piece")]
     require(len(sources) == len(set(sources)) == ranks, "PVTU partition count")
     nodes, elements = {}, {}
     for src in sources:
@@ -113,6 +118,8 @@ def fields(path, ranks, shape):
         ids = array(piece, "CellData", "GlobalId", m, dtype=int)
         require(len(set(gids)) == n and set(gids) <= set(range(len(points))), f"{src} point IDs")
         require(len(set(ids)) == m and set(ids) <= set(range(len(cells))), f"{src} cell IDs")
+        expected = [materials[i] for i in ids] if materials is not None else [0]*m
+        require(array(piece, "CellData", "material_id", m, dtype=int) == expected, f"{src} material IDs")
         topology(piece, gids, ids, cells, points)
         xyz = array(piece, "Points", "", n, 3)
         vectors = [array(piece, "PointData", name, n, 3) for name in POINT_FIELDS]
@@ -124,6 +131,10 @@ def fields(path, ranks, shape):
                     close(actual, other, f"{src} shared node {gid}", 1e-11)
             nodes[gid] = value
         jac = array(piece, "CellData", "J", m)
+        minima = array(piece, "CellData", "J_min", m)
+        # Standard VEM and affine SFVEM patches have a constant projected J.
+        expected = jac if expected_minima is None else [expected_minima[i] for i in ids]
+        close(minima, expected, f"{src} minimum quadrature J", 1e-10)
         stress = array(piece, "CellData", "cauchy", m, 9)
         for cid, j, s in zip(ids, jac, stress):
             require(cid not in elements, f"cell {cid} emitted twice")
@@ -167,6 +178,123 @@ def tension(rows, nodes, elements):
     cell_check(elements, 1.25, xx=225)
     for i in nodes:
         node_check(nodes, i, (0.25*(i//4), 0, 0), reaction=(-225/4, 0, 0) if i < 4 else ZERO)
+
+
+def layered(rows, nodes, elements, dt):
+    # Along x each cross section moves as one. The interface receives half
+    # the mass of each cube, giving M=diag(4,3) and K=[[5000,-4000],[-4000,4000]].
+    for step, row in enumerate(rows, 1):
+        u, v, a = [0.]*3, [0.]*3, [0.]*3
+        if not dt:
+            u[1], u[2] = .04*row["time"], .05*row["time"]
+        else:
+            # det(K-lambda M)=0. Each mode (1,r) undergoes an exact
+            # Newmark rotation around the static response to the 40 N load.
+            for sign in (-1, 1):
+                lam = (31000+sign*math.sqrt(31000**2-4*12*4000000))/24
+                r = (5000-4*lam)/4000
+                omega = math.sqrt(lam)
+                phase = step*2*math.atan(.5*dt*omega)
+                amplitude = 40*r/((4+3*r*r)*lam)
+                for i, mode in ((1, 1), (2, r)):
+                    u[i] += amplitude*mode*(1-math.cos(phase))
+                    v[i] += amplitude*mode*omega*math.sin(phase)
+                    a[i] += amplitude*mode*lam*math.cos(phase)
+        e0, e1 = u[1], u[2]-u[1]
+        energies(row, 1+min(e0, e1), .5*(1000*e0**2+4000*e1**2), .5*(4*v[1]**2+3*v[2]**2))
+    cell_check({0: elements[0]}, 1+e0, xx=1000*e0)
+    cell_check({1: elements[1]}, 1+e1, xx=4000*e1)
+    for i in nodes:
+        j = i//4
+        node_check(nodes, i, (u[j], 0, 0), (v[j], 0, 0), (a[j], 0, 0),
+                   reaction=(-1000*e0/4, 0, 0) if j == 0 else ZERO)
+
+
+def layered_cases(launch, work):
+    static = CASES / "layered.yaml"
+    dynamic = work / "layered_dynamic.yaml"
+    dynamic.write_text(static.read_text()+"\ndt: 0.01\n")
+    for case, dt in ((static, 0), (dynamic, .01)):
+        for ranks in (1, 2):
+            output = launch(case, ranks)
+            rows = history(output, 4, dt)
+            frame = fields(output, ranks, 2, materials=(1, 0))
+            layered(rows, *frame, dt)
+            result = rows, {4: frame}
+            if ranks == 1:
+                serial = result
+            else:
+                compare(serial, result)
+            print(f"{case.stem} ranks={ranks} strain={rows[-1]['strain_energy']:.10g}", flush=True)
+
+
+def fiber_layers(launch, case):
+    # F=diag(l,1,1). Nominal axial traction equals Cauchy stress. Only
+    # family 6 is stretched in layer 1, with the full (not isochoric) I6.
+    def reference(load, a6):
+        mu, bulk = 500., 2000/3
+        lo, hi = 1., 1.5
+        for _ in range(60):
+            stretch = (lo+hi)/2
+            strain = stretch**2-1
+            dev = mu/3*strain*stretch**(-5/3)
+            pressure = bulk*(stretch-1)
+            axial = pressure+2*dev+2*a6*stretch*strain*math.exp(2*strain**2)
+            if axial < load:
+                lo = stretch
+            else:
+                hi = stretch
+        energy = (.5*mu*((stretch**2+2)*stretch**(-2/3)-3)
+                  + .5*bulk*(stretch-1)**2 + a6/4*math.expm1(2*strain**2))
+        return stretch, pressure-dev, energy
+
+    output = launch(case, 2)
+    nodes, elements = fields(output, 2, 2, materials=(0, 1))
+    for row in history(output, 3, 0):
+        load = 120*row["time"]
+        layers = [reference(load, a6) for a6 in (0, 200)]
+        energies(row, min(x[0] for x in layers), sum(x[2] for x in layers))
+    for cid, (stretch, lateral, _) in enumerate(layers):
+        cell_check({cid: elements[cid]}, stretch, xx=load, yy=lateral, zz=lateral)
+    for i, (x, y, z) in enumerate(mesh(2)[0]):
+        ux = sum(layer[0]-1 for layer in layers[:x])
+        # Pyy=Pzz=J*sigma_yy. Both cells supply the transverse support at x=1.
+        support = sum(j*t for k, (j, t, _) in enumerate(layers) if k <= x <= k+1)/4
+        node_check(nodes, i, (ux, 0, 0),
+                   reaction=(-load/4 if x == 0 else 0, (2*y-1)*support, (2*z-1)*support))
+    print(f"{case.stem} ranks=2 stretches={layers[0][0]:.9g},{layers[1][0]:.9g}", flush=True)
+
+
+def sfvem_twist(launch, ranks):
+    # Y=y-1/2, Z=z-1/2. For u=(0,-a*x*Z,a*x*Y) the centered bilinear
+    # terms have zero P1 moments. On faces where their traces are bilinear,
+    # fan interpolation preserves those moments by reflection symmetry.
+    # Thus the projected gradient is exact and only sigma_xy=-mu*a*Z
+    # and sigma_xz=mu*a*Y (and their transposes) are nonzero.
+    output = launch(CASES / "sfvem_twist.yaml", ranks)
+    rows = history(output, 2, 0)
+    mu = 480.
+    # det(I+grad u)=1+a^2*x^2. The nearest quadrature point to each
+    # left face assigns the smallest barycentric coordinate to the cube center.
+    dx = .5*.04550370412564965
+    for row in rows:
+        # Integral of Y^2+Z^2 over the section is 1/6, so M=mu*a/6.
+        torque = 4*row["time"]
+        a = 6*torque/mu
+        minima = [1+(a*(i+dx))**2 for i in range(2)]
+        energies(row, min(minima), .5*torque*(2*a))
+    nodes, elements = fields(output, ranks, 2, expected_minima=minima)
+    for i in range(2):
+        cell_check({i: elements[i]}, 1+a*a*(i*i+i+1/3))
+    for i, (x, y, z) in enumerate(mesh(2)[0]):
+        # End-face nodal first moments are (Y,Z)/12. The two side
+        # faces at a corner contribute equal and opposite axial forces.
+        y, z = y-.5, z-.5
+        reaction = (0, mu*a*z/12, -mu*a*y/12) if x == 0 else ZERO
+        node_check(nodes, i, (0, -a*x*z, a*x*y), reaction=reaction)
+    print(f"sfvem_twist ranks={ranks} strain={rows[-1]['strain_energy']:.10g} "
+          f"min_J={rows[-1]['min_J']:.12g}", flush=True)
+    return rows, {2: (nodes, elements)}
 
 
 def contact(rows, nodes, elements):
@@ -371,6 +499,7 @@ def rejections(launch, work):
     hinged = dict(points=points+[(3, 0, 0), (2, -1, 0), (2, 0, -1)],
                   cells=cells+[[[8, 12, 13], [8, 12, 14], [8, 13, 14], [12, 13, 14]]])
     for label, change, ranks, why in (
+        ("bad_formulation", dict(formulation="unknown"), 1, "formulation"),
         ("open_cell", dict(cells=[cells[0][:-1], cells[1]]), 1, "VEM"),
         ("free_rotation", dict(dirichlet=base["dirichlet"][:3]), 1, "rigid mode"),
         ("hinged", hinged, 2, "Non-manifold exterior vertex"),
@@ -383,6 +512,31 @@ def rejections(launch, work):
     ):
         case = work / f"{label}.yaml"
         case.write_text(json.dumps(dict(base, **change)))
+        launch(case, ranks, why)
+
+    params = dict(fiber=[1, 0, 0], sheet=[0, 1, 0], a4=60, b4=1.5, a6=200, b6=2, kappa=0)
+    for label, model, bad, why in (
+        ("bad_fiber", "hgo", dict(params, fiber=[2, 0, 0]), "unit directions"),
+        ("bad_dispersion", "hgo_ma", dict(params, kappa=.4), "kappa"),
+        ("unexpected_coefficients", "linear", params, "material_parameters"),
+        ("unknown_coefficient", "hgo", dict(params, extra=1), "extra"),
+    ):
+        case = work / f"{label}.yaml"
+        case.write_text(json.dumps(dict(base, model=model, material_parameters=bad)))
+        launch(case, 1, why)
+
+    material = dict(model="linear", young=1000, poisson=0)
+    mixed = dict(points=points, cells=cells, dirichlet=base["dirichlet"],
+                 materials=[material, dict(material, young=4000, density=6)], cell_materials=[0, 1])
+    for label, change, ranks, why in (
+        ("mixed_syntax", dict(young=1000), 1, "materials"),
+        ("short_material_map", dict(cell_materials=[0]), 1, "cell_materials"),
+        ("negative_material", dict(cell_materials=[-1, 0]), 1, "cell_materials"),
+        ("missing_material", dict(cell_materials=[0, 2]), 2, "cell_materials"),
+        ("missing_layer_density", dict(dt=.01), 2, "density"),
+    ):
+        case = work / f"{label}.yaml"
+        case.write_text(json.dumps(dict(mixed, **change)))
         launch(case, ranks, why)
 
 
@@ -420,6 +574,13 @@ def main():
             serial = run_case(launch, name, 1, shape, steps, dt, verify)
             for ranks in extra_ranks:
                 compare(serial, run_case(launch, name, ranks, shape, steps, dt, verify))
+        layered_cases(launch, work)
+        fiber = CASES / "fiber_layers.yaml"
+        fiber_layers(launch, fiber)
+        projected = work / "sfvem_fiber_layers.yaml"
+        projected.write_text(fiber.read_text()+"\nformulation: sfvem\n")
+        fiber_layers(launch, projected)
+        compare(sfvem_twist(launch, 1), sfvem_twist(launch, 2))
         compressed_shaft(launch, work)
         rejections(launch, work)
 

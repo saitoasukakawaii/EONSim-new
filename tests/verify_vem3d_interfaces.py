@@ -55,19 +55,20 @@ def plane(row, nodes, elements):
         node_check(nodes, i, (.024*t, .032*t, -.02*t*z), reaction=r, contact=f)
 
 
-def compression(row, nodes, elements):
+def compression(row, nodes, elements, upper_modulus=1000):
     # Two compliant layers and the penalty spring are in series. Both
     # interface displacements are unknown. Even the unloaded gap is tested.
     approach = .13*row["time"]
-    p = max(0., approach-.02)/(2/1000 + 1/5000)
-    e = p/1000
-    energies(row, 1-e, 2*p*e, penalty=p*p/5000, force=2*p, active=6 if p else 0)
+    p = max(0., approach-.02)/(1/1000 + 1/upper_modulus + 1/5000)
+    strains = (p/1000, p/upper_modulus)
+    energies(row, 1-max(strains), p*sum(strains), penalty=p*p/5000, force=2*p, active=6 if p else 0)
     friction_summary(row)
-    cell_check(elements, 1-e, zz=-p)
+    for cid, value in elements.items():
+        cell_check({cid: value}, 1-strains[cid//2], zz=-p)
     for i, (x, _, z) in enumerate(blocks()[0]):
         upper = i >= 12
         fixed = z > 2 if upper else z == 0
-        u = -approach + (2.02-z)*e if upper else -z*e
+        u = -approach + (2.02-z)*strains[1] if upper else -z*strains[0]
         f = p*(.5 if x == 1 else .25)*(1 if upper else -1)
         node_check(nodes, i, (0, 0, u), reaction=(0, 0, -f if fixed else 0),
                    contact=(0, 0, 0 if fixed else f))
@@ -237,7 +238,7 @@ def collision(case, rows, frames):
     require(any(r["friction_force"] > 0 and r["sliding_nodes"] == 0 for r in rows), "no sticking")
 
 
-def verify(launch, path, shape, steps, check, ranks, dynamic=None):
+def verify(launch, path, shape, steps, check, ranks, dynamic=None, materials=None):
     output = launch(path, ranks)
     rows = history(output, steps, dynamic["dt"] if dynamic else 0)
     samples = ET.parse(output.with_suffix(".pvd")).findall("Collection/DataSet")
@@ -247,7 +248,7 @@ def verify(launch, path, shape, steps, check, ranks, dynamic=None):
         close([float(sample.get("timestep"))], [row["time"]], "frame time")
         frame = output.parent / sample.get("file")
         require(i != steps or frame == output, "last frame")
-        frames[i] = fields(frame, ranks, shape)
+        frames[i] = fields(frame, ranks, shape, materials)
         if not dynamic:
             check(row, *frames[i])
     if dynamic:
@@ -327,6 +328,21 @@ def main():
                 compare(serial, other)
                 for a, b in zip(serial[0], other[0]):
                     close([a[k] for k in FRICTION], [b[k] for k in FRICTION], "MPI friction history")
+        # Across two ranks the softer master and stiffer slave reside on
+        # different ranks. Each rank sees two cells with one shared material.
+        heterogeneous = work / "different_bodies.yaml"
+        points, cells = blocks()
+        fixed = [[i, d, 0] for i in range(len(points)) for d in (0, 1)]
+        fixed += [[i, 2, -.13 if z > 2 else 0] for i, (_, _, z) in enumerate(points) if z == 0 or z > 2]
+        contact = dict(type="deformable", search_distance=1, penalty=5000,
+                       faces=[[12, 13, 17, 16], [16, 17, 21, 20]],
+                       master_faces=[[2, 3, 7, 6], [6, 7, 11, 10]])
+        heterogeneous.write_text(json.dumps(dict(
+            points=points, cells=cells, dirichlet=fixed, contact=contact, steps=8, output_interval=1,
+            materials=[dict(model="linear", young=e, poisson=0) for e in (1000, 2000)],
+            cell_materials=[0, 0, 1, 1])))
+        verify(launch, heterogeneous, blocks(), 8, lambda *data: compression(*data, upper_modulus=2000),
+               2, materials=(0, 0, 1, 1))
         rejections(launch, work, impact)
 
 
