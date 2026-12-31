@@ -124,6 +124,10 @@ H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹�
 
 [算法草稿](../../website/drafts/solid-arc-length.md)记录 `9751ec7`、`ed01100`、`87fb821` 的静力增广方程、带指定位移的切线、升降载路径和残量尺度回归。单位切线起步必须给结构方程提供有意义的参考范数。含解析解、实现与小规模验证，未测性能。
 
+## 2026-12-31 | SFVEM 随动面法向
+
+[随动内面法向的几何切线与压力谱](../../website/drafts/vem3d-follower-face.md)。`4e9c038`，含[双四面体转动](../../cases/vem3d/sfvem_follower.yaml)、非零法向幅值、退化面拒绝及极小面常压力误判的复现。
+
 ## 2026-12-31 | SFVEM 法向面迹和变形谱
 
 [三维 SFVEM 法向面迹、变形压力谱与刚体转动反例](../../website/drafts/vem3d-normal-finite-pressure.md)。`548b7f6`，含单元核、混合装配和[并行基准](../../benchmarks/vem3d/normal_action.md)。

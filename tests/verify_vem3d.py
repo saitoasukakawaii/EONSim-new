@@ -889,6 +889,109 @@ def normal_oblique(launch, work, executable):
     print("normal_body ranks=1 pressure=7", flush=True)
 
 
+def follower_turn(launch, work, executable):
+    # The fixed reference normal loses its pressure column in this patch.
+    # The current face normal must follow the 90-degree rotation about y.
+    case = CASES / "sfvem_follower.yaml"
+    points = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1)]
+    cells = [[[0, 1, 2], [0, 1, a], [1, 2, a], [2, 0, a]] for a in (3, 4)]
+    shape = enriched_mesh(points, cells)
+    check_face_rank(case, work, executable, 2, 1, 1)
+    spectra = []
+    path = launch(case, 1, spectra=spectra)
+    spec, = spectra
+    require(int(spec["free_dofs"]) == 1 and int(spec["constant_modes"]) == 1
+            and int(spec["extra_null"]) == 0 and float(spec["beta"]) > .4, "lost rotating face pressure")
+    row, = history(path, 1, 0)
+    require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10, "quarter-turn volume")
+    energies(row, 1, 0)
+    nodes, elements = fields(path, 1, shape, order=1, original_points=5)
+    cell_check(elements, 1)
+    for i, (x, _, z) in enumerate(shape[0]):
+        node_check(nodes, i, (z-x, 0, -x-z))
+    print(f"follower_turn beta={spec['beta']} max_constraint={row['volume_constraint']:.3g}", flush=True)
+
+
+def follower_patch(launch, work):
+    # Warp the shared quadrilateral. Only vertex 4, the face amplitude
+    # and both pressures are free. A dead body force has a tangential
+    # component at the center, so the curvature of the map matters.
+    points, cells = mesh(2)
+    shape = enriched_mesh(points, cells)
+    origin = points[4]
+
+    def rotate(v):
+        return v[2], v[1], -v[0]
+
+    def turn(i, u):
+        relative = [x-x0 for x, x0 in zip(shape[0][i], origin)]
+        moved = rotate([a+b for a, b in zip(relative, u)])
+        return [a-b for a, b in zip(moved, relative)]
+
+    # An independent six-variable dense Newton solve used the two
+    # diagonals for the current area and centered differences for J.
+    pressure = [-24.02974007803, 33.80461391589]
+    for rotated in (False, True):
+        fixed = []
+        for i, (x, _, _) in enumerate(points):
+            if i == 4:
+                continue
+            u = (.025 if x == 1 else 0., 0., 0.)
+            fixed.extend([i, d, a] for d, a in enumerate(turn(i, u) if rotated else u))
+        body = (12, -3, 24)
+        data = dict(points=points, cells=cells, dirichlet=fixed, body=rotate(body) if rotated else body,
+                    formulation="sfvem_adaptive", incompressible=True, enrich_internal_faces="follower",
+                    model="nhk_quad", young=1200, poisson=.5)
+        for ranks in (1, 2):
+            case = work / f"follower_patch_{int(rotated)}_{ranks}.yaml"
+            config = data if ranks == 1 else dict(data, matrix_free=True, matrix_free_pc="gamg")
+            case.write_text(json.dumps(config))
+            spectra, reports = [], []
+            path = launch(case, ranks, spectra=spectra if ranks == 1 else None, reports=reports,
+                          options=("-ksp_rtol", "1e-12", "-nonlinear_matrix_free_pc_interval", "2")
+                          if ranks == 2 else ())
+            report, = reports
+            require(int(report["dofs"]) == 39, "expected 36+1+2 unknowns")
+            if ranks == 1:
+                spec, = spectra
+                require(int(spec["free_dofs"]) == 4 and int(spec["constant_modes"]) == 0
+                        and int(spec["extra_null"]) == 0 and float(spec["beta"]) > 0, "warped face rank")
+            else:
+                require(int(report["gamg_block_size"]) == 1 and int(report["pressure_mass"]) == 1 and
+                        int(report["gamg_modes"]) > 0, "missing follower GAMG split")
+                require(int(report["assembled_pc_reuses"]) > 0, "missing follower PC reuse")
+            row, = history(path, 1, 0, matrix_free=ranks == 2)
+            require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10, "warped face volume")
+            energies(row, .960394473409, .663253437153)
+            minima = {}
+            nodes, elements = fields(path, ranks, shape, order=2, original_points=12, pressures=pressure,
+                                     sampled_minima=minima)
+            close([min(minima.values())], [row["min_J"]], "warped patch minimum J")
+            close([e[0] for e in elements.values()], [1, 1], "cell mean J")
+            gap = [nodes[12][0][k]-.25*sum(nodes[j][0][k] for j in range(4, 8)) for k in range(3)]
+            close([math.hypot(*gap)], [.038649181138], "nonzero follower amplitude")
+            if not rotated:
+                node_check(nodes, 4, (-.023437541165, -.011951464839, .011951464839))
+                node_check(nodes, 5, (.025, 0, 0), reaction=(14.47648695808, -.39979326439, -1.88896274156))
+            else:
+                # Apply the same rigid motion to the loading and all
+                # prescribed positions. Forces and Cauchy stresses rotate.
+                for i, (u, _, _, reaction, _) in original_nodes.items():
+                    node_check(nodes, i, turn(i, u), reaction=rotate(reaction))
+                for cid, (_, *sigma) in original_cells.items():
+                    axes = ((2, 1), (1, 1), (0, -1))
+                    stress = [a*b*sigma[3*i+j] for i, a in axes for j, b in axes]
+                    close(elements[cid][1:], stress, "rotated follower stress")
+            if ranks == 1:
+                reference = [row], {1: (nodes, elements)}
+                if not rotated:
+                    original_nodes, original_cells = nodes, elements
+            else:
+                compare(reference, ([row], {1: (nodes, elements)}))
+        print(f"follower_patch rotated={int(rotated)} ranks=2 amplitude={math.hypot(*gap):.10g} "
+              f"actions={row['matrix_free_actions']:g} max_constraint={row['volume_constraint']:.3g}", flush=True)
+
+
 def enriched_shear(launch, work, executable):
     # Preserve the cube geometry, boundary constraints and pressure space.
     # Only the independent interior face displacements change.
@@ -1393,6 +1496,9 @@ def rejections(launch, work):
         ("incompressible_diagonal", dict(formulation="sfvem", incompressible=True, matrix_free=True,
                                           matrix_free_pc="jacobi"), 1, "zero diagonal"),
         ("incompressible_dt", dict(formulation="sfvem", incompressible=True, dt=.01), 1, "statics"),
+        ("follower_linear", dict(model="linear", formulation="sfvem_adaptive", poisson=.5,
+                                 incompressible=True, enrich_internal_faces="follower"), 2,
+         "follower requires finite-strain materials"),
         ("enrich_without_pressure", dict(model="linear", formulation="sfvem_adaptive",
                                          enrich_internal_faces=True), 1,
          "enrich_internal_faces requires incompressible and sfvem_adaptive"),
@@ -1513,6 +1619,8 @@ def main():
         enriched_pressure_jump(launch, work, args.executable.resolve())
         enriched_pressure_jump(launch, work, args.executable.resolve(), "normal")
         normal_oblique(launch, work, args.executable.resolve())
+        follower_turn(launch, work, args.executable.resolve())
+        follower_patch(launch, work)
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)
