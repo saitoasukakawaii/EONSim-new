@@ -9,6 +9,7 @@
 ```bash
 cmake --preset release -DBUILD_TESTING=ON
 cmake --build --preset release --target eonsim-vem3d verify_vem3d_element verify_vem3d_contact verify_vem3d_scaling
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/fiber_layers.yaml results/fiber_layers.pvtu
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/oblique.yaml results/oblique.pvtu
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sliding_impact.yaml results/slide.pvtu
 ctest --preset release -R '^vem3d_.*$' -V
@@ -23,13 +24,39 @@ ctest --preset release -R '^vem3d_.*$' -V
 | 顶层字段 | 约定 |
 |---|---|
 | `points`、`cells` | 坐标为 `[X,Y,Z]`。每个单元是面环数组，面环为全局顶点整数编号，从 0 开始，首点不重复。每个面可独立选取绕向。支持闭合凸多面体、平面凸多边形和一致的共线分段。共面相邻单元须共享同一整面和节点编号。 |
-| `model`、`young`、`poisson` | 单种均匀材料。`linear` 为小应变线弹性，`neo_hookean`、`nhk_m94`、`stvk` 为有限变形模型。E > 0，−1 < ν < 0.5。材料能量与[固体模型](../../README.md#三维固体材料)一致。 |
+| `model`、`young`、`poisson`、`material_parameters` | 均匀材料在顶层给定。E > 0，−1 < ν < 0.5。模型及参数见下表。 |
+| `materials`、`cell_materials` | 多材料时同时给出非空材料表和编号数组。按 `cells` 顺序每单元一个零基材料编号。禁止混用顶层模型、模量、泊松比、密度或本构参数。 |
 | `steps`、`max_iterations` | 正整数，默认分别为 1 和 40。静力步 s 的位移和外力乘以 s/steps；罚面固定。SNES 绝对和相对容差均为 10⁻¹⁰，另做物理场验收。 |
 | `dt`、`density`、`velocity` | 省略 dt 表示静力。正 dt 选择固定步长的隐式 Newmark 法，必须给正密度 (kg/m³)。初始位移为零，初速按 `[节点,vx,vy,vz]` 给定，省略为零。动力学外力从初始时刻起保持全值，按节点质量和初值净力计算初加速度。 |
 | `dirichlet` | 每行 `[节点,分量,位移]`。分量 0/1/2 表示 X/Y/Z，不可重复。动力学约束分量位移、初速必须为零。静力每个连通实体须由位移约束消除六个刚体模态，不依赖接触消除奇异性。 |
 | `loads`、`body`、`traction` | 分别为 `[节点,Fx,Fy,Fz]` 行数组 (N)、常体力向量 (N/m³)、`{face: [节点…], value: [tx,ty,tz]}` 数组 (Pa)。体力不会再乘密度。面力方向固定，按参考面积积分，重复加载会叠加。 |
 | `contact` | 可选单组接触。`type` 为 `plane`（默认）、`deformable` 或 `self`。`penalty` 是每单位参考面积的正刚度 (N/m³)，`faces` 选取若干不重复的从面，用节点集合指定完整外表面。 |
 | `output_interval` | 0 为默认，只输出终态和 CSV。正整数按间隔采样并总是保留最后一步，额外生成 PVD 索引。 |
+
+## 分层固体与纤维材料
+
+[双层杆](../../cases/vem3d/layered.yaml)从左到右为软层和硬层。编号顺序可与单元顺序不同。两层共享界面节点，界面位移连续。把 `dt: 0.01` 加到算例顶层可改为阶跃加载，动力学要求每条材料均有正密度。异质接触双体仍须按接触类型分别定义主、从面。
+
+```yaml
+materials:
+  - {model: linear, young: 4000, poisson: 0, density: 6}
+  - {model: linear, young: 1000, poisson: 0, density: 2}
+cell_materials: [1, 0]
+```
+
+材料表每行与均匀输入共用下列字段。各模型的能量和系数单位见[三维固体材料](../../README.md#三维固体材料)。有参数的模型允许在 `material_parameters` 中另给 `volume`，取 `st91`（默认）、`m94` 或 `quad`。其余模型不接受该映射。
+
+| `model` | `material_parameters` 必填键 |
+|---|---|
+| `linear`、`neo_hookean`、`nhk_m94`、`nhk_st91`、`nhk_quad`、`stvk`、`modified_stvk` | 无 |
+| `mooney_rivlin` | `c1, c2` |
+| `hgo`、`hgo_ma` | `fiber, sheet, a4, b4, a6, b6, kappa` |
+| `guccione` | `fiber, sheet, c, bf, bs, bfs` |
+| `ho`、`ho_ma` | `fiber, sheet, a, b, a4f, b4f, a4s, b4s, afs, bfs, k` |
+
+`fiber`、`sheet` 是参考构形中以全局 XYZ 表示的单位向量。HGO 两族可不正交，弥散系数范围为 [0, 1/3]。Guccione 和 HO 要求正交。方向在每条材料内固定。可通过不同条目为不同单元指定方向。[受限拉伸算例](../../cases/vem3d/fiber_layers.yaml)中第二层的 `sheet` 沿拉伸方向。输入数值仅用于验证。
+
+所有模型均采用 E/(1+ν) × V^(1/3) 作为非仿射稳定项的刚度。对于由独立参数定义剪切响应的本构，仍须给出 E 和 ν 以确定体积响应和稳定尺度。应对具体问题检查网格敏感性。体力按参考体积施加，材料分区只影响质量和本构，不改变给定体力的单位。
 
 ## 接触和摩擦
 
@@ -54,16 +81,18 @@ contact:
 
 ## 输出与接口
 
-- `.pvtu` 引用每个进程的 ASCII `.vtu`，VTK 类型 42，保留参考坐标及向外的原始多面体面环。`GlobalId` 对应输入的节点或单元编号。共享节点会在多个分片出现，跨片求和须按原始编号去重。每个单元只在一个分片出现。
+- `.pvtu` 引用每个进程的 ASCII `.vtu`，VTK 类型 42，保留参考坐标及向外的原始多面体面环。`GlobalId` 对应输入的节点或单元编号。共享节点会在多个分片出现，跨片求和须按原始编号去重。每个单元只在一个分片出现。`material_id` 保留原始材料编号，均匀材料为 0。
 - 节点场为 `displacement`、`velocity`、`acceleration`、`reaction`、`contact_force`。约束反力是消元前的内力加惯性力减外载和接触力，自由分量记零。单元场 `J` 是投影变形梯度的行列式，`cauchy` 为行主序 9 分量材料应力 (Pa)，不含稳定力。
 - CSV 的 `time` 是静力载荷因子或动力学时间 (s)。`residual` 是约束替换后的残量二范数。`strain_energy` 含稳定能，`kinetic_energy`、`contact_energy` 单独列出 (J)。接触储能包括法向和弹性切向部分。`domain_rejections` 记录拒绝的试探评价。失败返回非零，重复运行请用不同的输出名。
 - CSV 的 `contact_force` 和 `friction_force` 分别将从节点的法向和切向力大小相加 (N)。VTU 的 `contact_force` 是实际节点力向量，含主面的反力。两体合计应平衡。`active_nodes`、`sliding_nodes` 只计从节点。`friction_dissipation` 是本步库仑滑移耗散 (J)，求和得到累计值。
-- C++ 接口见 [vem3d.hpp](../../include/eonsim/vem3d.hpp)。PETSc 初始化后集体调用 `read_case`，再调用 `solve` 读取收敛步或 `run` 写文件。`solve` 的回调仅访问本进程数据，不得包含通信。根进程读入、预处理并散发网格，求解阶段各进程只保存本地单元、拥有节点和共享副本。
+- C++ 接口见 [vem3d.hpp](../../include/eonsim/vem3d.hpp)。PETSc 初始化后集体调用 `read_case`，再调用 `solve` 读取收敛步或 `run` 写文件。`solve` 的回调仅访问本进程数据，不得包含通信。根进程读入、预处理并散发网格，求解阶段各进程只保存本地单元、所用材料、拥有节点和共享副本。C++ 均匀材料使用 `Options`。有显式材料表时从 `Partition::materials` 按 `Cell::material_id` 读取。自建分区需自行完成节点质量集总。
 
 ## 回归与限制
 
 | 算例 | 核对量 |
 |---|---|
+| [双层杆](../../cases/vem3d/layered.yaml) | 静力界面与端部位移 0.04、0.05 m，反力 −40 N。动力学按两个截面自由度的 Newmark 离散解核对 |
+| [纤维层受限拉伸](../../cases/vem3d/fiber_layers.yaml) | NHK-QUAD 与 HGO-MA 串联，按轴向平衡独立反解伸长比，检查横向支反力和应变能 |
 | [四单元拉伸](../../cases/vem3d/tension.yaml) | Neo-Hookean，末态 J = 1.25，支座反力 −225 N |
 | [双单元压入](../../cases/vem3d/contact.yaml) | StVK，J = 0.9，接触合力 171 N，检查共享接触节点和空分区 |
 | [五棱柱](../../cases/vem3d/prism.yaml) | M94，各向均匀伸长 1.1 倍，J = 1.331 |
@@ -71,7 +100,7 @@ contact:
 | [垂直冲击](../../cases/vem3d/impact.yaml) | 线弹性体与罚平面，逐步检查开闭、反弹及能量 |
 | [斜面冲击](../../cases/vem3d/oblique.yaml) | 自由超弹性体，检查三维法向、接触冲量、动量、应力与串并行一致性 |
 | [平面摩擦](../../cases/vem3d/friction.yaml) | 法向 50 N，切向从 10 N 升至 15 N，累计耗散 0.375 J |
-| [双体受压](../../cases/vem3d/bodies.yaml) | 两柔性层与罚弹簧串联，接触合力 100 N，1/2/4 进程 |
+| [双体受压](../../cases/vem3d/bodies.yaml) | 两柔性层与罚弹簧串联，接触合力 100 N，1/2/4 进程。另测两侧模量比 1∶2 的双体受压 |
 | [U 形体自接触](../../cases/vem3d/self_contact.yaml) | 两臂闭合 0.11 m，初始缝宽 0.10 m，最终 50 N。另用等效载荷释放两侧共 8 个法向自由度 |
 | [双体斜撞](../../cases/vem3d/sliding_impact.yaml) | 30 步 Neo-Hookean 自由碰撞，核对逐步力矩、冲量、摩擦限、材料应力、能量和脱离 |
 
