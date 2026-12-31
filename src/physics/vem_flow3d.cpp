@@ -1,3 +1,4 @@
+#include "eonsim/vem_flow3d_detail.hpp"
 #include "eonsim/vem_flow3d.hpp"
 #include "eonsim/vem_flow3d_reconstruction.hpp"
 #include <algorithm>
@@ -76,9 +77,11 @@ void check_ale_path(const Element& old,const Element& now) {
     }
 }
 
+} // namespace
+
 // Integrated flux for a linearly moving triangle. Its vector area is
 // quadratic in time, so Simpson integration is exact even on a warped fan.
-double swept(const Element& old,const Element& now) {
+double detail::swept(const Element& old,const Element& now) {
     check_ale_path(old,now);
     double total=0;
     for(auto [a,b,c]:now.triangles) {
@@ -93,6 +96,7 @@ double swept(const Element& old,const Element& now) {
     return total;
 }
 
+namespace {
 struct Cell {
     int id,pressure;
     std::vector<int> ids;
@@ -384,7 +388,7 @@ Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
     f.momentum.resize(n);
     f.pressure=c.pressure<0?0:x.at(c.pressure);
     if(p.motion || p.wall || p.vessel) {
-        const double v=swept(c.old,a);
+        const double v=detail::swept(c.old,a);
         f.defect=std::abs(a.volume-c.old.volume-v)/std::max(a.volume,c.old.volume);
         need(f.defect<1e-10,"ALE swept volume mismatch");
     }

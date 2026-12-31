@@ -1,3 +1,4 @@
+#include "eonsim/vem_flow3d_detail.hpp"
 #include "eonsim/vem_flow3d_stokes2.hpp"
 #include "eonsim/vem_flow3d_transport2.hpp"
 #include <algorithm>
@@ -47,15 +48,10 @@ double row(const Vector& matrix,std::size_t i,const Vector& u) {
     return std::inner_product(u.begin(),u.end(),matrix.begin()+i*u.size(),0.);
 }
 
-using Edge=std::pair<int,int>;
+} // namespace
+
+namespace detail {
 Face key(Face f) { std::sort(f.begin(),f.end()); return f; }
-struct Side { Face loop; int id,owner; bool shared=false; };
-struct Topology {
-    std::map<Face,Side> sides;
-    std::map<Edge,int> midpoints;
-    std::vector<int> base;
-    int pressures=0;
-};
 
 // Faces are keyed by their vertex set but must agree on the cyclic order.
 // A face-center ID is also an endpoint for its radial P2 midpoint IDs.
@@ -119,6 +115,11 @@ Topology topology(const Mesh& mesh) {
     return t;
 }
 
+} // namespace detail
+
+namespace {
+using detail::topology;
+using detail::key;
 struct Cell {
     int id=0,pressure=-1;
     Quadratic q;
