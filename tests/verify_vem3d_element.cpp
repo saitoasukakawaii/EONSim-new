@@ -108,6 +108,34 @@ void check_diagonal(const Response& r,const std::vector<double>& diagonal) {
         near(diagonal[i],r.tangent[i*m+i],"SFVEM diagonal vs assembled",diagonal_error);
 }
 
+void check_saddle_direction(const Projection& g,const Points& u,double p,double young,SolidLaw law,
+                            const SolidCoefficients& c,const Response& r) {
+    const auto m=3*u.size(),n=m+1;
+    // Joint perturbation differentiates both coupling blocks and the pressure Hessian.
+    std::vector<double> v(n);
+    for(std::size_t j=0;j<n;++j) v[j]=std::sin(.43*j+.27);
+    Points direction(u.size());
+    for(std::size_t j=0;j<m;++j) direction[j/3][j%3]=v[j];
+    const auto action=apply_incompressible_tangent(g,u,p,direction,v[m],young,law,c);
+    const auto unit_p=apply_incompressible_tangent(g,u,p,Points(u.size()),1.,young,law,c);
+    if(action.size()!=n||unit_p.size()!=n||unit_p.back()!=0.)
+        throw std::runtime_error("Expected saddle action with zero pressure diagonal");
+    const auto sample=[&](double t) {
+        Points x=u;
+        for(std::size_t j=0;j<m;++j) x[j/3][j%3]+=t*v[j];
+        return evaluate_incompressible(g,x,p+t*v[m],young,law,false,c);
+    };
+    constexpr double h=2.e-6;
+    const auto hi=sample(h),lo=sample(-h);
+    for(std::size_t i=0;i<n;++i) {
+        double y=0.;
+        for(std::size_t j=0;j<n;++j) y+=r.tangent[i*n+j]*v[j];
+        near(action[i],y,"saddle action vs assembled",saddle_action_error);
+        near(unit_p[i],r.tangent[i*n+m],"saddle pressure column",saddle_action_error);
+        near((hi.force[i]-lo.force[i])/(2*h),y,"saddle derivative",saddle_error,5.e-8);
+    }
+}
+
 void check_saddle(const Projection& g,const Points& u,SolidLaw law,const SolidCoefficients& c,
                   const Response& condensed) {
     const auto m=3*u.size(),n=m+1;
@@ -131,29 +159,7 @@ void check_saddle(const Projection& g,const Points& u,SolidLaw law,const SolidCo
             near(r.tangent[i*n+j]+volume.curvature/g.volume*r.tangent[i*n+m]*r.tangent[m*n+j],
                  condensed.tangent[i*m+j],"reconstructed condensed tangent");
     }
-    // Joint perturbation differentiates both coupling blocks and -p d(cof F).
-    std::vector<double> v(n);
-    for(std::size_t j=0;j<n;++j) v[j]=std::sin(.43*j+.27);
-    Points direction(u.size());
-    for(std::size_t j=0;j<m;++j) direction[j/3][j%3]=v[j];
-    const auto action=apply_incompressible_tangent(g,u,p,direction,v[m],3*mu,law,c);
-    const auto unit_p=apply_incompressible_tangent(g,u,p,Points(u.size()),1.,3*mu,law,c);
-    if(action.size()!=n||unit_p.size()!=n||unit_p.back()!=0.)
-        throw std::runtime_error("Expected saddle action with zero pressure diagonal");
-    const auto sample=[&](double t) {
-        Points x=u;
-        for(std::size_t j=0;j<m;++j) x[j/3][j%3]+=t*v[j];
-        return evaluate_incompressible(g,x,p+t*v[m],3*mu,law,false,c);
-    };
-    constexpr double h=2.e-6;
-    const auto hi=sample(h),lo=sample(-h);
-    for(std::size_t i=0;i<n;++i) {
-        double y=0.;
-        for(std::size_t j=0;j<n;++j) y+=r.tangent[i*n+j]*v[j];
-        near(action[i],y,"saddle action vs assembled",saddle_action_error);
-        near(unit_p[i],r.tangent[i*n+m],"saddle pressure column",saddle_action_error);
-        near((hi.force[i]-lo.force[i])/(2*h),y,"saddle derivative",saddle_error,5.e-8);
-    }
+    check_saddle_direction(g,u,p,3*mu,law,c,r);
 }
 
 void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
@@ -830,6 +836,106 @@ void small_face_pressure() {
         throw std::runtime_error("Ignored non-affine flux on small face");
 }
 
+void boundary_volume_tangent() {
+    const auto mode=Formulation::sfvem_adaptive;
+    rejects<std::invalid_argument>([&]{project(prism,rings,mode,6,false,true);});
+    const auto g=project(prism,rings,mode,6,true,true);
+    Points u,v,tiny;
+    for(const auto& x:prism) {
+        u.push_back({.1*x[0]+.6*x[1],.35*x[2],0.});
+        v.push_back({.02*x[0]*x[2],.04*x[0]*x[1],-.03*x[1]*x[2]});
+        tiny.push_back({1.e-18*x[0],0.,0.});
+    }
+    constexpr double p=7.;
+    const std::array<double,9> h{.1,.6,0.,0.,0.,.35,0.,0.,0.};
+    SolidCoefficients c;
+    c.fiber={1,0,0}; c.sheet={0,1,0};
+    c.a4=2; c.b4=1.4; c.a6=3; c.b6=1.2;
+    c.volume=VolumeLaw::quad;
+    for(auto law:{SolidLaw::nhk_quad,SolidLaw::hgo_ma}) {
+        const auto r=evaluate_incompressible(g,v,p,E,law,true,c);
+        check_saddle_direction(g,v,p,E,law,c,r);
+        const auto n=r.force.size();
+        for(std::size_t i=0;i<n;++i) for(std::size_t j=0;j<i;++j)
+            near(r.tangent[i*n+j],r.tangent[j*n+i],"boundary volume symmetry");
+        const auto affine=evaluate_incompressible(g,u,p,E,law,false,c);
+        near(affine.force.back(),-.1*g.volume,"affine enclosed volume");
+        const auto modal=apply_affine_incompressible_tangent(g,h,p,v,.27,E,law,c);
+        const auto full=apply_incompressible_tangent(g,u,p,v,.27,E,law,c);
+        for(std::size_t i=0;i<n;++i)
+            near(modal[i],full[i],"affine boundary pressure action",saddle_action_error);
+    }
+    near(evaluate_incompressible(g,tiny,0.,E,SolidLaw::nhk_quad,false).force.back()/1.e-18,
+         -g.volume,"sub-ulp boundary volume");
+}
+
+void nonaffine_pressure_gauge() {
+    // Lower frustum and upper cube share a unit square. Prescribe all
+    // corners, lifting just one of them. Only the face amplitude is free.
+    Points x;
+    for(double z:{0.,-1.,1.}) {
+        const double a=z<0?-.25:0.,b=1.-a;
+        x.insert(x.end(),{{a,a,z},{b,a,z},{b,b,z},{a,b,z}});
+    }
+    x.push_back({.5,.5,0.});
+    std::vector<Faces> cells;
+    for(int a:{4,8}) {
+        Faces f{{0,1,12},{1,2,12},{2,3,12},{3,0,12},{a,a+1,a+2,a+3}};
+        for(int i=0;i<4;++i) f.push_back({i,(i+1)%4,(i+1)%4+a,i+a});
+        cells.push_back(f);
+    }
+    std::vector<std::array<int,3>> fixed(x.size(),{1,1,1});
+    fixed.back()={};
+    const std::vector<NormalFace> moving{{12,{0,1,2,3},{0,0,1},true}};
+    const auto mode=Formulation::sfvem_adaptive;
+    const std::vector<SolidLaw> laws(2,SolidLaw::nhk_quad);
+    constexpr double h=.4,q=.04;
+    const double area=std::sqrt(1.+h*h/2.);
+    const Vec3 n{-.5*h/area,.5*h/area,1./area};
+    Points u(x.size());
+    u[1][2]=h;
+    u[12]={q*n[0],q*n[1],h/4+q*n[2]};
+    const auto projected=pressure_spectrum(x,cells,fixed,mode,6,u,laws,moving);
+    const auto boundary=pressure_spectrum(x,cells,fixed,mode,6,u,laws,moving,true);
+    if(projected.constant_modes||projected.extra_null!=1||projected.beta!=0.)
+        throw std::runtime_error("Expected a nonconstant projected pressure mode on the warped face");
+    if(boundary.free_dofs!=1||boundary.constant_modes!=1||boundary.extra_null||!(boundary.beta>0.))
+        throw std::runtime_error("Boundary volume lost the hydrostatic gauge on the warped face");
+
+    // Only the four shared triangles move when q changes. Their signed
+    // volume derivative is one third of the vector area dotted with n.
+    double mismatch=0.,balance=0.;
+    for(int e=0;e<2;++e) {
+        const int a=e?8:4;
+        auto f=cells[e];
+        for(auto& face:f) for(int& i:face) if(i>=4) i=i==12?8:i+4-a;
+        const auto local=[&](const Points& v) {
+            return Points{v[0],v[1],v[2],v[3],v[a],v[a+1],v[a+2],v[a+3],v[12]};
+        };
+        Points direction(9);
+        direction.back()=n;
+        for(bool use_boundary:{false,true}) {
+            const auto g=project(local(x),f,mode,6,true,use_boundary);
+            const auto action=apply_incompressible_tangent(g,local(u),0.,direction,0.,3.,laws[e]);
+            if(use_boundary) {
+                const double flux=(e?1.:-1.)*area/3.;
+                near(action.back(),flux,"warped face normal flux");
+                auto mean=local(u);
+                mean.back()={0.,0.,h/4};
+                const auto volume=[&](const Points& v) {
+                    return evaluate_incompressible(g,v,0.,3.,laws[e],false).force.back();
+                };
+                near(volume(local(u))-volume(mean),q*flux,"warped face volume increment");
+                balance+=action.back();
+            } else mismatch+=action.back();
+        }
+    }
+    if(!(std::abs(mismatch)>1.e-4)) throw std::runtime_error("Missing projected flux mismatch");
+    near(balance,0.,"shared face volume cancellation");
+    std::cout<<"sfvem_nonaffine_pressure projected_flux="<<mismatch<<" boundary_flux="<<balance
+             <<" beta="<<boundary.beta<<'\n';
+}
+
 void normal_kinematics() {
     // Warped pentagon, independently perturbing each corner component
     // and the scalar. Check the Hessian even when q starts at zero.
@@ -927,6 +1033,8 @@ int main() {
         mixed_stability();
         finite_pressure_spectrum();
         small_face_pressure();
+        boundary_volume_tangent();
+        nonaffine_pressure_gauge();
         normal_kinematics();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error

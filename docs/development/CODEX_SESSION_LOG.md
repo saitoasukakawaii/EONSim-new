@@ -373,6 +373,15 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 几何体积与通信重叠
+
+基于 `cd50e3d`。`2e39888` 增加独立 MPI 基准两阶段通信，`9b99baa` 为几何体积及切线，`7cb8d1d` 为输入输出与剪切算例，`a42100d` 接入 MatShell 分阶段回调。`4c17831` 修复新增测试中 3×3 剪切梯度多写一个零的编译错误。见[算法推导和测试命令](../../website/drafts/vem3d-boundary-volume.md)。
+
+- g++ 14.2，C++17，`-O2 -DNDEBUG`。单元测试、`python3 -m py_compile tests/verify_vem3d.py` 和 `git diff --check` 通过。截锥与立方体一侧角点抬升 0.4 m，原压力列和 2.70105e−4 m²，几何体积列和为 0，β=0.364148。几何与投影两种压力的联合切线作用最大缩放误差在 1.84e−14 内。用分裂 NHK 与 HGO-MA 检查压力 Hessian、方向差分、仿射模式及微小体积变化。
+- 单进程辅助程序用 `read_case` 和 `case_pressure_spectrum` 对 13 组网格施加三个非仿射剪切状态。旧投影约束 39/39 未识别出常压力，几何约束 39/39 均为一个常压力、无额外零模，β=0.268262–0.439336。给定位移诊断不等同于非线性收敛试验。
+- [三步剪切](../../cases/vem3d/sfvem_boundary_volume.yaml)用独立标量消元和三未知量差分 Newton 交叉核验，临时驱动使用真实分区、单元和 VTU。1/2 进程、压力基准 0/1 各步均三次 Newton，最大相对几何体积误差 4.29e−16 以内。PETSc 3.23.7 Release 组装与同步、重叠 GAMG 求解见本次 PR 增量检查，未运行 Debug、历史版、GPU 和多节点验证。
+- [通信基准](../../benchmarks/vem3d/normal_action.md#同步与重叠通信)在单机上测试 12 对小规模配置，另测 6 对百万及千万未知量配置。最大缩放分量差在 2.00e−15 内，120³ 上 4 与 8 进程的重叠中位时间均高于同步，保留同步默认。
+
 ## 2026-12-31 | SFVEM 随动算子 MPI 验证
 
 `6de581c` 的 [#248 Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52939606566) 通过 7/7，PETSc 3.23.7。翘曲双块转动前后 2 进程 GAMG 均有 21 次 MatShell 作用，幅值 0.03864918114 m。双块接触的串行组装与双进程 GAMG 解合力均为 40.48328707 N，最大约束误差 6.08e−13。

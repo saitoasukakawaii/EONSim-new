@@ -136,6 +136,10 @@ M0 支持可选固定邻居通信及双线程 ICC 按工作量切分。M5 修正
 
 `9751ec7`、`ed01100`、`87fb821` 加入静力球面弧长、载荷因子增广方程、并行精确切线向量积及 CSV 曲线。StVK 压缩跨过负斜率起点，HGO 末态与同载荷直接解相符。8 项 Release 选测通过。见[算例](../../cases/solid/arc_length.yaml)和[会话记录](CODEX_SESSION_LOG.md#2026-12-22--三维固体球面弧长法)。
 
+## 2026-12-31 | SFVEM 几何体积与通信重叠
+
+`9b99baa` 用闭合面扇体积及一、二阶导恢复非仿射状态的压力通量平衡。`7cb8d1d` 新增 `J_boundary` 和[三步截锥算例](../../cases/vem3d/sfvem_boundary_volume.yaml)。`a42100d` 接入独立压力 MatShell 前向通信重叠。[使用说明](VEM3D.md#闭合边界体积与混合算子通信)。
+
 ## 2026-12-31 | SFVEM 随动算子 MPI 验证
 
 `6b7eb1b` 为[随动内面 MPI 基准](../../benchmarks/vem3d/normal_action.md#随动法向强扩展)增加完整积分和给定仿射态两种实现，覆盖 1/2/4/8 进程及 12,183,483 未知量。
