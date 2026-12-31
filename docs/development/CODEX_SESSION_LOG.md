@@ -365,6 +365,21 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 向量 Jacobi
+
+基于 `5373045`。`26e69c7` 增加单元切线对角和内力同步计算。`af08907` 增加 PETSc 向量 Jacobi。`2a85883` 接入静力、Newmark、YAML 和回归。原 MatShell 只替代 A，仍在系统构造时分配 AIJ 并对 P 插入完整单元矩阵。现在在构造时选择存储，用 Vec 归并共享行，约束后刷新独立 P shell 的状态，避免只改向量导致复用旧的 Jacobi 缩放。见[推导](../../website/drafts/vem3d-vector-jacobi.md)。
+
+本地 GCC 14.2.0 单进程运行以下命令。单元回归通过，最大缩放误差为对角 3.38e−15、切线作用 2.03e−14、虚功 9.77e−9、切线差分 1.33e−8。
+
+```bash
+g++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_diag
+../verify_diag
+python3 -B tests/verify_vem3d.py --help
+git diff --check
+```
+
+本地缺少 PETSc。在仓库外运行 `cd ../scratch_jacobi && bash compile.sh && UCX_VFS_ENABLE=n python3 -B test.py`，用临时 Newton-PCG 驱动核对正式单元、分区和输出。Open MPI 5.0.7 双进程纤维三步共 9 次刷新，四进程含两个空分区的 Newmark 四步共 4 次。该临时驱动不验证 PETSc。双 MatShell、刷新间隔和求解器报告以 PR 的 PETSc 3.23.7 Release 回归为准。
+
 ## 2026-12-31 | 混合 SFVEM 纤维材料
 
 基于 `8b278ff`。`f893329` 扩展固定压力材料核。`fc11739` 接入 SFVEM、单方向本构导数和 VTU/PVTU。`d0d53e6` 增加回归和算例。原凝聚式把曲率固定为 K，直接套用到 M94、ST91 会在平均 J 偏离 1 时给出错误切线。改为在当前平均体积比计算 U″，固定压力时保留余子式导数。用单元非仿射变形区分平均伸长、平均梯度和均方根，见[推导](../../website/drafts/vem3d-mixed-fiber-pressure.md)。
