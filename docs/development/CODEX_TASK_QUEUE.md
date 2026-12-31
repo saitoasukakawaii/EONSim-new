@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
+
+[b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 与 [fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 可分别开关流动频率和支管侧壁。下一步在相同的四点求积、周期和 RCR 条件下，对照不同步数与两级空间网格的分流、端压及支管位移，分别报告相邻周期变化和体积收支。要扩展到整圈管壁，还需处理开口周围的实体连接及可动根部。
+
 ## 2026-12-31 | 三分支 NURBS 弓
 
 [c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 已接通三处开口及四个独立 RCR 终端，另在无分支弓做三向细化。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 已把三方向二分延伸到分支并启用四点流体积分。[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 提供独立设置稳定化时间尺度的对照。后续还要检验随解更新的全域频率估计、近壁分辨率和分流误差。分支全弹性壁和开口周围连续实体壁仍待实现。

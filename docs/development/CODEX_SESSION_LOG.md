@@ -1,5 +1,28 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
+
+[b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 新增当前构形体积分及全局归约，检查变步长剪切层精确质量、无体块进程和模式冲突。[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 新增支管面板、端部钳固、体积收支和联合回归。GCC 14.2.0 单进程 C++17 的局部测试命令如下。
+
+```sh
+for name in fsi low_order branched; do
+  g++ -std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror -Iinclude \
+    tests/verify_nurbs_${name}.cpp src/fem/{nurbs,nurbs_orientation}.cpp \
+    src/physics/{nurbs_fsi,nurbs_low_order,nurbs_projection,nurbs_transfer,nurbs_inverse,nurbs_port,hyperelastic}.cpp \
+    -o /tmp/verify_nurbs_${name} && /tmp/verify_nurbs_${name}
+done
+```
+
+复用上述源文件的 PIC 对象，三个测试均通过。四种本构 Jv 最大相对误差 5.43e-10，Q1 仿射作用最大缩放误差 5.44e-16 以内。移动体积解析积分覆盖共速平移、稳态与停止，固定和滞后模式在相同频率下核对残量、方向作用和 Q1。粗、细两级刚性支管为 3817、12208 行，开启面板为 3844、12388 行。检查支管根部几何对合、受约束边、两侧导数及自由 ALE、固体和流体行响应。
+
+本地另用原生 C++ 物理核和单进程 SciPy GMRES、Q1 LU、四出口修正探索脉动。在粗网格、四点求积、16 步每周期、弹性支管和动态频率下，前两周期重算自由行最大绝对残量 2.29e-12，第二周期相对体积差 −3.19e-4，端口变化 0.827，仍在启动。PETSc 3.23.7 Release 的实际并行结果以本次 PR 检查为准。未运行旧版本兼容测试。短测与延长试验命令如下。
+
+```sh
+ctest --test-dir build -R '^nurbs_(fsi_solver_mpi[12]|cycles_elastic_mpi2)$' --output-on-failure
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_cycles 8 -nurbs_steps_per_cycle 16 \
+  -nurbs_elastic_branches true -nurbs_flow_frequency true -nurbs_fluid_gauss 4 -nurbs_phase_trace true
+```
+
 ## 2026-12-31 | 分离稳定化时间尺度
 
 [78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 在三分支试验中比较时间步影响。对每个步数分别省略和启用 `-nurbs_stabilization_dt 0.25`，维持无量纲周期 4。参数 0.25 取自 16 步基准，目的是固定稳定化项做受控试验，并未标定其物理最优值。原生 C++17 四种本构方向导数最大相对误差低于 5.43e-10，Q1 仿射作用最大缩放误差低于 5.44e-16。检查零值回退、非有限或负值拒绝、同一速度下壁位移积分不变。

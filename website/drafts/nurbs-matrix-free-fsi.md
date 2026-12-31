@@ -6,7 +6,7 @@ algorithm: "Conforming NURBS ALE FSI"
 sourceReferences:
   - "EONSim L2_MONOLITHIC_FSI.md"
   - "EONSim src/physics/fsi/mapped_law.hpp"
-eonsimCommit: "78ebd2a620d08702b038acf547c848612c4a764e"
+eonsimCommit: "fa38b7e712fd641a6c3c637352ea5111bdeb5651"
 ---
 
 # 三维 NURBS 流固耦合中的矩阵自由切线
@@ -127,7 +127,7 @@ $$
 
 [无分支弓](../../tests/nurbs_aorta.hpp)沿三个参数方向插结，实体壁同步细化厚度。入口给定速度按有理基精确延拓。轴向和截面分别取 0、1、2 级时，同级组合为 1575、5200、23772 行。用固定物理位置插值压力及位移。
 
-[三分支模型](../../tests/nurbs_branched.hpp)参考[血管多块扫掠方法](https://pmc.ncbi.nlm.nih.gov/articles/PMC2839408/)。主弓五个流体块，外弯侧通过重复结点分出三个互不重叠的开口，每处九个控制点与一条收缩支管共享速度、压力和网格系数。分支截面为合成四边形，支管和开口所在外弯壁面固定，两个刚柔交界边夹紧，其他三侧配可变形壁。在 [346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 中，`-nurbs_branch_level 1` 二分所有非空结点区间，主管、实体厚度和三条支管一起细化。支管根部保留主管对应面的齐次控制点。内弯位移以同一物理位置的有理基插值计算。
+[三分支模型](../../tests/nurbs_branched.hpp)参考[血管多块扫掠方法](https://pmc.ncbi.nlm.nih.gov/articles/PMC2839408/)。主弓五个流体块，外弯侧通过重复结点分出三个互不重叠的开口，每处九个控制点与一条收缩支管共享速度、压力和网格系数。分支截面为合成四边形，默认支管和开口所在外弯壁面固定，两个刚柔交界边夹紧，其他三侧配可变形壁。在 [346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 中，`-nurbs_branch_level 1` 二分所有非空结点区间，主管、实体厚度和三条支管一起细化。支管根部保留主管对应面的齐次控制点。内弯位移以同一物理位置的有理基插值计算。
 
 [脉动回归](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f)中，时间步为 0.25，每周期 16 步，入口峰值系数 $0.015[1-0.5\cos(2\pi t/4)]$，固体杨氏模量为 200。降主动脉和沿血流依次排列的支管采用 $(R_p,R_d,C)$ 为 $(0.5,1.5,0.3)$、$(2,6,0.09)$、$(2.5,7.5,0.08)$、$(3,9,0.07)$ 的四个无量纲端口。起始与远端压力为零。
 
@@ -147,7 +147,25 @@ $$
 
 [Jia 与 Esmaily](https://doi.org/10.1038/s41598-023-46316-4)讨论了时间步缩小时，传统稳定化参数随之变化的问题。[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 通过 `FsiParameters::stabilization_dt` 对这个因素单独做对照。记该值为 $h_s$，零值回退到实际时间步。在稳定化的逆时间尺度平方中使用 $4/h_s^2$，同步更新 SUPG、PSPG、grad-div 和低阶近似。一次牛顿求解内保持 $h_s$ 不变。动量加速度、ALE 网格速度、实体步进和 RCR 电容仍使用实际时间步。
 
-命令行选项 `-nurbs_stabilization_dt` 作用于三分支测试。固定尺度可以隔离参数变化引起的分流差异，不能据此选定真实血管模型的最佳尺度。文献中的全域加速度与速度范数比需要另行估计，本实现尚未自动估计这一频率。
+命令行选项 `-nurbs_stabilization_dt` 作用于三分支测试。固定尺度可以隔离参数变化引起的分流差异，不能据此选定真实血管模型的最佳尺度。
+
+## 用已接受步估计流动频率
+
+[b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 采用上述文献式 10 的 ALE 范数比。对第 $n$ 步收敛解，在当前流体体积求积点取同一参数位置的速度差商和网格速度，计算
+
+$$
+A_n=\int_{\Omega_f^n}\left|\frac{u_n-u_{n-1}}{\Delta t_n}\right|^2\,dV,\qquad
+U_n=\int_{\Omega_f^n}|u_n-w_n|^2\,dV,\qquad
+\omega_{n+1}=\sqrt{A_n/U_n}.
+$$
+
+流固共享迹上 $u_n=w_n$。各块累加不含密度的积分，用一次 MPI 求和归约这两个量，再取比值。采用后向欧拉差商，下一步将 $4/h_s^2$ 取为 $\omega_{n+1}^2$。初始或相对流速为零时使用实际步长，非零稳态流取零频率。牛顿迭代和 Krylov 作用均不重新估计频率。
+
+程序用 `p.lagged_flow.emplace()` 启动。仅在接受时随实体位移和端口电容状态一起更新 `p.lagged_flow = step.next_flow`。拒步重试保留原值。测试开关为 `-nurbs_flow_frequency true`，与正的 `-nurbs_stabilization_dt` 互斥。这个选择移除了稳定化项对当前步长的直接依赖，解仍有时间离散误差。
+
+## 三块可动支管壁
+
+[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 在 `-nurbs_elastic_branches true` 下循环置换支管参数轴，把正 $y$ 侧映到共形流固界面。厚度 0.075，根部沿主管径向挤出以对合主管壁，末端沿正 $y$ 挤出。四边固定，内部 ALE 由调和延拓确定。其余三侧、开口边缘和出口截面保持固定。粗细网格都使用有理基在面板中心取位移。除原有判据外，逐相位检查每条支管中心的 $y$ 位移和启用时的稳定化频率，计算容积增量时包含全部活动面。
 
 ## 调用路径与验证
 

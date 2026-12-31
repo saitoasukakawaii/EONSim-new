@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
+
+[b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 增加可选的 ALE 全域流动频率。残量、矩阵自由切线和 Q1 使用同一个滞后值。[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 在合成弓的三条支管各接一块实体侧壁，纳入扫掠体积与逐相位检查。默认保留原有稳定化和刚性支管。
+
 ## 2026-12-31 | 分离稳定化时间尺度
 
 [78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 增加可选的稳定化时间尺度，在高阶残量、方向作用与 Q1 系数中一致使用。默认仍取当前时间步。

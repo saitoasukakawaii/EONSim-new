@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
+
+[b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 参考 [Jia 与 Esmaily，式 10](https://doi.org/10.1038/s41598-023-46316-4)，按当前流体域积分 ALE 加速度与相对速度的模平方，用后向欧拉差商及前一步接受值构造频率。[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 在[三分支试验](../../website/drafts/nurbs-matrix-free-fsi.md)中跟踪三块可动支管壁及四个定截面出口。面板为合成验证几何，未作患者标定。
+
 ## 2026-12-31 | 分离稳定化时间尺度
 
 [78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 参考 [Jia 与 Esmaily](https://doi.org/10.1038/s41598-023-46316-4) 关于时间细化同时改变流体稳定化项的分析，提供固定尺度对照。当前由调用方指定，尚未从速度及加速度全域范数动态计算。详见[离散定义](../../website/drafts/nurbs-matrix-free-fsi.md)。
