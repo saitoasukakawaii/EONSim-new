@@ -2,6 +2,8 @@
 #include "eonsim/linear_system.hpp"
 #include <cstdint>
 #include <functional>
+#include <stdexcept>
+#include <string_view>
 namespace eonsim {
 /** Immutable owned-only indices. parent_rows address the immediate parent Mat;
  * root_rows preserve provenance. begin/global describe this node's submatrix.
@@ -43,6 +45,38 @@ struct PcBlock {
     PetscInt begin=0,global=0;
     std::vector<PetscInt> parent_rows,root_rows;
     std::vector<PcBlock> children;
+    const PcBlock& child(std::string_view role) const {
+        const PcBlock* found=nullptr;
+        for(const auto& c:children) if(c.name==role) {
+            if(found) throw std::runtime_error("Duplicate PC role "+c.name+" under "+name);
+            found=&c;
+        }
+        if(!found) throw std::runtime_error("Missing PC role "+std::string(role)+" under "+name);
+        return *found;
+    }
+    PcBlock& child(std::string_view role) {
+        return const_cast<PcBlock&>(static_cast<const PcBlock&>(*this).child(role));
+    }
+    // Mathematical elimination order is independent of how a plan is stored.
+    // PETSc returns sub-KSPs in the IS registration order defined here.
+    const PcBlock& split(std::size_t index) const {
+        if(index>=children.size()) throw std::out_of_range("Invalid PC split");
+        for(const auto& c:children) {
+            if(children.size()==3&&c.name=="fluid")
+                return child(index==0?"fluid":index==1?"solid":"mesh");
+            if(children.size()==3&&c.name=="velocity")
+                return child(index==0?"velocity":index==1?"pressure":"mesh");
+            if(children.size()==2&&c.name=="pressure")
+                return child(index==0?"velocity":"pressure");
+            if(children.size()==2&&c.name=="dynamics")
+                return child(index==0?"dynamics":"mesh");
+            if(children.size()==2&&c.name=="fluid_interior")
+                return child(index==0?"fluid_interior":"structure");
+            if(children.size()==2&&c.name=="fluid")
+                return child(index==0?"fluid":"structure");
+        }
+        return children[index]; // Other ordered recipes, including user-defined sweeps.
+    }
     // Owned velocity-submatrix numbering, grouped by canonical entity/mode/space.
     std::vector<std::vector<PetscInt>> velocity_groups;
     // Owned full-fluid numbering: active velocity and pressure of one entity/mode/space.
@@ -55,6 +89,8 @@ struct PcBlock {
     // Stored on the fluid Schur node. Rows index the root, groups index the compact trace.
     std::vector<PetscInt> trace_rows;
     std::vector<std::vector<PetscInt>> trace_groups;
+    // Optional full solid block numbering for the wall response polynomial.
+    std::vector<std::vector<PetscInt>> wall_groups;
     // Optional owned metadata for geometric interface probes. Pressure rows
     // use the pressure child order; a boundary pressure has no spatial point.
     std::vector<unsigned char> trace_components,trace_pressure_vertex;
@@ -82,15 +118,27 @@ void validate_pc_plan_options(MPI_Comm comm,KSP solver,const PcBlock& plan);
  * matrix graph must stay fixed.
  */
 struct PcSchurUpdates {
+    // Optional current COO leaves in compact field numbering. Only called
+    // between Newton corrections. Returned matrices are borrowed and may
+    // change at the next linearization, so retained PCs own their snapshots.
+    enum class Leaf { Velocity, Gradient, Divergence, Pressure, Solid, Mesh };
+    using BlockSource=std::function<Mat(Leaf)>;
     std::vector<std::function<void(Mat)>> refreshers;
     // Optional observer of every constrained Newton tangent, including
     // corrections which deliberately retain the previous numerical PC.
     std::function<void(Mat)> inspect;
     /// Executed between Newton corrections, before the independent observer.
     std::function<void(Mat,bool)> advance;
+    // M5 receives the one-use initial-tangent flag to avoid a duplicate build.
+    std::function<void(bool,bool)> advance_split;
+    std::function<void(Vec,PetscInt,double)> accepted_load;
+    std::function<void()> split_statistics;
+    BlockSource native_block;
     void refresh(Mat matrix) const { for(const auto& update:refreshers) update(matrix); }
 };
 /// Collective, assembled AIJ; creates fresh IS/PC objects, never changes physical fields or root numbering.
 /// Nodal pressure/structure recipes require a fresh updates object and numeric refresh.
 void configure_pc_plan(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& plan,PcSchurUpdates* updates=nullptr);
+// Explicit four-field FSI sweep. Both operators are native MATNEST.
+void configure_split_fsi(MPI_Comm,KSP,Mat,Mat,const PcBlock&,PcSchurUpdates&);
 } // namespace eonsim

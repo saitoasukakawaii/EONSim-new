@@ -22,14 +22,24 @@
       "inherits": "base",
       "binaryDir": "${sourceDir}/build/release",
       "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}
+    },
+    {
+      "name": "release-cuda",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build/release-cuda",
+      "cacheVariables": {"EONSIM_ENABLE_CUDA": "ON", "BUILD_TESTING": "ON"}
     }
   ],
   "buildPresets": [
     {"name": "debug", "configurePreset": "debug"},
-    {"name": "release", "configurePreset": "release"}
+    {"name": "release", "configurePreset": "release"},
+    {"name": "release-cuda", "configurePreset": "release-cuda",
+     "targets": ["eonsim", "verify_gpu_krylov", "verify_gpu_volume", "verify_gpu_sell", "verify_gpu_spmv"]}
   ],
   "testPresets": [
     {"name": "debug", "configurePreset": "debug", "output": {"outputOnFailure": true}},
-    {"name": "release", "configurePreset": "release", "output": {"outputOnFailure": true}}
+    {"name": "release", "configurePreset": "release", "output": {"outputOnFailure": true}},
+    {"name": "release-cuda", "configurePreset": "release-cuda", "output": {"outputOnFailure": true},
+     "filter": {"include": {"label": "gpu"}}}
   ]
 }

@@ -148,6 +148,92 @@ def check(path, ranks, text, x, cells):
     return owned
 
 
+def check_translated_traction(args, work):
+    # x is exactly x_max on the loaded face. Only the tangential slope in y
+    # can contribute, giving integral(t_x)=1. A large normal derivative exposes
+    # roundoff if the absolute quadrature position is interpolated first.
+    for kind in ("tet", "hex"):
+        fields = []
+        for shift in (0, 1_000_000):
+            stem = f"affine-{kind}-{shift}"
+            mesh, case, output = (work/f"{stem}.{ext}" for ext in ("msh", "json", "vtu"))
+            write_mesh(mesh, kind, n=2)
+            lines = mesh.read_text().splitlines()
+            for i in range(lines.index("$Nodes")+2, lines.index("$EndNodes")):
+                node, x, y, z = lines[i].split()
+                lines[i] = f"{node} {float(x)+shift} {float(y)+shift} {z}"
+            mesh.write_text("\n".join(lines)+"\n")
+            boundaries = [dict(tag=2*i+1, type="displacement", components=[i],
+                               value=[0, 0, 0], ramp_time=0) for i in range(3)]
+            boundaries += [dict(tag=2, type="traction", value=[0, 0, 0], origin=[shift+1, shift, 0],
+                                gradient=[[1.e9, 2, 0], [0, 0, 0], [0, 0, 0]], ramp_time=0),
+                           dict(tag=4, type="pressure", value=.25, ramp_time=0),
+                           dict(tag=6, type="traction", value=[0, 0, 0])]
+            case.write_text(json.dumps(dict(mesh=str(mesh), output=str(output),
+                                            solid=dict(mode="static", boundaries=boundaries))))
+            text = run([args.executable, "-case", case])
+            check_metric(text, "support_reaction_x", -1.)
+            check_metric(text, "support_reaction_y", .25)
+            data = ET.parse(output).find('.//PointData/DataArray[@Name="displacement"]')
+            fields.append(list(map(float, data.text.split())))
+        if not math.dist(*fields) < 1.e-10:
+            raise AssertionError(f"{kind} affine traction changed under translation")
+
+
+def check_supports(args, work, case, parts):
+    def reject(name, config, rank, partition):
+        trial = work/f"{name}.json"
+        config["output"] = str(work/f"{name}.vtu")
+        trial.write_text(json.dumps(config))
+        for ranks in (1, 2):
+            cmd = [args.executable, "-case", trial]
+            if ranks == 2:
+                cmd = [args.mpiexec, "-n", "2", *cmd, "-partition", partition]
+            failed = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, timeout=45)
+            if not failed.returncode or f"rigid-body constraint rank {rank}/6" not in failed.stdout:
+                raise AssertionError(f"{name}, {ranks} ranks\n{failed.stdout}")
+
+    # Constraining x only on x_min leaves two translations and one rotation.
+    # Unchecked, even the load factor depends on the partition through |du|.
+    config = json.loads(case.read_text())
+    solid = config["solid"]
+    solid["arc_length"] = dict(steps=1, radius=.005, load_scale=.001)
+    boundaries = solid["boundaries"]
+    for i in (2, 4):
+        boundaries[i] = dict(tag=i+1, type="traction", value=[0, 0, 0])
+    reject("free-arc", config, 3, parts)
+
+    # All directions occur, but a rotation about z still satisfies every row.
+    del solid["arc_length"]
+    boundaries[0]["components"] = [1, 2]
+    boundaries[2] = dict(tag=3, type="displacement", components=[0], value=[0, 0, 0])
+    reject("free-rotation", config, 5, parts)
+
+    # A global rank test would pass because the first tetrahedron is clamped.
+    # With all loads zero even an entirely unsupported body has zero residual.
+    mesh, trial, partition = work/"two.msh", work/"two.json", work/"two-parts"
+    nodes, elements = [], []
+    for tag in (1, 2):
+        first = len(nodes)+1
+        for x, y, z in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)):
+            nodes.append(f"{len(nodes)+1} {x+3*tag} {y} {z}")
+        elements.append(f"{len(elements)+1} 4 2 10 1 {first} {first+1} {first+2} {first+3}")
+        for omitted in range(4):
+            face = " ".join(str(first+i) for i in range(4) if i != omitted)
+            elements.append(f"{len(elements)+1} 2 2 {tag} {tag} {face}")
+    mesh.write_text("\n".join(["$MeshFormat", "2.2 0 8", "$EndMeshFormat", "$Nodes", "8",
+                               *nodes, "$EndNodes", "$Elements", "10", *elements, "$EndElements", ""]))
+    boundaries = [dict(tag=t, type="displacement", value=[0, 0, 0]) for t in (1, 2)]
+    config = dict(mesh=str(mesh), output=str(work/"two.vtu"), solid=dict(mode="static", boundaries=boundaries))
+    trial.write_text(json.dumps(config))
+    cmd = [args.executable, "-case", trial]
+    run([*cmd, "-prepare", partition, "-parts", 2])
+    run([args.mpiexec, "-n", 2, *cmd, "-partition", partition])
+    boundaries[1]["type"] = "traction"
+    reject("free-component", config, 0, partition)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", required=True)
@@ -155,6 +241,7 @@ def main():
     args = parse_work_args(parser)
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
+    check_translated_traction(args, work)
     boundaries = []
     for i in range(3):
         boundaries.append(dict(tag=2*i+1, type="displacement", components=[i], value=[0, 0, 0]))
@@ -184,6 +271,8 @@ def main():
             check_cell_fields(mf_output, cells)
         parts = work/f"{kind}-parts"
         run([*cmd, "-prepare", parts, "-parts", 2])
+        if kind == "hybrid":
+            check_supports(args, work, case, parts)
         parallel = work/f"{kind}-mpi.vtu"
         text = run([args.mpiexec, "-n", 2, *cmd, "-partition", parts, "-output", parallel])
         mpi = check(parallel, 2, text, x, cells)

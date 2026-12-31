@@ -31,7 +31,11 @@ struct FsiAssemblyPlan {
         std::uint8_t length,trace;
     };
     std::vector<Run> runs;
-    bool run_scatter=false;
+    bool run_scatter=false,packed_cells=false,direct_batch=false;
+    void coalesce_runs();
+    // Called once before the first element evaluation. A former row run can
+    // straddle several physical fields in the new COO numbering.
+    void route_leaves(const std::vector<std::uint32_t>& destination);
     bool weighted=false;
     std::vector<ReducedSlot> maps; ///< Unit-time primal/dual stencils, physical slot order.
     std::vector<PetscInt> test_rows;

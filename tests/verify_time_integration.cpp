@@ -5,6 +5,43 @@
 #include <iostream>
 using namespace eonsim;
 
+static void verify_event_clock() {
+    TimeControl options;
+    options.events={.9};
+    TimeStepper decimal(.3,3,options);
+    while(decimal.active()) decimal.accept();
+    if(decimal.step!=3||!decimal.at_event()) throw std::runtime_error("Lost decimal final event");
+    options.events={.90001};
+    bool rejected=false;
+    try { (void)TimeStepper(.3,3,options); }
+    catch(const std::runtime_error&) { rejected=true; }
+    if(!rejected) throw std::runtime_error("Accepted event beyond final time");
+
+    options.events={1e-8,.01000001};
+    TimeStepper early(.01,1000000000,options);
+    if(early.at_event()||early.dt()!=1e-8) throw std::runtime_error("Long horizon hid the first event");
+    early.accept();
+    if(!early.at_event()) throw std::runtime_error("Early event did not reset history");
+    early.accept();
+    if(!early.at_event()) throw std::runtime_error("Missed second event");
+
+    // The next event is close to the first endpoint but separated by a
+    // resolvable interval. A longer final time must not swallow this step.
+    options.events={.01000001};
+    TimeStepper short_run(.01,4,options),extended(.01,1000000000,options);
+    short_run.accept();
+    extended.restore(short_run.step,short_run.time,short_run.next_dt);
+    if(short_run.at_event()||extended.at_event()||extended.dt()!=options.events[0]-.01)
+        throw std::runtime_error("Extending a run changed the next event");
+    options.events={.01000000000001};
+    for(int steps:{4,1000}) {
+        TimeStepper clock(.01,steps,options);
+        clock.accept();
+        if(!clock.at_event()||clock.dt()!=.01)
+            throw std::runtime_error("Near-coincident event left an ill-conditioned residual step");
+    }
+}
+
 // Prescribed endpoint accelerations isolate the kinematic map from the spatial system.
 static void verify_svfsi_wall_step() {
     for(double rho:{0.,.5,1.}) {
@@ -31,6 +68,7 @@ static void verify_svfsi_wall_step() {
 }
 
 int main() {
+    verify_event_clock();
     verify_svfsi_wall_step();
     // A short capacitor step on top of a large pressure offset still has a finite rate.
     const RcrOutlet outlet{2,4.,16.,.01,100000.,100000.};

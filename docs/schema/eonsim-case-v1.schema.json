@@ -2154,6 +2154,18 @@
       },
       "additionalProperties": false
     },
+    "solidReferenceBoundary": {
+      "allOf": [
+        {"$ref": "#/$defs/legacyBoundary"},
+        {
+          "properties": {
+            "type": {"enum": ["displacement", "traction", "pressure"]},
+            "ramp_time": {"const": 0}
+          },
+          "not": {"required": ["pressure_time"]}
+        }
+      ]
+    },
     "solidFollowerPressure": {
       "type": "object",
       "description": "Pressure acting inward on the deformed surface for positive values.",
@@ -2194,6 +2206,7 @@
           }
         },
         {"$ref": "#/$defs/solidConstitutive"},
+        {"not": {"required": ["traction", "boundaries"]}},
         {
           "if": {"required": ["arc_length"]},
           "then": {
@@ -2244,10 +2257,11 @@
           "type": "array",
           "items": {
             "oneOf": [
-              {"$ref": "#/$defs/legacyBoundary"},
+              {"$ref": "#/$defs/solidReferenceBoundary"},
               {"$ref": "#/$defs/solidFollowerPressure"}
             ]
           },
+          "contains": {"properties": {"type": {"const": "displacement"}}},
           "minItems": 1
         },
         "regions": {
@@ -2872,7 +2886,7 @@
           "exclusiveMinimum": 0
         },
         "young_groups": {
-          "description": "Piecewise constant Young moduli on stable joined solid-cell IDs; cross-group overlap and mesh ownership checked by the native solver.",
+          "description": "Solid overrides on joined cell IDs. Omitted density, poisson and material inherit the wall values.",
           "type": "array",
           "minItems": 1,
           "maxItems": 4096,
@@ -2883,6 +2897,9 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "density": {"type": "number", "exclusiveMinimum": 0},
+              "poisson": {"type": "number", "exclusiveMinimum": -1, "exclusiveMaximum": 0.5},
+              "material": {"enum": ["linear", "neo_hookean", "stvk"]},
               "cells": {
                 "type": "array",
                 "minItems": 1,

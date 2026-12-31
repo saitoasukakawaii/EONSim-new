@@ -3,6 +3,7 @@
 #include "eonsim/fsi_element.hpp"
 #include <cmath>
 #include <cstring>
+#include <type_traits>
 
 // AVX2 specialization for fully assembled P1 ALE/VMS Jacobians with a
 // passive history. Geometry, stabilization and subgrid derivatives stay active.
@@ -23,25 +24,26 @@ struct PointState {
     double N[4], u[3], m[3], up[3], du[3], stress[3][3], force[4][4];
     double root, inv, tc, tb, norm;
 };
+template<class S>
 inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
-        const SimplexGeometry<Tet4Topology,D>& geo,const Tet4Flow::State<D>& f,
-        const Tet4Topology::Nodal<Space3::Vector<D>>& mesh,const Tet4Flow::State<double>& old) {
+        const SimplexGeometry<Tet4Topology,S>& geo,const Tet4Flow::State<S>& f,
+        const Tet4Topology::Nodal<Space3::Vector<S>>& mesh,const Tet4Flow::State<double>& old) {
     static_assert(Tet4Ale::dofs==28 && Tet4Flow::dofs==16);
     const auto& p=data.fluid;
     const double rho=p.density, nu=p.viscosity/rho, freq=2./data.regular_metric_dt;
-    const double visc=36.*nu*nu, w=geo.volume.value*.25;
+    const double visc=36.*nu*nu, w=primal(geo.volume)*.25;
     const auto& g=geo.gradients;
     // K uses vertex four as the origin, H is the physical velocity gradient.
     // Match affine_gradients: only field gradients use node-zero differences.
     double difference[4][4]{};
     for(int a=1;a<4;++a) for(int i=0;i<4;++i)
-        difference[a][i]=f[Tet4Flow::dof(a,i)].value-f[Tet4Flow::dof(0,i)].value;
+        difference[a][i]=primal(f[Tet4Flow::dof(a,i)])-primal(f[Tet4Flow::dof(0,i)]);
     double K[3][3]{}, H[3][3]{}, dp[3]{}, div=0, trace=0, square=0;
     for(int i=0;i<3;++i) {
-        for(int a=1;a<4;++a) dp[i]+=g[a][i].value*difference[a][3];
+        for(int a=1;a<4;++a) dp[i]+=primal(g[a][i])*difference[a][3];
         for(int j=0;j<3;++j) {
-            for(int a=1;a<4;++a) H[i][j]+=g[a][j].value*difference[a][i];
-            for(int a=0;a<3;++a) K[i][j]+=g[a][i].value*g[a][j].value;
+            for(int a=1;a<4;++a) H[i][j]+=primal(g[a][j])*difference[a][i];
+            for(int a=0;a<3;++a) K[i][j]+=primal(g[a][i])*primal(g[a][j]);
             square+=K[i][j]*K[i][j];
         }
         div+=H[i][i]; trace+=K[i][i];
@@ -53,11 +55,11 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
         double pressure=0, advection=0, tauB2=0;
         for(int a=0;a<4;++a) {
             z.N[a]=(5.+(a==q?3.:-1.)*std::sqrt(5.))/20.;
-            pressure+=z.N[a]*f[Tet4Flow::dof(a,3)].value;
+            pressure+=z.N[a]*primal(f[Tet4Flow::dof(a,3)]);
             for(int i=0;i<3;++i) {
                 const int r=Tet4Flow::dof(a,i);
-                z.u[i]+=z.N[a]*(f[r].value-mesh[a][i].value);
-                z.m[i]+=(z.N[a]*rho/p.dt)*(f[r].value-old[r]);
+                z.u[i]+=z.N[a]*(primal(f[r])-primal(mesh[a][i]));
+                z.m[i]+=(z.N[a]*rho/p.dt)*(primal(f[r])-old[r]);
             }
         }
         for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
@@ -84,40 +86,71 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
             z.force[a][3]=z.N[a]*div;
             for(int i=0;i<3;++i) {
                 z.force[a][i]=z.N[a]*z.m[i];
-                for(int j=0;j<3;++j) z.force[a][i]+=g[a][j].value*z.stress[i][j];
-                z.force[a][3]-=g[a][i].value*z.up[i];
+                for(int j=0;j<3;++j) z.force[a][i]+=primal(g[a][j])*z.stress[i][j];
+                z.force[a][3]-=primal(g[a][i])*z.up[i];
             }
             for(int i=0;i<4;++i) out[Tet4Flow::dof(a,i)].value+=w*z.force[a][i];
         }
     }
     // Reuse scalar quadrature states. Each vector carries four independent
     // tangent columns. No horizontal reduction or approximate reciprocal.
-    for(int k=0;k<Tet4Ale::dofs;k+=columns) {
+    // The direct assembled kernel groups the four fluid columns of a
+    // single node. In these packets all metric derivatives vanish. Three
+    // ALE columns use a zero padding lane, which is never published.
+    const auto packet=[&](int k,auto tag) {
+        constexpr int kind=decltype(tag)::value; // 0 general, 1 flow, 2 ALE
+        constexpr bool moving=kind!=1;
         V dg[4][3], df[4][4], dv[4][3], dH[3][3]{}, dK[3][3]{}, ddp[3]{};
         V ddiv{}, dtrace{}, dsquare{}, result[4][4]{};
-        const V dw=load(geo.volume,k)*.25;
-        for(int a=0;a<4;++a) {
-            for(int i=0;i<4;++i) df[a][i]=load(f[Tet4Flow::dof(a,i)],k);
-            for(int i=0;i<3;++i) {
-                dg[a][i]=load(g[a][i],k);
-                dv[a][i]=df[a][i]-load(mesh[a][i],k);
+        V dw{};
+        if constexpr(kind==0) {
+            dw=load(geo.volume,k)*.25;
+            for(int a=0;a<4;++a) {
+                for(int i=0;i<4;++i) df[a][i]=load(f[Tet4Flow::dof(a,i)],k);
+                for(int i=0;i<3;++i) {
+                    dg[a][i]=load(g[a][i],k);
+                    dv[a][i]=df[a][i]-load(mesh[a][i],k);
+                }
+            }
+        } else {
+            const int b=Tet4Ale::node(k);
+            for(auto& row:df) for(auto& v:row) v=V{};
+            for(auto& row:dv) for(auto& v:row) v=V{};
+            if constexpr(moving) {
+                const double inv_dt=(p.convection||data.backflow_stabilization>0)?1./data.mesh_velocity_dt(b):0.;
+                for(int i=0;i<3;++i) {
+                    dw[i]=(geo.volume*g[b][i])*.25;
+                    dv[b][i][i]=-inv_dt;
+                }
+                for(int a=0;a<4;++a) for(int j=0;j<3;++j)
+                    dg[a][j]=V{-g[a][0]*g[b][j],-g[a][1]*g[b][j],-g[a][2]*g[b][j],0.};
+            } else {
+                for(int i=0;i<4;++i) df[b][i][i]=1.;
+                for(int i=0;i<3;++i) dv[b][i][i]=1.;
             }
         }
         for(int i=0;i<3;++i) {
             for(int a=1;a<4;++a)
-                ddp[i]+=g[a][i].value*(df[a][3]-df[0][3])+difference[a][3]*dg[a][i];
+                ddp[i]+=primal(g[a][i])*(df[a][3]-df[0][3])+(moving?difference[a][3]*dg[a][i]:V{});
             for(int j=0;j<3;++j) {
                 for(int a=1;a<4;++a)
-                    dH[i][j]+=g[a][j].value*(df[a][i]-df[0][i])+difference[a][i]*dg[a][j];
-                for(int a=0;a<3;++a)
-                    dK[i][j]+=dg[a][i]*g[a][j].value+g[a][i].value*dg[a][j];
+                    dH[i][j]+=primal(g[a][j])*(df[a][i]-df[0][i])+(moving?difference[a][i]*dg[a][j]:V{});
+                if constexpr(moving) for(int a=0;a<3;++a)
+                    dK[i][j]+=dg[a][i]*primal(g[a][j])+primal(g[a][i])*dg[a][j];
                 dsquare+=dK[i][j]*K[i][j]+K[i][j]*dK[i][j];
             }
             ddiv+=dH[i][i]; dtrace+=dK[i][i];
         }
         for(const auto& z:cache) {
             V du[3]{}, dm[3]{}, dpress{}, dadv{}, dup[3], dtau{}, dstress[3][3];
-            for(int a=0;a<4;++a) {
+            if constexpr(kind==1) {
+                const double shape=z.N[Tet4Ale::node(k)];
+                dpress[3]=shape;
+                for(int i=0;i<3;++i) {du[i][i]=shape; dm[i][i]=shape*rho/p.dt;}
+            } else if constexpr(kind==2) {
+                const int b=Tet4Ale::node(k);
+                for(int i=0;i<3;++i) du[i]=z.N[b]*dv[b][i];
+            } else for(int a=0;a<4;++a) {
                 dpress+=z.N[a]*df[a][3];
                 for(int i=0;i<3;++i) {
                     du[i]+=z.N[a]*dv[a][i];
@@ -151,16 +184,20 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
                 for(int i=0;i<3;++i) {
                     V dforce=z.N[a]*dm[i];
                     for(int j=0;j<3;++j)
-                        dforce+=dg[a][j]*z.stress[i][j]+g[a][j].value*dstress[i][j];
+                        dforce+=(moving?dg[a][j]*z.stress[i][j]:V{})+primal(g[a][j])*dstress[i][j];
                     result[a][i]+=dw*z.force[a][i]+w*dforce;
-                    dc-=dg[a][i]*z.up[i]+g[a][i].value*dup[i];
+                    dc-=(moving?dg[a][i]*z.up[i]:V{})+primal(g[a][i])*dup[i];
                 }
                 result[a][3]+=dw*z.force[a][3]+w*dc;
             }
         }
         for(int a=0;a<4;++a) for(int i=0;i<4;++i)
-            std::memcpy(out[Tet4Flow::dof(a,i)].derivative.data()+k,&result[a][i],sizeof(V));
-    }
+            std::memcpy(out[Tet4Flow::dof(a,i)].derivative.data()+k,&result[a][i],kind==2?3*sizeof(double):sizeof(V));
+    };
+    if constexpr(std::is_same_v<S,double>) {
+        for(int b=0;b<4;++b) packet(Tet4Ale::dof(b,0),std::integral_constant<int,1>{});
+        for(int b=0;b<4;++b) packet(Tet4Ale::dof(b,Tet4Ale::mesh_offset),std::integral_constant<int,2>{});
+    } else for(int k=0;k<Tet4Ale::dofs;k+=columns) packet(k,std::integral_constant<int,0>{});
     return out;
 }
 } // namespace eonsim::vms_pack4

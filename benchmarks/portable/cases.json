@@ -1,0 +1,15 @@
+{
+  "flow": {
+    "model": "fluid", "case": "../../cases/fluid/transient.yaml",
+    "options": {"-ksp_type": "fgmres", "-ksp_pc_side": "right", "-ksp_norm_type": "unpreconditioned",
+                "-nonlinear_true_residual": true, "-ksp_rtol": 1e-10, "-ksp_atol": 1e-13}
+  },
+  "wall": {"model": "solid", "case": "../../cases/solid/hyperelastic.yaml",
+           "options": {"-ksp_type": "fgmres", "-ksp_pc_side": "right", "-ksp_norm_type": "unpreconditioned",
+                       "-nonlinear_true_residual": true, "-ksp_rtol": 1e-11, "-ksp_atol": 1e-13}},
+  "coupled": {
+    "model": "fsi", "case": "../../cases/fsi/elastic.yaml",
+    "options": {"-ksp_type": "fgmres", "-ksp_pc_side": "right", "-ksp_norm_type": "unpreconditioned",
+                "-nonlinear_true_residual": true, "-ksp_rtol": 1e-9, "-ksp_atol": 1e-12}
+  }
+}
