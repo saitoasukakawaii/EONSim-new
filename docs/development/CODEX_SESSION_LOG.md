@@ -13,6 +13,7 @@
 - `mpiexec -n 2 build/rcr2/bdf2` 验证常加速流绝对压力、正反面序、回流功与方向导数及既有时间加密，日志 `build/rcr2/bdf2.log`。独立局部切线抽查在扰动 1e-6 时最大绝对差 1.66e-11。符号切换发生在片内时未作精确分片积分。用临时配置的 PETSc 3.23.7 头执行 CLI、后端和 PETSc 回归的 GCC 语法检查通过，运行依赖仓库 Release CI。
 - `python3 tests/test_ci_selection.py -k vem` 通过 3 项。`python3 tests/verify_vem_flow3d.py --executable build/rcr2/flow3d --mpiexec mpiexec --ranks 1 2 4` 共 44 次通过，RCR 全部物理输出与诊断量跨进程数最大绝对差为 8.87e-12，见 `build/rcr2/cli.log`。
 - `mpiexec -n 2 build/rcr2/flow3d quadratic-rcr build/rcr2/pulse 8 80 --bdf2 > build/rcr2/pulse.log` 后运行 `python3 cases/vem_flow3d/rcr_cycles.py build/rcr2/pulse.log`。十周期均完成，最大离散散度 L² 为 8.14e-13。第 9 与第 10 周期同相位壁位移分量最大差 1.29e-3 m，未达到周期稳态。此处为合成验证参数。
+- 后续在 e77564a 对 16 单元直管做整体残量的独立方向差分。以全局未知量编号 i 生成试算值 `0.04*cos(1.1*i)` 和方向 `sin(2.3*i+0.123)`。当前步长 0.04，前一步 0.03，两层历史速度、位移为零。电容历史 0.003、0.002。模型 `RCR{.35,1.4,.2,.001,.002}`，回流系数 0.5，体力为 `(yt,0.3xz,y²)`。扰动从 1e-5 减至 1e-7，壁速度方向误差保持在 3.79e-6。仅把逐坐标的几何探针缩小十倍可使误差降到 1.34e-11，定位到最大顶点距离的分支切换。2df25bb 按当前最长顶点对确定尺度梯度，并列时取平均。临时诊断 `mpiexec -n 2 build/shape/jac` 在扰动 1e-5 时，壁速度与混合方向误差分别为 1.36e-11 和 1.53e-12，记录见本地 `build/shape/jac.log`。此临时诊断不随仓库分发。已纳入 `vem_flow3d_bdf2_mpi2` 的是并列与近并列直径回归。
 
 ## 2026-12-31 | 流体 VEM 的变步长 BDF2 与压力 Schur 预条件
 
