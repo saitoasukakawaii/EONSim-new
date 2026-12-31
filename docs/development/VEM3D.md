@@ -13,6 +13,7 @@ mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/fiber_layers.yaml results/
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_twist.yaml results/twist.pvtu
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_shear.yaml results/shear.pvtu
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_mixed.yaml results/mixed.pvtu
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_fiber_layers.yaml results/sf_fiber.pvtu
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_star.yaml results/star.pvtu
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/oblique.yaml results/oblique.pvtu
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sliding_impact.yaml results/slide.pvtu
@@ -30,7 +31,7 @@ ctest --preset release -R '^vem3d_.*$' -V
 | `points`、`cells` | 坐标为 `[X,Y,Z]`。每个单元是面环数组，面环为全局顶点整数编号，从 0 开始，首点不重复。每个面可独立选取绕向。支持闭合凸多面体、平面凸多边形和一致的共线分段。`sfvem_adaptive` 还允许下述星形凹单元和凹面。共面相邻单元须共享同一整面和节点编号。 |
 | `formulation` | 整个网格统一取 `standard`（默认）、`sfvem`（固定 P₂）或 `sfvem_adaptive`（逐单元选阶）。全局未知量均为顶点位移或加速度。 |
 | `max_order` | 仅限 `sfvem_adaptive`，整数 1 至 6，默认 6。控制梯度投影的最高次数。 |
-| `mixed_pressure` | 默认 false。两种 SFVEM 均可开启单元 P₀ 压力静态凝聚，只支持 `linear` 和 `nhk_quad`，包括两者组成的材料表。 |
+| `mixed_pressure` | 默认 false。两种 SFVEM 均可开启单元 P₀ 压力静态凝聚，支持 `linear`、`nhk_quad`、`nhk_m94`、`nhk_st91` 和下表中全部六种带参数模型。材料表中的每一项都须符合此条件。 |
 | `matrix_free` | 默认 false。两种 SFVEM 在无接触时可用精确切线作用和组装预条件矩阵，支持静力和 Newmark。 |
 | `model`、`young`、`poisson`、`material_parameters` | 均匀材料在顶层给定。E > 0，−1 < ν < 0.5。模型及参数见下表。 |
 | `materials`、`cell_materials` | 多材料时同时给出非空材料表和编号数组。按 `cells` 顺序每单元一个零基材料编号。禁止混用顶层模型、模量、泊松比、密度或本构参数。 |
@@ -89,9 +90,17 @@ poisson: 0.25
 
 ### 单元压力和矩阵自由算子
 
-压力取压缩为正，体积模量 K = E/[3(1−2ν)] 须有限且为正。小应变恢复 p = −K〈div u〉，有限变形恢复 p = −K〈J−1〉，尖括号表示参考体积平均。每个单元的常压力由局部方程消去，不增加全局压力行。此法只约束平均体积变化，不保证任意网格满足混合稳定性条件或完全消除锁定，不适用于 ν = 0.5。
+压力取压缩为正，体积模量 K = E/[3(1−2ν)] 须有限且为正。小应变恢复 p = −K〈div u〉，有限变形令 t = 〈J〉，恢复 p = −U′(t)，尖括号表示参考体积平均。每个单元的常压力由局部方程消去，不增加全局压力行。此法只约束平均体积变化，不保证任意网格满足混合稳定性条件或完全消除锁定，不适用于 ν = 0.5。
 
-`matrix_free: true` 令 PETSc MatShell 在冻结的 Newton 状态上计算精确 Jv，非线性混合计算包含余子式导数与凝聚压力的变化。Newmark 加速度方程使用 Mv + Δt² Kv/4。预条件器仍使用组装矩阵，默认 FGMRES 配合 SuperLU_DIST。`-nonlinear_matrix_free_pc_interval` 控制一次求解内预条件矩阵的刷新间隔，默认 1。没有完全免组装或性能加速的保证。接触请关闭 `matrix_free`。
+| 体积律 | U(t)/K | p/K | U″(t)/K |
+|---|---|---|---|
+| `quad` | (t−1)²/2 | 1−t | 1 |
+| `m94` | t−1−ln t | 1/t−1 | 1/t² |
+| `st91` | (t²−1−2 ln t)/4 | (1/t−t)/2 | (1+1/t²)/2 |
+
+仅把单独的体积势替换为 U(t)。其余本构项仍在各积分点计算，`hgo_ma` 和 `ho_ma` 保留原有完整不变量。此时 `pressure` 只代表体积势的贡献，不能直接用 −tr(σ)/3 代替。令 b = ∂t/∂u，凝聚后在固定压力切线上加 V U″(t) b bᵀ。推导与验证见[混合纤维材料说明](../../website/drafts/vem3d-mixed-fiber-pressure.md)。
+
+`matrix_free: true` 令 PETSc MatShell 在冻结的 Newton 状态上计算精确 Jv，非线性混合计算包含余子式导数与凝聚压力的变化。纤维材料和 Mooney–Rivlin 的切线作用直接用单方向自动微分计算，无需形成积分点 9×9 本构切线。Newmark 加速度方程使用 Mv + Δt² Kv/4。预条件器仍使用组装矩阵，默认 FGMRES 配合 SuperLU_DIST。`-nonlinear_matrix_free_pc_interval` 控制一次求解内预条件矩阵的刷新间隔，默认 1。没有完全免组装或性能加速的保证。接触请关闭 `matrix_free`。
 
 ## 接触和摩擦
 
@@ -118,6 +127,7 @@ contact:
 
 - `.pvtu` 引用每个进程的 ASCII `.vtu`，VTK 类型 42，保留参考坐标及向外的原始多面体面环。`GlobalId` 对应输入的节点或单元编号。共享节点会在多个分片出现，跨片求和须按原始编号去重。每个单元只在一个分片出现。`material_id` 保留原始材料编号，均匀材料为 0。
 - 单元场 `projection_order` 是实际梯度阶次，`standard` 为 0。`pressure` 为凝聚压力 (Pa)，未启用常压力时输出 0。CSV 的 `matrix_free_actions` 为该步实际切线作用次数。
+- 单元场 `fiber_stretch`、`sheet_stretch` 是两条参考单位方向的物理伸长比。分别在积分点求 ‖F f₀‖ 和 ‖F s₀‖，按参考体积加权平均。未变形纤维取 1，无方向的材料取 0。
 - 节点场为 `displacement`、`velocity`、`acceleration`、`reaction`、`contact_force`。约束反力是消元前的内力加惯性力减外载和接触力，自由分量记零。单元场 `J` 和 `cauchy` 分别为投影变形梯度行列式、行主序 9 分量材料 Cauchy 应力 (Pa) 的参考体积加权平均值。应力不含稳定力。`J_min` 是该单元积分点的最小 J，`standard` 下等于 `J`。
 - CSV 的 `time` 是静力载荷因子或动力学时间 (s)。`residual` 是约束替换后的残量二范数。`min_J` 是全局各单元 `J_min` 的最小值。`strain_energy` 在 `standard` 下含稳定能，`kinetic_energy`、`contact_energy` 单独列出 (J)。接触储能包括法向和弹性切向部分。`domain_rejections` 记录拒绝的试探评价。失败返回非零，重复运行请用不同的输出名。
 - CSV 的 `contact_force` 和 `friction_force` 分别将从节点的法向和切向力大小相加 (N)。VTU 的 `contact_force` 是实际节点力向量，含主面的反力。两体合计应平衡。`active_nodes`、`sliding_nodes` 只计从节点。`friction_dissipation` 是本步库仑滑移耗散 (J)，求和得到累计值。
@@ -127,6 +137,7 @@ contact:
 
 | 算例 | 核对量 |
 |---|---|
+| [混合纤维双层拉伸](../../cases/vem3d/sfvem_fiber_layers.yaml) | HGO 配 ST91，HGO-MA 配 M94。逐步核对单进程组装与双进程 MatShell 的轴向平衡、应力、压力、反力、两族伸长比与总能。末步两层压力约 −223.714 和 −169.526 Pa，总能 27.0991 J |
 | [近不可压弯曲与压缩](../../cases/vem3d/sfvem_mixed.yaml) | ν = 0.4999。两单元压力均为 14.999 Pa，能量 0.39015003 J。对照组装与 MatShell，再在相同位移场下核对逐点体积能 |
 | [凹棱柱受限压缩](../../cases/vem3d/sfvem_star.yaml) | 面积 8 m²，反力合计 576 N，压力 40 Pa，能量 14.4 J。两进程同时启用自适应、常压力与 MatShell |
 | 正八棱柱 | `tests/verify_vem3d.py` 生成，固定 P₂ 秩亏，自适应选 P₄。`nhk_quad` 受限压缩后 J = 0.99、压力 200 Pa。比较单进程组装与双进程 MatShell |
