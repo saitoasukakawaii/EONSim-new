@@ -14,6 +14,10 @@ void verify(MPI_Comm comm)
     AlgebraLayout layout;
     layout.global=4; layout.owned=4/ranks; layout.begin=rank*layout.owned;
     for(PetscInt row=layout.begin;row<layout.begin+layout.owned;++row) {
+        DofKey key;
+        key.entity=row<3?0:1;
+        key.component=static_cast<std::uint16_t>(row%3);
+        layout.owned_semantics.push_back(key);
         layout.local_to_global.push_back(row); layout.fields["state"].push_back(row);
     }
     for(PetscInt row=0;row<4;++row)

@@ -1,0 +1,30 @@
+# Free thermal expansion of a plane-stress plate. The left edge is held
+# at 60 degrees C and the other edges are insulated. The three displacement
+# constraints remove rigid motion while allowing u = 0.0004 (x, y).
+model: plane_stress
+young: 1000000
+poisson: 0.25
+points:
+  - [0, 0]
+  - [1, 0]
+  - [2, 0]
+  - [2, 0.6]
+  - [2, 1]
+  - [1, 1]
+  - [1.25, 0.4]
+  - [0, 1]
+cells:
+  - [0, 1, 6, 5, 7]
+  - [1, 6, 3, 2]
+  - [6, 3, 4, 5]
+dirichlet:
+  - [0, 0, 0]
+  - [0, 1, 0]
+  - [7, 0, 0]
+thermal:
+  conductivity: 20
+  expansion: 0.00001
+  reference: 20
+  dirichlet:
+    - [0, 0, 60]
+    - [7, 0, 60]

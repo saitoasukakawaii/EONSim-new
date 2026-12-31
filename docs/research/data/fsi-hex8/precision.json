@@ -1,0 +1,2136 @@
+{
+  "metadata": {
+    "launch": [
+      "mpiexec",
+      "--bind-to",
+      "core",
+      "-n",
+      "8"
+    ],
+    "ranks": 8,
+    "options": {
+      "hex-base": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-split.opts",
+        "-fsi_coo",
+        "-fsi_direct_vms",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500",
+        "-ksp_rtol",
+        "1e-12",
+        "-ksp_atol",
+        "1e-16"
+      ],
+      "hex": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-split.opts",
+        "-fsi_coo",
+        "-fsi_direct_vms",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-tube.opts",
+        "-ksp_rtol",
+        "1e-12",
+        "-ksp_atol",
+        "1e-16"
+      ],
+      "tet": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-split.opts",
+        "-fsi_coo",
+        "-fsi_direct_vms",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500",
+        "-ksp_rtol",
+        "1e-12",
+        "-ksp_atol",
+        "1e-16"
+      ],
+      "tet-opt": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-split.opts",
+        "-fsi_coo",
+        "-fsi_direct_vms",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-tube.opts",
+        "-ksp_rtol",
+        "1e-12",
+        "-ksp_atol",
+        "1e-16"
+      ],
+      "hex-low": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-split.opts",
+        "-fsi_coo",
+        "-fsi_direct_vms",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500",
+        "-eon_pressure_low_order",
+        "1.35",
+        "-ksp_rtol",
+        "1e-12",
+        "-ksp_atol",
+        "1e-16"
+      ],
+      "hex-gmg": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-split.opts",
+        "-fsi_coo",
+        "-fsi_direct_vms",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500",
+        "-options_file",
+        "benchmarks/kernels/fsi_server/native-tube.opts",
+        "-eon_pressure_gmg_levels",
+        "2",
+        "-ksp_rtol",
+        "1e-12",
+        "-ksp_atol",
+        "1e-16"
+      ]
+    },
+    "order": [
+      "hex-base",
+      "hex",
+      "tet",
+      "tet-opt",
+      "hex-low",
+      "hex-gmg"
+    ],
+    "steps": 4,
+    "warmup": 0,
+    "repeat": 1,
+    "environment": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    },
+    "files_sha256": {
+      "benchmarks/kernels/fsi_server/34.opts": "ef6fd0313ec0130c0cd59104fae9c7e512363ad0ddbd29da381cfbd2b565c849",
+      "benchmarks/kernels/fsi_server/native-split.opts": "dc25f03d337e00cb821c7a6a8714bbe2762c4ef3f32f24c947ba8a981f88b25f",
+      "benchmarks/kernels/fsi_server/native-tube.opts": "d84ef674914335a3ae6c537ee2d33d8bdfbce962bb5fc1ecce9ff90d1b886f61",
+      "benchmarks/solvers/benchmark_fsi_hex8.py": "a5378429fdc82bb0bc7812e229df4dcc43e0d62d1193478bc08f52e060ba5485",
+      "benchmarks/solvers/benchmark_fsi_volumes.py": "a4922fb2c7862668f2ed5d5daa280913df36fd67224a3611645b41a42c9d9c7f",
+      "benchmarks/solvers/compare_fsi_volume_fields.py": "8ac421445f2badd18698d19dea584331121689e2c7315c83404294bdfb1de512",
+      "cases/fsi/generate_mixed_tube.py": "12530a67521fcd33881930517c17a4e99bdbd76fdf99f689adc3a7907a7a618e"
+    },
+    "exe_sha256": "4a502ff80134a339084c6cf9640c45d648db7a3d5260df80944c3e7775e777a7",
+    "source_sha256": "b70bfb6c0f5f2ce6e926708f487190b86f00f62e74896e0a503fff106fb7181d",
+    "platform": "6.6.87.1-microsoft-standard-WSL2",
+    "cpu": "12th Gen Intel(R) Core(TM) i9-12900K",
+    "mpi": "mpiexec (Open MPI) 5.0.8"
+  },
+  "case": {
+    "mesh": "fluid.msh",
+    "output": "tube.vtu",
+    "fsi": {
+      "body": "elastic",
+      "material": "linear",
+      "domains": {
+        "solid_mesh": "solid.msh",
+        "fluid_region": 10,
+        "solid_region": 20,
+        "fluid_interface": 3,
+        "solid_interface": 13,
+        "pressure_tags": [
+          2
+        ],
+        "fluid_constraints": [],
+        "mesh_constraints": [
+          {
+            "tag": 1,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 2,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ],
+        "solid_constraints": [
+          {
+            "tag": 11,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 12,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "pressure": 0,
+      "density": 1.0,
+      "viscosity": 0.04,
+      "young": 1000.0,
+      "poisson": 0.3,
+      "solid_density": 1.0,
+      "dt": 0.002,
+      "steps": 4,
+      "output_interval": 1,
+      "pressure_face_history": true,
+      "stabilization_model": "svfsi_vms",
+      "inlet": {
+        "tag": 1,
+        "ramp_time": 0.01,
+        "flow_rate": {
+          "profile": "circle",
+          "axis": 0,
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "radius": 1.0,
+          "mean": 0.01,
+          "amplitude": 0.005,
+          "period": 0.04
+        }
+      }
+    },
+    "time": {
+      "scheme": "generalized_alpha",
+      "rho_infinity": 0.5
+    },
+    "solver": {
+      "relative_tolerance": 1e-09,
+      "absolute_tolerance": 1e-12,
+      "maximum_iterations": 20
+    }
+  },
+  "meshes": {
+    "hex-base": {
+      "kind": "hex",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Hex8": 28160
+        },
+        "faces": {
+          "1": 352,
+          "3": 2560,
+          "2": 352
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Hex8": 5120
+        },
+        "faces": {
+          "11": 64,
+          "13": 2560,
+          "14": 2560,
+          "12": 64
+        }
+      },
+      "cells": 33280,
+      "nodes": 35073,
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "prepare": {
+        "generate_s": 0.2928722999999991,
+        "partition_s": 2.002675400000001,
+        "rss_bytes": 122261504
+      },
+      "fluid_points": 225280
+    },
+    "hex": {
+      "kind": "hex",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Hex8": 28160
+        },
+        "faces": {
+          "1": 352,
+          "3": 2560,
+          "2": 352
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Hex8": 5120
+        },
+        "faces": {
+          "11": 64,
+          "13": 2560,
+          "14": 2560,
+          "12": 64
+        }
+      },
+      "cells": 33280,
+      "nodes": 35073,
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "prepare": {
+        "generate_s": 0.2928722999999991,
+        "partition_s": 2.002675400000001,
+        "rss_bytes": 122261504
+      },
+      "fluid_points": 225280
+    },
+    "tet": {
+      "kind": "tet",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Tet4": 168960
+        },
+        "faces": {
+          "1": 704,
+          "3": 5120,
+          "2": 704
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Tet4": 30720
+        },
+        "faces": {
+          "11": 128,
+          "13": 5120,
+          "14": 5120,
+          "12": 128
+        }
+      },
+      "cells": 199680,
+      "nodes": 35073,
+      "input_sha256": "72e02ef11cff66674a02988529fb1405fe78dc3ceebd23d0d6cb37fb8990b045",
+      "prepare": {
+        "generate_s": 1.3244980999999996,
+        "partition_s": 2.966332400000013,
+        "rss_bytes": 58183680
+      },
+      "fluid_points": 675840
+    },
+    "tet-opt": {
+      "kind": "tet",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Tet4": 168960
+        },
+        "faces": {
+          "1": 704,
+          "3": 5120,
+          "2": 704
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Tet4": 30720
+        },
+        "faces": {
+          "11": 128,
+          "13": 5120,
+          "14": 5120,
+          "12": 128
+        }
+      },
+      "cells": 199680,
+      "nodes": 35073,
+      "input_sha256": "72e02ef11cff66674a02988529fb1405fe78dc3ceebd23d0d6cb37fb8990b045",
+      "prepare": {
+        "generate_s": 1.3244980999999996,
+        "partition_s": 2.966332400000013,
+        "rss_bytes": 58183680
+      },
+      "fluid_points": 675840
+    },
+    "hex-low": {
+      "kind": "hex",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Hex8": 28160
+        },
+        "faces": {
+          "1": 352,
+          "3": 2560,
+          "2": 352
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Hex8": 5120
+        },
+        "faces": {
+          "11": 64,
+          "13": 2560,
+          "14": 2560,
+          "12": 64
+        }
+      },
+      "cells": 33280,
+      "nodes": 35073,
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "prepare": {
+        "generate_s": 0.2928722999999991,
+        "partition_s": 2.002675400000001,
+        "rss_bytes": 122261504
+      },
+      "fluid_points": 225280
+    },
+    "hex-gmg": {
+      "kind": "hex",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Hex8": 28160
+        },
+        "faces": {
+          "1": 352,
+          "3": 2560,
+          "2": 352
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Hex8": 5120
+        },
+        "faces": {
+          "11": 64,
+          "13": 2560,
+          "14": 2560,
+          "12": 64
+        }
+      },
+      "cells": 33280,
+      "nodes": 35073,
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "prepare": {
+        "generate_s": 0.2928722999999991,
+        "partition_s": 2.002675400000001,
+        "rss_bytes": 122261504
+      },
+      "fluid_points": 225280
+    }
+  },
+  "order": [
+    [
+      1,
+      "hex-base"
+    ],
+    [
+      1,
+      "hex"
+    ],
+    [
+      1,
+      "tet"
+    ],
+    [
+      1,
+      "tet-opt"
+    ],
+    [
+      1,
+      "hex-low"
+    ],
+    [
+      1,
+      "hex-gmg"
+    ]
+  ],
+  "runs": {
+    "hex-base": [
+      {
+        "dofs": 213390,
+        "nnz": 24196813,
+        "setup_s": 0.258770651,
+        "coo_entries": 25085048,
+        "coo_contributions": 57866624,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.0008925755352580402,
+        "max_residual": 1.0275462721238845e-15,
+        "min_fluid_j": 0.9999999999664716,
+        "min_solid_j": 0.999917930135452,
+        "max_mass_error": 2.8449465006019636e-16,
+        "max_power_error": 2.3852447794681098e-18,
+        "max_force_error": 2.3684396457945844e-16,
+        "max_inlet_error": 5.377642775528102e-17,
+        "step_s": [
+          5.491466013,
+          4.334586635999999,
+          4.281435304,
+          4.627754707999999
+        ],
+        "assembly_s": [
+          0.566221,
+          0.45503786599999996,
+          0.435099255,
+          0.44565776199999996
+        ],
+        "linear_s": [
+          3.29918,
+          3.460318024,
+          3.5562930809999997,
+          3.839582346
+        ],
+        "nonlinear_s": [
+          5.369507241,
+          4.220434168,
+          4.167163737999999,
+          4.514247340999999
+        ],
+        "commit_s": [
+          0.016456310000000585,
+          0.022563513999999785,
+          0.017237710000001627,
+          0.019598712000000518
+        ],
+        "output_s": [
+          0.1027107599999999,
+          0.0887196519999982,
+          0.09429115499999874,
+          0.09238385399999771
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          56,
+          57,
+          58,
+          54
+        ],
+        "endpoint_outlet": 6.287624431853182e-08,
+        "endpoint_inlet": 0.013900656614356747,
+        "endpoint_position": 9.017952497513706e-08,
+        "stage_interface_power": 0.000992024184415787,
+        "stage_wall_flux": 0.012462590050689462,
+        "endpoint_mean_pressure": 1.0317063371555877e-08,
+        "spmv_s": [
+          1.138140566,
+          1.203004205,
+          1.23717072,
+          1.32535257
+        ],
+        "pressure_s": [
+          0.680465097,
+          0.820234376,
+          0.809182879,
+          0.897404819
+        ],
+        "pc_applications": [
+          56,
+          57,
+          58,
+          54
+        ],
+        "block_rank0": [],
+        "gmg": [],
+        "pressure_nnz": 3460527,
+        "pressure_scale": 0.0,
+        "strict_fraction": 0.8925755352580403,
+        "wall_s": 20.989747179000005,
+        "rss_bytes": 4205658112,
+        "started_utc": "2026-12-28T05:35:15.702333+00:00",
+        "log_sha256": "ab87bf2e6841a94d5f3daa7eb8f46cc54e86428f6c10d6919ca9ee8caadca9cc",
+        "history_sha256": "6c76c38556033955b25fe0ac1e3e5ff1206fe4ac3ae58de64c00babc77fd282f"
+      }
+    ],
+    "hex": [
+      {
+        "dofs": 213390,
+        "nnz": 24196813,
+        "setup_s": 0.267381056,
+        "coo_entries": 25085048,
+        "coo_contributions": 57866624,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.0009545335362128139,
+        "max_residual": 1.0301142614584392e-15,
+        "min_fluid_j": 0.9999999999664716,
+        "min_solid_j": 0.999917930135452,
+        "max_mass_error": 2.949029909160572e-16,
+        "max_power_error": 1.5720931501039814e-18,
+        "max_force_error": 2.740998617314916e-16,
+        "max_inlet_error": 5.377642775528102e-17,
+        "step_s": [
+          5.432716178,
+          3.7508458940000002,
+          3.475458032999999,
+          3.1643442519999994
+        ],
+        "assembly_s": [
+          1.136,
+          0.500230191,
+          0.45467656700000003,
+          0.40482813700000003
+        ],
+        "linear_s": [
+          2.86191,
+          2.858403272,
+          2.749027408,
+          2.506323566
+        ],
+        "nonlinear_s": [
+          5.278956888000001,
+          3.6309690239999997,
+          3.3510064600000007,
+          3.056669388999998
+        ],
+        "commit_s": [
+          0.016993910000000056,
+          0.02304101400000036,
+          0.02369561399999931,
+          0.02172101300000051
+        ],
+        "output_s": [
+          0.1342447790000003,
+          0.093600554,
+          0.09802045699999873,
+          0.0837213489999975
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          56,
+          56,
+          57,
+          54
+        ],
+        "endpoint_outlet": 6.287624431853015e-08,
+        "endpoint_inlet": 0.013900656614356747,
+        "endpoint_position": 9.017952497513737e-08,
+        "stage_interface_power": 0.0009920241844157877,
+        "stage_wall_flux": 0.012462590050689473,
+        "endpoint_mean_pressure": 1.0317063371208382e-08,
+        "spmv_s": [
+          1.04067521,
+          1.108672246,
+          1.030059701,
+          0.957272064
+        ],
+        "pressure_s": [
+          0.178696498,
+          0.171846903,
+          0.178467506,
+          0.143320381
+        ],
+        "pc_applications": [
+          56,
+          56,
+          57,
+          54
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "2894896",
+            "shared_nnz": "2861672",
+            "groups4": "11390",
+            "groups3": "960",
+            "shifted": "3690",
+            "triples": "8660"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "102031",
+            "shared_nnz": "101743",
+            "groups4": "1139",
+            "groups3": "96",
+            "shifted": "369",
+            "triples": "770"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 938113,
+        "pressure_scale": 1.35,
+        "strict_fraction": 0.954533536212814,
+        "wall_s": 18.03926285400007,
+        "rss_bytes": 3947257856,
+        "started_utc": "2026-12-28T05:35:36.760052+00:00",
+        "log_sha256": "b0ef5f819d913a97bb561d6db0f099e036151f2e2ab9a8fe172aa3ca3ace98e0",
+        "history_sha256": "4105c6c9245ea7a0f356634cb0bc077b59b7404b14cec1c54bb6a02aedf91f2a"
+      }
+    ],
+    "tet": [
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.297693275,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.0009149507056139491,
+        "max_residual": 4.419187913633464e-16,
+        "min_fluid_j": 0.9999999999502381,
+        "min_solid_j": 0.9999139899631952,
+        "max_mass_error": 1.3877787807814457e-17,
+        "max_power_error": 1.3227266504323154e-17,
+        "max_force_error": 3.354928097484833e-16,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          5.506821621,
+          3.585099498000001,
+          3.2401819949999986,
+          3.0366232770000003
+        ],
+        "assembly_s": [
+          0.70119,
+          0.479602781,
+          0.417994743,
+          0.479865781
+        ],
+        "linear_s": [
+          3.59833,
+          2.6764811670000004,
+          2.5659996019999998,
+          2.302526847
+        ],
+        "nonlinear_s": [
+          5.345207427,
+          3.422631303,
+          3.107257217999999,
+          2.9226299099999995
+        ],
+        "commit_s": [
+          0.02004701200000003,
+          0.025055613999999338,
+          0.01985471100000069,
+          0.016208209000001972
+        ],
+        "output_s": [
+          0.12911957499999982,
+          0.12648727400000048,
+          0.10628416199999968,
+          0.09216755399999954
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          65,
+          62,
+          66,
+          62
+        ],
+        "endpoint_outlet": 6.349393145455674e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025343193e-07,
+        "stage_interface_power": 0.0010147069824104759,
+        "stage_wall_flux": 0.012462589493641088,
+        "endpoint_mean_pressure": 3.492537643052228e-09,
+        "spmv_s": [
+          1.027654805,
+          0.893822726,
+          0.8517228,
+          0.751398642
+        ],
+        "pressure_s": [
+          0.78110926,
+          0.558124828,
+          0.5109022,
+          0.443606058
+        ],
+        "pc_applications": [
+          65,
+          62,
+          66,
+          62
+        ],
+        "block_rank0": [],
+        "gmg": [],
+        "pressure_nnz": 1829879,
+        "pressure_scale": 0.0,
+        "strict_fraction": 0.9149507056139492,
+        "wall_s": 17.50872094300007,
+        "rss_bytes": 3466457088,
+        "started_utc": "2026-12-28T05:35:54.880983+00:00",
+        "log_sha256": "06cfd5ed13bc6e730e813230bbd3d21d8461e462b5b11ad60d8c958d05b65b0e",
+        "history_sha256": "94da8708a887ab1ed840a3aa4b8722a339f2d4253c729d356f6c6e6f4bb20421"
+      }
+    ],
+    "tet-opt": [
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.362285712,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.0009900697567865905,
+        "max_residual": 4.431567215873645e-16,
+        "min_fluid_j": 0.9999999999502381,
+        "min_solid_j": 0.9999139899631952,
+        "max_mass_error": 1.6696713456276768e-17,
+        "max_power_error": 1.4094628242311558e-17,
+        "max_force_error": 1.9651164376299768e-16,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          4.572437475999999,
+          2.901434697000001,
+          3.2137667800000003,
+          2.8726661809999996
+        ],
+        "assembly_s": [
+          1.00668,
+          0.46277336999999996,
+          0.475259679,
+          0.454238565
+        ],
+        "linear_s": [
+          2.55587,
+          2.084919619,
+          2.487528255,
+          2.165716767
+        ],
+        "nonlinear_s": [
+          4.406463378000001,
+          2.710773184999999,
+          3.0662498940000003,
+          2.736783600999999
+        ],
+        "commit_s": [
+          0.019954911999999325,
+          0.018985911000001465,
+          0.021592912999999214,
+          0.01747980999999932
+        ],
+        "output_s": [
+          0.13147407700000002,
+          0.16493579700000005,
+          0.11678296800000076,
+          0.10907526400000123
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          64,
+          63,
+          66,
+          62
+        ],
+        "endpoint_outlet": 6.349393145448912e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025343185e-07,
+        "stage_interface_power": 0.0010147069824104776,
+        "stage_wall_flux": 0.012462589493641095,
+        "endpoint_mean_pressure": 3.4925376425522545e-09,
+        "spmv_s": [
+          0.778446151,
+          0.733035426,
+          0.834430388,
+          0.732895231
+        ],
+        "pressure_s": [
+          0.222268926,
+          0.136957683,
+          0.179878008,
+          0.149968488
+        ],
+        "pc_applications": [
+          64,
+          63,
+          66,
+          62
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "1565440",
+            "shared_nnz": "1545004",
+            "groups4": "10995",
+            "groups3": "1295",
+            "shifted": "3513",
+            "triples": "8626"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "48816",
+            "shared_nnz": "48729",
+            "groups4": "1239",
+            "groups3": "79",
+            "shifted": "383",
+            "triples": "442"
+          }
+        ],
+        "gmg": [],
+        "pressure_nnz": 520321,
+        "pressure_scale": 1.35,
+        "strict_fraction": 0.9900697567865907,
+        "wall_s": 15.850052473000005,
+        "rss_bytes": 3329261568,
+        "started_utc": "2026-12-28T05:36:12.468107+00:00",
+        "log_sha256": "e931fad49e717cb91796726f6ef8cc227256a6cb02057c5422d8acc9482e9de6",
+        "history_sha256": "3f4c69360542c6e8b84c18e184ea5432b64669ff442bfceacd92166e9d2b6ccf"
+      }
+    ],
+    "hex-low": [
+      {
+        "dofs": 213390,
+        "nnz": 24196813,
+        "setup_s": 0.294044972,
+        "coo_entries": 25085048,
+        "coo_contributions": 57866624,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.0009557848783857588,
+        "max_residual": 1.0280222951464223e-15,
+        "min_fluid_j": 0.9999999999664716,
+        "min_solid_j": 0.999917930135452,
+        "max_mass_error": 2.949029909160572e-16,
+        "max_power_error": 2.6020852139652106e-18,
+        "max_force_error": 2.940898392866931e-16,
+        "max_inlet_error": 5.377642775528102e-17,
+        "step_s": [
+          6.170368309999999,
+          4.131966318,
+          3.762306401,
+          4.008486545
+        ],
+        "assembly_s": [
+          0.776492,
+          0.506049597,
+          0.411395043,
+          0.44767056099999997
+        ],
+        "linear_s": [
+          3.85147,
+          3.200533072,
+          2.978298942,
+          3.208084777
+        ],
+        "nonlinear_s": [
+          6.03320263,
+          4.024487354,
+          3.5923679009999994,
+          3.867966662999999
+        ],
+        "commit_s": [
+          0.01702090999999939,
+          0.01726501099999922,
+          0.02082501300000139,
+          0.024587014000001517
+        ],
+        "output_s": [
+          0.11609296699999927,
+          0.08838005099999968,
+          0.147265685999999,
+          0.11437006699999941
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          57,
+          58,
+          59,
+          56
+        ],
+        "endpoint_outlet": 6.287624431852982e-08,
+        "endpoint_inlet": 0.013900656614356747,
+        "endpoint_position": 9.017952497513714e-08,
+        "stage_interface_power": 0.0009920241844157864,
+        "stage_wall_flux": 0.012462590050689473,
+        "endpoint_mean_pressure": 1.0317063371390998e-08,
+        "spmv_s": [
+          1.484848367,
+          1.392840412,
+          1.312006469,
+          1.380873904
+        ],
+        "pressure_s": [
+          0.288220171,
+          0.200417314,
+          0.169852697,
+          0.192531012
+        ],
+        "pc_applications": [
+          57,
+          58,
+          59,
+          56
+        ],
+        "block_rank0": [],
+        "gmg": [],
+        "pressure_nnz": 938113,
+        "pressure_scale": 1.35,
+        "strict_fraction": 0.9557848783857589,
+        "wall_s": 20.367693515999918,
+        "rss_bytes": 3926913024,
+        "started_utc": "2026-12-28T05:36:28.377686+00:00",
+        "log_sha256": "26b2677b54cd97d4eb48b16ae9b5593ec9191674b3a591714be3ad7c249cda27",
+        "history_sha256": "ed62204fbf93006053381c1dadccd33bebcea2ed1c22221cffada59ea3736db0"
+      }
+    ],
+    "hex-gmg": [
+      {
+        "dofs": 213390,
+        "nnz": 24196813,
+        "setup_s": 0.283738867,
+        "coo_entries": 25085048,
+        "coo_contributions": 57866624,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.0008556674100754181,
+        "max_residual": 1.0265703353359788e-15,
+        "min_fluid_j": 0.9999999999664716,
+        "min_solid_j": 0.999917930135452,
+        "max_mass_error": 2.7929047963226594e-16,
+        "max_power_error": 1.3010426069826053e-18,
+        "max_force_error": 3.231057999278364e-16,
+        "max_inlet_error": 5.377642775528102e-17,
+        "step_s": [
+          6.450769773,
+          3.7503499950000005,
+          3.6808725529999986,
+          4.094986695999999
+        ],
+        "assembly_s": [
+          1.28197,
+          0.453952866,
+          0.42951095100000003,
+          0.443324659
+        ],
+        "linear_s": [
+          3.61906,
+          2.950947426,
+          3.00707026,
+          3.364929868
+        ],
+        "nonlinear_s": [
+          6.327473700999999,
+          3.638768128999999,
+          3.554321279,
+          3.9571409149999983
+        ],
+        "commit_s": [
+          0.01653341000000097,
+          0.01987701200000025,
+          0.02443601500000092,
+          0.024139514000001583
+        ],
+        "output_s": [
+          0.10418355999999918,
+          0.089542852000001,
+          0.10035425799999942,
+          0.11207256599999837
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          58,
+          57,
+          58,
+          54
+        ],
+        "endpoint_outlet": 6.287624431852232e-08,
+        "endpoint_inlet": 0.013900656614356747,
+        "endpoint_position": 9.017952497513719e-08,
+        "stage_interface_power": 0.0009920241844157864,
+        "stage_wall_flux": 0.012462590050689457,
+        "endpoint_mean_pressure": 1.0317063369632652e-08,
+        "spmv_s": [
+          1.277631752,
+          1.153489276,
+          1.13190646,
+          1.211654415
+        ],
+        "pressure_s": [
+          0.307175384,
+          0.22420553,
+          0.225298233,
+          0.300203976
+        ],
+        "pc_applications": [
+          58,
+          57,
+          58,
+          54
+        ],
+        "block_rank0": [
+          {
+            "rank": "0",
+            "side": "local",
+            "active": "1",
+            "nnz": "2894896",
+            "shared_nnz": "2861672",
+            "groups4": "11390",
+            "groups3": "960",
+            "shifted": "3690",
+            "triples": "8660"
+          },
+          {
+            "rank": "0",
+            "side": "remote",
+            "active": "1",
+            "nnz": "102031",
+            "shared_nnz": "101743",
+            "groups4": "1139",
+            "groups3": "96",
+            "shifted": "369",
+            "triples": "770"
+          }
+        ],
+        "gmg": [
+          {
+            "levels": "2",
+            "axis": "0",
+            "fine_rows": "29889",
+            "coarse_rows": "15129",
+            "axial_intervals": "80"
+          }
+        ],
+        "pressure_nnz": 938113,
+        "pressure_scale": 1.35,
+        "strict_fraction": 0.8556674100754181,
+        "wall_s": 20.31453568500001,
+        "rss_bytes": 3964964864,
+        "started_utc": "2026-12-28T05:36:48.833428+00:00",
+        "log_sha256": "36ba0f0d858fb34524bea9829762d028c4ddc0a1aa8b7eba26b9da29da9c3f18",
+        "history_sha256": "92bb298201968fa53353bafdbba4a5591775e0c329e1feb10650c20d7f4fe2c7"
+      }
+    ]
+  },
+  "warmup": {},
+  "summary": {
+    "hex-base": {
+      "cells": 33280,
+      "nodes": 35073,
+      "dofs": 213390,
+      "nnz": 24196813,
+      "coo_entries": 25085048,
+      "coo_contributions": 57866624,
+      "samples": 1,
+      "wall_s": 20.989747179000005,
+      "setup_s": 0.258770651,
+      "rss_gib": 3.9168243408203125,
+      "step_s": 4.68381066525,
+      "steady_step_s": 4.414592216,
+      "assembly_s": 0.47550397074999995,
+      "linear_s": 3.5388433627499998,
+      "nonlinear_s": 4.5678381219999995,
+      "commit_s": 0.01896406150000063,
+      "output_s": 0.09452635524999864,
+      "step_min_s": 4.68381066525,
+      "step_max_s": 4.68381066525,
+      "assembly_min_s": 0.47550397074999995,
+      "assembly_max_s": 0.47550397074999995,
+      "newton": 8,
+      "iterations": 225,
+      "matrices": 8,
+      "per_million_dofs_s": 2.2283329619476073,
+      "per_million_nnz_s": 0.019651512401653883,
+      "per_million_fluid_points_s": 2.1107243019797584,
+      "max_mass_error": 2.8449465006019636e-16,
+      "max_force_error": 2.3684396457945844e-16,
+      "max_power_error": 2.3852447794681098e-18,
+      "max_inlet_error": 5.377642775528102e-17,
+      "max_residual": 1.0275462721238845e-15,
+      "max_true_residual_fraction": 0.0008925755352580402,
+      "min_fluid_j": 0.9999999999664716,
+      "min_solid_j": 0.999917930135452,
+      "endpoint_outlet": 6.287624431853182e-08,
+      "endpoint_inlet": 0.013900656614356747,
+      "endpoint_position": 9.017952497513706e-08,
+      "stage_interface_power": 0.000992024184415787,
+      "stage_wall_flux": 0.012462590050689462,
+      "endpoint_mean_pressure": 1.0317063371555877e-08,
+      "pressure_nnz": 3460527,
+      "spmv_s": 1.2259170152499999,
+      "pressure_s": 0.80182179275
+    },
+    "hex": {
+      "cells": 33280,
+      "nodes": 35073,
+      "dofs": 213390,
+      "nnz": 24196813,
+      "coo_entries": 25085048,
+      "coo_contributions": 57866624,
+      "samples": 1,
+      "wall_s": 18.03926285400007,
+      "setup_s": 0.267381056,
+      "rss_gib": 3.6761703491210938,
+      "step_s": 3.9558410892499998,
+      "steady_step_s": 3.4635493929999996,
+      "assembly_s": 0.62393372375,
+      "linear_s": 2.7439160615,
+      "nonlinear_s": 3.8294004402499997,
+      "commit_s": 0.02136288775000006,
+      "output_s": 0.10239678474999914,
+      "step_min_s": 3.9558410892499998,
+      "step_max_s": 3.9558410892499998,
+      "assembly_min_s": 0.62393372375,
+      "assembly_max_s": 0.62393372375,
+      "newton": 8,
+      "iterations": 223,
+      "matrices": 8,
+      "per_million_dofs_s": 2.923912665776278,
+      "per_million_nnz_s": 0.025785781117124804,
+      "per_million_fluid_points_s": 2.769592168634588,
+      "max_mass_error": 2.949029909160572e-16,
+      "max_force_error": 2.740998617314916e-16,
+      "max_power_error": 1.5720931501039814e-18,
+      "max_inlet_error": 5.377642775528102e-17,
+      "max_residual": 1.0301142614584392e-15,
+      "max_true_residual_fraction": 0.0009545335362128139,
+      "min_fluid_j": 0.9999999999664716,
+      "min_solid_j": 0.999917930135452,
+      "endpoint_outlet": 6.287624431853015e-08,
+      "endpoint_inlet": 0.013900656614356747,
+      "endpoint_position": 9.017952497513737e-08,
+      "stage_interface_power": 0.0009920241844157877,
+      "stage_wall_flux": 0.012462590050689473,
+      "endpoint_mean_pressure": 1.0317063371208382e-08,
+      "pressure_nnz": 938113,
+      "spmv_s": 1.0341698052500001,
+      "pressure_s": 0.168082822
+    },
+    "tet": {
+      "cells": 199680,
+      "nodes": 35073,
+      "dofs": 213390,
+      "nnz": 13500925,
+      "coo_entries": 14126566,
+      "coo_contributions": 86832672,
+      "samples": 1,
+      "wall_s": 17.50872094300007,
+      "setup_s": 0.297693275,
+      "rss_gib": 3.2283897399902344,
+      "step_s": 3.84218159775,
+      "steady_step_s": 3.2873015899999998,
+      "assembly_s": 0.51966332625,
+      "linear_s": 2.785834404,
+      "nonlinear_s": 3.6994314645,
+      "commit_s": 0.020291386500000508,
+      "output_s": 0.11351464124999988,
+      "step_min_s": 3.84218159775,
+      "step_max_s": 3.84218159775,
+      "assembly_min_s": 0.51966332625,
+      "assembly_max_s": 0.51966332625,
+      "newton": 8,
+      "iterations": 255,
+      "matrices": 8,
+      "per_million_dofs_s": 2.4352749718824684,
+      "per_million_nnz_s": 0.03849094237987397,
+      "per_million_fluid_points_s": 0.7689147227894176,
+      "max_mass_error": 1.3877787807814457e-17,
+      "max_force_error": 3.354928097484833e-16,
+      "max_power_error": 1.3227266504323154e-17,
+      "max_inlet_error": 2.740863092043355e-16,
+      "max_residual": 4.419187913633464e-16,
+      "max_true_residual_fraction": 0.0009149507056139491,
+      "min_fluid_j": 0.9999999999502381,
+      "min_solid_j": 0.9999139899631952,
+      "endpoint_outlet": 6.349393145455674e-08,
+      "endpoint_inlet": 0.013900656614356967,
+      "endpoint_position": 1.0112315025343193e-07,
+      "stage_interface_power": 0.0010147069824104759,
+      "stage_wall_flux": 0.012462589493641088,
+      "endpoint_mean_pressure": 3.492537643052228e-09,
+      "pressure_nnz": 1829879,
+      "spmv_s": 0.88114974325,
+      "pressure_s": 0.5734355865
+    },
+    "tet-opt": {
+      "cells": 199680,
+      "nodes": 35073,
+      "dofs": 213390,
+      "nnz": 13500925,
+      "coo_entries": 14126566,
+      "coo_contributions": 86832672,
+      "samples": 1,
+      "wall_s": 15.850052473000005,
+      "setup_s": 0.362285712,
+      "rss_gib": 3.100616455078125,
+      "step_s": 3.3900762835,
+      "steady_step_s": 2.9959558860000004,
+      "assembly_s": 0.5997379035,
+      "linear_s": 2.32350866025,
+      "nonlinear_s": 3.2300675145,
+      "commit_s": 0.01950338649999983,
+      "output_s": 0.13056702650000052,
+      "step_min_s": 3.3900762835,
+      "step_max_s": 3.3900762835,
+      "assembly_min_s": 0.5997379035,
+      "assembly_max_s": 0.5997379035,
+      "newton": 8,
+      "iterations": 255,
+      "matrices": 8,
+      "per_million_dofs_s": 2.810524876985801,
+      "per_million_nnz_s": 0.044421986160207545,
+      "per_million_fluid_points_s": 0.8873962824041194,
+      "max_mass_error": 1.6696713456276768e-17,
+      "max_force_error": 1.9651164376299768e-16,
+      "max_power_error": 1.4094628242311558e-17,
+      "max_inlet_error": 2.740863092043355e-16,
+      "max_residual": 4.431567215873645e-16,
+      "max_true_residual_fraction": 0.0009900697567865905,
+      "min_fluid_j": 0.9999999999502381,
+      "min_solid_j": 0.9999139899631952,
+      "endpoint_outlet": 6.349393145448912e-08,
+      "endpoint_inlet": 0.013900656614356967,
+      "endpoint_position": 1.0112315025343185e-07,
+      "stage_interface_power": 0.0010147069824104776,
+      "stage_wall_flux": 0.012462589493641095,
+      "endpoint_mean_pressure": 3.4925376425522545e-09,
+      "pressure_nnz": 520321,
+      "spmv_s": 0.769701799,
+      "pressure_s": 0.17226827625000002
+    },
+    "hex-low": {
+      "cells": 33280,
+      "nodes": 35073,
+      "dofs": 213390,
+      "nnz": 24196813,
+      "coo_entries": 25085048,
+      "coo_contributions": 57866624,
+      "samples": 1,
+      "wall_s": 20.367693515999918,
+      "setup_s": 0.294044972,
+      "rss_gib": 3.6572227478027344,
+      "step_s": 4.518281893499999,
+      "steady_step_s": 3.9675864213333334,
+      "assembly_s": 0.53540180025,
+      "linear_s": 3.30959669775,
+      "nonlinear_s": 4.379506137,
+      "commit_s": 0.01992448700000038,
+      "output_s": 0.11652719274999934,
+      "step_min_s": 4.518281893499999,
+      "step_max_s": 4.518281893499999,
+      "assembly_min_s": 0.53540180025,
+      "assembly_max_s": 0.53540180025,
+      "newton": 8,
+      "iterations": 230,
+      "matrices": 8,
+      "per_million_dofs_s": 2.5090294777168562,
+      "per_million_nnz_s": 0.022126955324653703,
+      "per_million_fluid_points_s": 2.3766060025301847,
+      "max_mass_error": 2.949029909160572e-16,
+      "max_force_error": 2.940898392866931e-16,
+      "max_power_error": 2.6020852139652106e-18,
+      "max_inlet_error": 5.377642775528102e-17,
+      "max_residual": 1.0280222951464223e-15,
+      "max_true_residual_fraction": 0.0009557848783857588,
+      "min_fluid_j": 0.9999999999664716,
+      "min_solid_j": 0.999917930135452,
+      "endpoint_outlet": 6.287624431852982e-08,
+      "endpoint_inlet": 0.013900656614356747,
+      "endpoint_position": 9.017952497513714e-08,
+      "stage_interface_power": 0.0009920241844157864,
+      "stage_wall_flux": 0.012462590050689473,
+      "endpoint_mean_pressure": 1.0317063371390998e-08,
+      "pressure_nnz": 938113,
+      "spmv_s": 1.392642288,
+      "pressure_s": 0.21275529850000002
+    },
+    "hex-gmg": {
+      "cells": 33280,
+      "nodes": 35073,
+      "dofs": 213390,
+      "nnz": 24196813,
+      "coo_entries": 25085048,
+      "coo_contributions": 57866624,
+      "samples": 1,
+      "wall_s": 20.31453568500001,
+      "setup_s": 0.283738867,
+      "rss_gib": 3.6926612854003906,
+      "step_s": 4.4942447542499995,
+      "steady_step_s": 3.8420697479999997,
+      "assembly_s": 0.652189619,
+      "linear_s": 3.2355018885,
+      "nonlinear_s": 4.369426005999999,
+      "commit_s": 0.02124648775000093,
+      "output_s": 0.1015383089999995,
+      "step_min_s": 4.4942447542499995,
+      "step_max_s": 4.4942447542499995,
+      "assembly_min_s": 0.652189619,
+      "assembly_max_s": 0.652189619,
+      "newton": 8,
+      "iterations": 227,
+      "matrices": 8,
+      "per_million_dofs_s": 3.0563270022025404,
+      "per_million_nnz_s": 0.0269535338806809,
+      "per_million_fluid_points_s": 2.895017840021307,
+      "max_mass_error": 2.7929047963226594e-16,
+      "max_force_error": 3.231057999278364e-16,
+      "max_power_error": 1.3010426069826053e-18,
+      "max_inlet_error": 5.377642775528102e-17,
+      "max_residual": 1.0265703353359788e-15,
+      "max_true_residual_fraction": 0.0008556674100754181,
+      "min_fluid_j": 0.9999999999664716,
+      "min_solid_j": 0.999917930135452,
+      "endpoint_outlet": 6.287624431852232e-08,
+      "endpoint_inlet": 0.013900656614356747,
+      "endpoint_position": 9.017952497513719e-08,
+      "stage_interface_power": 0.0009920241844157864,
+      "stage_wall_flux": 0.012462590050689457,
+      "endpoint_mean_pressure": 1.0317063369632652e-08,
+      "pressure_nnz": 938113,
+      "spmv_s": 1.1936704757499998,
+      "pressure_s": 0.26422078075
+    }
+  },
+  "paired": {
+    "hex-base_over_tet": {
+      "ratios": [
+        1.2190497887952154
+      ],
+      "median": 1.2190497887952154,
+      "min": 1.2190497887952154,
+      "max": 1.2190497887952154
+    },
+    "hex-base_over_tet-opt": {
+      "ratios": [
+        1.381623973491923
+      ],
+      "median": 1.381623973491923,
+      "min": 1.381623973491923,
+      "max": 1.381623973491923
+    },
+    "hex_over_tet": {
+      "ratios": [
+        1.0295820196438814
+      ],
+      "median": 1.0295820196438814,
+      "min": 1.0295820196438814,
+      "max": 1.0295820196438814
+    },
+    "hex_over_hex-base": {
+      "ratios": [
+        0.8445774972500634
+      ],
+      "median": 0.8445774972500634,
+      "min": 0.8445774972500634,
+      "max": 0.8445774972500634
+    },
+    "hex_over_tet-opt": {
+      "ratios": [
+        1.1668885176724961
+      ],
+      "median": 1.1668885176724961,
+      "min": 1.1668885176724961,
+      "max": 1.1668885176724961
+    },
+    "tet_over_hex-base": {
+      "ratios": [
+        0.8203110399521074
+      ],
+      "median": 0.8203110399521074,
+      "min": 0.8203110399521074,
+      "max": 0.8203110399521074
+    },
+    "tet_over_tet-opt": {
+      "ratios": [
+        1.133361398517922
+      ],
+      "median": 1.133361398517922,
+      "min": 1.133361398517922,
+      "max": 1.133361398517922
+    },
+    "tet-opt_over_tet": {
+      "ratios": [
+        0.8823310916603331
+      ],
+      "median": 0.8823310916603331,
+      "min": 0.8823310916603331,
+      "max": 0.8823310916603331
+    },
+    "tet-opt_over_hex-base": {
+      "ratios": [
+        0.723785935381966
+      ],
+      "median": 0.723785935381966,
+      "min": 0.723785935381966,
+      "max": 0.723785935381966
+    },
+    "hex-low_over_tet": {
+      "ratios": [
+        1.1759678137404872
+      ],
+      "median": 1.1759678137404872,
+      "min": 1.1759678137404872,
+      "max": 1.1759678137404872
+    },
+    "hex-low_over_hex-base": {
+      "ratios": [
+        0.9646593802396652
+      ],
+      "median": 0.9646593802396652,
+      "min": 0.9646593802396652,
+      "max": 0.9646593802396652
+    },
+    "hex-low_over_tet-opt": {
+      "ratios": [
+        1.332796525992982
+      ],
+      "median": 1.332796525992982,
+      "min": 1.332796525992982,
+      "max": 1.332796525992982
+    },
+    "hex-gmg_over_tet": {
+      "ratios": [
+        1.169711696313847
+      ],
+      "median": 1.169711696313847,
+      "min": 1.169711696313847,
+      "max": 1.169711696313847
+    },
+    "hex-gmg_over_hex-base": {
+      "ratios": [
+        0.9595274180473555
+      ],
+      "median": 0.9595274180473555,
+      "min": 0.9595274180473555,
+      "max": 0.9595274180473555
+    },
+    "hex-gmg_over_tet-opt": {
+      "ratios": [
+        1.3257060839970327
+      ],
+      "median": 1.3257060839970327,
+      "min": 1.3257060839970327,
+      "max": 1.3257060839970327
+    }
+  },
+  "first_trial_fields": {
+    "hex": {
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 28160,
+          "vtk_types": {
+            "12": 28160
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 8.881784197001252e-16,
+              "reference_max": 6.0,
+              "l2": 1.928293977284314e-14,
+              "relative_l2": 3.151283045723731e-17
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 3.9745984281580604e-14,
+              "reference_max": 1.1460742984251695,
+              "l2": 1.6449923616775373e-12,
+              "relative_l2": 4.740151791097989e-14
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 5.792933216453022e-10,
+              "reference_max": 0.5875494859084052,
+              "l2": 3.281789741008468e-08,
+              "relative_l2": 3.0115117709626797e-09
+            },
+            "mesh_displacement": {
+              "max_abs": 2.119988471101545e-16,
+              "reference_max": 1.5030079659682154e-05,
+              "l2": 1.1759126927156746e-14,
+              "relative_l2": 4.964783285974499e-11
+            },
+            "mesh_velocity": {
+              "max_abs": 4.5462749233629585e-13,
+              "reference_max": 0.004135766835257684,
+              "l2": 3.032980308565861e-11,
+              "relative_l2": 4.0320666701528864e-10
+            },
+            "pressure": {
+              "max_abs": 2.434510926185851e-14,
+              "reference_max": 0.5559697286285654,
+              "l2": 8.039780170015297e-13,
+              "relative_l2": 5.650863525996014e-14
+            },
+            "velocity": {
+              "max_abs": 3.561604136614882e-17,
+              "reference_max": 0.008931265863726692,
+              "l2": 5.985458658254846e-16,
+              "relative_l2": 2.303445649750071e-15
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 5120,
+          "vtk_types": {
+            "12": 5120
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 2.3064883336587627e-14,
+              "reference_max": 0.7054409385320537,
+              "l2": 3.2672995968268866e-13,
+              "relative_l2": 2.8465986097586475e-14
+            },
+            "coordinates": {
+              "max_abs": 4.225652842849072e-21,
+              "reference_max": 6.0,
+              "l2": 1.745665128536373e-20,
+              "relative_l2": 5.429915494993085e-23
+            },
+            "displacement": {
+              "max_abs": 4.404571325722362e-20,
+              "reference_max": 1.5030079659682154e-05,
+              "l2": 4.640333957124466e-19,
+              "relative_l2": 2.882032634908217e-15
+            },
+            "velocity": {
+              "max_abs": 1.5612511283791264e-17,
+              "reference_max": 0.004135766835257684,
+              "l2": 2.1435385942271962e-16,
+              "relative_l2": 3.967130409365475e-15
+            }
+          }
+        }
+      },
+      "reference": "hex-base",
+      "max_abs": 5.792933216453022e-10,
+      "passed": true
+    },
+    "tet-opt": {
+      "input_sha256": "72e02ef11cff66674a02988529fb1405fe78dc3ceebd23d0d6cb37fb8990b045",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 168960,
+          "vtk_types": {
+            "10": 168960
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 8.881784197001252e-16,
+              "reference_max": 6.0,
+              "l2": 1.9743147746469875e-14,
+              "relative_l2": 3.2264917836183036e-17
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 6.039613253960852e-14,
+              "reference_max": 1.1460742984251993,
+              "l2": 1.3543230769281683e-12,
+              "relative_l2": 3.8747325866861724e-14
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 3.134559365541856e-10,
+              "reference_max": 0.6159855959857143,
+              "l2": 1.806152961966993e-08,
+              "relative_l2": 1.6221573792069344e-09
+            },
+            "mesh_displacement": {
+              "max_abs": 1.8892462737937555e-16,
+              "reference_max": 1.4400988632651717e-05,
+              "l2": 9.495171952266415e-15,
+              "relative_l2": 3.970618266034639e-11
+            },
+            "mesh_velocity": {
+              "max_abs": 2.8312213142499265e-13,
+              "reference_max": 0.0040002175009050634,
+              "l2": 1.8808460819354893e-11,
+              "relative_l2": 2.4748044580176417e-10
+            },
+            "pressure": {
+              "max_abs": 1.7180701306074297e-14,
+              "reference_max": 0.5607862186876148,
+              "l2": 3.744053800536633e-13,
+              "relative_l2": 2.598646725321593e-14
+            },
+            "velocity": {
+              "max_abs": 5.0767766726633745e-17,
+              "reference_max": 0.008931265863726926,
+              "l2": 8.538047338941196e-16,
+              "relative_l2": 3.2887747272318637e-15
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 30720,
+          "vtk_types": {
+            "10": 30720
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 1.0894930790872337e-14,
+              "reference_max": 0.7637558327293714,
+              "l2": 1.0181589280022169e-13,
+              "relative_l2": 8.592767274830509e-15
+            },
+            "coordinates": {
+              "max_abs": 2.924910645987506e-21,
+              "reference_max": 6.0,
+              "l2": 1.2744149907056177e-20,
+              "relative_l2": 3.9640854305144265e-23
+            },
+            "displacement": {
+              "max_abs": 3.594596069910437e-20,
+              "reference_max": 1.4400988632651717e-05,
+              "l2": 3.276266889151021e-19,
+              "relative_l2": 2.026227773600716e-15
+            },
+            "velocity": {
+              "max_abs": 9.344467474109441e-18,
+              "reference_max": 0.0040002175009050634,
+              "l2": 1.1662117794372533e-16,
+              "relative_l2": 2.13897774405951e-15
+            }
+          }
+        }
+      },
+      "reference": "tet",
+      "max_abs": 3.134559365541856e-10,
+      "passed": true
+    },
+    "hex-low": {
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 28160,
+          "vtk_types": {
+            "12": 28160
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 8.881784197001252e-16,
+              "reference_max": 6.0,
+              "l2": 1.8467010891989036e-14,
+              "relative_l2": 3.0179411964496374e-17
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 2.4116125763029572e-14,
+              "reference_max": 1.1460742984251695,
+              "l2": 4.753602218934566e-13,
+              "relative_l2": 1.3697811976021256e-14
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 7.428198472991809e-10,
+              "reference_max": 0.5875494859084052,
+              "l2": 3.960095659666065e-08,
+              "relative_l2": 3.6339545292008393e-09
+            },
+            "mesh_displacement": {
+              "max_abs": 2.334692264989197e-16,
+              "reference_max": 1.5030079659682154e-05,
+              "l2": 1.1016937684111959e-14,
+              "relative_l2": 4.6514259447599e-11
+            },
+            "mesh_velocity": {
+              "max_abs": 5.899738705385238e-13,
+              "reference_max": 0.004135766835257684,
+              "l2": 3.6391532622630126e-11,
+              "relative_l2": 4.837917521227523e-10
+            },
+            "pressure": {
+              "max_abs": 4.9404924595819466e-15,
+              "reference_max": 0.5559697286285654,
+              "l2": 1.6629259512439507e-13,
+              "relative_l2": 1.1688090228341142e-14
+            },
+            "velocity": {
+              "max_abs": 3.458604930228759e-17,
+              "reference_max": 0.008931265863726692,
+              "l2": 4.2681162551583775e-16,
+              "relative_l2": 1.6425431001871824e-15
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 5120,
+          "vtk_types": {
+            "12": 5120
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 1.2295719997723609e-14,
+              "reference_max": 0.7054409385320537,
+              "l2": 1.678205577761442e-13,
+              "relative_l2": 1.4621180344723804e-14
+            },
+            "coordinates": {
+              "max_abs": 9.97999077050275e-21,
+              "reference_max": 6.0,
+              "l2": 2.4617739146199723e-20,
+              "relative_l2": 7.657381765638132e-23
+            },
+            "displacement": {
+              "max_abs": 3.049318610115481e-20,
+              "reference_max": 1.5030079659682154e-05,
+              "l2": 3.146755874332766e-19,
+              "relative_l2": 1.9543966463862236e-15
+            },
+            "velocity": {
+              "max_abs": 7.806255641895632e-18,
+              "reference_max": 0.004135766835257684,
+              "l2": 1.1718635329773244e-16,
+              "relative_l2": 2.16881350763683e-15
+            }
+          }
+        }
+      },
+      "reference": "hex-base",
+      "max_abs": 7.428198472991809e-10,
+      "passed": true
+    },
+    "hex-gmg": {
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 28160,
+          "vtk_types": {
+            "12": 28160
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 8.881784197001252e-16,
+              "reference_max": 6.0,
+              "l2": 2.273888060210815e-14,
+              "relative_l2": 3.7160645505451554e-17
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 1.0014211682118912e-13,
+              "reference_max": 1.1460742984251695,
+              "l2": 1.1192449890852265e-12,
+              "relative_l2": 3.225176762692947e-14
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 7.09306754390765e-10,
+              "reference_max": 0.5875494859084052,
+              "l2": 4.705524110355116e-08,
+              "relative_l2": 4.317991817028645e-09
+            },
+            "mesh_displacement": {
+              "max_abs": 2.735027035036773e-16,
+              "reference_max": 1.5030079659682154e-05,
+              "l2": 1.4744158275065134e-14,
+              "relative_l2": 6.22508380284194e-11
+            },
+            "mesh_velocity": {
+              "max_abs": 7.14164319993776e-13,
+              "reference_max": 0.004135766835257684,
+              "l2": 4.398064534242918e-11,
+              "relative_l2": 5.846819833158596e-10
+            },
+            "pressure": {
+              "max_abs": 1.1934897514720433e-14,
+              "reference_max": 0.5559697286285654,
+              "l2": 3.9139112903497264e-13,
+              "relative_l2": 2.7509431958236226e-14
+            },
+            "velocity": {
+              "max_abs": 7.979727989493313e-17,
+              "reference_max": 0.008931265863726692,
+              "l2": 8.608500138941912e-16,
+              "relative_l2": 3.3128976955794636e-15
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 5120,
+          "vtk_types": {
+            "12": 5120
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 1.6764367671839864e-14,
+              "reference_max": 0.7054409385320537,
+              "l2": 2.208254003439405e-13,
+              "relative_l2": 1.9239168585242028e-14
+            },
+            "coordinates": {
+              "max_abs": 4.5811667816959524e-21,
+              "reference_max": 6.0,
+              "l2": 1.837712040252377e-20,
+              "relative_l2": 5.716228685319596e-23
+            },
+            "displacement": {
+              "max_abs": 2.879912020664621e-20,
+              "reference_max": 1.5030079659682154e-05,
+              "l2": 3.8324084255776988e-19,
+              "relative_l2": 2.3802438046197473e-15
+            },
+            "velocity": {
+              "max_abs": 1.0408340855860843e-17,
+              "reference_max": 0.004135766835257684,
+              "l2": 1.884001238006977e-16,
+              "relative_l2": 3.486794510119044e-15
+            }
+          }
+        }
+      },
+      "reference": "hex-base",
+      "max_abs": 7.09306754390765e-10,
+      "passed": true
+    }
+  }
+}

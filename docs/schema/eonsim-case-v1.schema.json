@@ -27,6 +27,9 @@
     "solid": {
       "$ref": "#/$defs/solid"
     },
+    "thermoelastic": {
+      "$ref": "#/$defs/thermoelastic"
+    },
     "motion": {
       "$ref": "#/$defs/motion"
     },
@@ -83,6 +86,9 @@
       ]
     },
     {
+      "required": ["thermoelastic"]
+    },
+    {
       "required": [
         "motion"
       ]
@@ -119,6 +125,26 @@
     }
   ],
   "allOf": [
+    {
+      "if": {"required": ["thermoelastic"]},
+      "then": {
+        "not": {"required": ["time_control"]},
+        "properties": {
+          "time": {"properties": {"scheme": {"const": "be"}}},
+          "solver": {
+            "properties": {
+              "fields": {
+                "properties": {"structure": {}, "temperature": {}},
+                "required": ["structure", "temperature"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "if": {"required": ["time"]},
+        "then": {"properties": {"thermoelastic": {"required": ["mode"], "properties": {"mode": {"const": "transient"}}}}}
+      }
+    },
     {
       "if": {
         "anyOf": [
@@ -2231,6 +2257,18 @@
       },
       "additionalProperties": false
     },
+    "solidReferenceBoundary": {
+      "allOf": [
+        {"$ref": "#/$defs/legacyBoundary"},
+        {
+          "properties": {
+            "type": {"enum": ["displacement", "traction", "pressure"]},
+            "ramp_time": {"const": 0}
+          },
+          "not": {"required": ["pressure_time"]}
+        }
+      ]
+    },
     "solidFollowerPressure": {
       "type": "object",
       "description": "Pressure acting inward on the deformed surface for positive values.",
@@ -2242,10 +2280,36 @@
       "required": ["tag", "type", "value"],
       "additionalProperties": false
     },
+    "topologyOptimization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["volume_fraction", "filter_radius"],
+      "properties": {
+        "volume_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "filter_radius": {"type": "number", "minimum": 0},
+        "penalty": {"type": "number", "minimum": 1, "default": 3},
+        "minimum_stiffness": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 1e-6},
+        "move_limit": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.2},
+        "change_tolerance": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.001},
+        "max_iterations": {"type": "integer", "minimum": 1, "default": 100},
+        "solid_tags": {"type": "array", "items": {"type": "integer", "minimum": 1}, "uniqueItems": true},
+        "void_tags": {"type": "array", "items": {"type": "integer", "minimum": 1}, "uniqueItems": true}
+      }
+    },
     "solid": {
       "type": "object",
       "allOf": [
+        {
+          "if": {"required": ["topology_optimization"]},
+          "then": {
+            "required": ["boundaries"],
+            "properties": {"mode": {"const": "static"}, "material": {"const": "linear"},
+              "regions": {"items": {"properties": {"material": {"const": "linear"}}}}},
+            "not": {"anyOf": [{"required": ["load_control"]}, {"required": ["arc_length"]}, {"required": ["traction"]}]}
+          }
+        },
         {"$ref": "#/$defs/solidConstitutive"},
+        {"not": {"required": ["traction", "boundaries"]}},
         {
           "if": {"required": ["arc_length"]},
           "then": {
@@ -2287,6 +2351,7 @@
         },
         "material": {"type": "string"},
         "material_parameters": {"type": "object"},
+        "topology_optimization": {"$ref": "#/$defs/topologyOptimization"},
         "cell_fields": {"type": "boolean", "default": false},
         "matrix_free": {"type": "boolean", "default": false},
         "load_control": {"$ref": "#/$defs/solidLoadControl"},
@@ -2295,10 +2360,11 @@
           "type": "array",
           "items": {
             "oneOf": [
-              {"$ref": "#/$defs/legacyBoundary"},
+              {"$ref": "#/$defs/solidReferenceBoundary"},
               {"$ref": "#/$defs/solidFollowerPressure"}
             ]
           },
+          "contains": {"properties": {"type": {"const": "displacement"}}},
           "minItems": 1
         },
         "regions": {
@@ -2314,6 +2380,65 @@
         "mode"
       ],
       "description": "Legacy solid entry; native boundary and material checks remain authoritative. -inspect does not currently support this entry."
+    },
+    "thermalBoundary": {
+      "type": "object",
+      "properties": {
+        "tag": {"type": "integer", "minimum": 1},
+        "type": {"enum": ["temperature", "heat_flux", "convection"]},
+        "value": {"type": "number", "description": "Absolute or ambient temperature in K, or inward heat flux in W/m²."},
+        "coefficient": {"type": "number", "exclusiveMinimum": 0, "description": "Convection coefficient in W/(m² K)."}
+      },
+      "required": ["tag", "type", "value"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "convection"}}},
+          "then": {"required": ["coefficient"]},
+          "else": {"not": {"required": ["coefficient"]}}
+        },
+        {
+          "if": {"properties": {"type": {"enum": ["temperature", "convection"]}}},
+          "then": {"properties": {"value": {"exclusiveMinimum": 0}}}
+        }
+      ]
+    },
+    "thermoelastic": {
+      "type": "object",
+      "description": "Isotropic small-strain thermoelasticity, quasi-static mechanics and steady or backward Euler heat transfer.",
+      "properties": {
+        "mode": {"enum": ["steady", "transient"], "default": "steady"},
+        "young": {"type": "number", "exclusiveMinimum": 0},
+        "poisson": {"type": "number", "exclusiveMinimum": -1, "exclusiveMaximum": 0.5},
+        "conductivity": {"type": "number", "exclusiveMinimum": 0},
+        "expansion": {"type": "number", "description": "Linear thermal expansion coefficient in 1/K."},
+        "heat_capacity": {"type": "number", "exclusiveMinimum": 0, "description": "Volumetric heat capacity at fixed strain in J/(m³ K)."},
+        "source": {"type": "number", "default": 0, "description": "Heat supplied per unit volume in W/m³."},
+        "reference_temperature": {"type": "number", "exclusiveMinimum": 0, "description": "Stress-free initial temperature in K."},
+        "dt": {"type": "number", "exclusiveMinimum": 0},
+        "steps": {"type": "integer", "minimum": 1},
+        "boundaries": {
+          "type": "array",
+          "contains": {"properties": {"type": {"const": "displacement"}}},
+          "items": {
+            "$ref": "#/$defs/legacyBoundary",
+            "properties": {"type": {"enum": ["displacement", "traction", "pressure"]}},
+            "not": {"anyOf": [{"required": ["ramp_time"]}, {"required": ["pressure_time"]}]}
+          }
+        },
+        "thermal_boundaries": {"type": "array", "items": {"$ref": "#/$defs/thermalBoundary"}}
+      },
+      "required": ["young", "poisson", "conductivity", "expansion", "reference_temperature", "boundaries"],
+      "additionalProperties": false,
+      "if": {"required": ["mode"], "properties": {"mode": {"const": "transient"}}},
+      "then": {"required": ["heat_capacity", "dt", "steps"]},
+      "else": {
+        "not": {"anyOf": [{"required": ["dt"]}, {"required": ["steps"]}]},
+        "required": ["thermal_boundaries"],
+        "properties": {
+          "thermal_boundaries": {"contains": {"properties": {"type": {"enum": ["temperature", "convection"]}}}}
+        }
+      }
     },
     "motion": {
       "type": "object",
@@ -2923,7 +3048,7 @@
           "exclusiveMinimum": 0
         },
         "young_groups": {
-          "description": "Piecewise constant Young moduli on stable joined solid-cell IDs; cross-group overlap and mesh ownership checked by the native solver.",
+          "description": "Solid overrides on joined cell IDs. Omitted density, poisson and material inherit the wall values.",
           "type": "array",
           "minItems": 1,
           "maxItems": 4096,
@@ -2934,6 +3059,9 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "density": {"type": "number", "exclusiveMinimum": 0},
+              "poisson": {"type": "number", "exclusiveMinimum": -1, "exclusiveMaximum": 0.5},
+              "material": {"enum": ["linear", "neo_hookean", "stvk"]},
               "cells": {
                 "type": "array",
                 "minItems": 1,

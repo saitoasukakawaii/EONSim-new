@@ -1,0 +1,112 @@
+[verify_valve_contact]
+Valve contact passed, 2/3 leaflets, max absolute tangent error 1.24455e-08
+PASS
+
+[verify_valve_coupled]
+BDF2: tip height t=1 0.516928 0.517198 0.517265, ratio=4.00854
+BDF2 retries 1 8, max scaled state difference 0
+coupled Jv=3.92877e-08
+engaged Jv=3.92877e-08
+case=0 wall=0 max_flow=0.0995239 balance=4.16334e-17 z_range=0.0805839 radius=0.000883127..0.0408693 contact=0..0 penetration=0
+case=1 wall=0 max_flow=0.138349 balance=5.55112e-17 z_range=0.0939707 radius=0.019979..0.0658438 contact=10..27 penetration=0.000319994
+case=2 wall=0 max_flow=0.133461 balance=5.55112e-17 z_range=0.117889 radius=0.0230788..0.0864337 contact=11..27 penetration=0.000620837
+case=3 wall=0.0012498 max_flow=0.0904483 balance=9.77228e-07 z_range=0.0812677 radius=0.000864828..0.0405874 contact=0..0 penetration=0
+case=4 wall=0.00134148 max_flow=0.114867 balance=1.30581e-06 z_range=0.0998361 radius=0.0230842..0.0773155 contact=11..27 penetration=0.000433925
+PASS
+
+[verify_valve_distributed_mpi1]
+mode=0 ranks=1 dofs=194 max_scaled_error=4.05079e-15 KSP_iterations=48 graph_builds=2 audit=0 face_net=0 true_relative=5.78004e-10
+mode=4 ranks=1 dofs=458 max_scaled_error=5.0723e-13 KSP_iterations=3269 graph_builds=15 audit=6.66134e-15 face_net=1.85017e-12 true_relative=9.88938e-10
+PASS
+
+[verify_valve_distributed_mpi2]
+mode=0 ranks=2 dofs=194 max_scaled_error=4.59021e-15 KSP_iterations=133 graph_builds=2 audit=0 face_net=0 true_relative=8.81677e-10
+mode=4 ranks=2 dofs=458 max_scaled_error=4.29799e-13 KSP_iterations=8479 graph_builds=15 audit=4.88498e-15 face_net=1.84469e-12 true_relative=9.91892e-10
+PASS
+
+[verify_valve_distributed_mpi4]
+mode=0 ranks=4 dofs=194 max_scaled_error=7.2799e-15 KSP_iterations=141 graph_builds=2 audit=0 face_net=0 true_relative=8.81083e-10
+mode=4 ranks=4 dofs=458 max_scaled_error=1.17288e-13 KSP_iterations=9388 graph_builds=15 audit=2.22045e-15 face_net=1.84995e-12 true_relative=9.98219e-10
+PASS
+
+[verify_valve_dry]
+dry n=2 p=0 max_disp=0 tip_inward=0 pairs=0 penetration=0 residual=9.81344e-16
+dry n=2 p=0.00166667 max_disp=0.0087683 tip_inward=0.00240035 pairs=36 penetration=6.92484e-07 residual=4.2142e-15
+dry n=2 p=0.01 max_disp=0.0296339 tip_inward=0.00240029 pairs=36 penetration=9.41829e-05 residual=1.47579e-12
+dry n=2 p=0.000833333 max_disp=0.00473627 tip_inward=0.00141067 pairs=0 penetration=0 residual=1.43075e-13
+dry n=2 p=0 max_disp=9.73129e-16 tip_inward=-5.72459e-17 pairs=0 penetration=0 residual=1.13375e-15
+peak_penetration=9.41829e-05 worst_residual=8.53851e-11
+dry n=3 p=0 max_disp=0 tip_inward=0 pairs=0 penetration=0 residual=7.85673e-16
+dry n=3 p=0.00166667 max_disp=0.00795639 tip_inward=0.00277211 pairs=48 penetration=1.44563e-06 residual=9.78023e-12
+dry n=3 p=0.01 max_disp=0.0483094 tip_inward=0.00175217 pairs=12 penetration=8.31876e-05 residual=1.21355e-15
+dry n=3 p=0.000833333 max_disp=0.00522094 tip_inward=0.00269712 pairs=0 penetration=0 residual=2.43279e-13
+dry n=3 p=0 max_disp=6.41426e-16 tip_inward=1.41091e-16 pairs=0 penetration=0 residual=1.11572e-15
+peak_penetration=8.31876e-05 worst_residual=9.99106e-11
+PASS
+
+[verify_valve_immersed]
+IB velocity tangent relative 5.67783e-11
+IB geometry tangent relative 3.01559e-11
+mixed IB velocity tangent relative 1.25514e-10
+mixed IB geometry tangent relative 4.64213e-11
+cut IB velocity tangent relative 4.4457e-11
+cut IB geometry tangent relative 4.18116e-11
+cut mixed IB velocity tangent relative 8.00609e-11
+cut mixed IB geometry tangent relative 8.99703e-11
+PASS
+
+[verify_valve_seal]
+penalty dP=1e-06 Pa beta=0 factor=10000 Qtop=7.68251646e-05 Qbottom=7.682516e-05 mL/s dp_ratio=0.726904356 reaction_ratio=0 wall_ratio=0.999999997 normal_rms=2.34803814e-07 m/s div_rms=1.70052311e-09 /s
+penalty dP=15998.6865 Pa beta=100000000 factor=1 Qtop=40.9229728 Qbottom=40.9229728 mL/s dp_ratio=0.959015026 reaction_ratio=0.758715341 wall_ratio=0.241284659 normal_rms=0.000176457919 m/s div_rms=17.6934353 /s
+  integrated plate flux=0.0485537955 absolute flux=0.0535565547 mL/s
+penalty dP=15998.6865 Pa beta=100000000 factor=10000 Qtop=0.0594471333 Qbottom=0.0594471294 mL/s dp_ratio=0.999986372 reaction_ratio=0.726432615 wall_ratio=0.273567385 normal_rms=0.000136215045 m/s div_rms=0.0055214446 /s
+  integrated plate flux=0.0464878706 absolute flux=0.0464878706 mL/s
+penalty dP=15998.6865 Pa beta=100000000 factor=10000 Qtop=0.077073795 Qbottom=0.0770737955 mL/s dp_ratio=0.999996935 reaction_ratio=1 wall_ratio=0 normal_rms=0.000159988625 m/s div_rms=0.00504155832 /s
+  integrated plate flux=0.063994746 absolute flux=0.063994746 mL/s
+plug z_mm=10.6 Qtop=160 Qbottom=160 mL/s reaction_N=-9.67592441e-11 inertia_N=-9.62938788e-11 max_du=5.52497714e-10 max_p=4.44505152e-06 slip=4.324e-14
+plug z_mm=10.2 Qtop=160 Qbottom=160 mL/s reaction_N=1.34364915e-10 inertia_N=1.3544772e-10 max_du=3.76874587e-10 max_p=5.3068854e-06 slip=4.9602538e-14
+plug z_mm=9.8 Qtop=160 Qbottom=160 mL/s reaction_N=-6.78098434e-11 inertia_N=-6.80018044e-11 max_du=6.60107358e-10 max_p=8.46542585e-06 slip=2.95055541e-14
+plug z_mm=9.4 Qtop=160 Qbottom=160 mL/s reaction_N=-4.40189783e-11 inertia_N=-4.51123514e-11 max_du=9.28568833e-10 max_p=8.30379065e-06 slip=2.90428912e-14
+driven z_mm=10.85 Qtop=57.4979202 Qbottom=57.4979202 mL/s reaction_N=-1.16508187 inertia_N=-1.16508187 max_du=0.00669216697 max_p=1427.9664 slip=0.000292466916
+driven z_mm=10.55 Qtop=117.248333 Qbottom=117.248333 mL/s reaction_N=-1.19524641 inertia_N=-1.19524641 max_du=0.00778169774 max_p=1472.42012 slip=0.000299031375
+driven z_mm=10.1 Qtop=176.744981 Qbottom=176.744981 mL/s reaction_N=-1.19013825 inertia_N=-1.19013825 max_du=0.0092236248 max_p=1462.4473 slip=0.000297597756
+driven z_mm=9.5 Qtop=237.175591 Qbottom=237.175592 mL/s reaction_N=-1.2085874 inertia_N=-1.2085874 max_du=0.00864221762 max_p=1481.56819 slip=0.000302317879
+mixed dP=15998.6865 Pa beta=100000000 factor=1 Qtop=40.8759092 Qbottom=40.8759092 mL/s dp_ratio=0.959013961 reaction_ratio=0.96930829 wall_ratio=0.0306917098 normal_rms=0.000111063761 m/s div_rms=17.6943619 /s
+  integrated plate flux=-4.81758349e-15 absolute flux=0.0358502104 mL/s
+lifted dP=15998.6865 Pa beta=0 factor=1 Qtop=6.47017654e-10 Qbottom=-9.52706299e-10 mL/s dp_ratio=1 reaction_ratio=1 wall_ratio=4.78172413e-15 normal_rms=1.43608987e-12 m/s div_rms=1.22521474e-09 /s
+  integrated plate flux=-2.4808735e-10 absolute flux=4.15484613e-10 mL/s
+lifted dP=15998.6865 Pa beta=0 factor=1 Qtop=1.11630269e-09 Qbottom=-3.88852789e-09 mL/s dp_ratio=1 reaction_ratio=1 wall_ratio=0 normal_rms=1.79836728e-11 m/s div_rms=2.67131719e-09 /s
+  integrated plate flux=-5.81695756e-10 absolute flux=5.75509518e-09 mL/s
+lifted dP=-6399.4746 Pa beta=0 factor=1 Qtop=-8.78303314e-10 Qbottom=-1.41390736e-10 mL/s dp_ratio=1 reaction_ratio=1 wall_ratio=8.62282566e-15 normal_rms=1.68304231e-12 m/s div_rms=5.0006089e-10 /s
+  integrated plate flux=-3.47867022e-11 absolute flux=5.01653206e-10 mL/s
+lifted plug z_mm=10.6 Qtop=160 Qbottom=160 mL/s reaction_N=-4.91051946e-13 inertia_N=-4.89379659e-13 max_du=8.94562202e-13 max_p=1.20012303e-08 slip=9.26491094e-14
+lifted plug z_mm=10.2 Qtop=160 Qbottom=160 mL/s reaction_N=2.37782967e-13 inertia_N=2.38687542e-13 max_du=1.24611432e-12 max_p=1.32461002e-08 slip=8.30067983e-14
+lifted plug z_mm=9.8 Qtop=160 Qbottom=160 mL/s reaction_N=1.74426219e-13 inertia_N=1.75488964e-13 max_du=6.15452134e-13 max_p=1.129957e-08 slip=7.30784917e-14
+lifted plug z_mm=9.4 Qtop=160 Qbottom=160 mL/s reaction_N=-1.66177602e-13 inertia_N=-1.65297752e-13 max_du=8.18178858e-13 max_p=8.11179104e-09 slip=8.63231046e-14
+lifted driven z_mm=10.85 Qtop=60 Qbottom=60 mL/s reaction_N=-1.2 inertia_N=-1.2 max_du=2.83606472e-13 max_p=1500 slip=2.451134e-14
+lifted driven z_mm=10.55 Qtop=120 Qbottom=120 mL/s reaction_N=-1.2 inertia_N=-1.2 max_du=7.4062978e-13 max_p=1500 slip=1.13495052e-13
+lifted driven z_mm=10.1 Qtop=180 Qbottom=180 mL/s reaction_N=-1.2 inertia_N=-1.2 max_du=1.36041178e-12 max_p=1500 slip=1.08780817e-13
+lifted driven z_mm=9.5 Qtop=240 Qbottom=240 mL/s reaction_N=-1.2 inertia_N=-1.2 max_du=1.45983226e-12 max_p=1500 slip=1.44646267e-13
+PASS
+
+[verify_valve_shell]
+relative energy derivative 4.12051446e-11, tangent 5.79745685e-11
+bend t=0.01 relative 7.77156117e-16
+bend t=0.001 relative 8.8817842e-16
+bend t=0.0001 relative 7.77156117e-16
+cantilever 8 tip relative 0.00444444444
+cantilever 24 tip relative 0.000452693541
+free plate 8x4 alternating mean tip 0.00331851852 worst relative 0.00444444444 mirror 4.02022166e-14
+free plate 16x8 alternating mean tip 0.00332986472 worst relative 0.00104058273 mirror 1.01481323e-13
+free plate 24x12 alternating mean tip 0.00333182435 worst relative 0.000452693522 mirror 1.99970249e-13
+free plate 8x4 aligned mean tip 0.00331851852 worst relative 0.00444444445 mirror 5.34598407e-13
+free plate 16x8 aligned mean tip 0.00332986472 worst relative 0.00104058272 mirror 7.81926607e-14
+free plate 24x12 aligned mean tip 0.00333182435 worst relative 0.000452693535 mirror 1.4381725e-12
+free plate 8x4 mirrored mean tip 0.00331851852 worst relative 0.00444444444 mirror 6.88511748e-13
+free plate 16x8 mirrored mean tip 0.00332986472 worst relative 0.00104058272 mirror 3.70146622e-13
+free plate 24x12 mirrored mean tip 0.00333182435 worst relative 0.000452693535 mirror 2.12668425e-12
+skew patch 8x8 energy relative 0.0323754489
+skew patch 16x16 energy relative 0.0148410226
+skew patch 32x32 energy relative 0.00708383582
+PASS
+

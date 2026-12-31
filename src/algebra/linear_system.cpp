@@ -1,5 +1,7 @@
 #include "eonsim/linear_system.hpp"
+#include "linear/gpu_solver.hpp"
 #include "../core/collective_stage.hpp"
+#include "linear/block_operator.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -250,7 +252,16 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
     PC preconditioner = nullptr;
     if (!solver.get()) {
         EONSIM_PETSC(KSPCreate(communicator_, solver.put()));
-        EONSIM_PETSC(KSPSetOperators(solver.get(), matrix_.get(), matrix_.get()));
+        auto action=blocked::create(communicator_,layout_);
+        if(action.get()) {
+            blocked::refresh(action.get(),matrix_.get());
+            MatNullSpace space=nullptr;
+            EONSIM_PETSC(MatGetNullSpace(matrix_.get(),&space));
+            if(space) EONSIM_PETSC(MatSetNullSpace(action.get(),space));
+            EONSIM_PETSC(MatGetTransposeNullSpace(matrix_.get(),&space));
+            if(space) EONSIM_PETSC(MatSetTransposeNullSpace(action.get(),space));
+        }
+        EONSIM_PETSC(KSPSetOperators(solver.get(),action.get()?action.get():matrix_.get(),matrix_.get()));
         EONSIM_PETSC(KSPSetType(solver.get(), kind_==OperatorKind::general ? KSPGMRES : KSPCG));
         EONSIM_PETSC(KSPSetNormType(solver.get(), KSP_NORM_UNPRECONDITIONED));
         EONSIM_PETSC(KSPGetPC(solver.get(), &preconditioner));
@@ -273,6 +284,7 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
                 EONSIM_PETSC(PCFieldSplitSetIS(preconditioner, field.first.c_str(), indices.get()));
             }
         }
+        gpu::configure(solver.get(),gpu::options(communicator_));
     } else {
         EONSIM_PETSC(KSPGetPC(solver.get(), &preconditioner));
     }

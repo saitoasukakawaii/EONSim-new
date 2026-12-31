@@ -62,10 +62,11 @@ void columns(const Stage& a,std::size_t e,const std::vector<double>& full,
         auto displacement=vs;
         for(std::size_t i=0;i<displacement.size();++i)displacement[i]=ref[i]+a.mesh_dt*vs[i];
         const auto& g=a.solid_geometry[e];
-        const auto young=solid_young_derivative(g,a.f.poisson,a.f.solid_law,a.f.solid_coefficients,displacement);
+        const auto young=solid_young_derivative(g,a.cell_poisson(e),a.cell_law(e),a.f.solid_coefficients,displacement);
         for(int i=0;i<4;++i)for(int k=0;k<3;++k){
             const int row=active.index(i,Layout::structure_offset+k);
             c[0][row]=young[Tet4Vector::dof(i,k)];
+            if(a.group_at(e)&&a.group_at(e)->density)continue;
             for(int j=0;j<4;++j)c[1][row]+=g.volume*Tet4Topology::mass_weight(i,j)*
                 (vs[Tet4Vector::dof(j,k)]-vn[Tet4Vector::dof(j,k)])/a.solid_dt;
         }

@@ -80,6 +80,7 @@ struct AlgebraLayout {
      * Empty metadata is valid for algebra-only layouts and non-geometric PCs.
      */
     std::vector<std::array<double,3>> owned_reference_coordinates;
+    PetscInt nodal_width=0; ///< Uniform node-major width, zero for mixed or algebra-only layouts.
 };
 
 /** @brief assembled AIJ 线性系统；不依赖网格或物理核。

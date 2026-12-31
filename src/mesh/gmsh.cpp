@@ -89,7 +89,7 @@ bool validate_tet4_faces(const std::vector<Tet4>& elements,std::size_t owned,
     return opposite&&connected;
 }
 
-static MeshPartition build_tet4(const MeshImportData& input,bool fluid=false)
+MeshPartition build_tet4(const MeshImportData& input,bool fluid)
 {
     if(input.topological_dimension!=3) throw std::runtime_error("Tet4 solver requires a three-dimensional mesh");
     MeshPartition mesh; mesh.nodes=input.nodes; mesh.physical_names=input.physical_names;

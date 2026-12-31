@@ -404,6 +404,38 @@ PressureTime read_pressure_time(const YAML::Node& node,const std::string& locati
         profile.offset_samples=read_periodic_samples(node["offset_samples"],profile.period,location+".offset_samples","pressure");
     return profile;
 }
+TopologyOptimization read_topology_optimization(const YAML::Node& node) {
+    keys(node,{"volume_fraction","filter_radius","penalty","minimum_stiffness","move_limit",
+        "change_tolerance","max_iterations","solid_tags","void_tags"},"solid.topology_optimization");
+    TopologyOptimization o;
+    if(!node["volume_fraction"]||!node["filter_radius"])
+        throw std::runtime_error("solid.topology_optimization requires volume_fraction and filter_radius");
+    o.volume_fraction=node["volume_fraction"].as<double>();
+    o.filter_radius=node["filter_radius"].as<double>();
+    if(node["penalty"]) o.penalty=node["penalty"].as<double>();
+    if(node["minimum_stiffness"]) o.minimum_stiffness=node["minimum_stiffness"].as<double>();
+    if(node["move_limit"]) o.move_limit=node["move_limit"].as<double>();
+    if(node["change_tolerance"]) o.change_tolerance=node["change_tolerance"].as<double>();
+    if(node["max_iterations"]) o.max_iterations=node["max_iterations"].as<int>();
+    if(!(o.volume_fraction>0&&o.volume_fraction<=1&&o.filter_radius>=0&&std::isfinite(o.filter_radius)))
+        throw std::runtime_error("Invalid topology volume_fraction or filter_radius");
+    if(!(o.penalty>=1&&std::isfinite(o.penalty)&&o.minimum_stiffness>0&&o.minimum_stiffness<1))
+        throw std::runtime_error("Invalid SIMP penalty or minimum_stiffness");
+    if(!(o.max_iterations>0&&o.move_limit>0&&o.move_limit<=1&&
+         o.change_tolerance>0&&o.change_tolerance<o.move_limit))
+        throw std::runtime_error("Expected positive max_iterations and 0 < change_tolerance < move_limit <= 1");
+    std::set<int> seen;
+    auto tags=[&](const char* key,std::vector<int>& dest) {
+        if(!node[key]) return;
+        dest=node[key].as<std::vector<int>>();
+        for(int tag:dest) if(tag<=0||!seen.insert(tag).second)
+            throw std::runtime_error("Topology solid_tags and void_tags must be positive, unique and disjoint");
+    };
+    tags("solid_tags",o.solid_tags);
+    tags("void_tags",o.void_tags);
+    return o;
+}
+
 SolidLoadControl read_solid_load_control(const YAML::Node& c)
 {
     keys(c,{"initial_increment","minimum_increment","maximum_increment","growth","reduction",
@@ -451,7 +483,8 @@ SolidArcLength read_solid_arc_length(const YAML::Node& c)
 void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
 {
     const auto boundaries=f["boundaries"];
-    if(!boundaries.IsSequence()||boundaries.size()==0) throw std::runtime_error("fluid.boundaries must be a nonempty sequence");
+    const std::string where=solid?"solid.boundaries":"fluid.boundaries";
+    if(!boundaries.IsSequence()||boundaries.size()==0) throw std::runtime_error(where+" must be a nonempty sequence");
     if(f["pressure_drop"]||f["outlet"]||f["ramp_time"]) throw std::runtime_error("Tagged boundaries cannot use benchmark pressure_drop/outlet/ramp_time");
     std::map<int,std::set<int>> tag_components; bool natural=false,velocity=false;
     for(const auto& entry:boundaries) {
@@ -463,7 +496,7 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
             b.pressure=entry["value"].as<double>();
             if(!std::isfinite(b.pressure)) throw std::runtime_error("Follower pressure must be finite");
         } else if(type=="pressure") {
-            keys(entry,{"tag","type","value","ramp_time","components","pressure_time"},"fluid.boundaries.pressure");
+            keys(entry,{"tag","type","value","ramp_time","components","pressure_time"},where+".pressure");
             b.type=FluidBoundary::Type::pressure; b.pressure=entry["value"].as<double>();
             if(!std::isfinite(b.pressure)) throw std::runtime_error("Boundary pressure must be finite");
             if(const auto profile=entry["pressure_time"]) {
@@ -474,9 +507,10 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
                 b.pressure_time=read_pressure_time(profile,"fluid.boundaries.pressure_time");
             }
         } else {
-            keys(entry,{"tag","type","value","origin","gradient","ramp_time","components"},"fluid.boundaries");
-            if(type=="velocity"|| (solid&&type=="displacement")) b.type=FluidBoundary::Type::velocity;
+            keys(entry,{"tag","type","value","origin","gradient","ramp_time","components"},where);
+            if(type==(solid?"displacement":"velocity")) b.type=FluidBoundary::Type::velocity;
             else if(type=="traction") b.type=FluidBoundary::Type::traction;
+            else if(solid) throw std::runtime_error("Solid boundary type must be displacement, traction, pressure or follower_pressure");
             else throw std::runtime_error("Boundary type must be velocity, traction or pressure");
             b.value=vector3(entry["value"],"boundary value");
             if(entry["origin"]) b.origin=vector3(entry["origin"],"boundary origin");
@@ -504,7 +538,8 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
         natural|=b.type!=FluidBoundary::Type::velocity; velocity|=b.type==FluidBoundary::Type::velocity;
         config.boundaries.push_back(b);
     }
-    if(!velocity) throw std::runtime_error("At least one velocity boundary is required");
+    if(!velocity) throw std::runtime_error(solid?"At least one displacement boundary is required":
+                                                "At least one velocity boundary is required");
     if(const auto gauge=f["pressure_gauge"]) {
         keys(gauge,{"node","value"},"fluid.pressure_gauge");
         config.pressure_gauge=PressureGauge{gauge["node"].as<std::int64_t>(),gauge["value"].as<double>()};
@@ -523,6 +558,80 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
         return a.tag!=b.tag?a.tag<b.tag:a.components<b.components;
     });
 }
+ThermoelasticConfig read_thermoelastic(const YAML::Node& node)
+{
+    keys(node,{"mode","young","poisson","conductivity","expansion","heat_capacity","source",
+               "reference_temperature","dt","steps","boundaries","thermal_boundaries"},"thermoelastic");
+    ThermoelasticConfig c;
+    const auto mode=node["mode"]?node["mode"].as<std::string>():"steady";
+    if(mode!="steady"&&mode!="transient")
+        throw std::runtime_error("thermoelastic.mode must be steady or transient");
+    c.transient=mode=="transient";
+    auto& m=c.material;
+    m.young=node["young"].as<double>();
+    m.poisson=node["poisson"].as<double>();
+    m.conductivity=node["conductivity"].as<double>();
+    m.expansion=node["expansion"].as<double>();
+    c.reference_temperature=node["reference_temperature"].as<double>();
+    if(node["source"]) m.source=node["source"].as<double>();
+    if(c.transient||node["heat_capacity"]) m.heat_capacity=node["heat_capacity"].as<double>();
+    if(!(m.young>0&&m.poisson>-1&&m.poisson<.5&&m.conductivity>0&&m.heat_capacity>0&&c.reference_temperature>0)
+       ||!std::isfinite(m.young)||!std::isfinite(m.conductivity)||!std::isfinite(m.heat_capacity)
+       ||!std::isfinite(m.expansion)||!std::isfinite(m.source)||!std::isfinite(c.reference_temperature))
+        throw std::runtime_error("Invalid thermoelastic material or reference temperature");
+    if(c.transient) {
+        c.dt=node["dt"].as<double>();
+        c.steps=node["steps"].as<int>();
+        if(!(c.dt>0&&c.steps>0&&std::isfinite(c.dt*c.steps)))
+            throw std::runtime_error("Invalid thermoelastic dt or steps");
+    } else if(node["dt"]||node["steps"]) {
+        throw std::runtime_error("thermoelastic dt and steps require transient mode");
+    }
+
+    // Reuse the solid component masks, affine displacement and traction convention.
+    const auto mechanical=node["boundaries"];
+    if(!mechanical.IsSequence()||!mechanical.size())
+        throw std::runtime_error("thermoelastic.boundaries must be a nonempty sequence");
+    for(const auto& entry:mechanical) {
+        const auto type=entry["type"].as<std::string>();
+        if((type!="displacement"&&type!="traction"&&type!="pressure")||entry["ramp_time"]||entry["pressure_time"])
+            throw std::runtime_error("thermoelastic.boundaries requires constant displacement, traction or pressure");
+    }
+    FluidConfig mechanical_config;
+    fluid_boundaries(node,mechanical_config,true);
+    c.boundaries=std::move(mechanical_config.boundaries);
+
+    bool anchored=false;
+    std::set<int> tags;
+    if(const auto thermal=node["thermal_boundaries"]) {
+        if(!thermal.IsSequence()) throw std::runtime_error("thermoelastic.thermal_boundaries must be a sequence");
+        for(const auto& entry:thermal) {
+            keys(entry,{"tag","type","value","coefficient"},"thermoelastic.thermal_boundaries");
+            ThermalBoundary b;
+            b.tag=entry["tag"].as<int>();
+            if(b.tag<=0||!tags.insert(b.tag).second)
+                throw std::runtime_error("Thermal boundary tags must be distinct and positive");
+            const auto type=entry["type"].as<std::string>();
+            if(type=="temperature") b.type=ThermalBoundary::Type::temperature;
+            else if(type=="heat_flux") b.type=ThermalBoundary::Type::heat_flux;
+            else if(type=="convection") b.type=ThermalBoundary::Type::convection;
+            else throw std::runtime_error("Unknown thermal boundary type: "+type);
+            b.value=entry["value"].as<double>();
+            if(!std::isfinite(b.value)||(b.type!=ThermalBoundary::Type::heat_flux&&b.value<=0))
+                throw std::runtime_error("Thermal boundaries require finite heat flux or positive absolute temperature");
+            if(b.type==ThermalBoundary::Type::convection) {
+                b.coefficient=entry["coefficient"].as<double>();
+                if(!(b.coefficient>0&&std::isfinite(b.coefficient)))
+                    throw std::runtime_error("Convection coefficient must be positive and finite");
+            } else if(entry["coefficient"]) throw std::runtime_error("coefficient requires convection");
+            anchored|=b.type!=ThermalBoundary::Type::heat_flux;
+            c.thermal_boundaries.push_back(b);
+        }
+    }
+    if(!c.transient&&!anchored)
+        throw std::runtime_error("Steady thermoelasticity requires a temperature or convection boundary");
+    return c;
+}
 // Register the YAML selector once. Coupling sub-blocks do not select a
 // second entry model. Reject duplicates before any model-specific parsing.
 PhysicsModel select_model(const YAML::Node& root) {
@@ -531,7 +640,7 @@ PhysicsModel select_model(const YAML::Node& root) {
         {"solid",PhysicsModel::solid},{"motion",PhysicsModel::motion},
         {"fsi",PhysicsModel::fsi},{"fixed_interface",PhysicsModel::fixed_interface},
         {"scalar2d",PhysicsModel::scalar2d},{"stokes2d",PhysicsModel::stokes2d},
-        {"scalar3d",PhysicsModel::scalar3d},{"heat_mass3d",PhysicsModel::heat_mass3d}};
+        {"scalar3d",PhysicsModel::scalar3d},{"thermoelastic",PhysicsModel::thermoelastic},{"heat_mass3d",PhysicsModel::heat_mass3d}};
     static const std::set<std::string> common{"schema_version","mesh","output","solver","time_control","time","layout"};
     if(!root.IsMap()) throw std::runtime_error("case must be a YAML mapping");
     std::set<std::string> seen;
@@ -746,10 +855,16 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             !std::isfinite(v.density+v.viscosity+v.pressure_drop+v.dt+v.ramp_time))
             throw std::runtime_error("Invalid fluid material/time configuration");
     }
+    if(config.is(PhysicsModel::thermoelastic)) {
+        config.thermoelastic=read_thermoelastic(root["thermoelastic"]);
+        if(root["time_control"]||(!config.transient()&&root["time"])||
+           config.time_integration.scheme!=TimeScheme::backward_euler)
+            throw std::runtime_error("Thermoelasticity supports only fixed-step backward Euler in transient mode");
+    }
     if(config.is(PhysicsModel::solid)) {
         const auto s=root["solid"];
         keys(s,{"mode","young","poisson","density","traction","dt","steps","material","material_parameters","boundaries","regions",
-                "load_control","arc_length","matrix_free","cell_fields"},"solid");
+                "load_control","arc_length","matrix_free","cell_fields","topology_optimization"},"solid");
         auto& v=config.solid;
         const auto mode=s["mode"].as<std::string>();
         if(mode!="static" && mode!="unload") throw std::runtime_error("Solid mode must be static or unload");
@@ -761,9 +876,15 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             v.arc_length=read_solid_arc_length(arc);
         }
         if(s["load_control"]) v.load_control=read_solid_load_control(s["load_control"]);
+        if(const auto opt=s["topology_optimization"]) {
+            if(v.transient||v.arc_length||v.load_control||!s["boundaries"]||s["traction"])
+                throw std::runtime_error("Topology optimization requires static solid with explicit boundaries and no continuation");
+            v.topology_optimization=read_topology_optimization(opt);
+        }
         if(s["matrix_free"]) v.matrix_free=s["matrix_free"].as<bool>();
         if(s["cell_fields"]) v.cell_fields=s["cell_fields"].as<bool>();
         if(s["boundaries"]) {
+            if(s["traction"]) throw std::runtime_error("solid.traction and solid.boundaries are mutually exclusive");
             FluidConfig boundary_config; fluid_boundaries(s,boundary_config,true); v.boundaries=boundary_config.boundaries;
             for(const auto& b:v.boundaries) if(b.ramp_time!=0)
                 throw std::runtime_error("Solid static/unload requires constant-in-time displacement and load");
@@ -1062,8 +1183,15 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             if(!groups.IsSequence()||groups.size()==0||groups.size()>4096)
                 throw std::runtime_error("fsi.young_groups requires 1..4096 groups");
             for(const auto& entry:groups){
-                keys(entry,{"value","cells"},"fsi.young_groups");
+                keys(entry,{"value","cells","density","poisson","material"},"fsi.young_groups");
                 FsiConfig::YoungGroup g;g.value=entry["value"].as<double>();
+                if(entry["density"])g.density=entry["density"].as<double>();
+                if(entry["poisson"])g.poisson=entry["poisson"].as<double>();
+                if(entry["material"]){
+                    SolidCoefficients unused{};
+                    g.law=read_solid_material(entry,"fsi.young_groups",unused);
+                }
+                g.validate_overrides();
                 auto cells=entry["cells"];
                 if(!cells.IsSequence()||cells.size()==0||cells.size()>100000)
                     throw std::runtime_error("young group requires nonempty bounded cell IDs");
@@ -1333,6 +1461,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         if(const auto fields=solver["fields"]) {
             if(!fields.IsMap()||fields.size()==0) throw std::runtime_error("solver.fields must be a nonempty mapping");
             if(!(config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||config.is(PhysicsModel::fsi)||
+                config.is(PhysicsModel::thermoelastic)||
                 (config.is(PhysicsModel::motion)&&config.motion.mode!=MotionConfig::Mode::rigid)))
                 throw std::runtime_error("solver.fields requires a nonlinear solver entry");
             for(const auto& entry:fields) {
@@ -1354,6 +1483,9 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
                     throw std::runtime_error("Invalid field tolerance or scale: "+name);
                 if(!config.solver.fields.emplace(name,t).second) throw std::runtime_error("Duplicate solver field: "+name);
             }
+            if(config.is(PhysicsModel::thermoelastic)&&(config.solver.fields.size()!=2||
+               !config.solver.fields.count("structure")||!config.solver.fields.count("temperature")))
+                throw std::runtime_error("Thermoelastic solver.fields must specify structure and temperature");
         }
     }
     const auto& solver = config.solver;

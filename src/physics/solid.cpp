@@ -1,4 +1,5 @@
 #include "eonsim/solid.hpp"
+#include "solid_constraints.hpp"
 #include "../core/solve_log.hpp"
 #include "eonsim/time_step.hpp"
 #include "eonsim/time_integration.hpp"
@@ -73,6 +74,7 @@ class SolidArcPath {
     State lift,unit;
     bool ready=false;
     double slope=0,accepted=0,radius;
+    double reference_force=0,force_unit=1;
     int count=0,retries=0;
 
     State unpack(const State& z) const {
@@ -154,6 +156,7 @@ public:
         return l;
     }
     const State& lifting() const { return lift; }
+    double force_weight() const { return 1./force_unit; }
     // Insert the extra K*lift term in the load column. The direct derivative
     // of the external force is inserted separately, even at lambda=0.
     void lift_column(Mat j,int n,const PetscInt* ids,const double* k,const double* local_lift) const {
@@ -213,6 +216,11 @@ public:
             auto guess=pack(base,0);
             guess[slot]=1;
             const auto start=system.solve(solver,guess,bc,zeros,initial,phases);
+            // The initial free residual at dl=1 includes both external
+            // forces and K*lift. Keep this reference even if the predictor
+            // balances the loads to machine precision.
+            for(const auto& field:start.field_residuals) if(field.name=="structure")
+                reference_force=field.initial_rms*field.tolerance.residual_scale*std::sqrt(double(field.equation_rows));
             auto du=unpack(start.values);
             double local=0,global=0;
             for(PetscInt i=0;i<physical.owned;++i) local+=du[i]*du[i];
@@ -221,6 +229,21 @@ public:
             const double dl=start.values[slot];
             normalize(std::move(du),dl,std::hypot(std::sqrt(weight*global),options.load_scale*dl));
         }
+        // Fix the force unit for this whole Newton solve, including line
+        // searches. Scale the structural rows of R, J and Jv together.
+        // Identity rows and the dimensionless sphere remain unchanged.
+        const double predicted=accepted+radius*slope;
+        const double magnitude=std::max(std::abs(accepted),std::abs(predicted));
+        auto& structure=solver.fields.at("structure");
+        if(config.solver.fields.count("structure")) {
+            force_unit=structure.residual_scale;
+            structure.residual_scale=1.; // already applied during assembly
+        } else {
+            force_unit=reference_force*magnitude;
+            if(force_unit==0) force_unit=1.; // e.g. all displacements prescribed
+        }
+        if(!std::isfinite(force_unit)||!std::isfinite(force_weight()))
+            throw StepRejected("Invalid solid arc force scale");
         auto predictor=base;
         for(std::size_t i=0;i<predictor.size();++i) predictor[i]+=radius*unit[i];
         const auto residual=[&](const State& z,Vec r,Mat j) {
@@ -233,10 +256,12 @@ public:
             action(u,v,y,z[slot],h[slot]);
             sphere(u,base,z[slot]-accepted,y,nullptr,&v,h[slot]);
         };
-        auto result=system.solve(solver,pack(predictor,accepted+radius*slope),bc,zeros,residual,phases);
+        auto result=system.solve(solver,pack(predictor,predicted),bc,zeros,residual,phases);
         factor=result.values[slot];
         result.values=unpack(result.values);
         result.raw_residual.erase(result.raw_residual.begin()+slot);
+        // Boundary reactions and VTU momentum residuals use physical units.
+        for(double& value:result.raw_residual) value*=force_unit;
         return result;
     }
 
@@ -295,9 +320,44 @@ public:
             <<" accepted_steps="<<count<<" accepted_factor="<<accepted<<" next_radius="<<radius<<'\n';
     }
 };
-}
 
-SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config)
+// Keep the local energy private until the full solve and recovery have succeeded.
+struct SolidScaling {
+    const std::vector<double>& scale;
+    std::vector<double> energy;
+
+    void prepare(const Config& config,const std::vector<const SolidMaterial*>& materials) {
+        const auto& s=config.solid;
+        if(!config.is(PhysicsModel::solid)||s.transient||s.arc_length||s.load_control||
+           !config.checkpoint.empty()||!config.restart.empty())
+            throw std::runtime_error("Scaled solid requires static solid without continuation or checkpoints");
+        bool support=false,load=false;
+        for(const auto& b:s.boundaries) {
+            if(b.type==FluidBoundary::Type::follower_pressure||b.pressure_time||b.ramp_time!=0)
+                throw std::runtime_error("Scaled solid requires fixed reference loads");
+            if(b.type==FluidBoundary::Type::velocity) {
+                support=true;
+                for(int c:b.components) {
+                    if(b.value.at(c)!=0) throw std::runtime_error("Scaled solid requires zero prescribed displacements");
+                    for(int j=0;j<Space3::dimension;++j)
+                        if(b.gradient[Space3::index(c,j)]!=0)
+                            throw std::runtime_error("Scaled solid requires zero prescribed displacement gradients");
+                }
+            } else load=true;
+        }
+        if(!support||!load) throw std::runtime_error("Scaled solid requires explicit displacement and load boundaries");
+        if(scale.size()!=materials.size()) throw std::runtime_error("Expected one Young modulus scale per local cell");
+        for(std::size_t e=0;e<materials.size();++e) {
+            if(materials[e]->law!=SolidLaw::linear) throw std::runtime_error("Scaled solid requires linear elasticity");
+            const double young=materials[e]->young*scale[e];
+            if(!(scale[e]>0&&young>0&&std::isfinite(young)))
+                throw std::runtime_error("Scaled Young modulus must be finite and positive");
+        }
+        energy.resize(scale.size());
+    }
+};
+
+SolidResult solve_solid_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& config,SolidScaling* scaling)
 {
     constexpr int components=Space3::dimension;
     const auto& s=config.solid;
@@ -315,6 +375,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     const auto layout=make_field_layout(mesh,components,{{"structure",{0,1,2}}});
     MechanicsCells<SolidGeometry> batches;
     collective::local_stage(comm,"Solid reference geometry",[&] {
+        if(scaling) scaling->prepare(config,materials);
         batches.prepare(mesh,[](auto tag,const auto& xyz) {
             return make_solid_geometry<decltype(tag)>(xyz);
         });
@@ -334,8 +395,9 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             work(L{},geometry,*materials[e],gather,e);
         });
     };
-    const auto parameters=[](const SolidMaterial& m,double rate_dt=0,double displacement_dt=0) {
-        return SolidParameters{m.young,m.poisson,m.density,rate_dt,
+    const auto parameters=[&](const SolidMaterial& m,std::size_t e,double rate_dt=0,double displacement_dt=0) {
+        const double young=scaling?m.young*scaling->scale[e]:m.young;
+        return SolidParameters{young,m.poisson,m.density,rate_dt,
             m.law,displacement_dt,&m.coefficients};
     };
     const auto boundary_plan=tagged?prepare_vector_boundaries(comm,mesh,layout,s.boundaries,components,false):FluidBoundaryPlan{};
@@ -386,6 +448,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         collective::check(comm,MPI_Allreduce(tags,global_tags,6,MPI_INT,MPI_MAX,comm));
         for(int v:global_tags) if(!v) throw std::runtime_error("Solid boundary missing");
     }
+    if(config.restart.empty()) solid_detail::check_rigid_constraints(comm,mesh,layout,bc);
     SolidResult result;
     TimeHistory displacement_history(bdf2?displacement.size():0),velocity_history(bdf2?velocity.size():0);
     double previous_energy=0;
@@ -415,22 +478,49 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         if(bdf2) { sizes["previous_displacement"]=displacement.size(); sizes["previous_velocity"]=velocity.size(); sizes["time_metadata"]=1; }
         if(alpha) sizes["time_metadata"]=1;
         const auto saved=read_standalone_checkpoint(comm,config.time_integration.scheme,true,[&] {
-            return read_checkpoint(config.restart,mesh,signature,sizes);
+            auto state=read_checkpoint(config.restart,mesh,signature,sizes);
+            // Only velocity is prescribed during unloading. A corrupt support
+            // displacement would otherwise persist through every later step.
+            // Validate owned rows inside the collective restart error boundary.
+            const auto field=config.solver.fields.find("structure");
+            const bool custom=field!=config.solver.fields.end();
+            const double scale=custom?field->second.constraint_scale:1.;
+            const double limit=custom?field->second.constraint_tolerance:config.solver.absolute_tolerance;
+            const auto check_support=[&](const char* name,bool displacement_field) {
+                const auto& values=state.fields.at(name);
+                for(std::size_t i=0;i<bc.size();++i) {
+                    const auto row=bc[i]-layout.begin;
+                    const double expected=displacement_field?prescribed[i]:0.;
+                    if(std::abs(values.at(row)-expected)/scale>limit)
+                        throw std::runtime_error(std::string("Invalid solid checkpoint support ")+name);
+                }
+            };
+            check_support("displacement",true);
+            check_support("velocity",false);
+            // At step zero the previous fields are unused zero buffers.
+            if(bdf2&&state.step>0) {
+                check_support("previous_displacement",true);
+                check_support("previous_velocity",false);
+            }
+            return state;
         });
+        if((saved.step==0)!=(saved.time==0)||saved.step==std::numeric_limits<int>::max())
+            throw std::runtime_error("Invalid solid checkpoint step/time");
         displacement=saved.fields.at("displacement"); velocity=saved.fields.at("velocity");
         acceleration=saved.fields.at("acceleration"); previous_energy=saved.fields.at("energy")[0]; first=saved.step+1;
         clock.restore(saved.step,saved.time,saved.next_dt,false,saved.time_correction);
+        const bool needs_startup=saved.step==0||clock.at_event();
         if(bdf2) {
             displacement_history.previous=saved.fields.at("previous_displacement");
             velocity_history.previous=saved.fields.at("previous_velocity");
             const double previous_dt=saved.fields.at("time_metadata")[0];
-            if(previous_dt<0||previous_dt>saved.time||(previous_dt==0&&saved.step>0&&!clock.at_event()))
+            if(previous_dt<0||previous_dt>saved.time||(previous_dt==0)!=needs_startup)
                 throw std::runtime_error("Invalid BDF2 solid checkpoint history step");
             displacement_history.previous_dt=velocity_history.previous_dt=previous_dt;
         }
         if(alpha) {
             const double ready=saved.fields.at("time_metadata")[0];
-            if((ready!=0&&ready!=1)||(ready==0&&saved.step>0&&!clock.at_event())) throw std::runtime_error("Invalid alpha solid checkpoint history");
+            if(ready!=(needs_startup?0.:1.)) throw std::runtime_error("Invalid alpha solid checkpoint history");
             alpha_ready=ready==1;
         }
         if(!clock.active(config.stop_after)) throw std::runtime_error("Restart must precede requested final step");
@@ -469,12 +559,16 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         try {
         // External residual at a given factor. The explicit load column
         // differentiates the factor at fixed physical displacement.
+        const auto force_weight=[&] { return arc?arc->force_weight():1.; };
         const auto loads=[&](const std::vector<double>& x,Vec r,Mat j,double scale) {
             const auto insert=[&](int n,const PetscInt* ids,const double* unit) {
                 std::array<double,12> values{};
-                for(int i=0;i<n;++i) values[i]=scale*unit[i];
+                for(int i=0;i<n;++i) values[i]=scale*force_weight()*unit[i];
                 EONSIM_PETSC(VecSetValues(r,n,ids,values.data(),ADD_VALUES));
-                if(j&&arc) EONSIM_PETSC(MatSetValues(j,n,ids,1,&layout.global,unit,ADD_VALUES));
+                if(j&&arc) {
+                    for(int i=0;i<n;++i) values[i]=force_weight()*unit[i];
+                    EONSIM_PETSC(MatSetValues(j,n,ids,1,&layout.global,values.data(),ADD_VALUES));
+                }
             };
             for(const auto& [id,load]:traction) insert(1,&id,&load);
             for(const auto& load:boundary_plan.loads) insert(load.dofs,load.ids.data(),load.residual.data());
@@ -482,7 +576,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                 auto pressure=load.evaluate(x,1.,j!=nullptr);
                 insert(load.dofs,load.ids.data(),pressure.residual.data());
                 if(!j) continue;
-                for(int i=0;i<load.dofs*load.dofs;++i) pressure.tangent[i]*=scale;
+                for(int i=0;i<load.dofs*load.dofs;++i) pressure.tangent[i]*=scale*force_weight();
                 EONSIM_PETSC(MatSetValues(j,load.dofs,load.ids.data(),load.dofs,load.ids.data(),pressure.tangent.data(),ADD_VALUES));
                 if(arc) {
                     std::array<double,12> lift{};
@@ -495,13 +589,17 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if(step==0&&has_linear_follower) check_linear_volumes(x);
             const auto assemble_cells=[&](auto with_tangent) {
                 constexpr bool tangent=decltype(with_tangent)::value;
-                visit_cells([&](auto layout_tag,const auto& geometry,const auto& material,const auto& gather,std::size_t) {
+                visit_cells([&](auto layout_tag,const auto& geometry,const auto& material,const auto& gather,std::size_t e) {
                     using L=decltype(layout_tag);
                     using State=typename L::template State<double>;
                     const auto ids=gather(layout.local_to_global);
-                    const auto local=solid_detail::evaluate<typename L::Topology,tangent>(
-                        geometry,parameters(material,integration_dt,displacement_dt),gather(x),
+                    auto local=solid_detail::evaluate<typename L::Topology,tangent>(
+                        geometry,parameters(material,e,integration_dt,displacement_dt),gather(x),
                         step?gather(reference_d):State{},step?gather(reference_v):State{});
+                    if(arc) {
+                        for(auto& v:local.residual) v*=force_weight();
+                        if constexpr(tangent) for(auto& v:local.tangent) v*=force_weight();
+                    }
                     EONSIM_PETSC(VecSetValues(r,L::dofs,ids.data(),local.residual.data(),ADD_VALUES));
                     if constexpr(tangent) {
                         EONSIM_PETSC(MatSetValues(j,L::dofs,ids.data(),L::dofs,ids.data(),local.tangent.data(),ADD_VALUES));
@@ -514,17 +612,18 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             if(step==0) loads(x,r,j,scale);
         };
         const auto action=[&](const auto& x,const auto& direction,Vec y,double scale,double dl) {
-            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t e) {
                 using L=decltype(layout_tag);
                 using State=typename L::template State<double>;
                 const auto ids=gather(layout.local_to_global);
-                const auto action=solid_element_action(geometry,parameters(m,integration_dt,displacement_dt),
+                auto action=solid_element_action(geometry,parameters(m,e,integration_dt,displacement_dt),
                     gather(x),gather(direction),step?gather(reference_d):State{});
+                if(arc) for(auto& v:action) v*=force_weight();
                 EONSIM_PETSC(VecSetValues(y,L::dofs,ids.data(),action.data(),ADD_VALUES));
             });
             if(step==0&&dl!=0) loads(x,y,nullptr,dl);
             if(step==0) for(const auto& load:boundary_plan.followers) {
-                const auto action=load.action(x,direction,scale);
+                const auto action=load.action(x,direction,scale*force_weight());
                 EONSIM_PETSC(VecSetValues(y,load.dofs,load.ids.data(),action.data(),ADD_VALUES));
             }
         };
@@ -553,9 +652,12 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         double local[2]{},energy[2]{};
         collective::trial_stage<StepRejected>(comm,"Solid endpoint energy",[&] {
             if(step&&has_linear_follower) check_linear_volumes(next_d);
-            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t e) {
                 using L=decltype(layout_tag);
-                local[0]+=solid_detail::evaluate<typename L::Topology,false>(geometry,parameters(m),gather(next_d),{},{}).strain_energy;
+                const auto stored=solid_detail::evaluate<typename L::Topology,false>(
+                    geometry,parameters(m,e),gather(next_d),{},{}).strain_energy;
+                local[0]+=stored;
+                if(scaling) scaling->energy[e]=stored;
                 const auto v=gather(next_v);
                 double kinetic=0;
                 for(int a=0;a<L::nodes;++a) for(int i=0;i<components;++i) for(int b=0;b<L::nodes;++b)
@@ -628,11 +730,11 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         // gamma!=1/2 it is not a second-order endpoint physical acceleration.
         // Recover the latter from M*a+f_int(d)=0 at the accepted endpoint.
         const auto assemble_acceleration=[&](const std::vector<double>& x,Vec r,Mat j) {
-            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t) {
+            visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t e) {
                 using L=decltype(layout_tag);
                 const auto ids=gather(layout.local_to_global);
                 const auto trial=gather(x);
-                auto residual=solid_detail::evaluate<typename L::Topology,false>(geometry,parameters(m),gather(displacement),{},{}).residual;
+                auto residual=solid_detail::evaluate<typename L::Topology,false>(geometry,parameters(m,e),gather(displacement),{},{}).residual;
                 typename L::template Matrix<double> matrix{};
                 for(int a=0;a<L::nodes;++a) for(int b=0;b<L::nodes;++b) for(int c=0;c<components;++c) {
                     const double mass=solid_mass(geometry,m.density,a,b);
@@ -736,7 +838,7 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         for(auto& f:fields) f.values.resize(batches.size()*f.components);
         visit_cells([&](auto layout_tag,const auto& geometry,const auto& m,const auto& gather,std::size_t e) {
             using L=decltype(layout_tag);
-            const auto q=solid_detail::cell_response<typename L::Topology>(geometry,parameters(m),gather(displacement));
+            const auto q=solid_detail::cell_response<typename L::Topology>(geometry,parameters(m,e),gather(displacement));
             std::copy(q.stress.begin(),q.stress.end(),fields[0].values.begin()+9*e);
             std::copy(q.strain.begin(),q.strain.end(),fields[1].values.begin()+9*e);
             fields[2].values[e]=q.von_mises;
@@ -745,6 +847,19 @@ SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
             fields[5].values[e]=q.energy;
         });
     });
+    return result;
+}
+} // namespace
+
+SolidResult solve_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config) {
+    return solve_solid_impl(comm,mesh,config,nullptr);
+}
+
+SolidResult solve_scaled_solid(MPI_Comm comm,const MeshPartition& mesh,const Config& config,
+                               const std::vector<double>& young_scale,std::vector<double>& cell_energy) {
+    SolidScaling scaling{young_scale,{}};
+    auto result=solve_solid_impl(comm,mesh,config,&scaling);
+    cell_energy=std::move(scaling.energy);
     return result;
 }
 } // namespace eonsim

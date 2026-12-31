@@ -38,7 +38,7 @@ void validate_cell_schema(const std::vector<CellField>& fields) {
     std::set<std::string_view> names{"physical_tag","mesh_element_id"};
     for(const auto& field:fields) {
         if(!valid_field_name(field.name)||!names.insert(field.name).second||
-           (field.components!=1&&field.components!=9))
+           (field.components!=1&&field.components!=3&&field.components!=9))
             throw std::runtime_error("Invalid VTU cell field name or component count: "+field.name);
     }
 }
@@ -171,7 +171,6 @@ void write_views(const std::filesystem::path& path,const MeshPartition& mesh,con
                  const std::vector<CellField>& cell_fields={}) {
     output_started=true;
     if(output_options.hdf5) {
-        if(mesh.general3d)throw std::runtime_error("General 3D output currently requires ASCII or binary VTU");
         output_detail::write_parallel_hdf5(output_communicator,path,mesh,fields,output_options.boundary);
         return;
     }
