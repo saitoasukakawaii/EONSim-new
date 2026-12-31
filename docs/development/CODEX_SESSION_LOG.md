@@ -4,6 +4,15 @@
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
 
+## 2026-12-31 | 三维旋转型 VEM 与动网格能量收支
+
+[fb4d686](https://github.com/saitoasukakawaii/EONSim-new/commit/fb4d6862a4e836756b17bcbb347b91e874a1d74d) 将旋转形式接入 ALE 和膜壁，恢复物理动压边界功及其切线。[3886c67](https://github.com/saitoasukakawaii/EONSim-new/commit/3886c672965d33f3c4733f656050fd0ffa610373) 增加可选的能量修正和[复现算例](../../cases/vem_flow3d/README.md)。
+
+- 原旋转 ALE 的闭腔动压积分和膜壁虚功均正确，但网格功率差达到 0.00582194 W。改为旧质量惯性、步内扫掠面矩阵与反对称输运配对。只保留常值的第一次修正在平移剪切测试上产生 0.0271871 的误差。恢复仿射试探与非仿射检验之间的输运块并反向修正转置块后，双进程最大误差为 1.50e-12。形变凹棱柱另触发共面三角片重复裁剪，半空间判定加入舍入容差，保留最终可见核净距检查。
+- 本地为 GCC 14.2.0、C++17、`-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，沿用 Open MPI 5.0.7 系统库和匹配的临时头文件。用 `bash build/ale/compile.sh element flow3d rotation_ale robust coupled reconstruction wall mpi` 直接编译。该脚本仅用于本地，仓库标准命令见算例。三个核测试 `build/ale/element`、`build/ale/reconstruction` 和 `build/ale/wall` 通过。另用 `g++ -std=c++17 -Iinclude -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer tests/verify_vem_flow3d_element.cpp src/fem/vem_flow3d_element.cpp -o build/ale/element_san` 编译，`ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 build/ale/element_san` 通过，未检测泄漏。
+- `mpiexec --oversubscribe -n N build/ale/rotation_ale` 和 `mpiexec --oversubscribe -n N build/ale/mpi` 在 N 为 1、2、4 时通过。18 单元 3 步的旋转膜壁配对修正后，三个进程配置的最大网格功率差低于 5.08e-17 W，直接重算的总能量收支残差低于 2.97e-13 W。拉伸网格在 0.2 s 时，步长从 0.1 逐次减半到 0.0125 s，速度最大误差从 5.31e-5 下降到 6.86e-6，静压最大误差从 0.00295 下降到 0.000370。双进程 `build/ale/robust` 和 `build/ale/coupled` 通过。
+- `python3 tests/verify_vem_flow3d.py --mpiexec mpiexec --executable build/ale/flow3d --ranks 1 2 4` 的 24 次运行通过，最大跨进程数差异 9.21e-15。`python3 tests/test_ci_selection.py -k vem` 的三项测试通过。本地无 PETSc 开发环境。
+
 ## 2026-12-31 | 三维压力鲁棒重构与旋转形式
 
 在已通过 [Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52915567860) 的 a591626 上继续开发，代码 1612574，命令见[三维算例](../../cases/vem_flow3d/README.md)。首次用规则网格时体心采样与重构都给出近零速度，误差因对称性抵消。改用同一非均匀网格比较，保留体心采样对照，并用解析体积平均值核验压力。
