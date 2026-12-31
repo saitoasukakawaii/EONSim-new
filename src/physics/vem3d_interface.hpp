@@ -9,6 +9,10 @@ namespace eonsim::vem3d {
 class Interface {
 public:
     Interface(MPI_Comm comm,const Problem& problem);
+    // In a mixed layout only the residual/Jv destination changes. Coordinates,
+    // history and the accepted contact field keep displacement-only indexing.
+    void set_equations(std::vector<PetscInt> ids);
+    void seed(Mat matrix);
     void assemble(const std::vector<double>& current,const std::vector<double>& previous,
                   Vec residual,Mat jacobian,double du,Vec diagonal=nullptr);
     // Frozen state, branch and committed history. The caller synchronizes
@@ -37,12 +41,11 @@ private:
     Law law_;
     std::vector<Point> points_;
     PetscOwner<Vec,VecDestroy> forces_;
-    std::vector<PetscInt> dofs_;
+    std::vector<PetscInt> dofs_,equations_;
     std::vector<double> matrix_,rhs_;
     bool seeded_=false;
     void contribute(const std::vector<double>& current,const std::vector<double>& previous,
                     Vec out,double du,Mat jacobian,Vec diagonal,const std::vector<double>* direction);
-    void seed(Mat matrix);
     void sync(std::vector<double>& force);
 };
 } // namespace eonsim::vem3d

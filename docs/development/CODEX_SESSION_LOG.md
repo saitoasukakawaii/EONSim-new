@@ -365,6 +365,19 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 联合求解和压力谱
+
+以 `739ab53` 为基线。`5b3e947` 独立压力 Jv，`3fc4a3f` 压力谱，`d821a16` 分块求解和接触，`189489d` 联合算例。参见[推导与限制](../../website/drafts/vem3d-saddle-contact-spectrum.md)。
+
+- 原位移 GAMG 假设每节点三个连续自由度，直接套用会混入单元压力。改为按进程的自有字段索引提取位移块，在子矩阵上绑定刚体模态。物理零压力对角保留，质量缩放只在 P 中使用。接触方向和已接受历史沿用位移顺序，方程索引单独重排。完整组装对照用预分配图包含所有初始未接触的候选主面。
+- 单进程运行 `g++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Wpedantic -I../deps/include -Iinclude tests/verify_vem3d_element.cpp src/physics/vem3d_element.cpp src/physics/hyperelastic.cpp -o ../joint_sfv && ../joint_sfv`。联合切线作用最大缩放差 1.30451e−14，中心差分 4.93349e−9。全边界固定位移，2³/3³/4³ 单元规则网格分别多出 4/7/10 个零模态。内面分片星形网格均只有常数核，β 为 0.456758/0.422634/0.405206。3³ 改变长度尺度后全谱通过。
+- 本地 `python3 -m py_compile tests/verify_vem3d.py tests/verify_vem3d_interfaces.py` 通过。辅助稠密 Newton 验算双单元平面接触和滑移的六个解析状态，Open MPI 单、双进程辅助读取与分区核对通过。双体两种材料的辅助 Newton 在 1、2 进程上核对接触力 40 N、两侧压力 3.33333 和 13.33333 Pa。辅助测试用 PETSc 类型声明，不作为真实 PETSc 求解证据。实际 PETSc 3.23.7 Release 联合求解以本 PR 的 Core numerical validation 日志为准。未跑 Debug、历史版本、GPU 或多机。
+
+- 把 `3fc4a3f` 的测试谱例程提升为按实际掩码逐分量装配的单进程诊断。优化编译重跑谱与单元测试。另用正式 YAML、MPI 单进程入口和替代 PETSc 初始化的辅助程序核对 `--pressure-spectrum`。27 个非均匀单元三面对称约束时自由分量 144、β=0.434252，改全边界固定位移后自由分量 24、常压力核 1、额外核 7，退出码 3。PETSc 3.23.7 的 `PCGAMGSetType` 会清理聚合数据，重复数值更新时仅在聚合类型确需变化时设置。
+
+- `17e1ebb` 的 PETSc 3.23.7 Release [数值检查](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52928664394)执行 68 项全部通过。两进程 27 单元联合算例实际两层，90 次线性迭代，92 次方向作用，最大约束残差 4.02e−14。两进程 GAMG 下挡板接触力 40.48328707 N、库仑滑移三节点合力 50 N、双体压力传递合力 40 N。上述记录早于命令行诊断和 Voronoi 算例。
+- `6c759ee` 提供 `--pressure-spectrum`。单进程辅助检查以每轴 2、3、4 个分层随机站点生成单位立方体裁剪 Voronoi 网格，NumPy default_rng 种子 7、42、1001，每格偏移区间 [0.23,0.77)，SciPy 半空间求交。九组全边界固定位移均只有一个常压力核，β 范围 0.302431–0.352236。仓库保留 2³、种子 7 的坐标、面环和站点，不依赖 SciPy 运行。仅此算例接入正式联合求解测试，其余为临时谱抽查。
+
 ## 2026-12-31 | SFVEM 独立压力与接触
 
 基于 `f5d134a`。`f75e596` 接触切线作用与对角，`58f4d27` 独立压力单元，`6a01d48` GAMG，`c860ac7` MPI 鞍点，`ab90c93` 接入算例与诊断。[算法草稿](../../website/drafts/vem3d-pressure-gamg-contact.md)。

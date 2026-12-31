@@ -784,6 +784,19 @@ void validate_state(const Projection& g,const std::vector<Vec3>& displacement,do
         throw std::invalid_argument("Invalid VEM elastic constants");
 }
 
+const QuadraticProjection& incompressible_projection(const Projection& g,const std::vector<Vec3>& u,
+                                                    double pressure,double twice_mu,SolidLaw law) {
+    validate_state(g,u,twice_mu,0.);
+    if(!g.quadratic||!g.mixed_pressure||(law!=SolidLaw::linear&&!has_split_volume(law)))
+        throw std::invalid_argument("Incompressibility requires a mixed SFVEM projection and linear or split material");
+    if(!std::isfinite(pressure)) throw std::domain_error("Nonfinite SFVEM pressure");
+    const auto& q=*g.quadratic;
+    const auto size=3*u.size()+1;
+    if(q.mode.empty()||q.mode.front().size()!=u.size()||size>std::vector<double>().max_size()/size)
+        throw std::invalid_argument("Inconsistent incompressible SFVEM projection");
+    return q;
+}
+
 void build_geometry(CellGeometry& g,const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                     bool adaptive,std::vector<Vec3>& offset,double& h) {
     const auto n=vertices.size();
@@ -971,15 +984,9 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
     // The split kernels at zero pressure use only mu=E/(2(1+nu)).
     // Supply (2mu,0) with mu=E/3 exactly, without evaluating K at nu=1/2.
     const double twice_mu=2*(young/3);
-    validate_state(g,u,twice_mu,0.);
+    const auto& q=incompressible_projection(g,u,pressure,twice_mu,law);
     const bool linear=law==SolidLaw::linear;
-    if(!g.quadratic||!g.mixed_pressure||(!linear&&!has_split_volume(law)))
-        throw std::invalid_argument("Incompressibility requires a mixed SFVEM projection and linear or split material");
-    if(!std::isfinite(pressure)) throw std::domain_error("Nonfinite SFVEM pressure");
-    const auto& q=*g.quadratic;
     const auto n=u.size(),m=3*n,size=m+1;
-    if(q.mode.empty()||q.mode.front().size()!=n||size>std::vector<double>().max_size()/size)
-        throw std::invalid_argument("Inconsistent incompressible SFVEM projection");
     Response out;
     out.force.resize(size);
     if(tangent) out.tangent.resize(size*size);
@@ -1043,6 +1050,55 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
     return out;
 }
 
+std::vector<double> apply_incompressible_tangent(const Projection& g,const std::vector<Vec3>& u,double pressure,
+                                                const std::vector<Vec3>& direction,double pressure_direction,
+                                                double young,SolidLaw law,const SolidCoefficients& coeff) {
+    const double twice_mu=2*(young/3);
+    const auto& q=incompressible_projection(g,u,pressure,twice_mu,law);
+    if(direction.size()!=u.size()) throw std::invalid_argument("Expected a full nodal direction");
+    if(!std::isfinite(pressure_direction)) throw std::domain_error("Nonfinite SFVEM pressure direction");
+    const auto dH=gradient_modes(q,direction);
+    std::vector<double> action(3*u.size()+1);
+    if(law==SolidLaw::linear) {
+        // The state-independent derivative needs just the direction modes.
+        for(std::size_t k=0;k<dH.size();++k) {
+            auto dp=linear_material(dH[k],twice_mu,0.,false,true).first_piola;
+            if(!k) for(int i=0;i<3;++i) dp[4*i]-=pressure_direction;
+            scatter(action,dp,q.mode[k],g.volume);
+        }
+        action.back()=-g.volume*(dH[0][0]+dH[0][4]+dH[0][8]);
+    } else {
+        const auto H=gradient_modes(q,u);
+        Modes moments(H.size());
+        long double change=0;
+        samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
+            const auto dh=reconstruct(dH,phi);
+            // The fixed-p constitutive action already includes -p D(cof F)[dh].
+            Tensor dp{};
+            try {
+                if(is_split_nhk(law)) {
+                    const auto r=mixed_nhk_from_displacement_gradient(h,twice_mu,0.,pressure,true);
+                    for(int i=0;i<9;++i) for(int j=0;j<9;++j) dp[i]+=r.tangent[9*i+j]*dh[j];
+                } else dp=mixed_passive_solid_action(h,dh,twice_mu,0.,law,coeff,pressure);
+            } catch(const StepRejected& error) {
+                throw std::domain_error(error.what());
+            }
+            // Use the same cofactor for both off-diagonal blocks. No pp term.
+            const auto cof=cofactor(h);
+            for(int i=0;i<9;++i) {
+                dp[i]-=pressure_direction*cof[i];
+                change+=w*cof[i]*dh[i];
+            }
+            for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
+                moments[k][i]+=w*phi[k]*dp[i];
+        });
+        for(std::size_t k=0;k<moments.size();++k) scatter(action,moments[k],q.mode[k],g.volume);
+        action.back()=-g.volume*static_cast<double>(change);
+    }
+    for(double x:action) if(!std::isfinite(x)) throw std::domain_error("Nonfinite SFVEM saddle action");
+    return action;
+}
+
 std::vector<double> apply_tangent(const Projection& g,const std::vector<Vec3>& u,
                                   const std::vector<Vec3>& direction,double young,double poisson,
                                   SolidLaw law,const SolidCoefficients& coefficients) {
@@ -1061,4 +1117,126 @@ std::vector<double> tangent_diagonal(const Projection& g,const std::vector<Vec3>
     if(force) *force=std::move(r.force);
     return std::move(r.tangent);
 }
+PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<std::vector<Face>>& cells,
+                                   const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order) {
+    if(cells.empty()||x.empty()||x.size()!=fixed.size()||formulation==Formulation::standard)
+        throw std::invalid_argument("Pressure spectrum requires a complete SFVEM mesh and constraint masks");
+    if(cells.size()>128||x.size()>8192)
+        throw std::invalid_argument("Dense pressure spectrum limited to 128 cells and 8192 vertices");
+    PressureSpectrum result;
+    std::vector<std::array<int,3>> free(x.size());
+    std::vector<int> parent(x.size());
+    std::vector<bool> used(x.size());
+    std::iota(parent.begin(),parent.end(),0);
+    const auto root=[&](int i) {
+        while(parent[i]!=i) {
+            parent[i]=parent[parent[i]];
+            i=parent[i];
+        }
+        return i;
+    };
+    for(std::size_t i=0;i<x.size();++i) for(int k=0;k<3;++k)
+        free[i][k]=fixed[i][k]?-1:result.free_dofs++;
+    const int nd=result.free_dofs;
+    if(nd>1200) throw std::invalid_argument("Dense pressure spectrum limited to 1200 free displacement components");
+    using Dense=std::vector<std::vector<double>>;
+    const int np=static_cast<int>(cells.size());
+    Dense a(nd,std::vector<double>(nd)),b(np,std::vector<double>(nd));
+    std::vector<double> flux(nd),magnitude(x.size());
+    for(int e=0;e<np;++e) {
+        auto faces=cells[e];
+        std::vector<int> ids,rows;
+        std::vector<Vec3> local;
+        for(auto& face:faces) for(auto& i:face) {
+            const int j=static_cast<int>(std::find(ids.begin(),ids.end(),i)-ids.begin());
+            if(j==static_cast<int>(ids.size())) {
+                if(i<0||std::size_t(i)>=x.size()) throw std::invalid_argument("Invalid spectrum vertex");
+                if(!ids.empty()) parent[root(i)]=root(ids.front());
+                used[i]=true;
+                ids.push_back(i);
+                local.push_back(x[i]);
+                for(int k=0;k<3;++k) rows.push_back(free[i][k]);
+            }
+            i=j;
+        }
+        // At mu=1 use the discrete strain norm A = Kdev + B^T M^-1 B.
+        // This norm weights the mean divergence only in the test metric.
+        // The element's pressure block stays identically zero.
+        const auto g=project(local,faces,formulation,max_order,true);
+        const auto r=evaluate_incompressible(g,std::vector<Vec3>(local.size()),0.,3.,SolidLaw::linear,true);
+        const int m=static_cast<int>(rows.size());
+        const auto* p=r.tangent.data()+m*(m+1);
+        for(int i=0;i<m;++i) if(rows[i]>=0) {
+            const int d=rows[i];
+            flux[d]+=p[i];
+            magnitude[ids[i/3]]+=std::abs(p[i]);
+            b[e][d]=p[i]/std::sqrt(g.volume);
+            for(int j=0;j<m;++j) if(rows[j]>=0)
+                a[d][rows[j]]+=r.tangent[i*(m+1)+j]+p[i]*p[j]/g.volume;
+        }
+    }
+    if(std::find(used.begin(),used.end(),false)!=used.end()) throw std::invalid_argument("Unused spectrum vertex");
+    // Each connected body can have a separate hydrostatic gauge. A free
+    // boundary can instead determine its pressure. Test B^T 1 before
+    // quotienting; never infer gauge freedom from the user's pressure pin.
+    std::vector<bool> constant(x.size(),true);
+    for(std::size_t i=0;i<x.size();++i) for(int d:free[i])
+        if(d>=0&&std::abs(flux[d])>1.e-11*magnitude[i]) constant[root(static_cast<int>(i))]=false;
+    for(std::size_t i=0;i<x.size();++i)
+        if(parent[i]==static_cast<int>(i)&&constant[i]) ++result.constant_modes;
+
+    // A=LL^T. The Gram matrix of M^(-1/2) B L^(-T) has eigenvalues beta^2.
+    for(int i=0;i<nd;++i) {
+        for(int j=0;j<=i;++j) {
+            double d=a[i][j];
+            for(int k=0;k<j;++k) d-=a[i][k]*a[j][k];
+            if(i==j&&!(d>1.e-12*a[i][i]&&d>0.)) throw std::runtime_error("Singular SFVEM strain norm");
+            a[i][j]=i==j?std::sqrt(d):d/a[j][j];
+        }
+        for(auto& v:b) {
+            for(int k=0;k<i;++k) v[i]-=a[i][k]*v[k];
+            v[i]/=a[i][i];
+        }
+    }
+    Dense s(np,std::vector<double>(np));
+    for(int i=0;i<np;++i) for(int j=0;j<=i;++j) {
+        for(int k=0;k<nd;++k) s[i][j]+=b[i][k]*b[j][k];
+        s[j][i]=s[i][j];
+    }
+    // Cyclic symmetric Jacobi rotations for the small pressure space.
+    for(int sweep=0;sweep<50;++sweep) {
+        bool converged=true;
+        for(int i=0;i<np;++i) for(int j=0;j<i;++j) {
+            if(std::abs(s[i][j])<=1.e-14) continue;
+            converged=false;
+            const double z=.5*(s[j][j]-s[i][i])/s[i][j];
+            const double t=std::copysign(1./(std::abs(z)+std::hypot(1.,z)),z);
+            const double c=1./std::hypot(1.,t);
+            s[i][i]-=t*s[i][j];
+            s[j][j]+=t*s[i][j];
+            s[i][j]=s[j][i]=0.;
+            for(int k=0;k<np;++k) if(k!=i&&k!=j) {
+                const double u=s[k][i],v=s[k][j];
+                s[k][i]=s[i][k]=c*(u-t*v);
+                s[k][j]=s[j][k]=c*(v+t*u);
+            }
+        }
+        if(converged) {
+            auto& values=result.eigenvalues;
+            for(int i=0;i<np;++i) {
+                const double d=s[i][i];
+                if(!(d>=-1.e-11&&d<=1.+1.e-11)) throw std::runtime_error("Invalid pressure spectrum");
+                values.push_back(d);
+            }
+            std::sort(values.begin(),values.end());
+            const int nullity=static_cast<int>(std::upper_bound(values.begin(),values.end(),1.e-10)-values.begin());
+            if(nullity<result.constant_modes) throw std::runtime_error("Inconsistent pressure gauge count");
+            result.extra_null=nullity-result.constant_modes;
+            if(!result.extra_null&&nullity<np) result.beta=std::sqrt(values[nullity]);
+            return result;
+        }
+    }
+    throw std::runtime_error("Pressure spectrum did not converge");
+}
+
 } // namespace eonsim::vem3d

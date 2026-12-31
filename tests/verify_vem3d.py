@@ -136,7 +136,8 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
         expected = [materials[i] for i in ids] if materials is not None else [0]*m
         require(array(piece, "CellData", "material_id", m, dtype=int) == expected, f"{src} material IDs")
         orders = array(piece, "CellData", "projection_order", m, dtype=int)
-        require(orders == [order]*m, f"{src} unexpected projection order {orders}")
+        expected_orders = [order[i] for i in ids] if isinstance(order, list) else [order]*m
+        require(orders == expected_orders, f"{src} unexpected projection order {orders}")
         expected = [pressures[i] for i in ids] if pressures is not None else [0]*m
         close(array(piece, "CellData", "pressure", m), expected, f"{src} pressure")
         if stretches is not None:
@@ -638,12 +639,116 @@ def incompressible(launch, work):
     row, = history(path, 1, 0)
     energies(row, 1, 0)
     fields(path, 2, 2, order=2, pressures=[-20, 0])
+    # Check that the pressure mass and symmetric constraint elimination
+    # preserve the pressure datum and do not regularize the physical system.
+    shell = work / "pressure_gauge_gamg.yaml"
+    shell.write_text(json.dumps(dict(problem, matrix_free=True, matrix_free_pc="gamg")))
+    target = launch(shell, 2)
+    mg, = history(target, 1, 0, matrix_free=True)
+    energies(mg, 1, 0)
+    fields(target, 2, 2, order=2, pressures=[-20, 0])
     for bc in fixed:
         if bc[0] >= 8 and bc[1] == 0:
             bc[2] = .01
     bad = work / "pressure_incompatible.yaml"
     bad.write_text(json.dumps(problem))
     launch(bad, 2, "volume constraint")
+
+
+def mixed_voronoi(launch, work, executable):
+    # Clipped Voronoi cells, not a tensor product. The prescribed boundary
+    # shear has div u = 0. Fix the hydrostatic gauge only for the solve.
+    case = CASES / "sfvem_incompressible_voronoi.yaml"
+    data = json.loads("".join(s for s in case.read_text().splitlines() if not s.startswith("#")))
+    run = subprocess.run([executable, case, "--pressure-spectrum"], cwd=work, text=True, timeout=30,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    require(run.returncode == 0, run.stdout)
+    line, = [s for s in run.stdout.splitlines() if s.startswith("sfvem_pressure_spectrum ")]
+    stats = dict(item.split("=", 1) for item in line.split()[1:])
+    require(stats["constant_modes"] == "1" and stats["extra_null"] == "0" and
+            .3522 < float(stats["beta"]) < .3523, "Voronoi pressure space")
+    del data["matrix_free"], data["matrix_free_pc"]
+    direct = work / "voronoi_direct.yaml"
+    direct.write_text(json.dumps(data))
+    for ranks, source in ((1, direct), (2, case)):
+        path = launch(source, ranks, options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
+        row, = history(path, 1, 0, matrix_free=ranks == 2)
+        require(row["pressure_dofs"] == 8 and row["volume_constraint"] < 1.e-10, "Voronoi constraints")
+        energies(row, 1, .08)
+        nodes, elements = fields(path, ranks, (data["points"], data["cells"]),
+                                 order=[2, 2, 2, 2, 2, 2, 1, 2], pressures=[0]*8)
+        for i, (_, y, _) in enumerate(data["points"]):
+            close(nodes[i][0], (.02*y, 0, 0), "Voronoi displacement", 1.e-9)
+        for i, cell in elements.items():
+            close(cell, (1, 0, 8, 0, 8, 0, 0, 0, 0, 0), f"Voronoi stress {i}")
+        if ranks == 1:
+            reference = [row], {1: (nodes, elements)}
+        else:
+            compare(reference, ([row], {1: (nodes, elements)}))
+    print(f"mixed_voronoi ranks=2 beta={stats['beta']} actions={row['matrix_free_actions']:g} "
+          f"max_constraint={row['volume_constraint']:.3g}", flush=True)
+
+
+def mixed_multilevel(launch, work, executable):
+    # Nonuniform brick patch, traction-free lateral faces. Unlike a fully
+    # clamped box these symmetry conditions leave no pressure gauge.
+    grid = (0., .28, .61, 1.)
+    w = len(grid)
+    points, cells, fixed, faces = [], [], [], []
+    for k, z in enumerate(grid):
+        for j, y in enumerate(grid):
+            for i, x in enumerate(grid):
+                a = len(points)
+                points.append((x, y, z))
+                fixed.extend([a, d, .12 if not d else 0.] for d, v in enumerate((x, y, z)) if not v)
+                if max(i, j, k) == w-1:
+                    continue
+                lo = [a, a+1, a+w+1, a+w]
+                hi = [b+w*w for b in lo]
+                cells.append([lo, hi]+[[lo[t-1], lo[t], hi[t], hi[t-1]] for t in range(4)])
+                if i == w-2:
+                    faces.append([lo[1], lo[2], hi[2], hi[1]])
+    case = work / "mixed_multilevel.yaml"
+    case.write_text(json.dumps(dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5,
+               model="linear", formulation="sfvem_adaptive", incompressible=True, matrix_free=True,
+               matrix_free_pc="gamg", contact=dict(normal=[-1, 0, 0], offset=-1.03, penalty=1200, faces=faces))))
+    # Reuse the exact same topology for a closed-boundary negative control.
+    closed = work / "closed_spectrum.yaml"
+    data = json.loads(case.read_text())
+    del data["contact"]
+    data["dirichlet"] = [[a, d, 0.] for a, xyz in enumerate(points) if min(xyz) == 0 or max(xyz) == 1
+                         for d in range(3)]
+    closed.write_text(json.dumps(data))
+    for source, gauges, extra in ((case, 0, 0), (closed, 1, 7)):
+        run = subprocess.run([executable, source, "--pressure-spectrum"], cwd=work, text=True, timeout=30,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        require(run.returncode == (3 if extra else 0), f"pressure spectrum failed: {run.stdout}")
+        line, = [s for s in run.stdout.splitlines() if s.startswith("sfvem_pressure_spectrum ")]
+        values = dict(item.split("=", 1) for item in line.split()[1:])
+        require(int(values["constant_modes"]) == gauges and int(values["extra_null"]) == extra and
+                len(values["eigenvalues"].split(",")) == len(cells), "incorrect pressure kernel dimensions")
+        require((float(values["beta"]) == 0 if extra else float(values["beta"]) > 0), "incorrect inf-sup result")
+        print(line.split(" eigenvalues=")[0], flush=True)
+    reports = []
+    path = launch(case, 2, options=("-ksp_gmres_restart", "180", "-ksp_rtol", "1e-12"), reports=reports)
+    row, = history(path, 1, 0, matrix_free=True)
+    stats, = reports
+    require(int(stats["gamg_levels"]) > 1 and int(stats["gamg_modes"]) == 6 and
+            int(stats["gamg_block_size"]) == 3 and int(stats["pressure_mass"]) == 1,
+            "missing mixed multilevel PC")
+    require(row["pressure_dofs"] == len(cells) and row["volume_constraint"] < 1.e-10,
+            "mixed multilevel constraint")
+    # Two equal stiffnesses in series absorb .09 m of imposed motion.
+    eps = -.045
+    j = (1+eps)*(1-eps/2)**2
+    energies(row, j, 600*eps**2, penalty=600*eps**2, force=54, active=w*w)
+    nodes, elements = fields(path, 2, (points, cells), order=2, pressures=[18]*len(cells))
+    cell_check(elements, j, xx=-54)
+    for i, (x, y, z) in enumerate(points):
+        close(nodes[i][0], (.12+eps*x, -.5*eps*y, -.5*eps*z), "mixed multilevel displacement", 1.e-9)
+    print(f"mixed_multilevel ranks=2 cells={len(cells)} levels={stats['gamg_levels']} "
+          f"iterations={row['linear_iterations']:g} actions={row['matrix_free_actions']:g} "
+          f"max_constraint={row['volume_constraint']:.3g}", flush=True)
 
 
 def sfvem_refinement(launch, work):
@@ -940,6 +1045,9 @@ def rejections(launch, work):
         ("fixed_order", dict(formulation="sfvem", max_order=3), 1, "max_order"),
         ("standard_mixed", dict(model="linear", mixed_pressure=True), 1, "mixed_pressure"),
         ("bad_mixed_law", dict(formulation="sfvem", mixed_pressure=True), 1, "mixed_pressure"),
+        ("incompressible_diagonal", dict(formulation="sfvem", incompressible=True, matrix_free=True,
+                                          matrix_free_pc="jacobi"), 1, "zero diagonal"),
+        ("incompressible_dt", dict(formulation="sfvem", incompressible=True, dt=.01), 1, "statics"),
         ("bad_incompressible", dict(formulation="sfvem", incompressible=True), 1, "poisson"),
         ("unsupported_pin", dict(pressure_pin=1), 1, "pressure_pin"),
         ("contact_gamg", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="gamg",
@@ -1043,6 +1151,8 @@ def main():
         sfvem_octagon(launch, work)
         sfvem_star(launch)
         incompressible(launch, work)
+        mixed_multilevel(launch, work, args.executable.resolve())
+        mixed_voronoi(launch, work, args.executable.resolve())
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

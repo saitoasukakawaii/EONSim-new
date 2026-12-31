@@ -20,6 +20,7 @@ const Points prism{{0,0,0},{3,0,0},{3,1,0},{1,2,0},{0,2,0},
 const Faces rings{{0,1,2,3,4},{8,7,6,5,9},{0,5,6,1},{1,2,7,6},{2,3,8,7},{4,9,8,3},{4,0,5,9}};
 constexpr double E=28,nu=.25;
 double value_error=0,work_error=0,tangent_error=0,action_error=0,diagonal_error=0,saddle_error=0;
+double saddle_action_error=0;
 
 void near(double actual,double expected,const char* label,double& worst=value_error,double tol=2e-11) {
     const double error=std::abs(actual-expected)/std::max(1.0,std::abs(expected));
@@ -133,6 +134,12 @@ void check_saddle(const Projection& g,const Points& u,SolidLaw law,const SolidCo
     // Joint perturbation differentiates both coupling blocks and -p d(cof F).
     std::vector<double> v(n);
     for(std::size_t j=0;j<n;++j) v[j]=std::sin(.43*j+.27);
+    Points direction(u.size());
+    for(std::size_t j=0;j<m;++j) direction[j/3][j%3]=v[j];
+    const auto action=apply_incompressible_tangent(g,u,p,direction,v[m],3*mu,law,c);
+    const auto unit_p=apply_incompressible_tangent(g,u,p,Points(u.size()),1.,3*mu,law,c);
+    if(action.size()!=n||unit_p.size()!=n||unit_p.back()!=0.)
+        throw std::runtime_error("Expected saddle action with zero pressure diagonal");
     const auto sample=[&](double t) {
         Points x=u;
         for(std::size_t j=0;j<m;++j) x[j/3][j%3]+=t*v[j];
@@ -143,6 +150,8 @@ void check_saddle(const Projection& g,const Points& u,SolidLaw law,const SolidCo
     for(std::size_t i=0;i<n;++i) {
         double y=0.;
         for(std::size_t j=0;j<n;++j) y+=r.tangent[i*n+j]*v[j];
+        near(action[i],y,"saddle action vs assembled",saddle_action_error);
+        near(unit_p[i],r.tangent[i*n+m],"saddle pressure column",saddle_action_error);
         near((hi.force[i]-lo.force[i])/(2*h),y,"saddle derivative",saddle_error,5.e-8);
     }
 }
@@ -453,12 +462,24 @@ void mixed_projection() {
     const auto ref=evaluate(pointwise,u,E,nu,SolidLaw::nhk_quad,false);
     const auto free=evaluate_incompressible(cube,u,0.,E,SolidLaw::nhk_quad,false);
     near(free.force.back(),-cube.volume*a*b/3,"non-affine incompressible constraint");
+    // Along u, d<J>/dt = 2ab/3. Changing the independent pressure
+    // must modify the displacement block through D(cof F), not this row.
+    const auto base=apply_incompressible_tangent(cube,u,0.,u,0.,E,SolidLaw::nhk_quad);
+    const auto loaded=apply_incompressible_tangent(cube,u,7.,u,0.,E,SolidLaw::nhk_quad);
+    near(base.back(),-2*cube.volume*a*b/3,"non-affine incompressible constraint derivative");
+    near(loaded.back(),base.back(),"pressure-independent constraint derivative");
+    double geometric=0;
+    for(std::size_t j=0;j<3*u.size();++j) geometric+=u[j/3][j%3]*(loaded[j]-base[j]);
+    near(geometric,7.*base.back(),"non-affine pressure geometric action");
     near(evaluate_incompressible(cube,u,1.e12,E,SolidLaw::nhk_quad,false).energy,
          free.energy,"physical energy independent of multiplier");
     near(evaluate_incompressible(cube,u,2.,E,SolidLaw::linear,false).force.back(),0.,"mean divergence");
     rejects<std::invalid_argument>([&]{evaluate_incompressible(pointwise,u,0.,E,SolidLaw::linear,false);});
     rejects<std::invalid_argument>([&]{evaluate_incompressible(cube,u,0.,E,SolidLaw::stvk,false);});
     rejects<std::domain_error>([&]{evaluate_incompressible(cube,u,std::nan(""),E,SolidLaw::linear,false);});
+    rejects<std::invalid_argument>([&]{apply_incompressible_tangent(pointwise,u,0.,u,0.,E,SolidLaw::linear);});
+    rejects<std::invalid_argument>([&]{apply_incompressible_tangent(cube,u,0.,Points(7),0.,E,SolidLaw::linear);});
+    rejects<std::domain_error>([&]{apply_incompressible_tangent(cube,u,0.,u,std::nan(""),E,SolidLaw::linear);});
     const double variance=(a+b)*(a+b)/3+4*a*a*b*b/45;
     near(ref.energy-r.energy,.5*bulk*cube.volume*variance,"condensed volume energy");
     // Switching U at fixed displacement changes only V*U(mean J). The
@@ -552,6 +573,81 @@ void star_geometry() {
     rejects([&]{cell_geometry(crossed,rings,star);});
 }
 
+PressureSpectrum mixed_grid(int n,bool irregular,double length) {
+    // Each interior square in the irregular family becomes four triangles
+    // sharing an off-plane vertex. Both cells use exactly the same trace.
+    // The resulting star-shaped polyhedra include re-entrant edges.
+    const int width=2*n+1;
+    Points x(width*width*width);
+    std::vector<bool> boundary(x.size());
+    auto vertex=[&](const std::array<int,3>& p,int axis=-1) {
+        const int id=(p[0]*width+p[1])*width+p[2];
+        bool fixed=false;
+        for(int k=0;k<3;++k) {
+            if(p[k]==0||p[k]==2*n) fixed=true;
+            const double perturb=axis<0?0.:(axis==k?.13:.06)*std::sin(.7*id+1.3*k);
+            x[id][k]=length*(.5*p[k]+perturb)/n;
+        }
+        boundary[id]=fixed;
+        return id;
+    };
+    std::vector<Faces> cells;
+    for(int i=1;i<2*n;i+=2) for(int j=1;j<2*n;j+=2) for(int k=1;k<2*n;k+=2) {
+        Faces faces;
+        for(int axis=0;axis<3;++axis) for(int sign:{-1,1}) {
+            std::array<int,3> p{i,j,k};
+            p[axis]+=sign;
+            Face ring;
+            for(int l=0;l<4;++l) {
+                auto q=p;
+                q[(axis+1)%3]+=(l==0||l==3)?-1:1;
+                q[(axis+2)%3]+=l<2?-1:1;
+                ring.push_back(vertex(q));
+            }
+            if(irregular&&p[axis]!=0&&p[axis]!=2*n) {
+                const int center=vertex(p,axis);
+                for(int l=0;l<4;++l) faces.push_back({ring[l],ring[(l+1)%4],center});
+            } else faces.push_back(ring);
+        }
+        cells.push_back(faces);
+    }
+    // Compact the sparse lattice to match a real input mesh.
+    Points vertices;
+    std::vector<int> ids(x.size(),-1);
+    std::vector<std::array<int,3>> fixed;
+    for(auto& cell:cells) for(auto& face:cell) for(int& i:face) {
+        if(ids[i]<0) {
+            ids[i]=static_cast<int>(vertices.size());
+            vertices.push_back(x[i]);
+            const int held=boundary[i];
+            fixed.push_back({held,held,held});
+        }
+        i=ids[i];
+    }
+    return pressure_spectrum(vertices,cells,fixed,Formulation::sfvem_adaptive,6);
+}
+
+void mixed_stability() {
+    for(int n:{2,3,4}) for(bool irregular:{false,true}) {
+        const auto result=mixed_grid(n,irregular,1.);
+        const auto& eig=result.eigenvalues;
+        if(result.constant_modes!=1) throw std::runtime_error("Missing constant pressure gauge");
+        const int extra=result.extra_null;
+        // The regular hexahedral grid has 3n-2 spurious modes: checkerboards
+        // in two axes times any vector in the third, with a shared triple mode.
+        if(extra!=(irregular?0:3*n-2)) throw std::runtime_error("Unexpected pressure nullity");
+        const double beta=result.beta;
+        if(irregular&&!(beta>.35)) throw std::runtime_error("Small polyhedral inf-sup constant");
+        if(irregular&&n==3) {
+            const auto small=mixed_grid(n,true,.001).eigenvalues;
+            for(std::size_t k=0;k<eig.size();++k) near(small[k],eig[k],"pressure spectrum scale");
+        }
+        std::cout<<"sfvem_inf_sup grid="<<(irregular?"polyhedra":"hex")<<" n="<<n
+                 <<" extra_null="<<extra<<" beta="<<(extra?0.:beta)<<'\n';
+    }
+}
+
+
 void invalid_geometry() {
     auto faces=rings;
     faces.pop_back();
@@ -593,9 +689,11 @@ int main() {
         sfvem_cube();
         sfvem_rank_defect();
         star_geometry();
+        mixed_stability();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
-                 <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error<<" saddle="<<saddle_error<<'\n';
+                 <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error
+                 <<" saddle="<<saddle_error<<" saddle_action="<<saddle_action_error<<'\n';
         return 0;
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';
