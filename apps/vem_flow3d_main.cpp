@@ -1,0 +1,124 @@
+#include "eonsim/vem_flow3d.hpp"
+#include <charconv>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <locale>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+namespace {
+using namespace eonsim::flow3d;
+constexpr const char* usage =
+    "Usage: eonsim-vem-flow3d {shear|ale|membrane} output_prefix [n=3] [steps]\n"
+    "  n >= 3, shear uses one steady step, ale and membrane default to two steps.\n";
+
+int positive(std::string_view arg) {
+    int n=0;
+    const auto end=arg.data()+arg.size();
+    const auto parsed=std::from_chars(arg.data(),end,n);
+    if(parsed.ec!=std::errc{}||parsed.ptr!=end||n<1)
+        throw std::runtime_error("Expected a positive integer");
+    return n;
+}
+
+Problem example(std::string_view name,int n,int steps) {
+    if(n<3) throw std::runtime_error("Use at least three cells per axis");
+    const long double m=n;
+    const auto nodes=(m+1)*(m+1)*(m+1)+3*m*m*(m+1);
+    if(3*nodes+m*m*m+4>std::numeric_limits<int>::max())
+        throw std::runtime_error("Mesh exceeds 32-bit DoF range");
+    Problem p;
+    p.viscosity=.1;
+    p.steps=steps;
+    if(name=="shear") {
+        if(steps!=1) throw std::runtime_error("Steady shear takes one step");
+        p.boundary=[](Point x,double) -> Point { return {x[1],0,0}; };
+    } else if(name=="ale") {
+        p.dt=.05;
+        p.initial=p.boundary=[](Point,double) -> Point { return {.25,-.1,.2}; };
+        p.motion=[](Point x,double t) {
+            constexpr double pi=3.14159265358979323846;
+            // The exterior stays fixed. A spatially constant fluid velocity
+            // should survive the interior mesh motion without a pressure wave.
+            x[0]+=.025*std::sin(2*pi*t)*std::sin(pi*x[0])*std::sin(pi*x[1])*std::sin(pi*x[2]);
+            return x;
+        };
+    } else if(name=="membrane") {
+        p.dt=.05;
+        p.wall=membrane(1,3);
+        p.wall_load=[](double) -> Vector { return {1,-.5,.25,-.25}; };
+    } else {
+        throw std::runtime_error("Unknown 3D VEM flow case");
+    }
+    p.mesh=box(n,n,n);
+    return p;
+}
+
+void write_owned(const std::string& prefix,int rank,const Result& result) {
+    std::ofstream file;
+    file.exceptions(std::ios::badbit|std::ios::failbit);
+    file.open(prefix+".rank"+std::to_string(rank)+".csv");
+    file.imbue(std::locale::classic());
+    file<<std::setprecision(std::numeric_limits<double>::max_digits10)
+        <<"cell_id,x,y,z,volume,pressure,divergence,mean_ux,mean_uy,mean_uz\n";
+    for(const auto& c:result.local) {
+        file<<c.id;
+        for(double a:c.center) file<<','<<a;
+        file<<','<<c.volume<<','<<c.pressure<<','<<c.divergence;
+        for(double a:c.mean_velocity) file<<','<<a;
+        file<<'\n';
+    }
+    file.close();
+}
+
+void report(const Result& result) {
+    std::cout.imbue(std::locale::classic());
+    std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);
+    for(const auto& s:result.history) {
+        std::cout<<"time="<<s.time<<" newton="<<s.iterations<<" krylov="<<s.krylov_iterations
+                 <<" residual="<<s.residual<<" divergence_l2="<<s.divergence_l2
+                 <<" gcl="<<s.gcl<<" volume="<<s.volume<<" power_defect="<<s.power_defect<<'\n';
+        for(std::size_t i=0;i<s.wall_displacement.size();++i)
+            std::cout<<"control="<<i<<" displacement="<<s.wall_displacement[i]
+                     <<" velocity="<<s.wall_velocity.at(i)<<" fluid_on_wall="<<s.fluid_on_wall.at(i)<<'\n';
+    }
+}
+} // namespace
+
+int main(int argc,char** argv) {
+    if(MPI_Init(&argc,&argv)!=MPI_SUCCESS) return 1;
+    int rank=0,local=0,global=0;
+    if(MPI_Comm_rank(MPI_COMM_WORLD,&rank)!=MPI_SUCCESS) {
+        MPI_Finalize();
+        return 1;
+    }
+    Result result;
+    try {
+        if(argc<3||argc>5) throw std::runtime_error(usage);
+        const std::string_view name=argv[1];
+        const auto prefix=std::filesystem::path(argv[2]).filename();
+        if(prefix.empty()||prefix=="."||prefix=="..") throw std::runtime_error("Invalid output prefix");
+        const auto p=example(name,argc>3?positive(argv[3]):3,
+                             argc>4?positive(argv[4]):(name=="shear"?1:2));
+        result=solve(MPI_COMM_WORLD,p);
+        if(result.history.size()!=static_cast<std::size_t>(p.steps))
+            throw std::runtime_error("Incomplete flow history");
+        for(const auto& step:result.history)
+            if(step.wall_displacement.size()!=step.wall_velocity.size()||
+               step.wall_displacement.size()!=step.fluid_on_wall.size())
+                throw std::runtime_error("Incomplete membrane response");
+        write_owned(argv[2],rank,result);
+    } catch(const std::exception& error) {
+        std::cerr<<"eonsim-vem-flow3d rank "<<rank<<": "<<error.what()<<'\n';
+        local=1;
+    }
+    if(MPI_Allreduce(&local,&global,1,MPI_INT,MPI_MAX,MPI_COMM_WORLD)!=MPI_SUCCESS) global=1;
+    if(!global && rank==0) report(result);
+    if(MPI_Finalize()!=MPI_SUCCESS) return 1;
+    return global;
+}

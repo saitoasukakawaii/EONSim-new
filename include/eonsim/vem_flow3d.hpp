@@ -1,0 +1,64 @@
+#pragma once
+#include "eonsim/vem_flow3d_mpi.hpp"
+#include "eonsim/vem_flow3d_wall.hpp"
+#include <functional>
+#include <map>
+#include <optional>
+
+namespace eonsim::flow3d {
+/// Input connectivity is replicated. Each rank computes only its own cells.
+/// Faces use zero-based global vertex numbers. Each interior face has two
+/// cyclically equivalent loops, possibly with opposite orientation.
+struct Mesh {
+    std::vector<Point> vertices;
+    std::vector<std::vector<Face>> cells;
+};
+
+/// Conforming structured hexahedra on the unit cube, x fastest.
+Mesh box(int nx,int ny,int nz);
+
+using Field=std::function<Point(Point,double)>;
+using Solver=std::function<Update(MPI_Comm,int,const std::vector<Entry>&,
+                                 const std::vector<Term>&,const std::vector<int>&,double)>;
+
+struct Problem {
+    Mesh mesh;
+    double density=1, viscosity=1; ///< kg/m^3, Pa s
+    double dt=0; ///< steady if zero, otherwise backward Euler in seconds
+    int steps=1, max_iterations=16;
+    double tolerance=1e-9, linear_tolerance=1e-12;
+    bool convection=true;
+    Field boundary; ///< velocity at current position and time, defaults to zero
+    Field initial; ///< initial velocity at physical nodes, default rest
+    Field force; ///< body force per unit volume, sampled at current cell centroid
+    Field motion; ///< prescribed ALE position from reference point and time
+    std::optional<Wall> wall; ///< unit cube top membrane, remaining walls fixed
+    std::function<Vector(double)> wall_load; ///< generalized external loads in N
+};
+
+struct CellState {
+    int id;
+    Point center;
+    double volume,pressure,divergence;
+    Point mean_velocity;
+    std::vector<int> ids; ///< global vertex IDs followed by shared face-center IDs
+    std::vector<Point> positions,velocity;
+};
+
+struct Step {
+    double time=0,residual=0,divergence_l2=0,gcl=0,volume=0;
+    int iterations=0,krylov_iterations=0;
+    Vector wall_displacement,wall_velocity,fluid_on_wall;
+    double power_defect=0; ///< absolute virtual-work mismatch at the interface, W
+};
+struct Result {
+    std::vector<Step> history;
+    std::vector<CellState> local; ///< owned cells only at the accepted final time
+};
+
+/// Collective. Identical mesh, settings and deterministic callbacks on every
+/// rank. No step is committed before momentum, continuity and GCL checks pass.
+/// Steady and prescribed ALE runs use full velocity data and zero-mean pressure.
+/// FSI shares wall velocity unknowns and retains the physical pressure constant.
+Result solve(MPI_Comm comm,const Problem& p,const Solver& linear=distributed_solve);
+} // namespace eonsim::flow3d

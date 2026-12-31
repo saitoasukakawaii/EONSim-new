@@ -1,0 +1,82 @@
+#include "eonsim/vem_flow3d.hpp"
+#include "eonsim/vem_flow3d_petsc.hpp"
+#include <petscsys.h>
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+
+namespace {
+using namespace eonsim::flow3d;
+
+void expect(MPI_Comm comm,bool ok,const char* message) {
+    int bad=!ok,any=0;
+    if(MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS||any)
+        throw std::runtime_error(message);
+}
+
+void verify(MPI_Comm comm,int rank,int size) {
+    // One global row. The last rank submits the matrix and requests two
+    // values. Rank zero owns the row but, for multiple ranks, requests none.
+    std::vector<Entry> A;
+    std::vector<Term> b;
+    std::vector<int> ids;
+    if(rank==size-1) {
+        A={{0,0,2},{0,0,1}};
+        b={{0,1},{0,5}};
+        ids={0,0};
+    }
+    const auto small=petsc_solve(comm,1,A,b,ids,1e-12);
+    expect(comm,small.values.size()==ids.size()&&small.residual<=1e-12&&
+           std::all_of(small.values.begin(),small.values.end(),[](double v){return std::abs(v-2)<1e-12;}),
+           "PETSc empty rank or duplicate scatter");
+    if(rank==0) ids.push_back(1);
+    bool rejected=false;
+    try { petsc_solve(comm,1,A,b,ids,1e-12); }
+    catch(const std::runtime_error&) { rejected=true; }
+    expect(comm,rejected,"PETSc invalid request was not rejected collectively");
+
+    Problem p;
+    p.mesh=box(2,2,2);
+    p.boundary=[](Point x,double) -> Point { return {x[1],0,0}; };
+    const auto result=solve(comm,p,petsc_solve);
+    expect(comm,result.history.size()==1,"Missing PETSc shear history");
+    const auto& s=result.history.front();
+    expect(comm,s.iterations>0&&s.krylov_iterations>0&&s.residual<=p.tolerance&&
+           s.divergence_l2<=p.tolerance,"PETSc shear residual or divergence");
+    int count=static_cast<int>(result.local.size()),total=0;
+    MPI_Allreduce(&count,&total,1,MPI_INT,MPI_SUM,comm);
+    bool ok=total==8;
+    double error=0;
+    for(const auto& cell:result.local) {
+        ok=ok&&cell.velocity.size()==cell.positions.size()&&cell.velocity.size()==14&&
+           std::abs(cell.pressure)<1e-8&&std::abs(cell.divergence)<1e-8;
+        if(cell.velocity.size()!=cell.positions.size()) continue;
+        for(std::size_t i=0;i<cell.velocity.size();++i) {
+            const auto& u=cell.velocity[i];
+            const auto e=std::hypot(u[0]-cell.positions[i][1],u[1],u[2]);
+            ok=ok&&std::isfinite(e);
+            error=std::max(error,e);
+        }
+    }
+    double maximum=0;
+    MPI_Allreduce(&error,&maximum,1,MPI_DOUBLE,MPI_MAX,comm);
+    expect(comm,ok&&maximum<1e-8,"PETSc shear velocity, pressure or cell ownership");
+    if(!rank) std::cout<<"PETSc VEM shear ranks="<<size<<" max_error="<<maximum
+                       <<" residual="<<s.residual<<" div="<<s.divergence_l2<<'\n';
+}
+} // namespace
+
+int main(int argc,char** argv) {
+    if(PetscInitialize(&argc,&argv,nullptr,nullptr)) return 1;
+    int rank=0,size=1,status=0;
+    MPI_Comm_rank(PETSC_COMM_WORLD,&rank);
+    MPI_Comm_size(PETSC_COMM_WORLD,&size);
+    try { verify(PETSC_COMM_WORLD,rank,size); }
+    catch(const std::exception& e) {
+        if(!rank) std::cerr<<e.what()<<'\n';
+        status=1;
+    }
+    if(PetscFinalize()) status=1;
+    return status;
+}

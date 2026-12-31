@@ -1,0 +1,34 @@
+#pragma once
+
+#include <array>
+#include <vector>
+
+namespace eonsim::flow3d {
+using Point = std::array<double,3>;
+using Face = std::vector<int>;
+using Vector = std::vector<double>;
+
+/// Lowest-order conforming virtual velocity, constant cell pressure.
+/// DoFs are interleaved xyz, first at vertices, then at each face center.
+/// All arrays are row major. n = 3*nodes.size(). Coefficients are unitary.
+struct Element {
+    double volume=0, h=0; ///< Positive volume and cell diameter.
+    Point center{}; ///< Volume centroid of the triangulated boundary geometry.
+    std::vector<Point> nodes;
+    std::vector<std::array<int,3>> triangles; ///< Outward oriented surface triangles.
+    Vector B; ///< n entries, integral of the divergence.
+    Vector mean; ///< 3 x n, exact volume mean of the virtual velocity.
+    Vector gradient; ///< 9 x n, mean gradient in row 3*component+direction.
+    Vector first_moment; ///< 9 x n, integral of (x_d-center_d)*u_c in row 3*c+d.
+    Vector slope; ///< 9 x n, physical gradient of the L2 velocity projection.
+    Vector mass, stiffness; ///< n x n, L2 and full-gradient forms.
+
+    /// Accumulate the projected (relative . grad)u against velocity tests.
+    void advect(const Vector& relative,const Vector& u,Vector& out) const;
+};
+
+/// Closed star-shaped polyhedron. Face loops use local zero-based indices,
+/// either winding and no repeated last point. Each face is the fan to its
+/// vertex mean, also for mildly warped faces. Invalid geometry throws.
+Element element(const std::vector<Point>& vertices,const std::vector<Face>& faces);
+} // namespace eonsim::flow3d
