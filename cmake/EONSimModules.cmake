@@ -247,3 +247,5 @@ target_link_libraries(eonsim_core
     PUBLIC eonsim_headers eonsim_build_options PETSc::PETSc MPI::MPI_CXX Threads::Threads
     PRIVATE EONSimBLAS::BLASLAPACK yaml-cpp::yaml-cpp EONSimMetis EONSimHDF5 ${_eonsim_gpu_deps})
 add_library(EONSim::core ALIAS eonsim_core)
+
+include("${CMAKE_CURRENT_LIST_DIR}/EONSimValve.cmake")

@@ -1,0 +1,7 @@
+coupled Jv=9.92907e-08
+engaged Jv=9.92907e-08
+case=0 wall=0 max_flow=0.0995029 balance=4.16334e-17 z_range=0.0810019 radius=0.000811706..0.0411973 contact=0..0 penetration=0
+case=1 wall=0 max_flow=0.138381 balance=5.55112e-17 z_range=0.0941243 radius=0.0199813..0.0659557 contact=10..27 penetration=0.000386329
+case=2 wall=0 max_flow=0.133172 balance=2.77556e-17 z_range=0.117723 radius=0.0230813..0.0863373 contact=11..27 penetration=0.00067057
+case=3 wall=0.00124991 max_flow=0.0904281 balance=9.77051e-07 z_range=0.081674 radius=0.000790179..0.0409054 contact=0..0 penetration=0
+case=4 wall=0.0013417 max_flow=0.114743 balance=1.30372e-06 z_range=0.0996603 radius=0.0230862..0.0771285 contact=11..27 penetration=0.000474186
