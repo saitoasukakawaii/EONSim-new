@@ -10,7 +10,11 @@ class Interface {
 public:
     Interface(MPI_Comm comm,const Problem& problem);
     void assemble(const std::vector<double>& current,const std::vector<double>& previous,
-                  Vec residual,Mat jacobian,double du);
+                  Vec residual,Mat jacobian,double du,Vec diagonal=nullptr);
+    // Frozen state, branch and committed history. The caller synchronizes
+    // state and direction, then reduces all local contributions in out.
+    void apply_tangent(const std::vector<double>& current,const std::vector<double>& previous,
+                       const std::vector<double>& direction,Vec out,double du);
     // Collective, only at initialization and after nonlinear acceptance.
     void accept(Step& state,const std::vector<double>& previous);
 private:
@@ -36,6 +40,8 @@ private:
     std::vector<PetscInt> dofs_;
     std::vector<double> matrix_,rhs_;
     bool seeded_=false;
+    void contribute(const std::vector<double>& current,const std::vector<double>& previous,
+                    Vec out,double du,Mat jacobian,Vec diagonal,const std::vector<double>* direction);
     void seed(Mat matrix);
     void sync(std::vector<double>& force);
 };

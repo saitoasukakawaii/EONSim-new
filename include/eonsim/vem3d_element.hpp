@@ -33,7 +33,7 @@ CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<F
 
 struct Projection : CellGeometry {
     int order=0;                                    ///< 梯度多项式次数，standard 为 0。
-    bool mixed_pressure=false;                      ///< 在单元内静态凝聚一个常压力自由度。
+    bool mixed_pressure=false;                      ///< 单元常压力投影。可凝聚或保留独立压力。
     std::shared_ptr<const QuadraticProjection> quadratic; ///< 仅 sfvem 预计算，跨 Newton 迭代只读。
     std::vector<double> complement;                  ///< 行主序 n×n 的 I-P，P 为标量仿射投影。
 };
@@ -60,8 +60,8 @@ struct Response {
     double jacobian=1;                   ///< 投影变形梯度行列式的参考体积平均值。
     double min_jacobian=1;               ///< 各积分点 J 的最小值。
     std::array<double,9> cauchy{};         ///< 参考体积平均材料 Cauchy 应力，行主序（Pa）。
-    std::vector<double> force;             ///< 内力 dW/du（N），每个顶点依次为 x,y,z。
-    std::vector<double> tangent;           ///< d(force)/du（N/m），行主序，未请求时为空。
+    std::vector<double> force;             ///< 位移方程内力（N），每顶点 x,y,z，独立压力模式另附一行。
+    std::vector<double> tangent;           ///< 残量对未知量的导数，行主序，未请求时为空。
 };
 
 /**
@@ -80,6 +80,18 @@ struct Response {
 Response evaluate(const Projection& geometry,const std::vector<Vec3>& displacement,
                   double young,double poisson,SolidLaw law,bool tangent,
                   const SolidCoefficients& coefficients={});
+
+/**
+ * @brief 完全不可压缩 SFVEM 的位移与独立 P₀ 压力残量及切线。
+ * @pre 以 mixed_pressure=true 构造投影。支持 linear、分裂 NHK 和参数化材料。
+ * @param[in] pressure 本单元压力（Pa），压缩为正。young 提供 μ=E/3，独立材料系数保持原义。
+ * @return 节点位移内力后接 −V〈θ〉（m³）。小应变 θ=div u，有限变形 θ=J−1。
+ * 切线按同序排列，尺寸 (3n+1)²，压力对角为 0。energy 不计拉格朗日乘子项。
+ * @throws std::domain_error 非有限压力、非正投影 J 或不可表示的试算响应。
+ */
+Response evaluate_incompressible(const Projection& geometry,const std::vector<Vec3>& displacement,
+                                 double pressure,double young,SolidLaw law,bool tangent,
+                                 const SolidCoefficients& coefficients={});
 
 /// SFVEM 冻结构形的精确切线作用，方向为每个局部顶点的位移增量。
 /// 结果顺序同 Response::force，不构造单元刚度矩阵，包含凝聚压力的变化。

@@ -453,6 +453,26 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 独立压力与接触
+
+基于 `f5d134a`。`f75e596` 接触切线作用与对角，`58f4d27` 独立压力单元，`6a01d48` GAMG，`c860ac7` MPI 鞍点，`ab90c93` 接入算例与诊断。[算法草稿](../../website/drafts/vem3d-pressure-gamg-contact.md)。
+
+有限体积模量的压力消元在 ν=0.5 时失效，改用跨进程位移重编号与单元自有压力，按 E/h 同时缩放压力行列。解析核验时按压缩为正修正拉伸压力符号，检查被压力基准替换的原约束。位移算子只替换约束行，GAMG 用的 P 同时消去约束列。接触对角需保留端点和扇区中心两个方向的交叉贡献。斜撞产生非仿射变形，最小 J 应和逐帧积分点最小值对照。
+
+PR #244 首次选测因新增独立 GAMG 头文件缺少 CI 映射而停止。将单一调用方使用的近零空间函数并入 `src/physics/vem3d.cpp`，沿用该求解器原有测试映射。
+
+本地 GCC 14.2.0，单进程，以下命令通过。独立压力联合切线最大缩放差 4.93e−9，原切线作用 2.03e−14。
+
+```bash
+g++ -std=c++17 -Iinclude -O2 -DNDEBUG -Wall -Wextra -Wpedantic tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_sfv
+../verify_sfv
+python3 -B tests/verify_vem3d.py --help
+python3 -B tests/verify_vem3d_interfaces.py --help
+git diff --check
+```
+
+仓库外辅助验证使用 Open MPI 5.0.7。`../saddle_newton` 用实际单元和独立稠密 Newton 驱动求 38 自由度双层杆，180 Pa 下分裂 NHK 压力 −70.48145 Pa，三步最大 |J−1| 为 2.23e−15。`cd ../contact_mf && bash build.sh` 用轻量插入容器验证 72 组实际接触接口，Jv、对角与中心差分最大缩放差分别为 7.83e−16、1.59e−17、4.51e−11。`cd ../gamg_mock && mpiexec --oversubscribe -n 4 ./test` 用替代 Vec 接口核对约束与空分区，最大正交误差 1.11e−16。以上辅助程序未入库。本地无 PETSc，正式层数、MPI 求解及多步接触对照以本 PR 的 PETSc 3.23.7 Release CI 为准。
+
 ## 2026-12-31 | SFVEM 向量 Jacobi
 
 基于 `5373045`。`26e69c7` 增加单元切线对角和内力同步计算。`af08907` 增加 PETSc 向量 Jacobi。`2a85883` 接入静力、Newmark、YAML 和回归。原 MatShell 只替代 A，仍在系统构造时分配 AIJ 并对 P 插入完整单元矩阵。现在在构造时选择存储，用 Vec 归并共享行，约束后刷新独立 P shell 的状态，避免只改向量导致复用旧的 Jacobi 缩放。见[推导](../../website/drafts/vem3d-vector-jacobi.md)。
