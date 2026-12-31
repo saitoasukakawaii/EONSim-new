@@ -22,6 +22,9 @@ struct Options {
     double search_distance=0;       ///< 正值启用可变形主面，给出两侧总运动上限 (m)。
     SolidCoefficients coefficients{};
     Formulation formulation=Formulation::standard; ///< 全网格采用同一梯度投影。
+    int max_order=6;               ///< sfvem_adaptive 的逐单元投影阶数上限，范围 1 至 6。
+    bool mixed_pressure=false;     ///< SFVEM 内部静力凝聚单元常压力，要求有限体积模量。
+    bool matrix_free=false;        ///< 无接触 SFVEM 使用精确 Jacobian 作用和组装预条件矩阵。
 };
 
 struct Problem {
@@ -41,6 +44,9 @@ struct Step {
     std::vector<double> displacement,velocity,acceleration,reaction,contact;
     std::vector<double> jacobian,cauchy; ///< 参考体积平均 J 及行主序的 3×3 应力 (Pa)。
     std::vector<double> min_jacobian;    ///< 各单元参考积分点上的最小 J。
+    std::vector<int> projection_order;   ///< 各单元的实际梯度投影阶数。
+    std::vector<double> pressure;        ///< 凝聚压力（Pa），受压为正，未启用时为零。
+    PetscInt matrix_free_actions=0;       ///< 本步实际调用的矩阵自由 Jacobian 作用次数。
 };
 
 /// 集体调用。仅 rank 0 解析和校验 YAML，返回各进程自己的单元、节点和代数布局。
