@@ -1,5 +1,17 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | 三方向细化、阻抗修正与八周期验证
+
+[b76585bd](https://github.com/saitoasukakawaii/EONSim-new/commit/b76585bd5e5a53f53307e6cc886bc7483182306e) 和 [c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f)。本地 C++17 Release 的 verify_nurbs_branched 检查分支方向、几何和导数，3817 行中固定 966 行。12 种无分支细化组合的入口有向面积绝对值为 π，单位峰值流量 1.57181298452。相同 C++ 高阶物理核、自由行 Q1 SuperLU、SciPy 右预条件 GMRES 独立求解，自然出口两个时间步，1575、5200、23772 行的第二步入口中心压力分别为 0.24240197、0.21114270、0.20003194，弓顶内壁位移分别为 −1.42437e-5、−2.29369e-6、−9.82345e-8。最大自由残量二范数低于 9.82e-14。尚未得到壁响应的网格无关解。
+
+四端口独立试算采用相同物理核、张量变换、四列低秩更新及自由行 Q1 LU，128 个状态在 2 和 4 进程重放的最大自由行残量低于 2.35e-12。第 8 周期平均流入 0.0235772，降主动脉及三分支平均流出分别为 0.0175895、0.00304327、0.00129013、0.00147508。进出口差约占流入 0.760%，扣除端点间管腔容积变化后仍为 0.719%。这些是无量纲离散问题的复核。原生 PETSc 运行结果见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。
+
+```sh
+cmake --build build --target verify_nurbs_fsi_solver verify_nurbs_aorta verify_nurbs_branched verify_nurbs_cycles
+ctest --test-dir build -R '^nurbs_(fsi_solver|aorta_joint|branched|cycles)' --output-on-failure
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_cycles 8 -nurbs_steps_per_cycle 16 -nurbs_cycle_dt 0.25 -nurbs_require_periodic true
+```
+
 ## 2026-12-31 | 主动脉弓的细化敏感性和固定端口
 
 [d58fc682](https://github.com/saitoasukakawaii/EONSim-new/commit/d58fc6828c85d11ef7dfff6381a1d7b528f80890) 与 [36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b)。GCC 14、C++17、-O3 -DNDEBUG，verify_nurbs 的张量、转置、几何和延拓最大归一误差 9.15e-14 以内。verify_nurbs_port 的仿射体、圆柱与五面端口检查最大绝对误差 1.43e-14 以内。独立 SciPy GMRES 以同一物理核、自由行 Q1 LU 和相对容差 1e-9 求解。自然出口第二步入口压力在 1575、2275、3675、6475 行上分别为 0.242402、0.206227、0.189948、0.195533，弓顶位移接近零且变号。粗层固定 RCR 两步流量为 −1.20857e-5 和 −1.23121e-5。以这些离散状态作 1/2/4 进程重放，四档网格和两种出口的 24 组检查最大自由残量低于 2.44e-14。重放只复核分片与残量，PETSc 执行结果见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。

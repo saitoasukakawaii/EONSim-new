@@ -1,5 +1,9 @@
 # EONSim Codex Task Queue
 
+## 2026-12-31 | 三分支 NURBS 弓
+
+[c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 已接通三处开口及四个独立 RCR 终端，另在无分支弓做三向细化。后续要在三分支连接处联合加密和提高积分阶数，分开检查周期流量差、动域容积变化和空间离散误差。分支全弹性壁和开口周围连续实体壁仍待实现。
+
 ## 2026-12-31 | NURBS 弓形与出口
 
 [36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b) 已接入固定多面出口和分场低阶残量。后续要分清空间离散与波传播初始阶段的影响，细化径向、周向和壁厚，覆盖压力波到达末端后的流量和壁位移。保持通量与材料一致并对比时间步。移动出口还需法向面积导数。三分支与患者标定仍开放。

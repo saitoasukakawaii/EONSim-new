@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | NURBS 三方向细化和四出口脉动
+
+[b76585bd](https://github.com/saitoasukakawaii/EONSim-new/commit/b76585bd5e5a53f53307e6cc886bc7483182306e) 在张量和分块 Q1 预条件外侧加入多端口 Woodbury 修正。[c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 新增保形的周向、轴向和径向联合细化，三分支弓及含容积核对的[八周期试验](../../tests/verify_nurbs_cycles.cpp)。分支和外弯开口所在壁面固定，其余三侧管壁变形。
+
 ## 2026-12-31 | 弓部轴向细化、Q1 行块和固定 RCR 出口
 
 [d58fc682](https://github.com/saitoasukakawaii/EONSim-new/commit/d58fc6828c85d11ef7dfff6381a1d7b528f80890) 在有理体块内按轴插结，同步延拓标量控制量。[36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b) 实现 Q1 分场行乘、固定 NURBS 面的定向通量积分和隐式 RCR 阻抗作用。新增 4 档弓部轴向网格和 1/2/4 进程入口。[复现与限制](CODEX_SESSION_LOG.md)。

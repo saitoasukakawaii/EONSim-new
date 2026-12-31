@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | 多出口低秩修正与周期验证
+
+[文献与推导](../../website/drafts/nurbs-matrix-free-fsi.md)记录 [b76585bd](https://github.com/saitoasukakawaii/EONSim-new/commit/b76585bd5e5a53f53307e6cc886bc7483182306e) 的端口矩阵和 [c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 的几何、周期重放及流量核对。端口阻抗各自独立，体内的逆作用使响应相互耦合。相邻周期变化、给定流量下的电容压力周期解和流体体积平衡分别报告。
+
 ## 2026-12-31 | NURBS 保形细化、行限制和 RCR 功率
 
 [推导、文献和调用](../../website/drafts/nurbs-matrix-free-fsi.md)对应 [36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b)。限制残量时只减少行，保留所有列。固定出口使用同一个通量向量求流量并分配牵引。应先跨面汇总再求阻抗响应，否则会遗漏不同端面之间的导数。早期近零弓顶信号不能代表整段壁面的运动。
