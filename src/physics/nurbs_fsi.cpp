@@ -16,7 +16,7 @@ struct Motion {
         if(!old) return;
         fluid.resize(g.nf);
         solid.resize(g.ns);
-        for(double a:{p.dt,p.fluid_density,p.viscosity,p.mesh_stiffness})
+        for(double a:{p.dt,p.metric_time_step(),p.fluid_density,p.viscosity,p.mesh_stiffness})
             if(!(a>0) || !std::isfinite(a)) throw std::invalid_argument("Invalid NURBS coefficients");
         if(g.solid && (!(p.solid_density>0) || !std::isfinite(p.solid_density) ||
                        !(p.young>0) || !std::isfinite(p.young) || !(p.poisson>-1 && p.poisson<.5) ||
@@ -68,7 +68,7 @@ struct LawData {
     double metric_dt,grad_div_dt;
     bool vms;
     explicit LawData(const FsiParameters& p)
-        :fluid{p.fluid_density,p.viscosity,p.dt,0.,true,0.},metric_dt(p.dt),grad_div_dt(0.),vms(p.vms) {}
+        :fluid{p.fluid_density,p.viscosity,p.dt,0.,true,0.},metric_dt(p.metric_time_step()),grad_div_dt(0.),vms(p.vms) {}
 };
 
 template<class S> S seed(double value,double increment) {

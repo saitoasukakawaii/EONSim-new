@@ -312,6 +312,10 @@ void verify(MPI_Comm comm) {
     FsiParameters p;
     p.dt=dt;
     p.young=200.;
+    PetscReal metric=0.;
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nurbs_stabilization_dt",&metric,nullptr));
+    require(metric>=0. && std::isfinite(metric),"Invalid NURBS stabilization time");
+    p.stabilization_dt=metric;
     SolverConfig config;
     config.maximum_iterations=12;
     config.absolute_tolerance=1.e-11;
@@ -422,7 +426,7 @@ void verify(MPI_Comm comm) {
     MPI_Allreduce(MPI_IN_PLACE,&elapsed,1,MPI_DOUBLE,MPI_MAX,comm);
     if(rank==0) std::cout<<"nurbs_cycles ranks="<<ranks<<" cycles="<<cycles<<" steps="<<steps
         <<" level="<<level<<" dt="<<dt<<" tol="<<tol<<" gauss="<<std::max<PetscInt>(3,rule)
-        <<" volume_tol="<<volume_tol<<" iterations="<<iterations<<" rcr_updates="<<updates
+        <<" stabilization_dt="<<p.metric_time_step()<<" volume_tol="<<volume_tol<<" iterations="<<iterations<<" rcr_updates="<<updates
         <<" rcr_applies="<<applications<<" solve_s="<<elapsed<<'\n';
 }
 } // namespace

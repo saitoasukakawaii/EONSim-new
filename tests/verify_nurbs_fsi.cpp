@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 
 namespace {
@@ -50,6 +51,7 @@ double tangent_check(int rule) {
     FsiParameters p;
     p.poisson=.42;
     p.dt=.07;
+    if(rule==4) p.stabilization_dt=.19;
     double worst=0.;
     for(auto law:{SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,SolidLaw::nhk_quad}) {
         p.law=law;
@@ -92,6 +94,23 @@ double tangent_check(int rule) {
             check(std::abs(r2[i]-(ale?5.:1.)*r[i])<1.e-12,"Artificial interface reaction");
         }
         check(frozen.apply(d)==all,"Frozen operator contaminated by residual trials");
+    }
+    // Changing the stabilization time must not change the integration
+    // of displacement history, even on a moving rational interface.
+    auto other=p;
+    other.stabilization_dt=p.dt;
+    auto automatic=other;
+    automatic.stabilization_dt=0.;
+    const auto base=patch.residual(automatic,history,x);
+    check(base==patch.residual(other,history,x),"Automatic metric time mismatch");
+    other.stabilization_dt=.31;
+    check(base!=patch.residual(other,history,x),"Inactive metric time");
+    check(patch.advance(other,history,x).displacement==patch.advance(automatic,history,x).displacement,
+          "Stabilization changed the wall step");
+    for(double invalid:{-1.,std::numeric_limits<double>::quiet_NaN(),
+                        std::numeric_limits<double>::infinity()}) {
+        other.stabilization_dt=invalid;
+        reject<std::invalid_argument>([&]{patch.linearize(other,history,x);});
     }
     auto bad=s;
     bad.weights[2]*=.97;

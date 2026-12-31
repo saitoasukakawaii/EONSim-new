@@ -216,7 +216,7 @@ law::Coefficients stabilization(const Flow& f,const Map<double>& map,const FsiPa
         double metric_dt,grad_div_dt;
         bool vms;
     };
-    const Data data{{p.fluid_density,p.viscosity,p.dt,0.,true,0.},p.dt,0.,false};
+    const Data data{{p.fluid_density,p.viscosity,p.dt,0.,true,0.},p.metric_time_step(),0.,false};
     law::Coefficients c{};
     law::point_response(data,fields,c);
     return c;

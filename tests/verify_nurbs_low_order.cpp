@@ -105,6 +105,7 @@ double affine() {
     for(bool deformed:{false,true}) {
         FsiParameters p;
         if(deformed) {
+            p.stabilization_dt=.15;
             p.dt=.037; p.viscosity=.29; p.vms=true; p.solid_density=1.8;
             p.fluid_density=1.3; p.young=19.; p.poisson=.41; p.law=SolidLaw::nhk_m94;
             // The fluid and interface remain at rest so that the omitted mesh
@@ -149,6 +150,10 @@ void sample_index() {
     const auto state=base.rest();
     const auto a=base.linearize({},state,state.state).low_order_values(g);
     const auto b=dense.linearize({},state,state.state).low_order_values(g);
+    FsiParameters physical;
+    physical.stabilization_dt=.37;
+    check(a!=base.linearize(physical,state,state.state).low_order_values(g),
+          "Q1 ignored prescribed metric time");
     for(std::size_t j=0;j<a.size();++j)
         check(std::abs(a[j]-b[j])<3.e-12*(1.+std::abs(a[j])),"Wrong frozen Q1 sample");
 }

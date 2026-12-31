@@ -12,6 +12,10 @@ struct FsiParameters {
     double dt=.1, fluid_density=1, viscosity=.1, solid_density=1;
     double young=10, poisson=.3, mesh_stiffness=1;
     bool vms=false;
+    /// Time scale h in the 4/h^2 term of SUPG/PSPG and grad-div only.
+    /// Zero follows dt. A positive value is prescribed, fixed within Newton.
+    double stabilization_dt=0.;
+    double metric_time_step() const { return stabilization_dt==0. ? dt : stabilization_dt; }
     SolidLaw law=SolidLaw::neo_hookean; ///< Also nhk_m94, nhk_st91 or nhk_quad.
 };
 
