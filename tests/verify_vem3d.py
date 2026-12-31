@@ -1439,6 +1439,11 @@ def shear_errors(path, ranks, data, row, pin):
 
 
 def pressure_refinement(launch, work):
+    # Use SuperLU_DIST as a right preconditioner on the assembled saddle
+    # point system. Check each Newton correction against the actual operator.
+    options = ("-ksp_type", "fgmres", "-ksp_pc_side", "right", "-ksp_norm_type", "unpreconditioned",
+               "-ksp_rtol", "1e-11", "-ksp_atol", "1e-13", "-nonlinear_true_residual", "true",
+               "-snes_monitor", "-ksp_converged_reason")
     # Independent dense Newton reference, with the follower map and its
     # force-dependent second derivative. Columns are L2 and cell-mean errors.
     references = {0: [(33.12255869, 22.55594292), (22.00842974, 14.76317129), (15.91895037, 10.12816111)],
@@ -1450,8 +1455,11 @@ def pressure_refinement(launch, work):
             case = work / f"pressure_shear_{shift}_{n}.yaml"
             case.write_text(json.dumps(data))
             ranks = 1 if n == 2 else 2
-            path = launch(case, ranks)
+            stats = []
+            path = launch(case, ranks, options=options, reports=stats)
             rows = history(path, data["steps"], 0, boundary=True)
+            require(len(stats) == len(rows) and all(int(s["true_residual_checks"]) > 0 for s in stats),
+                    "missing original-system residual checks")
             require(all(r["volume_constraint"] < 1e-9 and r["min_J_fan"] > 0 and r["min_J"] > 0 and
                         r["pressure_dofs"] == n**3 for r in rows), "inadmissible shear step")
             l2, avg, u, p, nodes = shear_errors(path, ranks, data, rows[-1], 0)
@@ -1462,7 +1470,9 @@ def pressure_refinement(launch, work):
                 coarse = l2
             previous = l2, avg, u
             print(f"sfvem_pressure_shear shift={shift} n={n} ranks={ranks} L2={l2:.10g} "
-                  f"cell_mean={avg:.10g} u_max={u:.8g} constraint={rows[-1]['volume_constraint']:.3g}", flush=True)
+                  f"cell_mean={avg:.10g} u_max={u:.8g} constraint={rows[-1]['volume_constraint']:.3g} "
+                  f"newton={sum(r['iterations'] for r in rows):g} ksp={sum(r['linear_iterations'] for r in rows):g}",
+                  flush=True)
             if shift and n == 2:
                 # Same body field about a new origin, last-cell pin and a different solver.
                 reports = []
@@ -1484,7 +1494,7 @@ def pressure_refinement(launch, work):
     case = work / "pressure_prisms.yaml"
     case.write_text(json.dumps(data))
     spectra = []
-    path = launch(case, 1, spectra=spectra)
+    path = launch(case, 1, spectra=spectra, options=options)
     rows = history(path, data["steps"], 0, boundary=True)
     l2, avg, _, p, _ = shear_errors(path, 1, data, rows[-1], 0)
     require(len(spectra) == 2 and all(int(s["constant_modes"]) == 1 and int(s["extra_null"]) == 0
