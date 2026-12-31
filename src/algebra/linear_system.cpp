@@ -36,8 +36,9 @@ void agree_session(MPI_Comm comm,const SolverConfig& config,const std::string& o
 }
 } // namespace
 
-LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout,OperatorKind kind)
-    : communicator_(communicator), layout_(layout),kind_(kind)
+LinearSystem::LinearSystem(MPI_Comm communicator, const AlgebraLayout& layout,
+                           OperatorKind kind, std::string prefix)
+    : communicator_(communicator), layout_(layout), kind_(kind), prefix_(std::move(prefix))
 {
     reset_storage();
 }
@@ -262,7 +263,8 @@ LinearResult LinearSystem::solve(const SolverConfig& config, bool full_diagnosti
             if(space) EONSIM_PETSC(MatSetTransposeNullSpace(action.get(),space));
         }
         EONSIM_PETSC(KSPSetOperators(solver.get(),action.get()?action.get():matrix_.get(),matrix_.get()));
-        EONSIM_PETSC(KSPSetType(solver.get(), kind_==OperatorKind::general ? KSPGMRES : KSPCG));
+        if (!prefix_.empty()) EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(), prefix_.c_str()));
+        EONSIM_PETSC(KSPSetType(solver.get(), kind_==OperatorKind::symmetric ? KSPCG : KSPGMRES));
         EONSIM_PETSC(KSPSetNormType(solver.get(), KSP_NORM_UNPRECONDITIONED));
         EONSIM_PETSC(KSPGetPC(solver.get(), &preconditioner));
         EONSIM_PETSC(PCSetType(preconditioner, PCJACOBI));
