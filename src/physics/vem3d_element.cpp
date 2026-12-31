@@ -6,6 +6,7 @@
 #include <map>
 #include <numeric>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace eonsim::vem3d {
@@ -14,6 +15,8 @@ namespace eonsim::vem3d {
 struct VolumeBoundary {
     std::vector<Vec3> x;
     std::vector<Face> faces;
+    Vec3 mean{}; // relative to x.front()
+    double min_fan_jacobian=-1.;
 };
 
 // Only the selected gradient modes and the integration geometry survive setup.
@@ -803,19 +806,28 @@ const QuadraticProjection& incompressible_projection(const Projection& g,const s
     return q;
 }
 
+struct BoundaryFlux {
+    double residual;
+    double min_fan_jacobian;
+};
+
 // Variation of the signed volume enclosed by the deformed boundary.
 // A sector (face mean, i, j) contributes its area vector times the mean
 // velocity of those three points. The face mean has no independent DOF.
 // Use the same rule for B=-DV, assembled -p D²V and its directional action.
-double boundary_flux(const Projection& g,const std::vector<Vec3>& u,std::vector<double>& B,
+BoundaryFlux boundary_flux(const Projection& g,const std::vector<Vec3>& u,std::vector<double>& B,
                      double pressure=0.,std::vector<double>* tangent=nullptr,
                      const std::vector<Vec3>* direction=nullptr,std::vector<double>* action=nullptr) {
     const auto& boundary=*g.boundary;
     const auto n=u.size(),size=3*n+1;
     B.assign(3*n,0.);
     long double change=0.;
+    double minimum=std::numeric_limits<double>::infinity();
+    Vec3 mean_motion{};
+    for(const auto& v:u) add(mean_motion,1./n,difference(v,u.front()));
     std::vector<Vec3> x,w,y,d;
-    for(const auto& face:boundary.faces) {
+    for(std::size_t f=0;f<boundary.faces.size();++f) {
+        const auto& face=boundary.faces[f];
         const auto m=face.size();
         const double inv=1./m;
         x.resize(m); w.resize(m); y.resize(m);
@@ -836,6 +848,13 @@ double boundary_flux(const Projection& g,const std::vector<Vec3>& u,std::vector<
         }
         auto motion=difference(u[face.front()],u.front());
         add(motion,1.,wc);
+        // Rays from the cell vertex mean to this face mean. Use the
+        // lifted physical state, never the Krylov direction.
+        auto ray=difference(boundary.x[face.front()],boundary.x.front());
+        add(ray,1.,xc);
+        add(ray,-1.,boundary.mean);
+        auto current=ray;
+        add(current,1.,difference(motion,mean_motion));
         for(std::size_t i=0;i<m;++i) {
             add(x[i],-1.,xc);
             add(w[i],-1.,wc);
@@ -853,6 +872,18 @@ double boundary_flux(const Projection& g,const std::vector<Vec3>& u,std::vector<
             add(speed,1./3,w[i]); add(speed,1./3,w[j]);
             const auto area=cross(y[i],y[j]);
             auto swept=cross(x[i],x[j]);
+            // Six times the oriented tetrahedral volumes. A positive
+            // total can hide a folded sector even when every sampled
+            // projected gradient has positive determinant.
+            const double ref=dot(ray,swept),now=dot(current,area);
+            const double ratio=now/ref;
+            if(!(ref>0.)||!std::isfinite(ratio)||
+               (boundary.min_fan_jacobian>=0.&&
+                (ratio<=boundary.min_fan_jacobian||
+                 now<=tol*std::max(ref,length(current)*length(y[i])*length(y[j])))))
+                throw std::domain_error("Invalid boundary fan Jacobian at local face "+std::to_string(f)+
+                                        " sector "+std::to_string(i)+" ratio="+std::to_string(ratio));
+            minimum=std::min(minimum,ratio);
             add(swept,4.,cross(a,b)); add(swept,1.,area);
             change+=dot(speed,swept)/12.;
             add(total,1.,area);
@@ -895,7 +926,7 @@ double boundary_flux(const Projection& g,const std::vector<Vec3>& u,std::vector<
     }
     if(!(g.volume+change>0.)||!std::isfinite(change))
         throw std::domain_error("Nonpositive or nonfinite deformed boundary volume");
-    return -static_cast<double>(change);
+    return {-static_cast<double>(change),minimum};
 }
 
 void boundary_action(const Projection& g,const std::vector<Vec3>& u,double pressure,
@@ -1084,13 +1115,16 @@ CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<F
 }
 
 Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
-                   Formulation formulation,int max_order,bool mixed_pressure,bool boundary_volume) {
+                   Formulation formulation,int max_order,bool mixed_pressure,bool boundary_volume,
+                   double min_fan_jacobian) {
     const auto n=vertices.size();
     if(n<4||faces.size()<4||n>std::vector<double>().max_size()/9/n)
         throw std::runtime_error("Invalid VEM polyhedron size");
     const bool adaptive=formulation==Formulation::sfvem_adaptive;
     if(formulation!=Formulation::standard&&formulation!=Formulation::sfvem&&!adaptive)
         throw std::invalid_argument("Unknown VEM formulation");
+    if(min_fan_jacobian!=-1.&&!(boundary_volume&&min_fan_jacobian>=0.&&min_fan_jacobian<1.))
+        throw std::invalid_argument("min_fan_jacobian requires boundary_volume and a value in [0,1)");
     if(boundary_volume&&(!mixed_pressure||!adaptive))
         throw std::invalid_argument("Boundary volume requires mixed adaptive SFVEM");
     if(mixed_pressure&&formulation==Formulation::standard)
@@ -1118,6 +1152,8 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
     if(boundary_volume) {
         auto boundary=std::make_shared<VolumeBoundary>();
         boundary->x=vertices;
+        boundary->min_fan_jacobian=min_fan_jacobian;
+        for(const auto& v:vertices) add(boundary->mean,1./n,difference(v,vertices.front()));
         boundary->faces=faces;
         for(std::size_t i=0;i<faces.size();++i) if(g.reverse[i])
             std::reverse(boundary->faces[i].begin(),boundary->faces[i].end());
@@ -1259,8 +1295,11 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
     // B = -d(int theta)/du. Add B^T p after integrating the material
     // response so even a large pressure does not pollute the strain energy.
     for(int i=0;i<3;++i) out.cauchy[4*i]-=pressure;
-    out.force[m]=g.boundary&&!linear?boundary_flux(g,u,coupling,pressure,tangent?&out.tangent:nullptr)
-                                      :-g.volume*static_cast<double>(change);
+    if(g.boundary&&!linear) {
+        const auto flux=boundary_flux(g,u,coupling,pressure,tangent?&out.tangent:nullptr);
+        out.force[m]=flux.residual;
+        out.min_fan_jacobian=flux.min_fan_jacobian;
+    } else out.force[m]=-g.volume*static_cast<double>(change);
     for(std::size_t i=0;i<m;++i) {
         out.force[i]+=pressure*coupling[i];
         if(tangent) out.tangent[i*size+m]=out.tangent[m*size+i]=coupling[i];
@@ -1439,7 +1478,8 @@ std::vector<double> volume_row(const Projection& g,const std::vector<Vec3>& u,So
 PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<std::vector<Face>>& cells,
                                    const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order,
                                    const std::vector<Vec3>& displacement,const std::vector<SolidLaw>& laws,
-                                   const std::vector<NormalFace>& normal_faces,bool boundary_volume) {
+                                   const std::vector<NormalFace>& normal_faces,bool boundary_volume,
+                                   double min_fan_jacobian) {
     if(cells.empty()||x.empty()||x.size()!=fixed.size()||formulation==Formulation::standard)
         throw std::invalid_argument("Pressure spectrum requires a complete SFVEM mesh and constraint masks");
     if(cells.size()>128||x.size()>8192)
@@ -1552,7 +1592,7 @@ PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<
                 throw std::invalid_argument("Normal face corner missing from adjacent cell");
         // At mu=1 use A0 = Kdev(0) + B(0)^T M^-1 B(0). The state-dependent
         // B(u) enters the Schur numerator only. No pressure penalty is added.
-        const auto g=project(local,faces,formulation,max_order,true,boundary_volume);
+        const auto g=project(local,faces,formulation,max_order,true,boundary_volume,min_fan_jacobian);
         const auto r=evaluate_incompressible(g,std::vector<Vec3>(local.size()),0.,3.,SolidLaw::linear,true);
         const int m=static_cast<int>(rows.size());
         const auto* p=r.tangent.data()+m*(m+1);

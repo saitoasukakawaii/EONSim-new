@@ -51,11 +51,12 @@ struct Projection : CellGeometry {
  * @param[in] max_order 自适应梯度的阶次上限，范围 1–6。
  * @param[in] mixed_pressure 仅限两种 SFVEM。检查非常数模态的偏应变与常数应变的组合秩。
  * @param[in] boundary_volume 有限变形独立压力采用闭合面扇体积，须为混合 sfvem_adaptive。
+ * @param[in] min_fan_jacobian 仅限几何体积。-1 仅诊断，[0,1) 要求各扇有向体积比严格大于阈值。
  * @throws std::runtime_error 无效或数值退化的几何、拓扑、矩矩阵或投影秩不足。
  */
 Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                    Formulation formulation=Formulation::standard,int max_order=6,bool mixed_pressure=false,
-                   bool boundary_volume=false);
+                   bool boundary_volume=false,double min_fan_jacobian=-1.);
 
 /// 内面心的位移为原角点位移算术平均值加上一个自由标量乘单位法向。
 struct NormalFace {
@@ -98,12 +99,13 @@ struct PressureSpectrum {
 /// normal_faces 指定单法向面心，displacement 中还原的面心位移须与角点平均及法向相容。
 /// 随动内面按当前位移的线性化映射限制参考度量与当前耦合块。
 /// 仅用于已校验的小型网格。稠密诊断最多 128 单元、1200 个自由位移分量。
-/// boundary_volume 与 project 同义，几何体积导数只替换当前耦合块。
+/// boundary_volume、min_fan_jacobian 的含义同 project，几何体积导数只替换当前耦合块。
 /// 不施加压力基准或接触约束，不检查当前材料切线的正定性。
 PressureSpectrum pressure_spectrum(const std::vector<Vec3>& points,const std::vector<std::vector<Face>>& cells,
                                    const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order,
                                    const std::vector<Vec3>& displacement={},const std::vector<SolidLaw>& laws={},
-                                   const std::vector<NormalFace>& normal_faces={},bool boundary_volume=false);
+                                   const std::vector<NormalFace>& normal_faces={},bool boundary_volume=false,
+                                   double min_fan_jacobian=-1.);
 
 struct Response {
     double energy=0;                     ///< 含稳定项的单元总应变能（J）。
@@ -111,6 +113,7 @@ struct Response {
     double fiber_stretch=0,sheet_stretch=0; ///< 参考体积平均的 |F f₀|、|F s₀|，无方向时均为 0。
     double jacobian=1;                   ///< 投影变形梯度行列式的参考体积平均值。
     double min_jacobian=1;               ///< 各积分点 J 的最小值。
+    double min_fan_jacobian=1;           ///< 几何体积模式下以顶点均值为锥顶的最小有向体积比。
     std::array<double,9> cauchy{};         ///< 参考体积平均材料 Cauchy 应力，行主序（Pa）。
     std::vector<double> force;             ///< 位移方程内力（N），每顶点 x,y,z，独立压力模式另附一行。
     std::vector<double> tangent;           ///< 残量对未知量的导数，行主序，未请求时为空。
