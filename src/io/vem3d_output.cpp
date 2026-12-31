@@ -43,6 +43,8 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s) {
         for(int order:s.projection_order) emit(order);
     });
     field("pressure",1,s.pressure,nc);
+    field("fiber_stretch",1,s.fiber_stretch,nc);
+    field("sheet_stretch",1,s.sheet_stretch,nc);
     field("J",1,s.jacobian,nc);
     field("J_min",1,s.min_jacobian,nc);
     field("cauchy",9,s.cauchy,9*nc);
@@ -99,6 +101,8 @@ void index(const fs::path& path,int ranks) {
         <<"<PDataArray type=\"Int32\" Name=\"material_id\"/>\n"
         <<"<PDataArray type=\"Int32\" Name=\"projection_order\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"pressure\"/>\n"
+        <<"<PDataArray type=\"Float64\" Name=\"fiber_stretch\"/>\n"
+        <<"<PDataArray type=\"Float64\" Name=\"sheet_stretch\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J_min\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"cauchy\" NumberOfComponents=\"9\"/>\n"

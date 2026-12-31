@@ -547,9 +547,24 @@ void accumulate(Response& out,const HyperelasticResponse& r,const std::vector<Ve
     }
 }
 
+// Report the current length of each reference unit vector. The physical
+// stretch is not the isochoric invariant used by some material laws.
+// Average lengths at the material points, not the deformation gradient.
+void add_stretches(Response& out,const Tensor& h,SolidLaw law,const SolidCoefficients& c,double w) {
+    if(!uses_solid_coefficients(law)||law==SolidLaw::mooney_rivlin) return;
+    const auto stretch=[&](const Vec3& a) {
+        Vec3 current=a;
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) current[i]+=h[3*i+j]*a[j];
+        return length(current);
+    };
+    out.fiber_stretch+=w*stretch(c.fiber);
+    out.sheet_stretch+=w*stretch(c.sheet);
+}
+
 void check_response(const Response& r) {
     const auto finite=[](double x){return std::isfinite(x);};
     if(!finite(r.energy)||!finite(r.pressure)||!finite(r.jacobian)||!finite(r.min_jacobian)||
+       !finite(r.fiber_stretch)||!finite(r.sheet_stretch)||
        !std::all_of(r.cauchy.begin(),r.cauchy.end(),finite)||
        !std::all_of(r.force.begin(),r.force.end(),finite)||
        !std::all_of(r.tangent.begin(),r.tangent.end(),finite))
@@ -600,11 +615,11 @@ void scatter(std::vector<double>& force,const Tensor& flux,const std::vector<Vec
         for(int j=0;j<3;++j) force[3*a+i]+=w*flux[3*i+j]*grad[a][j];
 }
 
-// The mixed functional per reference volume is
-// <W_iso> - p <theta> - p^2/(2 K), theta = div u or J-1.
-// The element equation gives p=-K <theta>. Only the zero mode of
-// linear elasticity keeps its bulk stiffness. At finite strain the
-// fixed-pressure tangent also differentiates the cofactor.
+// Eliminate one pressure and one dilation per cell. The finite-strain
+// potential per reference volume is <W_material> + U(t) - p*(<J> - t).
+// Stationarity gives t=<J>, p=-U'(t). Fiber terms stay pointwise,
+// including full-invariant HGO-MA and HO-MA. For small strains only
+// the zero mode keeps its bulk stiffness.
 Response projected_response(const Projection& g,const std::vector<Vec3>& u,double young,
                             double nu,SolidLaw law,bool tangent,const SolidCoefficients& coeff,
                             const std::vector<Vec3>* direction=nullptr) {
@@ -612,9 +627,10 @@ Response projected_response(const Projection& g,const std::vector<Vec3>& u,doubl
     const auto n=u.size(),m=3*n;
     if(q.mode.empty()||q.mode.front().size()!=n) throw std::invalid_argument("Inconsistent SFVEM projection");
     const bool linear=law==SolidLaw::linear,mixed=g.mixed_pressure;
-    if(mixed&&!linear&&law!=SolidLaw::nhk_quad)
-        throw std::invalid_argument("mixed_pressure requires linear or nhk_quad");
+    if(mixed&&!linear&&!has_split_volume(law))
+        throw std::invalid_argument("mixed_pressure requires linear or a split volumetric energy");
     const double bulk=young/(3*(1-2*nu));
+    double curvature=bulk;
     if(mixed&&!(bulk>0&&std::isfinite(bulk))) throw std::invalid_argument("Invalid SFVEM bulk modulus");
     Response out;
     out.force.resize(m);
@@ -639,8 +655,16 @@ Response projected_response(const Projection& g,const std::vector<Vec3>& u,doubl
         samples(q,H,[&](const Tensor& h,const auto&,double w) {
             change+=w*deformation_volume_change(h);
         });
-        out.pressure=-bulk*static_cast<double>(change);
-        out.energy=-.5*g.volume*out.pressure*(out.pressure/bulk);
+        try {
+            const double mean=static_cast<double>(change);
+            const auto volume=condensed_volume(mean,bulk,law,coeff);
+            curvature=volume.curvature;
+            out.pressure=volume.pressure;
+            // The pointwise fixed-pressure energy already includes -p*(J-1).
+            out.energy=g.volume*(volume.energy+out.pressure*mean);
+        } catch(const StepRejected& error) {
+            throw std::domain_error(error.what());
+        }
     }
     out.jacobian=0;
     out.min_jacobian=std::numeric_limits<double>::infinity();
@@ -657,14 +681,24 @@ Response projected_response(const Projection& g,const std::vector<Vec3>& u,doubl
             j=checked_jacobian(f);
         } else {
             HyperelasticResponse r;
-            if(mixed) {
+            const bool single_lane=direction&&is_passive_solid(law);
+            if(single_lane) {
+                auto f=h;
+                for(int i=0;i<3;++i) f[4*i]+=1;
+                j=checked_jacobian(f);
+            } else if(mixed) {
                 try {
-                    r=mixed_nhk_from_displacement_gradient(h,young,nu,out.pressure,tangent||direction);
+                    r=is_split_nhk(law)
+                        ? mixed_nhk_from_displacement_gradient(h,young,nu,out.pressure,tangent||direction)
+                        : mixed_passive_solid_from_gradient(h,young,nu,law,coeff,out.pressure,tangent);
                 } catch(const StepRejected& error) {
                     throw std::domain_error(error.what());
                 }
-            } else r=material(h,young,nu,law,tangent||direction,coeff);
-            j=r.jacobian;
+                j=r.jacobian;
+            } else {
+                r=material(h,young,nu,law,tangent||direction,coeff);
+                j=r.jacobian;
+            }
             if(!grad.empty()) {
                 for(std::size_t a=0;a<n;++a) {
                     grad[a]={};
@@ -677,11 +711,21 @@ Response projected_response(const Projection& g,const std::vector<Vec3>& u,doubl
                 // the physical point. Scatter its modal moments only once.
                 const Tensor dh=reconstruct(dH,phi);
                 Tensor dp{};
-                for(int i=0;i<9;++i) for(int l=0;l<9;++l) dp[i]+=r.tangent[9*i+l]*dh[l];
+                if(single_lane) {
+                    try {
+                        dp=mixed?mixed_passive_solid_action(h,dh,young,nu,law,coeff,out.pressure)
+                                :passive_solid_action(h,dh,young,nu,law,coeff);
+                    } catch(const StepRejected& error) {
+                        throw std::domain_error(error.what());
+                    }
+                } else {
+                    for(int i=0;i<9;++i) for(int l=0;l<9;++l) dp[i]+=r.tangent[9*i+l]*dh[l];
+                }
                 for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
                     stress_action[k][i]+=w*phi[k]*dp[i];
             } else {
                 accumulate(out,r,grad,g.volume*w);
+                add_stretches(out,h,law,coeff,w);
                 for(int i=0;i<9;++i) out.cauchy[i]+=w*r.cauchy[i];
             }
         }
@@ -690,16 +734,16 @@ Response projected_response(const Projection& g,const std::vector<Vec3>& u,doubl
     });
     for(std::size_t k=0;k<stress_action.size();++k)
         scatter(out.force,stress_action[k],q.mode[k],g.volume);
-    // Exact Schur correction: V K b b^T, b = d<J-1>/du. An action
+    // Exact Schur correction: V U''(mean J) b b^T, b = d<J-1>/du. An action
     // requires a single element dot product and no dense element matrix.
     if(!coupling.empty()) {
         if(direction) {
             double dv=0;
             for(std::size_t i=0;i<m;++i) dv+=coupling[i]*(*direction)[i/3][i%3];
-            for(std::size_t i=0;i<m;++i) out.force[i]+=g.volume*bulk*coupling[i]*dv;
+            for(std::size_t i=0;i<m;++i) out.force[i]+=g.volume*curvature*coupling[i]*dv;
         } else {
             for(std::size_t i=0;i<m;++i) for(std::size_t j=0;j<m;++j)
-                out.tangent[i*m+j]+=g.volume*bulk*coupling[i]*coupling[j];
+                out.tangent[i*m+j]+=g.volume*curvature*coupling[i]*coupling[j];
         }
     }
     check_response(out);
@@ -864,6 +908,7 @@ Response evaluate(const Projection& g,const std::vector<Vec3>& displacement,doub
     result.energy=g.volume*r.energy;
     result.jacobian=result.min_jacobian=r.jacobian;
     result.cauchy=r.cauchy;
+    add_stretches(result,h,law,coefficients,1.);
     result.force.resize(m);
     if(tangent)result.tangent.resize(m*m);
     // R=I-P annihilates all affine displacements, including QX-X+c.
