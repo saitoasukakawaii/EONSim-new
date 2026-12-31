@@ -6,6 +6,7 @@
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 using namespace eonsim;
@@ -87,7 +88,8 @@ struct Tube {
 };
 
 std::vector<FsiHistory> run(const Tube& tube,FsiPreconditioner mode,const char* name) {
-    option("-pc_type",mode==FsiPreconditioner::diagonal?"jacobi":"lu");
+    const bool vector=mode==FsiPreconditioner::vector_jacobi;
+    option("-pc_type",vector||mode==FsiPreconditioner::diagonal?"jacobi":"lu");
     FsiSolver solver(PETSC_COMM_WORLD,tube.layout,{tube.local},mode);
     SolverConfig config;
     config.maximum_iterations=12;
@@ -103,6 +105,8 @@ std::vector<FsiHistory> run(const Tube& tube,FsiPreconditioner mode,const char* 
         auto step=solver.solve(p,{old},config,old.state,tube.constraints,bc);
         const auto& solve=step.nonlinear;
         require(solve.matrix_free_actions>0 && solve.true_residual_checks>0,"Missing shell or Krylov check");
+        if(vector) require(solve.diagonal_updates>0 && solve.jacobian_assemblies==0,
+                            "Vector Jacobi stored a sparse matrix");
         total+=solve.linear_iterations;
         calls+=step.tensor_pc_applications;
         require((step.tensor_pc_applications>0)==(mode==FsiPreconditioner::tensor),
@@ -148,8 +152,10 @@ void verify() {
     option("-ksp_atol","1e-13");
     option("-nonlinear_true_residual","true");
     const auto baseline=run(tube,FsiPreconditioner::diagonal,"diagonal");
-    for(const auto mode:{FsiPreconditioner::low_order,FsiPreconditioner::greville,FsiPreconditioner::tensor}) {
-        const char* name=mode==FsiPreconditioner::tensor?"tensor":mode==FsiPreconditioner::low_order?"low_order":"greville";
+    for(const auto& [mode,name]:{std::pair{FsiPreconditioner::low_order,"low_order"},
+                                 std::pair{FsiPreconditioner::greville,"greville"},
+                                 std::pair{FsiPreconditioner::tensor,"tensor"},
+                                 std::pair{FsiPreconditioner::vector_jacobi,"vector_jacobi"}}) {
         const auto next=run(tube,mode,name);
         for(std::size_t k=1;k<baseline.size();++k) {
             for(std::size_t i=0;i<baseline[k].state.size();++i)

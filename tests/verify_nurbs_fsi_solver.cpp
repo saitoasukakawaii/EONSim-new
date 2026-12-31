@@ -198,7 +198,8 @@ void verify(MPI_Comm comm) {
     config.absolute_tolerance=1e-12;
     config.relative_tolerance=1e-10;
     const std::vector<double> initial(layout.local_to_global.size(),0.);
-    if(ranks==2) for(auto different:{FsiPreconditioner::diagonal,FsiPreconditioner::greville,FsiPreconditioner::tensor}) {
+    if(ranks==2) for(auto different:{FsiPreconditioner::diagonal,FsiPreconditioner::greville,
+                                     FsiPreconditioner::tensor,FsiPreconditioner::vector_jacobi}) {
         bool rejected=false;
         try {
             FsiSolver invalid(comm,layout,pairs,rank==0?different:FsiPreconditioner::low_order);
@@ -239,7 +240,7 @@ void verify(MPI_Comm comm) {
             <<" raw_error="<<maximum[1]<<" shared_reaction="<<solve.raw_residual.at(width)
             <<" newton="<<solve.iterations<<" linear_iterations="<<solve.linear_iterations
             <<" tensor_applies="<<result.tensor_pc_applications<<" actions="<<solve.matrix_free_actions<<" true_checks="<<solve.true_residual_checks
-            <<" p_assemblies="<<solve.jacobian_assemblies<<" pc_reuses="<<solve.assembled_pc_reuses<<'\n';
+            <<" diagonal_updates="<<solve.diagonal_updates<<" p_assemblies="<<solve.jacobian_assemblies<<" pc_reuses="<<solve.assembled_pc_reuses<<'\n';
         return std::move(result.nonlinear);
     };
 
@@ -255,6 +256,16 @@ void verify(MPI_Comm comm) {
         baseline=run(solver,"diagonal");
     }
 
+    {
+        FsiSolver vector(comm,layout,pairs,FsiPreconditioner::vector_jacobi);
+        const auto result=run(vector,"vector_jacobi");
+        require(result.diagonal_updates>0 && result.jacobian_assemblies==0,
+                "Vector Jacobi unexpectedly assembled a matrix");
+        for(std::size_t i=0;i<layout.local_to_global.size();++i) {
+            require(std::abs(result.values.at(i)-baseline.values.at(i))<2.e-8,"Vector scaling changed state");
+            require(std::abs(result.raw_residual.at(i)-baseline.raw_residual.at(i))<2.e-9,"Vector scaling changed reaction");
+        }
+    }
     // Factor only the assembled P. MPI uses one ILU(0) per owned subdomain.
     if(ranks==1) {
         option("-pc_type","ilu");

@@ -29,10 +29,19 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
     const bool transformed=preconditioner==FsiPreconditioner::greville;
     const bool tensor=preconditioner==FsiPreconditioner::tensor;
     const bool sparse=transformed||tensor||preconditioner==FsiPreconditioner::low_order;
-    const int mode=tensor?8:transformed?4:sparse?1:preconditioner==FsiPreconditioner::diagonal?2:16;
+    vector_jacobi_=preconditioner==FsiPreconditioner::vector_jacobi;
+    int mode=0;
+    switch(preconditioner) {
+        case FsiPreconditioner::low_order: mode=1; break;
+        case FsiPreconditioner::diagonal: mode=2; break;
+        case FsiPreconditioner::greville: mode=4; break;
+        case FsiPreconditioner::tensor: mode=8; break;
+        case FsiPreconditioner::vector_jacobi: mode=16; break;
+        default: mode=32;
+    }
     int modes=0;
     collective::check(comm,MPI_Allreduce(&mode,&modes,1,MPI_INT,MPI_BOR,comm));
-    if(modes!=1&&modes!=2&&modes!=4&&modes!=8)
+    if(modes>=32 || (modes & (modes-1)))
         throw std::runtime_error("NURBS FSI preconditioner must be valid and identical on every rank");
     std::vector<PetscInt> coo_rows,coo_columns;
 
@@ -70,7 +79,7 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
                 rows.push_back(global[slot]);
             }
         }
-        layout.diagonal.assign(layout.owned,sparse?0:1);
+        layout.diagonal.assign(layout.owned,sparse||vector_jacobi_?0:1);
         layout.off_diagonal.assign(layout.owned,0);
         if(!sparse) return;
 
@@ -103,7 +112,9 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
                 }
         }
     });
-    system_=std::make_unique<NonlinearSystem>(comm,layout);
+    using Storage=NonlinearSystem::Storage;
+    system_=std::make_unique<NonlinearSystem>(comm,layout,PetscOwner<Mat,MatDestroy>{},
+        vector_jacobi_?Storage::vector_jacobi:Storage::assembled);
     if(sparse) system_->set_jacobian_coo(coo_rows,coo_columns);
     if(tensor) {
         tensor_=std::make_shared<detail::TensorPc>(comm,layout,patches_,rows_);
@@ -150,15 +161,15 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
             EONSIM_PETSC(VecSetValues(y,static_cast<PetscInt>(rows.size()),rows.data(),values.data(),ADD_VALUES));
         }
     };
-    const auto assemble=[&](const std::vector<double>& x,Vec r,Mat p) {
-        if(p) phases.prepare_jacobian_action(x);
+    const auto assemble=[&](const std::vector<double>& x,Vec r,Mat p,Vec diagonal=nullptr) {
+        if(p||diagonal) phases.prepare_jacobian_action(x);
         auto* coo=p?system_->jacobian_coo_values():nullptr;
         for(std::size_t k=0;k<patches_.size();++k) {
             const auto& rows=rows_[k];
             const auto insert=[&](const std::vector<double>& values) {
                 EONSIM_PETSC(VecSetValues(r,static_cast<PetscInt>(rows.size()),rows.data(),values.data(),ADD_VALUES));
             };
-            if(p) insert(frozen[k].residual());
+            if(p||diagonal) insert(frozen[k].residual());
             else {
                 gather(patches_[k],x,local);
                 insert(patches_[k].patch.residual(parameters,accepted[k],local));
@@ -173,6 +184,10 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
                 if(!coo||entries.size()!=graph.columns.size())
                     throw std::runtime_error("NURBS FSI sparse COO buffer mismatch");
                 coo=std::copy(entries.begin(),entries.end(),coo);
+            } else if(diagonal) {
+                // Same field scaling as the AIJ diagonal, not the diagonal of J.
+                EONSIM_PETSC(VecSetValues(diagonal,static_cast<PetscInt>(rows.size()),rows.data(),
+                                          frozen[k].diagonal().data(),ADD_VALUES));
             } else if(p) {
                 const auto& scale=frozen[k].diagonal();
                 for(std::size_t i=0;i<rows.size();++i)
@@ -183,6 +198,9 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
             EONSIM_PETSC(VecSetValues(r,static_cast<PetscInt>(load.size()),owned_rows_.data(),load.data(),ADD_VALUES));
     };
 
+    if(vector_jacobi_) phases.residual_and_diagonal=[&](const auto& x,Vec r,Vec diagonal) {
+        assemble(x,r,nullptr,diagonal);
+    };
     FsiStepResult result;
     result.nonlinear=system_->solve(config,initial,constraints,prescribed,assemble,phases);
     if(tensor_) result.tensor_pc_applications=tensor_->applications();

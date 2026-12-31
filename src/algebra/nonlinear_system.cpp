@@ -168,9 +168,9 @@ void NonlinearSystem::set_jacobian_coo(const std::vector<PetscInt>& rows,const s
 }
 void NonlinearSystem::set_matrix_free_pc_wrapper(std::function<void(KSP)> install)
 {
-    int invalid=solve_started_||pc_wrapper_||!install;
+    int invalid=pc_diagonal_.get()||solve_started_||pc_wrapper_||!install;
     collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE,&invalid,1,MPI_INT,MPI_MAX,communicator_));
-    if(invalid) throw std::invalid_argument("Register one matrix-free PC wrapper before the first solve");
+    if(invalid) throw std::invalid_argument("Register one matrix-free PC wrapper with assembled P before the first solve");
     pc_wrapper_=std::move(install);
 }
 void NonlinearSystem::set_residual_coo(const std::vector<PetscInt>& rows)

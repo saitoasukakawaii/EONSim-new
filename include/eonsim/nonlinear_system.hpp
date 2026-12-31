@@ -95,7 +95,7 @@ struct NonlinearAssemblyPhases {
     // essential lifting in addition to preconditioner_context and prescribed.
     std::optional<std::array<double,5>> prediction_context;
     /** Vector Jacobi only. On a P refresh replace the ordinary assembly callback.
-     * Add local residual and exact diagonal contributions to the two Vecs,
+     * Add local residual and the selected P diagonal to the two Vecs,
      * respectively, without assembly, constraints, communication or history changes.
      * The driver sums remote contributions and imposes unit constraint diagonals.
      */
@@ -123,7 +123,7 @@ public:
                     PetscOwner<Mat,MatDestroy> pattern={},Storage storage=Storage::assembled);
     ~NonlinearSystem();
     /** Collective, once before solving. Decorate the configured PC of each
-     * new matrix-free KSP session. The callback owns its data for this
+     * new matrix-free KSP session with assembled P. The callback owns its data for this
      * system's lifetime. It must preserve the operators and collective
      * failure protocol. Retained sessions reuse their installed wrapper.
      */

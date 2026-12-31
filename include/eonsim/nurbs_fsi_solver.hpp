@@ -20,7 +20,8 @@ enum class FsiPreconditioner {
     diagonal,   ///< Lumped field scaling.
     low_order,  ///< Auxiliary trilinear operator P_Q1.
     greville,   ///< Explicit C_0^T P_Q1 C_dt.
-    tensor      ///< Q1 PC between inverse Greville maps. No projected graph.
+    tensor,     ///< Q1 PC between inverse Greville maps. No projected graph.
+    vector_jacobi ///< Same positive field scaling as diagonal, stored as a Vec without AIJ.
 };
 
 struct FsiStepResult {
@@ -32,7 +33,7 @@ struct FsiStepResult {
 /** Collective on a borrowed communicator. Layout and connectivity are fixed
  * for the session. The caller supplies conforming patch traces, ownership and
  * disjoint physical fields. Choose the same P on all ranks. Diagonal scaling
- * works with -pc_type jacobi. Sparse AIJ choices support local
+ * works with -pc_type jacobi. Vector Jacobi requires it. Sparse AIJ choices support local
  * factorization, e.g. -pc_type bjacobi -sub_pc_type ilu. Use FGMRES for J.
  * In tensor mode -pc_type acts on the Q1 matrix. Shared values are averaged,
  * and the transpose distributes a dual load by the same multiplicities. For
@@ -64,6 +65,7 @@ private:
     std::vector<LowOrderPattern> patterns_;
     std::vector<GrevillePreconditioner> greville_;
     const LowOrderPattern& sparse_pattern(std::size_t k) const;
+    bool vector_jacobi_=false;
     std::shared_ptr<detail::TensorPc> tensor_;
     std::unique_ptr<NonlinearSystem> system_;
 };
