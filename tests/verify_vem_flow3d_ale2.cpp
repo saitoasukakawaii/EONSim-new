@@ -94,6 +94,67 @@ void quintic_flux() {
     // with integral 5 * integral x^4 = 5 * 4! / 7! = 1/42.
     check(m.boundary(z),1./42,"quintic swept trace moment");
 }
+
+void history(const Element& older,const Element& old,const Element& now,double prev) {
+    const auto qm=quadratic(older),q0=quadratic(old),q1=quadratic(now);
+    const auto adv=transport2(now);
+    const auto m=mesh_transport2_bdf(older,old,now,qm,q0,q1,adv,prev,dt);
+    // Differentiate the Lagrange polynomial at t = 0. The data are at
+    // -(dt+prev), -dt, 0. This is independent of the driver's coefficient API.
+    auto deriv=[=](double a,double b,double c) {
+        return dt*a/(prev*(prev+dt))-(prev+dt)*b/(prev*dt)+(2*dt+prev)*c/(dt*(dt+prev));
+    };
+    Vector u(q1.nv),v(q1.nv),sum(q1.nv),one(q1.nv);
+    for(std::size_t i=0;i<q1.nv;++i) {
+        u[i]=std::cos(.23*i);
+        v[i]=std::sin(.53*i+.12);
+        sum[i]=u[i]+v[i];
+    }
+    const auto au=m.apply(q0,q1,adv,u,&qm),av=m.apply(q0,q1,adv,v,&qm);
+    const double mixed=.5*(m.boundary(sum)-m.boundary(u)-m.boundary(v));
+    check(dot(u,av)+dot(v,au)+mixed,deriv(dot(u,qm.mass(v)),dot(u,q0.mass(v)),dot(u,q1.mass(v))),
+          "BDF2 mesh integration by parts");
+    // Verify the full trace flux, including histories in which the final
+    // interval is stationary but the preceding interval has nonzero sweep.
+    const auto first=mesh_transport2(older,old,qm,q0,transport2(old),prev);
+    const auto last=mesh_transport2(old,now,q0,q1,adv,dt);
+    check(m.boundary(u),deriv(-prev*first.boundary(u),0,dt*last.boundary(u)),"BDF2 sweep history");
+    for(std::size_t i=0;i<q1.nodes.size();++i) one[3*i+2]=1;
+    check(m.boundary(one),deriv(older.volume,old.volume,now.volume),"BDF2 geometric conservation");
+    for(double x:m.apply(q0,q1,adv,one,&qm)) check(x,0,"BDF2 constant velocity");
+    rejects([&]{mesh_transport2_bdf(older,old,now,qm,q0,q1,adv,0,dt);});
+    rejects([&]{mesh_transport2_bdf(older,old,now,qm,q0,q1,adv,dt/3,dt);});
+    rejects([&]{m.apply(q0,q1,adv,u);});
+    rejects([&]{last.apply(q0,q1,adv,u,&qm);});
+    if(older.nodes!=old.nodes) rejects([&]{m.apply(q0,q1,adv,u,&q0);});
+}
+
+void accelerate(const std::vector<Point>& x,const std::vector<Face>& f) {
+    // A quadratic translation is differentiated exactly at the current
+    // configuration, independent of the previous interval length.
+    constexpr double prev=.2;
+    auto at=[&](double time) {
+        auto y=x;
+        for(auto& p:y) for(int d=0;d<3;++d)
+            p[d]+=time*(shift[d]+(1+d)*time);
+        return element(y,f);
+    };
+    const auto am=at(-prev-dt),a0=at(-dt),a1=at(0);
+    const auto qm=quadratic(am),q0=quadratic(a0),q1=quadratic(a1);
+    const auto adv=transport2(a1);
+    const auto op=mesh_transport2_bdf(am,a0,a1,qm,q0,q1,adv,prev,dt);
+    Vector u(q1.nv);
+    for(std::size_t i=0;i<q1.nodes.size();++i)
+        for(int d=0;d<3;++d) {
+            const double y=q1.nodes[i][(d+1)%3];
+            u[3*i+d]=y*y;
+        }
+    const auto expected=adv.load(q1,[](Point y)->Point {
+        return {-2*shift[1]*y[1],-2*shift[2]*y[2],-2*shift[0]*y[0]};
+    });
+    const auto actual=op.apply(q0,q1,adv,u,&qm);
+    for(std::size_t i=0;i<u.size();++i) check(actual[i],expected[i],"accelerating mesh");
+}
 } // namespace
 
 int main() {
@@ -103,13 +164,20 @@ int main() {
         const std::vector<Face> f{{0,1,2,3},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}};
         const auto old=element(x,f);
         verify(old,old,false);
+        accelerate(x,f);
+        history(old,old,old,dt);
         for(auto& p:x) for(int d=0;d<3;++d) p[d]+=shift[d];
-        verify(old,element(x,f),true);
+        const auto translated=element(x,f);
+        verify(old,translated,true);
         x[1][0]+=.2;
         x[6][1]-=.17;
         x[4][2]-=.08;
-        verify(old,element(x,f),false);
-        std::cout<<"P2 ALE mesh work, swept flux, translation and deformed fan checks passed\n";
+        const auto deformed=element(x,f);
+        verify(old,deformed,false);
+        history(old,deformed,translated,dt/2);
+        history(deformed,old,old,2*dt);
+        history(old,translated,deformed,dt);
+        std::cout<<"P2 ALE BE and BDF2 work, swept flux, acceleration and deformed fan checks passed\n";
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';
         return 1;

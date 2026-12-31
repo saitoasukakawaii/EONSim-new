@@ -1,4 +1,5 @@
 #include "eonsim/vem_flow3d_ale2.hpp"
+#include "eonsim/vem_flow3d_time.hpp"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -52,30 +53,68 @@ void validate(const Element& e,const Quadratic& q) {
             require(q.nodes[e.nodes.size()+i][k]==.5*e.nodes[a][k]+.5*e.nodes[b][k]);
     }
 }
+
+// Normal speed times the oriented area, at the three trace vertices.
+// The area vector is quadratic in time along each straight interval.
+Point swept_rates(const Element& old,const Element& now,const std::array<int,3>& f,double dt) {
+    const auto& x=old.nodes;
+    const auto& y=now.nodes;
+    const auto [i,j,k]=f;
+    const auto u=x[j]-x[i],v=x[k]-x[i],r=y[j]-y[i],s=y[k]-y[i];
+    const auto a=cross(u,v),b=cross(r,s),c=cross(u,s),d=cross(r,v);
+    Point speed{};
+    for(int l=0;l<3;++l) for(int m=0;m<3;++m) {
+        const double area=(2*(a[m]+b[m])+c[m]+d[m])/12;
+        speed[l]-=area*((x[f[l]][m]-y[f[l]][m])/dt);
+    }
+    return speed;
+}
 } // namespace
 
 MeshTransport2 mesh_transport2(const Element& a0,const Element& a1,const Quadratic& q0,
                                const Quadratic& q1,const Transport2& adv,double dt) {
-    validate(a0,q0);
-    validate(a1,q1);
-    require(dt>0&&std::isfinite(dt)&&q0.nv==q1.nv&&q0.edges==q1.edges&&
-            !a1.triangles.empty()&&a0.triangles==a1.triangles);
     MeshTransport2 op;
     op.step=dt;
-    op.before=q0.nodes;
-    op.after=q1.nodes;
-    // Extend -w from its affine face traces by a constant-divergence lifting.
-    op.velocity.resize(q1.nv);
-    for(std::size_t i=0;i<q1.nodes.size();++i) for(int d=0;d<3;++d)
-        op.velocity[3*i+d]=(q0.nodes[i][d]-q1.nodes[i][d])/dt;
-    adv.advect(q1,op.velocity,Vector(q1.nv)); // Check the geometry binding also on a static mesh.
-    if(op.before==op.after) return op;
-    const auto& x=a0.nodes;
+    op.prepare(a0,a1,q0,q1,adv,nullptr);
+    return op;
+}
+
+MeshTransport2 mesh_transport2_bdf(const Element& am,const Element& a0,const Element& a1,
+                                   const Quadratic& qm,const Quadratic& q0,const Quadratic& q1,
+                                   const Transport2& adv,double previous_dt,double dt) {
+    validate(am,qm);
+    require(previous_dt>0&&qm.edges==q0.edges&&qm.nv==q0.nv&&am.triangles==a0.triangles);
+    MeshTransport2 op;
+    op.step=dt;
+    op.previous=previous_dt;
+    op.beta=flow_time(dt,previous_dt).beta;
+    op.history=qm.nodes;
+    op.prepare(a0,a1,q0,q1,adv,&am);
+    return op;
+}
+
+void MeshTransport2::prepare(const Element& a0,const Element& a1,const Quadratic& q0,
+                             const Quadratic& q1,const Transport2& adv,const Element* am) {
+    validate(a0,q0);
+    validate(a1,q1);
+    require(step>0&&std::isfinite(step)&&q0.nv==q1.nv&&q0.edges==q1.edges&&
+            !a1.triangles.empty()&&a0.triangles==a1.triangles);
+    before=q0.nodes;
+    after=q1.nodes;
+    // Lift -D_t x from its trace with constant virtual divergence. Work in
+    // differences to avoid cancellation of absolute positions in BDF2.
+    velocity.resize(q1.nv);
+    for(std::size_t i=0;i<q1.nodes.size();++i) for(int d=0;d<3;++d) {
+        velocity[3*i+d]=(1+beta)*((before[i][d]-after[i][d])/step);
+        if(am) velocity[3*i+d]-=beta*((history[i][d]-before[i][d])/previous);
+    }
+    adv.advect(q1,velocity,Vector(q1.nv)); // Validate even on a static mesh.
+    if(before==after&&(!am||history==before)) return;
     const auto& y=a1.nodes;
     std::map<std::array<int,2>,std::size_t> mids;
     for(std::size_t i=0;i<q1.edges.size();++i)
         require(mids.emplace(q1.edges[i],y.size()+i).second);
-    op.faces.reserve(a1.triangles.size());
+    faces.reserve(a1.triangles.size());
     for(const auto& f:a1.triangles) {
         MeshTransport2::Triangle t{};
         for(int i=0;i<3;++i) {
@@ -86,22 +125,19 @@ MeshTransport2 mesh_transport2(const Element& a0,const Element& a1,const Quadrat
             require(it!=mids.end());
             t.ids[i+3]=it->second;
         }
-        const auto [i,j,k]=f;
-        const auto u=x[j]-x[i],v=x[k]-x[i],r=y[j]-y[i],s=y[k]-y[i];
-        const auto a=cross(u,v),b=cross(r,s),c=cross(u,s),d=cross(r,v);
-        Point speed{};
-        for(int l=0;l<3;++l) for(int m=0;m<3;++m) {
-            // Average the quadratic oriented area vector over the entire step.
-            const double area=(2*(a[m]+b[m])+c[m]+d[m])/12;
-            speed[l]-=area*op.velocity[3*t.ids[l]+m];
+        // Use both actual swept paths. A single area evaluated with the
+        // BDF velocity would generally lose the volume identity.
+        auto speed=swept_rates(a0,a1,f,step);
+        if(am) {
+            const auto older=swept_rates(*am,a0,f,previous);
+            for(int l=0;l<3;++l) speed[l]=(1+beta)*speed[l]-beta*older[l];
         }
         for(int h=0;h<36;++h) {
             t.flux[h]=std::inner_product(speed.begin(),speed.end(),moments[h].begin(),0.);
             require(std::isfinite(t.flux[h]));
         }
-        op.faces.push_back(t);
+        faces.push_back(t);
     }
-    return op;
 }
 
 Vector MeshTransport2::flux(const Vector& u) const {
@@ -121,10 +157,11 @@ double MeshTransport2::boundary(const Vector& u) const {
 }
 
 Vector MeshTransport2::apply(const Quadratic& old,const Quadratic& now,const Transport2& adv,
-                             const Vector& u) const {
+                             const Vector& u,const Quadratic* older) const {
     const auto n=now.nv,start=10*now.nodes.size();
     require(step>0&&n==old.nv&&n==u.size()&&n==velocity.size()&&before==old.nodes&&after==now.nodes&&
             now.projection.size()==30*n&&now.samples.size()==start+90);
+    require(older ? previous>0&&history==older->nodes&&older->nv==n : previous==0);
     finite(u);
     if(faces.empty()) return Vector(n);
     // S0 and S1 sample the constant and remaining coefficients of the
@@ -149,10 +186,14 @@ Vector MeshTransport2::apply(const Quadratic& old,const Quadratic& now,const Tra
     auto H=[&](const Vector& v) {
         auto y=now.mass(v);
         const auto z=old.mass(v),f=flux(v);
-        for(std::size_t i=0;i<n;++i) y[i]=(y[i]-z[i])/step-f[i];
+        const auto prior=older?older->mass(v):Vector{};
+        for(std::size_t i=0;i<n;++i) {
+            y[i]=(1+beta)*((y[i]-z[i])/step)-f[i];
+            if(older) y[i]-=beta*((z[i]-prior[i])/previous);
+        }
         return y;
     };
-    // H=(M1-M0)/dt-F and C is projected advection by -w. The triangular
+    // H=D_t M-F and C is projected advection by -w. The triangular
     // split assigns H between distinct subspaces only once and annihilates
     // constants (S0^T H S0=0 by swept volume conservation).
     // A = S0^T H S1 + S1^T(H+C-C^T)S1/2 + (I+S0+S1)^T H N/2.
