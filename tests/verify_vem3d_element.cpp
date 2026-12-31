@@ -830,6 +830,73 @@ void small_face_pressure() {
         throw std::runtime_error("Ignored non-affine flux on small face");
 }
 
+void nonaffine_pressure_gauge() {
+    // Lower frustum and upper cube share a unit square. Prescribe all
+    // corners, lifting just one of them. Only the face amplitude is free.
+    Points x;
+    for(double z:{0.,-1.,1.}) {
+        const double a=z<0?-.25:0.,b=1.-a;
+        x.insert(x.end(),{{a,a,z},{b,a,z},{b,b,z},{a,b,z}});
+    }
+    x.push_back({.5,.5,0.});
+    std::vector<Faces> cells;
+    for(int a:{4,8}) {
+        Faces f{{0,1,12},{1,2,12},{2,3,12},{3,0,12},{a,a+1,a+2,a+3}};
+        for(int i=0;i<4;++i) f.push_back({i,(i+1)%4,(i+1)%4+a,i+a});
+        cells.push_back(f);
+    }
+    std::vector<std::array<int,3>> fixed(x.size(),{1,1,1});
+    fixed.back()={};
+    const std::vector<NormalFace> moving{{12,{0,1,2,3},{0,0,1},true}};
+    const auto mode=Formulation::sfvem_adaptive;
+    const std::vector<SolidLaw> laws(2,SolidLaw::nhk_quad);
+    constexpr double h=.4,q=.04;
+    const double area=std::sqrt(1.+h*h/2.);
+    const Vec3 n{-.5*h/area,.5*h/area,1./area};
+    Points u(x.size());
+    u[1][2]=h;
+    u[12]={q*n[0],q*n[1],h/4+q*n[2]};
+    const auto projected=pressure_spectrum(x,cells,fixed,mode,6,u,laws,moving);
+    const auto boundary=pressure_spectrum(x,cells,fixed,mode,6,u,laws,moving,true);
+    if(projected.constant_modes||projected.extra_null!=1||projected.beta!=0.)
+        throw std::runtime_error("Expected a nonconstant projected pressure mode on the warped face");
+    if(boundary.free_dofs!=1||boundary.constant_modes!=1||boundary.extra_null||!(boundary.beta>0.))
+        throw std::runtime_error("Boundary volume lost the hydrostatic gauge on the warped face");
+
+    // Only the four shared triangles move when q changes. Their signed
+    // volume derivative is one third of the vector area dotted with n.
+    double mismatch=0.,balance=0.;
+    for(int e=0;e<2;++e) {
+        const int a=e?8:4;
+        auto f=cells[e];
+        for(auto& face:f) for(int& i:face) if(i>=4) i=i==12?8:i+4-a;
+        const auto local=[&](const Points& v) {
+            return Points{v[0],v[1],v[2],v[3],v[a],v[a+1],v[a+2],v[a+3],v[12]};
+        };
+        Points direction(9);
+        direction.back()=n;
+        for(bool use_boundary:{false,true}) {
+            const auto g=project(local(x),f,mode,6,true,use_boundary);
+            const auto action=apply_incompressible_tangent(g,local(u),0.,direction,0.,3.,laws[e]);
+            if(use_boundary) {
+                const double flux=(e?1.:-1.)*area/3.;
+                near(action.back(),flux,"warped face normal flux");
+                auto mean=local(u);
+                mean.back()={0.,0.,h/4};
+                const auto volume=[&](const Points& v) {
+                    return evaluate_incompressible(g,v,0.,3.,laws[e],false).force.back();
+                };
+                near(volume(local(u))-volume(mean),q*flux,"warped face volume increment");
+                balance+=action.back();
+            } else mismatch+=action.back();
+        }
+    }
+    if(!(std::abs(mismatch)>1.e-4)) throw std::runtime_error("Missing projected flux mismatch");
+    near(balance,0.,"shared face volume cancellation");
+    std::cout<<"sfvem_nonaffine_pressure projected_flux="<<mismatch<<" boundary_flux="<<balance
+             <<" beta="<<boundary.beta<<'\n';
+}
+
 void normal_kinematics() {
     // Warped pentagon, independently perturbing each corner component
     // and the scalar. Check the Hessian even when q starts at zero.
@@ -927,6 +994,7 @@ int main() {
         mixed_stability();
         finite_pressure_spectrum();
         small_face_pressure();
+        nonaffine_pressure_gauge();
         normal_kinematics();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error

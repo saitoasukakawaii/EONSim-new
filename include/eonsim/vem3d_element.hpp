@@ -16,6 +16,7 @@ using Face=std::vector<int>;
 /// 均采用顶点位移。sfvem 固定 P2，sfvem_adaptive 按单元投影秩选择梯度阶次。
 enum class Formulation { standard, sfvem, sfvem_adaptive };
 struct QuadraticProjection;
+struct VolumeBoundary;
 
 /// 所有量按调用方提供的顶点、面及面内顶点顺序返回。几何可跨时间步复用。
 struct CellGeometry {
@@ -35,6 +36,7 @@ struct Projection : CellGeometry {
     int order=0;                                    ///< 梯度多项式次数，standard 为 0。
     bool mixed_pressure=false;                      ///< 单元常压力投影。可凝聚或保留独立压力。
     std::shared_ptr<const QuadraticProjection> quadratic; ///< 仅 sfvem 预计算，跨 Newton 迭代只读。
+    std::shared_ptr<const VolumeBoundary> boundary;  ///< 可选的体积约束参考面环，仅用于独立压力。
     std::vector<double> complement;                  ///< 行主序 n×n 的 I-P，P 为标量仿射投影。
 };
 
@@ -48,10 +50,12 @@ struct Projection : CellGeometry {
  * @param[in] formulation sfvem 要求投影应变算子的数值秩为 3n−6，n 为顶点数。
  * @param[in] max_order 自适应梯度的阶次上限，范围 1–6。
  * @param[in] mixed_pressure 仅限两种 SFVEM。检查非常数模态的偏应变与常数应变的组合秩。
+ * @param[in] boundary_volume 有限变形独立压力采用闭合面扇体积，须为混合 sfvem_adaptive。
  * @throws std::runtime_error 无效或数值退化的几何、拓扑、矩矩阵或投影秩不足。
  */
 Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
-                   Formulation formulation=Formulation::standard,int max_order=6,bool mixed_pressure=false);
+                   Formulation formulation=Formulation::standard,int max_order=6,bool mixed_pressure=false,
+                   bool boundary_volume=false);
 
 /// 内面心的位移为原角点位移算术平均值加上一个自由标量乘单位法向。
 struct NormalFace {
@@ -94,11 +98,12 @@ struct PressureSpectrum {
 /// normal_faces 指定单法向面心，displacement 中还原的面心位移须与角点平均及法向相容。
 /// 随动内面按当前位移的线性化映射限制参考度量与当前耦合块。
 /// 仅用于已校验的小型网格。稠密诊断最多 128 单元、1200 个自由位移分量。
+/// boundary_volume 与 project 同义，几何体积导数只替换当前耦合块。
 /// 不施加压力基准或接触约束，不检查当前材料切线的正定性。
 PressureSpectrum pressure_spectrum(const std::vector<Vec3>& points,const std::vector<std::vector<Face>>& cells,
                                    const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order,
                                    const std::vector<Vec3>& displacement={},const std::vector<SolidLaw>& laws={},
-                                   const std::vector<NormalFace>& normal_faces={});
+                                   const std::vector<NormalFace>& normal_faces={},bool boundary_volume=false);
 
 struct Response {
     double energy=0;                     ///< 含稳定项的单元总应变能（J）。
@@ -133,6 +138,7 @@ Response evaluate(const Projection& geometry,const std::vector<Vec3>& displaceme
  * @pre 以 mixed_pressure=true 构造投影。支持 linear、分裂 NHK 和参数化材料。
  * @param[in] pressure 本单元压力（Pa），压缩为正。young 提供 μ=E/3，独立材料系数保持原义。
  * @return 节点位移内力后接 −V〈θ〉（m³）。小应变 θ=div u，有限变形 θ=J−1。
+ * 若启用 boundary_volume，最后一行为参考与当前闭合面扇体积之差。jacobian 仍为投影平均值。
  * 切线按同序排列，尺寸 (3n+1)²，压力对角为 0。energy 不计拉格朗日乘子项。
  * @throws std::domain_error 非有限压力、非正投影 J 或不可表示的试算响应。
  */
