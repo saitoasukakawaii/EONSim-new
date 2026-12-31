@@ -47,6 +47,7 @@ struct Surface {
     Face ids;
     std::vector<double> area;
     bool internal=false;
+    int center=-1;
 };
 using Surfaces=std::map<Face,Surface>;
 
@@ -102,7 +103,8 @@ void supports(const Mesh& mesh,const std::vector<int>& parent) {
 
 // Integrate reference loads and mass once before partitioning. Orient the
 // original face rings outwards for VTK and verify conformity at shared faces.
-Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density,Formulation formulation) {
+Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density,Formulation formulation,
+                 bool integrate=true) {
     Surfaces surfaces;
     std::vector<bool> used(mesh.nodes.size());
     for(std::size_t e=0;e<mesh.cells.size();++e) {
@@ -126,7 +128,7 @@ Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density,Formulation 
         // Build high-order moments only on the owning rank. The root
         // needs the same face orientation, masses and load weights.
         auto geom=cell_geometry(x,local,formulation);
-        for(std::size_t i=0;i<ids.size();++i) {
+        if(integrate) for(std::size_t i=0;i<ids.size();++i) {
             auto& node=mesh.nodes[ids[i]];
             node.mass+=density*geom.weights[i];
             for(int c=0;c<3;++c) node.load[c]+=body[c]*geom.weights[i];
@@ -172,6 +174,46 @@ Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density,Formulation 
         require(link.empty(),"Non-manifold exterior vertex");
     }
     return surfaces;
+}
+
+// Keep the cell complex and all exterior patches, enriching only the
+// displacement trace of shared planar faces. Validate the original rings
+// first: a fan must never turn a warped input face into a valid mesh.
+int enrich_internal_faces(Mesh& mesh) {
+    auto original=prepare(mesh,{},0.,Formulation::sfvem_adaptive,false);
+    const auto initial=mesh.nodes.size();
+    // Sorted global vertex sets give deterministic IDs independent of face
+    // traversal, cell order, orientation and the eventual MPI partition.
+    for(auto& [vertices,surface]:original) if(surface.internal) {
+        require(mesh.nodes.size()<std::size_t(std::numeric_limits<int>::max()/3),
+                "Enriched VEM mesh exceeds supported index range");
+        Node center;
+        for(int c=0;c<3;++c) {
+            const long double base=mesh.nodes[vertices.front()].x[c];
+            long double sum=0;
+            for(int id:vertices) sum+=mesh.nodes[id].x[c]-base;
+            center.x[c]=static_cast<double>(base+sum/vertices.size());
+        }
+        surface.center=static_cast<int>(mesh.nodes.size());
+        mesh.nodes.push_back(center);
+    }
+    if(initial==mesh.nodes.size()) return 0;
+    for(auto& cell:mesh.cells) {
+        std::vector<Face> faces;
+        for(auto& ring:cell) {
+            const int center=original.at(key(ring)).center;
+            if(center<0) {
+                faces.push_back(std::move(ring));
+                continue;
+            }
+            // The vector nodal hat integrates to |face|/3. Its normal
+            // component probes the pressure difference across this face.
+            for(std::size_t j=0;j<ring.size();++j)
+                faces.push_back({ring[j],ring[(j+1)%ring.size()],center});
+        }
+        cell.swap(faces);
+    }
+    return static_cast<int>(mesh.nodes.size()-initial);
 }
 
 // Reference AABB tree. A query only visits faces that can reach a slave
@@ -382,7 +424,7 @@ double read_materials(const Y& y,Options& o,Mesh& mesh) {
 
 void parse(const Y& y,Options& o,Mesh& mesh) {
     keys(y,{"points","cells","formulation","model","young","poisson","density","material_parameters",
-            "max_order","mixed_pressure","incompressible","pressure_pin","matrix_free","matrix_free_pc",
+            "max_order","mixed_pressure","incompressible","pressure_pin","enrich_internal_faces","matrix_free","matrix_free_pc",
             "materials","cell_materials","steps","dt","max_iterations",
             "dirichlet","velocity","loads","body","traction","contact","output_interval"});
     if(y["formulation"]) {
@@ -404,6 +446,9 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         require(!y["dt"],"incompressible requires statics");
         o.mixed_pressure=true;
     }
+    const bool enrich=y["enrich_internal_faces"]&&y["enrich_internal_faces"].as<bool>();
+    require(!enrich||(o.incompressible&&o.formulation==Formulation::sfvem_adaptive),
+            "enrich_internal_faces requires incompressible and sfvem_adaptive");
     if(y["pressure_pin"]) {
         o.pressure_pin=y["pressure_pin"].as<int>(-1);
         require(o.incompressible&&o.pressure_pin>=0,"pressure_pin requires incompressible and a cell ID");
@@ -465,6 +510,9 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         auto& load=mesh.nodes[node_id(r)].load;
         for(int c=0;c<3;++c) load[c]+=force[c];
     }
+    // Nodal data may address only input vertices. Integrate body forces and
+    // mass exactly once on the final shape functions, including new nodes.
+    if(enrich) o.internal_face_nodes=enrich_internal_faces(mesh);
     const auto surfaces=prepare(mesh,y["body"]?triple(y["body"]):Vec3{},density,o.formulation);
     const auto body_id=components(mesh);
     if(!o.dt) supports(mesh,body_id);

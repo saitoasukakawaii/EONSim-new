@@ -25,6 +25,7 @@ struct Options {
     int max_order=6;               ///< sfvem_adaptive 的逐单元投影阶数上限，范围 1 至 6。
     bool mixed_pressure=false;     ///< SFVEM 单元常压力，默认对有限体积模量局部凝聚。
     bool incompressible=false;    ///< 静力混合 SFVEM，保留每个单元的独立拉格朗日乘子。
+    int internal_face_nodes=0;   ///< 分区前按原始内面追加的全局共享位移节点数。由 read_case 填写。
     int pressure_pin=-1;          ///< 仅压力常数不定时指定置零的原始单元编号，-1 不指定。
     bool matrix_free=false;        ///< SFVEM 使用精确 Jacobian 作用，含当前接触分支。
     bool gamg=false;               ///< 位移块平滑聚合。独立压力用质量块，可与静态接触联用。

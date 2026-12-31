@@ -21,6 +21,7 @@ int spectrum(const eonsim::vem3d::Problem& problem) {
     }
     const auto diag=pressure_spectrum(points,cells,fixed,problem.options.formulation,problem.options.max_order);
     std::cout<<"sfvem_pressure_spectrum cells="<<cells.size()<<" free_dofs="<<diag.free_dofs
+             <<" internal_face_nodes="<<problem.options.internal_face_nodes
              <<" constant_modes="<<diag.constant_modes<<" extra_null="<<diag.extra_null<<" beta=";
     if(diag.constant_modes==static_cast<int>(cells.size())) std::cout<<"undefined";
     else std::cout<<diag.beta;

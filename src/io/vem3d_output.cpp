@@ -22,7 +22,7 @@ std::ofstream open(const fs::path& path) {
 }
 constexpr const char* names[]={"displacement","velocity","acceleration","reaction","contact_force"};
 
-void write_piece(const fs::path& path,const Partition& m,const Step& s) {
+void write_piece(const fs::path& path,const Partition& m,const Step& s,int added) {
     auto out=open(path);
     // Extra contact ghosts do not belong to this VTU piece's geometry.
     const std::size_t np=m.cell_nodes,nc=m.cells.size();
@@ -34,6 +34,10 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s) {
     };
     writer.markup("<PointData>\n");
     writer.array<int>("Int32","GlobalId",1,np,[&](auto emit){for(std::size_t i=0;i<np;++i) emit(m.ids[i]);});
+    if(added) writer.array<int>("Int32","internal_face_node",1,np,[&](auto emit){
+        const auto first=m.layout.global/3-added;
+        for(std::size_t i=0;i<np;++i) emit(int(m.ids[i]>=first));
+    });
     const std::vector<double>* fields[]={&s.displacement,&s.velocity,&s.acceleration,&s.reaction,&s.contact};
     for(int i=0;i<5;++i) field(names[i],3,*fields[i],3*np);
     writer.markup("</PointData><CellData>\n");
@@ -90,11 +94,12 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s) {
     out.close();
 }
 
-void index(const fs::path& path,int ranks) {
+void index(const fs::path& path,int ranks,int added) {
     auto out=open(path);
     out<<"<?xml version=\"1.0\"?>\n<VTKFile type=\"PUnstructuredGrid\" version=\"1.0\" byte_order=\"LittleEndian\">\n"
         <<"<PUnstructuredGrid GhostLevel=\"0\"><PPointData>\n"
         <<"<PDataArray type=\"Int32\" Name=\"GlobalId\"/>\n";
+    if(added) out<<"<PDataArray type=\"Int32\" Name=\"internal_face_node\"/>\n";
     for(const auto* name:names)
         out<<"<PDataArray type=\"Float64\" Name=\""<<name<<"\" NumberOfComponents=\"3\"/>\n";
     out<<"</PPointData><PCellData>\n<PDataArray type=\"Int32\" Name=\"GlobalId\"/>\n"
@@ -141,12 +146,12 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
         auto path=output;
         if(s.index!=o.steps)
             path=output.parent_path()/(output.stem().string()+"_step"+std::to_string(s.index)+".pvtu");
-        write_piece(piece(path,rank),problem.mesh,s);
+        write_piece(piece(path,rank),problem.mesh,s,o.internal_face_nodes);
         if(!rank) frames.emplace_back(s.time,path);
     });
     collective::local_stage(comm,"VEM3D output manifests",[&] {
         if(rank) return;
-        for(const auto& frame:frames) index(frame.second,ranks);
+        for(const auto& frame:frames) index(frame.second,ranks,o.internal_face_nodes);
         auto csv=open(fs::path(output).replace_extension(".csv"));
         csv<<history.str();
         csv.close();
