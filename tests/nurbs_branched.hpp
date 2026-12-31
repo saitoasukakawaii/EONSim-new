@@ -13,7 +13,10 @@ namespace eonsim::iga::aorta {
 struct Branched {
     using Index=std::size_t;
     using Weights=std::vector<std::pair<Index,double>>;
-    static constexpr Index stations=19,width=181;
+    // Keep the original coarse numbering. Bisection adds one control per
+    // nonempty interval, including the nine axial spans of the main vessel.
+    int level;
+    Index n,stations,ring,inner,width;
     static constexpr std::array<Index,3> mouth{4,8,12};
     static constexpr std::array<double,3> taper{.55,.42,.46};
     std::vector<FsiPatch> patches;
@@ -23,7 +26,10 @@ struct Branched {
     std::vector<double> profile;
     std::array<Weights,4> outlets; // Main descending end followed by the three side branches.
     Weights inlet;                 // Signed outward, like all four outlets.
-    std::array<Index,3> wall_probe{}; // Free inner-bend velocity control at the crown.
+    std::array<Weights,3> crown_weights; // Physical inner-bend point (0,0,2), xyz components.
+
+    Index root(Index k) const { return mouth.at(k)*(n-1)/2; }
+    Index crown() const { return 5*(n-1); }
 
     // Make every mouth a whole quadratic Bezier face. Double knots keep
     // the free center basis supported only within its own opening.
@@ -41,10 +47,10 @@ struct Branched {
         for(auto& t:p.knots) t={0.,0.,0.,1.,1.,1.};
         const Index start=mouth.at(k);
         const auto& v=roof.knots[1];
-        if(roof.shape()!=std::array<Index,3>{3,stations,3} ||
+        if(roof.shape()!=std::array<Index,3>{3,19,3} ||
            v[start+1]!=v[start+2]||v[start+2]>=v[start+3]||v[start+3]!=v[start+4])
             throw std::logic_error("Invalid branch root knot interval");
-        const Index root=6*stations+3*start;
+        const Index root=6*19+3*start;
         const auto& mid=roof.control.at(root+4);
         const double r=std::hypot(mid[0],mid[2]),nx=mid[0]/r,nz=mid[2]/r;
         for(int w=0;w<3;++w) for(Index j=0;j<9;++j) {
@@ -59,17 +65,116 @@ struct Branched {
         return p;
     }
 
-    Branched():fields(stations*width+3*18*7,nullptr) {
-        // Cross-section rows 0..150 match the unrefined Arch. The roof
-        // owns three extra ALE triples. Seven outer wall triples remain.
-        constexpr int edge[4][3]={{8,5,2},{2,1,0},{0,3,6},{6,7,8}};
+    Patch refine(Patch p,std::vector<double>* speed=nullptr) const {
+        if(level==0) return p;
+        for(int d=0;d<3;++d) {
+            const auto& t=p.knots[d];
+            std::vector<double> mid;
+            for(Index i=1;i<t.size();++i)
+                if(t[i]>t[i-1]) mid.push_back((t[i]+t[i-1])*.5);
+            p=insert_knots(p,d,mid,speed);
+        }
+        return p;
+    }
+
+    // Sector -1 is the core. Prolong the inlet extension in homogeneous
+    // coordinates so that matching geometry also has the same velocity.
+    Patch reference(int side,std::vector<double>* speed=nullptr) const {
+        auto p=trunk(side);
+        if(speed) {
+            speed->assign(p.control.size(),0.);
+            const auto data=aorta::inlet(side);
+            for(Index w=0;w<3;++w) for(Index u=0;u<3;++u)
+                (*speed)[3*p.shape()[1]*w+u]=data[3*w+u];
+        }
+        return refine(std::move(p),speed);
+    }
+
+    Patch branch_reference(const Patch& roof,Index k) const {
+        auto p=refine(branch(trunk(0),k));
+        // A normalized root span and its non-unit parent can round the
+        // midpoint differently. Share one homogeneous trace after checking.
+        for(Index a=0;a<n*n;++a) {
+            const Index b=n*((n-1)*stations+root(k)+a/n)+a%n;
+            for(int d=0;d<3;++d)
+                if(std::abs(p.control.at(a)[d]-roof.control.at(b)[d])>1.e-13)
+                    throw std::logic_error("Incompatible branch root geometry");
+            if(std::abs(p.weights[a]-roof.weights[b])>1.e-13)
+                throw std::logic_error("Incompatible branch root weights");
+            p.control[a]=roof.control[b];
+            p.weights[a]=roof.weights[b];
+        }
+        return p;
+    }
+
+private:
+    static Index section_width(int level) {
+        if(level<0||level>1) throw std::invalid_argument("Expected branched arch level 0 or 1");
+        return 3+level;
+    }
+
+    // Per station: core and interior fluid rings (7 slots per site),
+    // interface u,p, rigid roof ALE and the outer solid layers. The open
+    // wall arc includes its two end points on the clamped seams.
+    Index trunk_base(int side,Index u,Index w,Index sector,bool mesh,bool solid) const {
+        const auto core=n*n;
+        if(side<0||w==0) {
+            const Index edge[]={core-1-u*n,n-1-u,u*n,core-n+u};
+            const auto i=side<0?n*w+u:edge[side];
+            return mesh?4*core+3*i:4*i;
+        }
+        if(solid) {
+            const auto angular=sector==0?0:sector-(n-2);
+            return 7*inner+4*ring+3*n+3*((w-1)*(ring-n+2)+angular);
+        }
+        if(w+1==n) return 7*inner+(mesh?4*ring+3*u:4*sector);
+        const auto i=(w-1)*ring+sector;
+        return 7*core+(mesh?4*(inner-core)+3*i:4*i);
+    }
+
+    bool opening(Index u,Index v) const {
+        if(u==0||u+1==n) return false;
+        for(Index k=0;k<mouth.size();++k)
+            if(v>root(k)&&v<root(k)+n-1) return true;
+        return false;
+    }
+
+    void probe(const Patch& p,const std::vector<Index>& map) {
+        double sum=0.;
+        std::array<double,3> point{};
+        for(Index u=0;u<n;++u) {
+            const auto a=n*((n-1)*stations+crown())+u;
+            // Quadratic Bernstein at 1/2 or two active splines at the
+            // inserted central knot. Both are rationalized below.
+            const double b=n==3?(u==1?.5:.25):(u==1||u==2?.5:0.);
+            if(!b) continue;
+            const double w=b*p.weights[a];
+            sum+=w;
+            for(int d=0;d<3;++d) {
+                crown_weights[d].emplace_back(map.at(4*a+d),w);
+                point[d]+=w*p.control[a][d];
+            }
+        }
+        if(!(sum>0.)||std::abs(point[0]/sum)>1.e-13||std::abs(point[1]/sum)>1.e-13||
+           std::abs(point[2]/sum-(bend-1.))>1.e-13)
+            throw std::logic_error("Moving reference crown probe");
+        for(auto& weights:crown_weights) for(auto& entry:weights) entry.second/=sum;
+    }
+
+public:
+    explicit Branched(int fluid_min_rule=0,int refinement=0)
+        :level(refinement),n(section_width(level)),stations(19+9*level),ring(4*(n-1)),
+         inner(n*n+ring*(n-2)),width(7*inner+4*ring+3*n+3*(n-2)*(ring-n+2)),
+         fields(stations*width+3*7*n*n*(n-1),nullptr) {
         std::vector<std::array<double,4>> site(fields.size());
         std::vector<bool> fixed(fields.size());
         std::vector<double> value(fields.size());
         auto add=[&](Index row,const Patch& p,Index a,const char* field,bool pin,double bc=0.) {
             const auto& q=p.control.at(a);
             const std::array<double,4> point{q[0],q[1],q[2],p.weights.at(a)};
-            if(fields.at(row)&&(std::string_view(fields[row])!=field||site[row]!=point||
+            const auto same=[](double x,double y){return std::abs(x-y)<1.e-13;};
+            if(fields.at(row)&&(std::string_view(fields[row])!=field||
+                               !std::equal(point.begin(),point.end(),site[row].begin(),same)||
                                fixed[row]!=pin||std::abs(value[row]-bc)>1.e-13))
                 throw std::logic_error("Inconsistent branched arch seam");
             fields[row]=field;
@@ -83,58 +188,54 @@ struct Branched {
                 dst.emplace_back(rows.back().at(slot),w);
         };
 
-        const auto roof=trunk(0);
+        const auto nt=stations*n;
         for(int side=-1;side<4;++side) {
-            const auto fluid=side==0?roof:trunk(side),wall=side>0?trunk(side,true):Patch{};
-            if(side>0) patches.emplace_back(fluid,wall);
-            else patches.emplace_back(fluid);
+            std::vector<double> speed;
+            const auto fluid=reference(side,&speed);
+            const auto wall=side>0?refine(trunk(side,true)):Patch{};
+            if(side>0) patches.emplace_back(fluid,wall,fluid_min_rule);
+            else patches.emplace_back(fluid,fluid_min_rule);
             rows.emplace_back().reserve(patches.back().size());
-            const auto speed=aorta::inlet(side);
             for(int block=0;block<3;++block) {
                 const bool mesh=block==1,solid=block==2;
                 const auto& part=solid?wall:fluid;
-                const int layers=solid?(side>0?2:0):mesh&&side>0?2:3;
-                for(int w=solid?1:0;w<layers;++w) for(Index v=0;v<stations;++v) for(int u=0;u<3;++u) {
-                    const auto a=3*stations*w+3*v+u;
-                    const int sector=(2*side+u)%8;
-                    const bool trace=side>=0&&!solid&&w==2;
-                    const bool seam=sector==0||sector==2;
-                    const bool opening=u==1&&v>0&&std::find(mouth.begin(),mouth.end(),v-1)!=mouth.end();
-                    Index base=v*width;
-                    if(side<0||w==0) {
-                        const int core=side<0?3*w+u:edge[side][u];
-                        base+=mesh?36+3*core:4*core;
-                    } else if(solid) base+=160+3*(sector==0?0:sector-1);
-                    else if(trace) base+=mesh?151+3*u:119+4*sector;
-                    else base+=mesh?95+3*sector:63+4*sector;
+                const auto count=part.control.size()-(mesh&&side>0?nt:0);
+                for(Index a=solid?nt:0;a<count;++a) {
+                    const auto u=a%n,v=a/n%stations,w=a/nt;
+                    const auto sector=side<0?0:((n-1)*side+u)%ring;
+                    const bool trace=side>=0&&!solid&&w+1==n;
+                    const bool seam=sector==0||sector==n-1;
+                    const bool wall_row=solid||(trace&&(side>0||seam));
+                    const Index base=v*width+trunk_base(side,u,w,sector,mesh,solid);
+                    const bool pin=v==0||(v+1==stations&&(mesh||solid||trace))||
+                        ((trace||solid)&&seam)||(trace&&side==0&&(mesh||!opening(u,v)));
                     for(int d=0;d<(block==0?4:3);++d) {
-                        const auto row=base+d;
-                        const char* field=d==3?"pressure":mesh?"mesh":solid||(trace&&sector!=1)?"solid":"fluid";
-                        const bool pin=d!=3&&(v==0||(v+1==stations&&(mesh||solid||trace))||
-                            ((trace||solid)&&seam)||(trace&&side==0&&(mesh||!opening)));
-                        add(row,part,a,field,pin,v==0&&block==0&&d==2?speed[3*w+u]:0.);
-                        if(trace&&side==2&&u==1&&v==10&&d<3) wall_probe[d]=row;
+                        const char* field=d==3?"pressure":mesh?"mesh":wall_row?"solid":"fluid";
+                        add(base+d,part,a,field,d!=3&&pin,v==0&&block==0&&d==2?speed[a]:0.);
                     }
                 }
             }
+            if(side==2) probe(fluid,rows.back());
             port(inlet,fluid,1,false);
             port(outlets[0],fluid,1,true);
         }
 
-        // Match all nine root controls to existing roof rows. At the rim
-        // velocity vanishes. Pressure, free center velocity and momentum
+        // Match each full root trace to existing roof rows. At the rim
+        // velocity vanishes. Pressure, interior velocity and momentum
         // pass through unchanged. Every branch ALE coefficient is fixed.
+        const auto roof=reference(0);
         for(Index k=0;k<mouth.size();++k) {
-            const auto p=branch(roof,k);
-            patches.emplace_back(p);
+            const auto p=branch_reference(roof,k);
+            patches.emplace_back(p,fluid_min_rule);
             rows.emplace_back().reserve(patches.back().size());
-            for(bool mesh:{false,true}) for(Index a=0;a<27;++a) {
-                const auto u=a%3,v=a/3%3;
-                const Index base=a<9?(mouth[k]+v)*width+(mesh?151+3*u:119+4*u):
-                    stations*width+7*(18*k+a-9)+(mesh?4:0);
+            for(bool mesh:{false,true}) for(Index a=0;a<p.control.size();++a) {
+                const auto u=a%n,v=a/n%n;
+                const bool on_root=a<n*n,edge=u==0||u+1==n,rim=edge||v==0||v+1==n;
+                const Index base=on_root?(root(k)+v)*width+trunk_base(0,u,n-1,u,mesh,false):
+                    stations*width+7*((n-1)*n*n*k+a-n*n)+(mesh?4:0);
                 for(int d=0;d<(mesh?3:4);++d)
-                    add(base+d,p,a,d==3?"pressure":mesh?"mesh":a<9&&u!=1?"solid":"fluid",
-                        mesh||(d!=3&&(u!=1||v!=1)));
+                    add(base+d,p,a,d==3?"pressure":mesh?"mesh":on_root&&edge?"solid":"fluid",
+                        mesh||(d!=3&&rim));
             }
             port(outlets[k+1],p,2,true);
         }

@@ -49,15 +49,20 @@
     eonsim_arch_test(nurbs_aorta_joint_h2_mpi2 2 2 -nurbs_aorta_cross_level 1 -nurbs_aorta_rcr true)
     add_executable(verify_nurbs_cycles tests/verify_nurbs_cycles.cpp)
     target_link_libraries(verify_nurbs_cycles PRIVATE EONSim::physics)
-    function(eonsim_cycle_test ranks cycles phases)
-        add_test(NAME nurbs_cycles_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+    function(eonsim_cycle_test name ranks cycles phases)
+        add_test(NAME ${name} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
             ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_nurbs_cycles> ${MPIEXEC_POSTFLAGS}
             -nurbs_cycles ${cycles} -nurbs_steps_per_cycle ${phases} ${ARGN})
-        set_tests_properties(nurbs_cycles_mpi${ranks} PROPERTIES TIMEOUT 600 PROCESSORS ${ranks}
+        set_tests_properties(${name} PROPERTIES TIMEOUT 600 PROCESSORS ${ranks}
             LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endfunction()
-    eonsim_cycle_test(2 8 16 -nurbs_require_periodic true)
-    eonsim_cycle_test(4 2 16)
+    eonsim_cycle_test(nurbs_cycles_mpi2 2 8 16 -nurbs_require_periodic true
+        -nurbs_fluid_gauss 4 -nurbs_volume_tol 0.001)
+    eonsim_cycle_test(nurbs_cycles_mpi4 4 2 16)
+    # Short pulse on the bisected junctions. Keep dt fixed. Periodicity is
+    # checked separately above on the longer T=4 waveform.
+    eonsim_cycle_test(nurbs_cycles_joint_mpi2 2 2 4 -nurbs_branch_level 1
+        -nurbs_cycle_dt 0.25 -nurbs_fluid_gauss 4)
     if(EONSIM_VERIFY_LOCKED_RUNTIME)
         add_executable(verify_runtime tests/verify_runtime.cpp)
         target_link_libraries(verify_runtime PRIVATE PETSc::PETSc MPI::MPI_CXX)

@@ -24,7 +24,7 @@ double angle(double v) {
 // the interiors of both volumes. Check the assembled mouth momentum by FD.
 void momentum(const Arch& g,Index k,Point normal) {
     const auto& slots=g.rows.at(5+k);
-    const auto off=4*4; // u=v=1,w=0 on the branch
+    const auto off=4*(g.n+1); // A free basis function at u=v=1 in the root control grid.
     Vector dx(g.fields.size());
     for(int i=0;i<3;++i) dx[slots.at(off+i)]=normal[i];
     const double h=1.e-6;
@@ -41,7 +41,7 @@ void momentum(const Arch& g,Index k,Point normal) {
         }
         const auto y=patch.linearize({},previous,previous.state).apply(dir);
         const auto pos=patch.residual({},previous,plus),neg=patch.residual({},previous,minus);
-        const Index center=b==1?3*(Arch::stations+Arch::mouth[k]+1)+1:9+4;
+        const Index center=b==1?g.n*((g.n-2)*g.stations+g.root(k)+1)+1:g.n*g.n+g.n+1;
         double transfer=0.;
         for(int d=0;d<4;++d) transfer+=std::abs(y[4*center+d]);
         check(transfer>1.e-8,"Disconnected branch momentum");
@@ -78,30 +78,67 @@ void seams(const Arch& g,const std::set<Index>& fixed) {
             ++shared;
         } else check(kind==fluid||kind==pressure||kind==mesh||kind==solid,"Mixed arch fields");
     }
-    check(shared==6*Arch::stations,"Incorrect rigid-wall seam extent");
-    const Index nt=3*Arch::stations;
-    for(Index v=0;v<Arch::stations;++v) for(Index u=0;u<3;++u) {
-        const auto a=2*nt+3*v+u;
-        const bool open=u==1&&(v==5||v==9||v==13);
+    check(shared==6*g.stations,"Incorrect rigid-wall seam extent");
+    const auto n=g.n,nt=n*g.stations,nf=nt*n;
+    for(Index v=0;v<g.stations;++v) for(Index u=0;u<n;++u) {
+        const auto a=nf-nt+n*v+u;
+        const auto edge=u==0||u+1==n;
+        const auto section=v/(n-1);
+        const bool open=!edge&&v%(n-1)!=0&&(section==2||section==4||section==6);
         for(Index d=0;d<3;++d) {
             const auto row=g.rows[1][4*a+d];
             check(bool(fixed.count(row))==!open,"Blocked opening or leak through the roof");
-            check(fixed.count(g.rows[1][12*nt+3*a+d]),"Moving arch roof");
-            if(u==1) continue;
+            check(fixed.count(g.rows[1][4*nf+3*a+d]),"Moving arch roof");
+            if(!edge) continue;
             const auto& wall=g.rows[u==0?4:2];
-            const auto edge=3*v+2-u;
-            check(row==wall[4*(2*nt+edge)+d]&&fixed.count(wall[18*nt+3*edge+d]),
-                  "Disconnected or unclamped lateral wall");
+            const auto b=n*v+n-1-u;
+            check(row==wall[4*(nf-nt+b)+d],"Disconnected lateral wall");
+            for(Index w=0;w<n-2;++w)
+                check(fixed.count(wall[4*nf+3*(nf-nt+w*nt+b)+d]),"Unclamped lateral wall");
         }
     }
 }
 
-void verify() {
-    const Arch g;
-    check(g.patches.size()==8&&g.fields.size()==3817&&g.constraints.size()==966,"Branched layout");
+// Independently check the inserted midpoints and all untouched knots,
+// including the linear through-thickness direction of the solid.
+void knots(const Patch& coarse,const Patch& actual,int level) {
+    check(actual.degree==coarse.degree,"Unexpected polynomial degree change");
+    for(int d=0;d<3;++d) {
+        const auto& t=coarse.knots[d];
+        Vector expected{t.front()};
+        for(Index j=1;j<t.size();++j) {
+            if(level&&t[j]>t[j-1]) expected.push_back(.5*(t[j]+t[j-1]));
+            expected.push_back(t[j]);
+        }
+        check(expected==actual.knots[d],"Incorrect uniform knot bisection");
+    }
+}
+
+void verify(int level) {
+    const Arch g(0,level);
+    const auto n=g.n;
+    check(g.patches.size()==8&&g.fields.size()==(level?12208:3817)&&
+          g.constraints.size()==(level?2232:966),"Branched layout");
     const std::set<Index> fixed(g.constraints.begin(),g.constraints.end());
     seams(g,fixed);
-    for(auto id:g.wall_probe) check(!fixed.count(id)&&std::string_view(g.fields[id])=="solid","Fixed wall probe");
+    for(int side=-1;side<4;++side) {
+        const auto fluid=g.reference(side);
+        knots(Arch::trunk(side),fluid,level);
+        if(side>0) {
+            const auto wall=g.refine(Arch::trunk(side,true));
+            knots(Arch::trunk(side,true),wall,level);
+            check(g.patches[side+1].rest().displacement.size()==wall.control.size(),
+                  "Incorrect solid thickness refinement");
+        }
+    }
+    for(const auto& axis:g.crown_weights) {
+        double sum=0.;
+        for(auto [id,w]:axis) {
+            check(!fixed.count(id)&&std::string_view(g.fields[id])=="solid","Fixed wall probe");
+            sum+=w;
+        }
+        near(sum,1.);
+    }
     Vector inlet(g.fields.size());
     for(Index j=0;j<g.constraints.size();++j) inlet[g.constraints[j]]=g.profile[j];
     std::set<Index> visited;
@@ -121,31 +158,33 @@ void verify() {
         if(!fixed.count(i)) ++free;
     }
     near(area,-pi);
-    check(free==17,"Blocked descending outlet");
+    check(free==(level?40:17),"Blocked descending outlet");
 
-    const auto roof=Arch::trunk(0);
+    const auto roof=g.reference(0);
     const auto& parent=g.rows.at(1);
     constexpr double intervals[3][2]={{1.55,1.70},{1.85,2.},{2.15,2.30}};
     std::cout<<"nurbs_branched rows="<<g.fields.size()<<" inlet_flux="<<flow;
     for(Index k=0;k<3;++k) {
-        const auto p=Arch::branch(roof,k);
+        const auto p=g.branch_reference(roof,k);
+        knots(Arch::branch(Arch::trunk(0),k),p,level);
         const auto& rows=g.rows[5+k];
-        const auto start=Arch::mouth[k];
+        const auto start=g.root(k);
         const auto lo=angle(intervals[k][0]),hi=angle(intervals[k][1]);
         const Point normal{std::cos(.5*(lo+hi)),0.,std::sin(.5*(lo+hi))};
         near(roof.knots[1][start+2],intervals[k][0]);
-        near(roof.knots[1][start+3],intervals[k][1]);
-        for(Index a=0;a<9;++a) {
-            const auto b=6*Arch::stations+3*start+a;
+        near(roof.knots[1][start+n],intervals[k][1]);
+        for(Index a=0;a<n*n;++a) {
+            const auto b=n*((n-1)*g.stations+start+a/n)+a%n;
+            const bool rim=a%n==0||a%n==n-1||a/n==0||a/n==n-1;
             check(p.control[a]==roof.control[b]&&p.weights[a]==roof.weights[b],"Gap in branch mouth");
             for(Index d=0;d<4;++d) {
                 const auto row=rows[4*a+d];
                 check(row==parent[4*b+d],"Disconnected velocity or pressure trace");
-                check(bool(fixed.count(row))==(a!=4&&d!=3),"Wrong mouth rim conditions");
+                check(bool(fixed.count(row))==(rim&&d!=3),"Wrong mouth rim conditions");
             }
             for(Index d=0;d<3;++d) {
-                const auto row=rows[4*27+3*a+d];
-                check(row==parent[4*9*Arch::stations+3*b+d]&&fixed.count(row),"Disconnected ALE trace");
+                const auto row=rows[4*n*n*n+3*a+d];
+                check(row==parent[4*n*n*g.stations+3*b+d]&&fixed.count(row),"Disconnected ALE trace");
             }
         }
         // All controls lie in disjoint angular wedges. Positive rational
@@ -178,7 +217,7 @@ void verify() {
             check(visited.insert(i).second,"Overlapping outlet rows");
             const auto it=std::find(rows.begin(),rows.end(),i);
             const auto j=static_cast<Index>(it-rows.begin());
-            check(j>=4*18&&j<4*27&&j%4!=3,"Nonterminal velocity slot");
+            check(j>=4*n*n*(n-1)&&j<4*n*n*n&&j%4!=3,"Nonterminal velocity slot");
             top[j%4]+=w;
             if(!fixed.count(i)) free_flux+=w*normal[j%4];
         }
@@ -195,4 +234,4 @@ void verify() {
 }
 } // namespace
 
-int main() { verify(); }
+int main() { verify(0); verify(1); }

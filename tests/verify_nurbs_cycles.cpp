@@ -51,7 +51,7 @@ double swept_volume(const aorta::Branched& arch,const Phase& from,const Phase& t
         const auto& rows=arch.rows[k];
         const auto nf=arch.patches[k].fluid_controls();
         const auto inner=nf-arch.patches[k].trace_controls();
-        const auto reference=aorta::Branched::trunk(static_cast<int>(k)-1);
+        const auto reference=arch.reference(static_cast<int>(k)-1);
         for(double t:{.5-std::sqrt(1./12.),.5+std::sqrt(1./12.)}) {
             auto patch=reference;
             for(Index a=0;a<nf;++a) for(int d=0;d<3;++d) {
@@ -212,7 +212,8 @@ Phase check_step(MPI_Comm comm,const aorta::Branched& arch,const Partition& part
         }
     }
     MPI_Allreduce(MPI_IN_PLACE,residual.data(),static_cast<int>(n),MPI_DOUBLE,MPI_SUM,comm);
-    for(auto row:arch.wall_probe) cycle.wall=std::max(cycle.wall,std::abs(s.displacement.at(row)));
+    for(const auto& component:arch.crown_weights)
+        cycle.wall=std::max(cycle.wall,std::abs(flux(component,s.displacement)));
     const double inlet=-flux(arch.inlet,s.state);
     require(inlet>0.,"Missing inflow");
     cycle.sum_in+=inlet;
@@ -273,16 +274,26 @@ void verify(MPI_Comm comm) {
     MPI_Comm_rank(comm,&rank);
     MPI_Comm_size(comm,&ranks);
     require(ranks==1||ranks==2||ranks==4,"Use 1, 2 or 4 MPI ranks");
-    PetscInt cycles=8,steps=16;
-    PetscReal dt=.25,tol=.005;
-    PetscBool enabled=PETSC_TRUE,require_periodic=PETSC_FALSE;
+    PetscInt cycles=8,steps=16,rule=0,level=0;
+    PetscReal tol=.005,volume_tol=0.;
+    PetscBool enabled=PETSC_TRUE,require_periodic=PETSC_FALSE,trace=PETSC_FALSE;
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_require_periodic",&require_periodic,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_cycles",&cycles,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_steps_per_cycle",&steps,nullptr));
+    require(steps>=4,"Expected at least four steps per period");
+    // A time refinement alone keeps the same physical period.
+    PetscReal dt=4./steps;
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nurbs_cycle_dt",&dt,nullptr));
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nurbs_cycle_tol",&tol,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_rcr_pc",&enabled,nullptr));
-    require(cycles>=2 && steps>=4 && dt>0. && tol>0. && std::isfinite(dt*steps*cycles) &&
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_fluid_gauss",&rule,nullptr));
+    EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nurbs_volume_tol",&volume_tol,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_branch_level",&level,nullptr));
+    EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_phase_trace",&trace,nullptr));
+    require(level==0 || level==1,"Expected branch level zero or one");
+    require(rule>=0 && rule<=4 && volume_tol>=0. && std::isfinite(volume_tol),
+            "Invalid NURBS quadrature or volume tolerance");
+    require(cycles>=2 && dt>0. && tol>0. && std::isfinite(dt*steps*cycles) &&
             std::isfinite(tol),"Invalid NURBS cycle parameters");
     option("-ksp_type","fgmres");
     option("-ksp_pc_side","right");
@@ -296,7 +307,7 @@ void verify(MPI_Comm comm) {
     option("-nonlinear_matrix_free_pc_interval","2");
     option("-pc_type","none");
 
-    const aorta::Branched arch;
+    const aorta::Branched arch(static_cast<int>(rule),static_cast<int>(level));
     Partition part(arch,rank,ranks);
     FsiParameters p;
     p.dt=dt;
@@ -350,6 +361,16 @@ void verify(MPI_Comm comm) {
                     <<" max_diff="<<diff<<'\n';
             }
             auto now=check_step(comm,arch,part,p,step,old,drive,cycle);
+            if(trace && rank==0) {
+                std::cout<<std::setprecision(14)<<"nurbs_phase cycle="<<c+1<<" phase="<<i+1
+                         <<" t="<<(double(c)*steps+i+1)*dt<<" Qin="<<-flux(arch.inlet,now.state);
+                for(Index j=0;j<4;++j)
+                    std::cout<<" Q"<<circuits[j].tag<<'='<<now.q[j]<<" P"<<circuits[j].tag<<'='<<now.p[j]
+                             <<" Pc"<<circuits[j].tag<<'='<<now.pc[j];
+                for(Index d=0;d<3;++d)
+                    std::cout<<" d"<<d<<'='<<flux(arch.crown_weights[d],now.displacement);
+                std::cout<<'\n';
+            }
             if(c) cycle.compare(now,previous[i],part.field);
             previous[i]=now;
             old=std::move(now);
@@ -366,6 +387,8 @@ void verify(MPI_Comm comm) {
             double peak=0.;
             for(const auto& phase:previous) peak=std::max(peak,std::abs(phase.q[j]));
             require(peak>1.e-12,"Inactive RCR outlet");
+            if(require_periodic && c+1==cycles)
+                require(cycle.sum_q[j]>0.,"Nonpositive net outflow at periodic RCR outlet");
         }
         const double replay=replay_error(previous,dt);
         double state=0.,ports=0.;
@@ -383,6 +406,8 @@ void verify(MPI_Comm comm) {
             for(auto q:cycle.sum_q) deficit-=q;
             const double closure=(deficit-swept/dt)/cycle.sum_in;
             require(std::isfinite(closure),"Nonfinite period volume budget");
+            if(volume_tol>0. && c+1==cycles)
+                require(std::abs(closure)<=volume_tol,"Last cycle exceeds the volume tolerance");
             std::cout<<std::setprecision(6)<<"nurbs_cycle cycle="<<c+1<<" Qin="<<cycle.sum_in/steps<<" Q=";
             for(double q:cycle.sum_q) std::cout<<q/steps<<',';
             std::cout<<" P=";
@@ -396,7 +421,8 @@ void verify(MPI_Comm comm) {
     }
     MPI_Allreduce(MPI_IN_PLACE,&elapsed,1,MPI_DOUBLE,MPI_MAX,comm);
     if(rank==0) std::cout<<"nurbs_cycles ranks="<<ranks<<" cycles="<<cycles<<" steps="<<steps
-        <<" dt="<<dt<<" tol="<<tol<<" iterations="<<iterations<<" rcr_updates="<<updates
+        <<" level="<<level<<" dt="<<dt<<" tol="<<tol<<" gauss="<<std::max<PetscInt>(3,rule)
+        <<" volume_tol="<<volume_tol<<" iterations="<<iterations<<" rcr_updates="<<updates
         <<" rcr_applies="<<applications<<" solve_s="<<elapsed<<'\n';
 }
 } // namespace
