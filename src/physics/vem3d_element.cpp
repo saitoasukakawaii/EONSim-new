@@ -1117,16 +1117,41 @@ std::vector<double> tangent_diagonal(const Projection& g,const std::vector<Vec3>
     if(force) *force=std::move(r.force);
     return std::move(r.tangent);
 }
+
+namespace {
+// Use exactly the projected F and quadrature of the element pressure
+// equation. Only the derivative of volume is needed, even for fiber laws.
+std::vector<double> volume_row(const Projection& g,const std::vector<Vec3>& u,SolidLaw law) {
+    const auto& q=incompressible_projection(g,u,0.,2.,law);
+    const auto H=gradient_modes(q,u);
+    Modes moments(H.size());
+    samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
+        auto f=h;
+        for(int c=0;c<3;++c) f[4*c]+=1.;
+        checked_jacobian(f);
+        const auto cof=cofactor(h);
+        for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
+            moments[k][i]+=w*phi[k]*cof[i];
+    });
+    std::vector<double> row(3*u.size());
+    for(std::size_t k=0;k<H.size();++k) scatter(row,moments[k],q.mode[k],-g.volume);
+    return row;
+}
+} // namespace
+
 PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<std::vector<Face>>& cells,
-                                   const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order) {
+                                   const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order,
+                                   const std::vector<Vec3>& displacement,const std::vector<SolidLaw>& laws,
+                                   const std::vector<NormalFace>& normal_faces) {
     if(cells.empty()||x.empty()||x.size()!=fixed.size()||formulation==Formulation::standard)
         throw std::invalid_argument("Pressure spectrum requires a complete SFVEM mesh and constraint masks");
     if(cells.size()>128||x.size()>8192)
         throw std::invalid_argument("Dense pressure spectrum limited to 128 cells and 8192 vertices");
+    if((!displacement.empty()||!laws.empty())&&(displacement.size()!=x.size()||laws.size()!=cells.size()))
+        throw std::invalid_argument("Pressure spectrum requires full displacements and one law per cell");
     PressureSpectrum result;
-    std::vector<std::array<int,3>> free(x.size());
     std::vector<int> parent(x.size());
-    std::vector<bool> used(x.size());
+    std::vector<int> uses(x.size());
     std::iota(parent.begin(),parent.end(),0);
     const auto root=[&](int i) {
         while(parent[i]!=i) {
@@ -1135,9 +1160,42 @@ PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<
         }
         return i;
     };
-    for(std::size_t i=0;i<x.size();++i) for(int k=0;k<3;++k)
-        free[i][k]=fixed[i][k]?-1:result.free_dofs++;
-    const int nd=result.free_dofs;
+
+    // Rows of T map free increments to physical xyz components. Apply
+    // exactly the same restriction to A0 and B(u), including corner means.
+    using Row=std::vector<std::pair<int,double>>;
+    std::vector<std::array<Row,3>> transform(x.size());
+    std::vector<int> source;
+    std::vector<const NormalFace*> center(x.size());
+    for(const auto& face:normal_faces) {
+        const int i=face.center;
+        if(i<0||std::size_t(i)>=x.size()||center[i]||fixed[i]!=std::array<int,3>{}||
+           face.corners.size()<3||!(std::abs(length(face.normal)-1.)<1.e-11))
+            throw std::invalid_argument("Invalid normal face for pressure spectrum");
+        center[i]=&face;
+    }
+    for(std::size_t i=0;i<x.size();++i) if(!center[i]) {
+        for(int k=0;k<3;++k) if(!fixed[i][k]) {
+            transform[i][k].emplace_back(source.size(),1.);
+            source.push_back(static_cast<int>(i));
+        }
+    }
+    for(const auto& face:normal_faces) {
+        auto& rows=transform[face.center];
+        auto corners=face.corners;
+        std::sort(corners.begin(),corners.end());
+        if(std::adjacent_find(corners.begin(),corners.end())!=corners.end())
+            throw std::invalid_argument("Repeated normal face corner");
+        for(int i:corners) {
+            if(i<0||std::size_t(i)>=x.size()||center[i])
+                throw std::invalid_argument("Invalid normal face corner");
+            for(int k=0;k<3;++k) if(!fixed[i][k])
+                rows[k].emplace_back(transform[i][k].front().first,1./corners.size());
+        }
+        for(int k=0;k<3;++k) rows[k].emplace_back(source.size(),face.normal[k]);
+        source.push_back(face.center);
+    }
+    const int nd=result.free_dofs=static_cast<int>(source.size());
     if(nd>1200) throw std::invalid_argument("Dense pressure spectrum limited to 1200 free displacement components");
     using Dense=std::vector<std::vector<double>>;
     const int np=static_cast<int>(cells.size());
@@ -1145,43 +1203,58 @@ PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<
     std::vector<double> flux(nd),magnitude(x.size());
     for(int e=0;e<np;++e) {
         auto faces=cells[e];
-        std::vector<int> ids,rows;
-        std::vector<Vec3> local;
+        std::vector<int> ids;
+        std::vector<const Row*> rows;
+        std::vector<Vec3> local,u;
         for(auto& face:faces) for(auto& i:face) {
             const int j=static_cast<int>(std::find(ids.begin(),ids.end(),i)-ids.begin());
             if(j==static_cast<int>(ids.size())) {
                 if(i<0||std::size_t(i)>=x.size()) throw std::invalid_argument("Invalid spectrum vertex");
                 if(!ids.empty()) parent[root(i)]=root(ids.front());
-                used[i]=true;
+                ++uses[i];
                 ids.push_back(i);
                 local.push_back(x[i]);
-                for(int k=0;k<3;++k) rows.push_back(free[i][k]);
+                if(!displacement.empty()) u.push_back(displacement[i]);
+                for(const auto& row:transform[i]) rows.push_back(&row);
             }
             i=j;
         }
-        // At mu=1 use the discrete strain norm A = Kdev + B^T M^-1 B.
-        // This norm weights the mean divergence only in the test metric.
-        // The element's pressure block stays identically zero.
+        for(int i:ids) if(center[i]) for(int corner:center[i]->corners)
+            if(std::find(ids.begin(),ids.end(),corner)==ids.end())
+                throw std::invalid_argument("Normal face corner missing from adjacent cell");
+        // At mu=1 use A0 = Kdev(0) + B(0)^T M^-1 B(0). The state-dependent
+        // B(u) enters the Schur numerator only. No pressure penalty is added.
         const auto g=project(local,faces,formulation,max_order,true);
         const auto r=evaluate_incompressible(g,std::vector<Vec3>(local.size()),0.,3.,SolidLaw::linear,true);
         const int m=static_cast<int>(rows.size());
         const auto* p=r.tangent.data()+m*(m+1);
-        for(int i=0;i<m;++i) if(rows[i]>=0) {
-            const int d=rows[i];
-            flux[d]+=p[i];
-            magnitude[ids[i/3]]+=std::abs(p[i]);
-            b[e][d]=p[i]/std::sqrt(g.volume);
-            for(int j=0;j<m;++j) if(rows[j]>=0)
-                a[d][rows[j]]+=r.tangent[i*(m+1)+j]+p[i]*p[j]/g.volume;
+        std::vector<double> current;
+        if(!laws.empty()&&laws[e]!=SolidLaw::linear) current=volume_row(g,u,laws[e]);
+        const auto* coupling=current.empty()?p:current.data();
+        for(int i=0;i<m;++i) for(const auto& [d,w]:*rows[i]) {
+            const double t=w*coupling[i];
+            flux[d]+=t;
+            // Scale before projecting onto n. Even if a quarter turn
+            // annihilates the normal coupling, its roundoff is measured
+            // against the magnitude of the full pressure traction.
+            const auto* f=coupling+3*(i/3);
+            magnitude[source[d]]+=std::abs(w)*(std::abs(f[0])+std::abs(f[1])+std::abs(f[2]));
+            b[e][d]+=t/std::sqrt(g.volume);
+            for(int j=0;j<m;++j) for(const auto& [other,v]:*rows[j])
+                a[d][other]+=w*v*(r.tangent[i*(m+1)+j]+p[i]*p[j]/g.volume);
         }
     }
-    if(std::find(used.begin(),used.end(),false)!=used.end()) throw std::invalid_argument("Unused spectrum vertex");
+    if(std::find(uses.begin(),uses.end(),0)!=uses.end()) throw std::invalid_argument("Unused spectrum vertex");
+    for(const auto& face:normal_faces) if(uses[face.center]!=2)
+        throw std::invalid_argument("Expected a shared normal face");
     // Each connected body can have a separate hydrostatic gauge. A free
-    // boundary can instead determine its pressure. Test B^T 1 before
-    // quotienting; never infer gauge freedom from the user's pressure pin.
+    // boundary or a changed configuration can determine its pressure.
+    // Test B(u)^T 1 before quotienting, independent of the pressure pin.
     std::vector<bool> constant(x.size(),true);
-    for(std::size_t i=0;i<x.size();++i) for(int d:free[i])
-        if(d>=0&&std::abs(flux[d])>1.e-11*magnitude[i]) constant[root(static_cast<int>(i))]=false;
+    for(int d=0;d<nd;++d) {
+        const int i=source[d];
+        if(std::abs(flux[d])>1.e-11*magnitude[i]) constant[root(i)]=false;
+    }
     for(std::size_t i=0;i<x.size();++i)
         if(parent[i]==static_cast<int>(i)&&constant[i]) ++result.constant_modes;
 
@@ -1203,11 +1276,13 @@ PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<
         for(int k=0;k<nd;++k) s[i][j]+=b[i][k]*b[j][k];
         s[j][i]=s[i][j];
     }
+    double scale=1.;
+    for(int i=0;i<np;++i) scale=std::max(scale,s[i][i]);
     // Cyclic symmetric Jacobi rotations for the small pressure space.
     for(int sweep=0;sweep<50;++sweep) {
         bool converged=true;
         for(int i=0;i<np;++i) for(int j=0;j<i;++j) {
-            if(std::abs(s[i][j])<=1.e-14) continue;
+            if(std::abs(s[i][j])<=1.e-14*scale) continue;
             converged=false;
             const double z=.5*(s[j][j]-s[i][i])/s[i][j];
             const double t=std::copysign(1./(std::abs(z)+std::hypot(1.,z)),z);
@@ -1225,7 +1300,8 @@ PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<
             auto& values=result.eigenvalues;
             for(int i=0;i<np;++i) {
                 const double d=s[i][i];
-                if(!(d>=-1.e-11&&d<=1.+1.e-11)) throw std::runtime_error("Invalid pressure spectrum");
+                if(!std::isfinite(d)||d< -1.e-11*scale||(laws.empty()&&d>1.+1.e-11))
+                    throw std::runtime_error("Invalid pressure spectrum");
                 values.push_back(d);
             }
             std::sort(values.begin(),values.end());
