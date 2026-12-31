@@ -2,7 +2,7 @@
 
 ## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
 
-[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 将实体厚度与支管轴向从联合细化中分开。以 8×16 步、四点流体求积和相同频率模式为基线，分别跟踪三处面板的位移波形和四个端口的流量。下一步隔离支管横向及主管开口的影响，先核对面内弯曲柔度再处理整圈弹性壁。用 [7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 的独立计数比较增加固体校正的成本，性能判断须包含阻抗响应构造及完整时间步。
+[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 将实体厚度与支管轴向从联合细化中分开。以 8×16 步、四点流体求积和相同频率模式为基线，分别跟踪三处面板的位移波形和四个端口的流量。[a7245da1](https://github.com/saitoasukakawaii/EONSim-new/commit/a7245da1d0937b1d37929de8edaf4646225e1afa) 已加入开口与面板横向控制及独立静力柔度检查。后续应检查面内两方向同时加密后的柔度收敛与根部约束影响，再扩展到整圈弹性壁。用 [7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 的独立计数比较增加固体校正的成本，性能判断须包含阻抗响应构造及完整时间步。
 
 ## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
 

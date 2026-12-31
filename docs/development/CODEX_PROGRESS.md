@@ -2,7 +2,7 @@
 
 ## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
 
-[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 在后向欧拉矩阵自由切线中复用流速和网格速度的插值，残量纯值通道省去导数。[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 为 Q1 固体子块增加可选的固定次数残量校正。[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 支持分开细化主管壁厚、支管壁厚与支管轴向，保留原有两级联合网格。
+[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 在后向欧拉矩阵自由切线中复用流速和网格速度的插值，残量纯值通道省去导数。[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 为 Q1 固体子块增加可选的固定次数残量校正。[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 支持分开细化主管壁厚、支管壁厚与支管轴向，保留原有两级联合网格。[a7245da1](https://github.com/saitoasukakawaii/EONSim-new/commit/a7245da1d0937b1d37929de8edaf4646225e1afa) 另加开口横向独立插结，并用刚度差直接检查三块面板的静力响应。
 
 ## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
 

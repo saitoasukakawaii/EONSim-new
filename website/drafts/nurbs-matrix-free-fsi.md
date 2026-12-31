@@ -6,7 +6,7 @@ algorithm: "Conforming NURBS ALE FSI"
 sourceReferences:
   - "EONSim L2_MONOLITHIC_FSI.md"
   - "EONSim src/physics/fsi/mapped_law.hpp"
-eonsimCommit: "4dbab72cb8ea5a8a3828268f960c40e9c606f6f4"
+eonsimCommit: "a7245da1d0937b1d37929de8edaf4646225e1afa"
 ---
 
 # 三维 NURBS 流固耦合中的矩阵自由切线
@@ -179,13 +179,18 @@ $$
 
 ## 分开核对厚度与轴向
 
-[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 在原联合细化选项之外增加三个独立等级。省略或取 −1 时继承 `-nurbs_branch_level`。等级 $l$ 将原区间分为 $2^l$ 段。支管轴向插结同时更新相应面板，开口处保持共形。
+[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 在原联合细化选项之外增加三个独立等级，[a7245da1](https://github.com/saitoasukakawaii/EONSim-new/commit/a7245da1d0937b1d37929de8edaf4646225e1afa) 进一步增加开口横向等级。省略或取 −1 时继承 `-nurbs_branch_level`。等级 $l$ 将原区间分为 $2^l$ 段。支管轴向插结同时更新相应面板，开口处保持共形。
 
 | 测试参数 | 方向 | 等级 |
 |---|---|---|
 | `-nurbs_trunk_wall_level` | 主管实体壁厚 | 0–3 |
 | `-nurbs_panel_level` | 弹性支管面板厚度 | 0–3 |
 | `-nurbs_branch_axial_level` | 支管从开口到终端的流向 | 0–2 |
+| `-nurbs_mouth_level` | 沿主动脉弓轴线的开口宽度方向 | 0–2 |
+
+开口横向插结同时细分支管横截面和流固面板，并将相同的结点传给主管全部体块上对应的三个弓段。其余六段按主管等级处理。该对照会同时改变局部流体和实体空间。
+
+[独立面板检查](../../tests/verify_nurbs_branched.cpp)用于隔离结构因素。在零位移、固定泊松比、时间步为 1 时，初始弹性切线正比于杨氏模量。对同一方向相减，$[J(2E)-J(E)]v=K_s(E)v$。惯性、流体和网格项相消。将作用限制到固定周边以外的固体行，在初始内表面施加单位法向压力，用共轭梯度法求解。静力柔度取面板中心的正 $y$ 位移。逐项比较独立组装参考的结果见[会话日志](../../docs/development/CODEX_SESSION_LOG.md)。
 
 [Leonetti 等](https://doi.org/10.1016/j.cma.2017.11.025)分别讨论薄壁的厚度锁定及插值锁定。这里保持三维 Neo-Hookean 本构，未使用该文的壳体修正。固定入口、周期、端口和求积，逐个改变细化方向并比较同位置的中心位移。仅凭两级解之间的差异不能判定锁定类型或空间收敛阶。
 

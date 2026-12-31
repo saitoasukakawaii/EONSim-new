@@ -2,7 +2,7 @@
 
 ## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
 
-[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 复用张量收缩，[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 在 Q1 固体块内做固定次数的预条件 Richardson 校正，[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 将薄壁离散的厚度与面内方向分开考察。见[推导和适用范围](../../website/drafts/nurbs-matrix-free-fsi.md)。参考 [张量积求和分解](https://doi.org/10.1016/j.cma.2014.12.013)及 [Leonetti 等关于厚度和插值锁定的分析](https://doi.org/10.1016/j.cma.2017.11.025)。当前仍用三维超弹性实体与原有求积，未采用壳体应变修正。
+[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 复用张量收缩，[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 在 Q1 固体块内做固定次数的预条件 Richardson 校正，[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 将薄壁离散的厚度与面内方向分开考察。见[推导和适用范围](../../website/drafts/nurbs-matrix-free-fsi.md)。参考 [张量积求和分解](https://doi.org/10.1016/j.cma.2014.12.013)及 [Leonetti 等关于厚度和插值锁定的分析](https://doi.org/10.1016/j.cma.2017.11.025)。当前仍用三维超弹性实体与原有求积，未采用壳体应变修正。[a7245da1](https://github.com/saitoasukakawaii/EONSim-new/commit/a7245da1d0937b1d37929de8edaf4646225e1afa) 用同一参考态两次矩阵自由方向作用之差消去惯性和流体贡献，核对开口面板柔度。
 
 ## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
 
