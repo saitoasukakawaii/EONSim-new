@@ -10,6 +10,7 @@
 namespace {
 using eonsim::SolidLaw;
 using eonsim::SolidCoefficients;
+using eonsim::VolumeLaw;
 using namespace eonsim::vem3d;
 using Points=std::vector<Vec3>;
 using Faces=std::vector<Face>;
@@ -106,6 +107,7 @@ void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
     };
     const auto initial=sample(u);
     near(initial.energy,0,"reference energy");
+    near(initial.pressure,0,"reference pressure");
     for(double f:initial.force)near(f,0,"reference force");
     for(double s:initial.cauchy)near(s,0,"reference stress");
     for(std::size_t a=0;a<u.size();++a) {
@@ -114,6 +116,11 @@ void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
     }
     const auto affine=sample(u,true);
     near(affine.jacobian,1.1*.95*1.2,"affine Jacobian");
+    const auto stretch=[](const Vec3& n) {
+        return std::hypot(1.1*n[0]+.2*n[1],.95*n[1]-.1*n[2],1.2*n[2]);
+    };
+    near(affine.fiber_stretch,stretch(p.fiber),"affine fiber stretch");
+    near(affine.sheet_stretch,stretch(p.sheet),"affine sheet stretch");
     if(law!=SolidLaw::linear) {
         const std::array<double,9> F{1.1,.2,0,0,.95,-.1,0,0,1.2};
         const auto ref=[&] {
@@ -144,6 +151,9 @@ void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
         for(double f:rigid.force)near(f,0,"finite rotation force");
         const auto q=sample(rotate(u));
         near(r.energy,q.energy,"superposed rotation energy");
+        near(r.pressure,q.pressure,"superposed rotation pressure");
+        near(r.fiber_stretch,q.fiber_stretch,"superposed rotation fiber stretch");
+        near(r.sheet_stretch,q.sheet_stretch,"superposed rotation sheet stretch");
         const int perm[3]={1,0,2},sign[3]={-1,1,1};
         for(int i=0;i<3;++i)for(int j=0;j<3;++j)
             near(q.cauchy[3*i+j],sign[i]*sign[j]*r.cauchy[3*perm[i]+perm[j]],"rotated stress");
@@ -183,20 +193,24 @@ void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
 
 void materials(const Projection& g) {
     for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,
-                  SolidLaw::nhk_quad,SolidLaw::stvk,SolidLaw::modified_stvk})response(g,law);
+                  SolidLaw::nhk_quad,SolidLaw::stvk,SolidLaw::modified_stvk}) {
+        if(g.mixed_pressure&&(law==SolidLaw::neo_hookean||law==SolidLaw::stvk||law==SolidLaw::modified_stvk))
+            rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,law,false);});
+        else response(g,law);
+    }
     SolidCoefficients mr;
     mr.c1=3; mr.c2=1.5;
     response(g,SolidLaw::mooney_rivlin,mr);
 
     SolidCoefficients hgo;
-    hgo.volume=eonsim::VolumeLaw::quad;
+    hgo.volume=VolumeLaw::quad;
     hgo.fiber={.8,.6,0}; hgo.sheet={.8,-.6,0};
     hgo.a4=2; hgo.b4=1.4; hgo.a6=3; hgo.b6=1.2; hgo.kappa=.12;
     response(g,SolidLaw::hgo,hgo);
     response(g,SolidLaw::hgo_ma,hgo);
 
     SolidCoefficients cardiac;
-    cardiac.volume=eonsim::VolumeLaw::m94;
+    cardiac.volume=VolumeLaw::m94;
     cardiac.fiber={.8,.6,0}; cardiac.sheet={-.6,.8,0};
     cardiac.c=1.2; cardiac.bf=2.3; cardiac.bs=1.4; cardiac.bfs=1.5;
     response(g,SolidLaw::guccione,cardiac);
@@ -344,9 +358,7 @@ void sfvem_rank_defect() {
 
 void mixed_projection() {
     const auto g=project(prism,rings,Formulation::sfvem_adaptive,6,true);
-    response(g,SolidLaw::linear);
-    response(g,SolidLaw::nhk_quad);
-    rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,SolidLaw::nhk_m94,false);});
+    materials(g);
     rejects<std::invalid_argument>([&]{apply_tangent(g,prism,Points(3),E,nu,SolidLaw::linear);});
     rejects<std::invalid_argument>([&]{project(prism,rings,Formulation::standard,6,true);});
     rejects<std::invalid_argument>([&]{project(prism,rings,Formulation::sfvem_adaptive,0);});
@@ -368,10 +380,48 @@ void mixed_projection() {
     const auto ref=evaluate(pointwise,u,E,nu,SolidLaw::nhk_quad,false);
     const double variance=(a+b)*(a+b)/3+4*a*a*b*b/45;
     near(ref.energy-r.energy,.5*bulk*cube.volume*variance,"condensed volume energy");
+    // Switching U at fixed displacement changes only V*U(mean J). The
+    // full-invariant HGO-MA fibers carry normal stress even at fixed p.
+    SolidCoefficients c;
+    c.fiber={1,0,0}; c.sheet={0,1,0};
+    c.a4=2; c.b4=1.4; c.a6=3; c.b6=1.2;
+    const double v=a*b/3,J=1+v;
+    const double quad=.5*bulk*v*v;
+    c.volume=VolumeLaw::quad;
+    const auto fiber=evaluate(cube,u,E,nu,SolidLaw::hgo_ma,false,c);
+    const auto local=evaluate(pointwise,u,E,nu,SolidLaw::hgo_ma,false,c);
+    near(fiber.pressure,-bulk*v,"HGO-MA quad pressure");
+    near(local.energy-fiber.energy,.5*bulk*cube.volume*variance,"HGO-MA volume variance");
+    // U' is linear for quad, so averaging the full Cauchy stress must
+    // preserve the fiber trace as well as the deviatoric components.
+    for(int i=0;i<9;++i) near(fiber.cauchy[i],local.cauchy[i],"HGO-MA mean stress");
+    const auto check_volume=[&](SolidLaw law,VolumeLaw volume,double energy,double pressure) {
+        c.volume=volume;
+        const auto matrix=evaluate(cube,u,E,nu,law,false);
+        const auto tissue=evaluate(cube,u,E,nu,SolidLaw::hgo_ma,false,c);
+        near(matrix.pressure,pressure,"mixed nHK pressure");
+        near(tissue.pressure,pressure,"mixed HGO-MA pressure");
+        near(matrix.energy-r.energy,cube.volume*(energy-quad),"mixed nHK volume difference");
+        near(tissue.energy-fiber.energy,cube.volume*(energy-quad),"mixed HGO-MA volume difference");
+        for(int i=0;i<9;++i)
+            near(tissue.cauchy[i]-fiber.cauchy[i],i%4==0?fiber.pressure-pressure:0.,"HGO-MA stress shift");
+    };
+    check_volume(SolidLaw::nhk_m94,VolumeLaw::m94,bulk*(v-std::log1p(v)),-bulk*v/J);
+    check_volume(SolidLaw::nhk_st91,VolumeLaw::st91,.25*bulk*(J*J-1-2*std::log1p(v)),-.5*bulk*(J-1/J));
+    // u_z = a*x*y gives |F e_x| = sqrt(1+a^2*y^2) and similarly for e_y.
+    // The rule integrates y^2 and y^4 exactly. Bound the next Taylor term
+    // using y^6 <= y^4. Both |mean F e_x| and RMS lie outside this interval.
+    for(std::size_t i=0;i<u.size();++i) u[i]={0,0,a*x[i][0]*x[i][1]};
+    const auto shear=evaluate(cube,u,E,nu,SolidLaw::hgo_ma,false,c);
+    constexpr double a2=a*a,lower=1+a2/6-a2*a2/40,upper=lower+a2*a2*a2/80;
+    for(double length:{shear.fiber_stretch,shear.sheet_stretch})
+        if(!(length>lower&&length<upper)) throw std::runtime_error("Expected mean physical stretch");
     // Tiny changes survive even when 1+H rounds to the identity.
     for(std::size_t i=0;i<u.size();++i) u[i]={1.e-18*x[i][0],0,0};
-    const auto tiny=evaluate(cube,u,E,.49999,SolidLaw::nhk_quad,false);
-    near(tiny.pressure/1.e-18,-E/(3*(1-2*.49999)),"sub-ulp pressure");
+    for(auto law:{SolidLaw::nhk_quad,SolidLaw::nhk_m94,SolidLaw::nhk_st91}) {
+        const auto tiny=evaluate(cube,u,E,.49999,law,false);
+        near(tiny.pressure/1.e-18,-E/(3*(1-2*.49999)),"sub-ulp pressure");
+    }
 }
 
 void star_geometry() {

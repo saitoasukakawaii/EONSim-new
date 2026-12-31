@@ -38,6 +38,8 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
         state.jacobian.resize(mesh.cells.size());
         state.min_jacobian.resize(mesh.cells.size());
         state.pressure.resize(mesh.cells.size());
+        state.fiber_stretch.resize(mesh.cells.size());
+        state.sheet_stretch.resize(mesh.cells.size());
         state.cauchy.resize(mesh.cells.size()*9);
         for(std::size_t e=0;e<mesh.cells.size();++e) {
             auto r=plan[e].response(gather(mesh.cells[e],state.displacement),false);
@@ -45,6 +47,8 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
             state.min_jacobian[e]=r.min_jacobian;
             state.jacobian[e]=r.jacobian;
             state.pressure[e]=r.pressure;
+            state.fiber_stretch[e]=r.fiber_stretch;
+            state.sheet_stretch[e]=r.sheet_stretch;
             std::copy(r.cauchy.begin(),r.cauchy.end(),state.cauchy.begin()+9*e);
             local[0]+=r.energy;
         }

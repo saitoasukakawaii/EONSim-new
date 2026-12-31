@@ -336,8 +336,8 @@ Material material(const Y& entry,const Options& options) {
     if(entry["density"]) m.density=number(entry["density"]);
     require((!options.dt&&!entry["density"])||m.density>0,"Positive density required for dynamics");
     if(options.mixed_pressure) {
-        require(m.law==SolidLaw::linear||m.law==SolidLaw::nhk_quad,
-                "mixed_pressure requires linear or nhk_quad");
+        require(m.law==SolidLaw::linear||has_split_volume(m.law),
+                "mixed_pressure requires linear, split Neo-Hookean, Mooney-Rivlin or a fiber law");
         const double bulk=m.young/(3*(1-2*m.poisson));
         require(bulk>0&&std::isfinite(bulk),"mixed_pressure requires a finite positive bulk modulus");
     }

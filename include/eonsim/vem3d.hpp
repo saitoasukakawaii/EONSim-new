@@ -47,6 +47,8 @@ struct Step {
     std::vector<int> projection_order;   ///< 各单元的实际梯度投影阶数。
     std::vector<double> pressure;        ///< 凝聚压力（Pa），受压为正，未启用时为零。
     PetscInt matrix_free_actions=0;       ///< 本步实际调用的矩阵自由 Jacobian 作用次数。
+    /// 各单元按参考体积平均的物理伸长 |F f₀| 和 |F s₀|，无纤维时为零。
+    std::vector<double> fiber_stretch,sheet_stretch;
 };
 
 /// 集体调用。仅 rank 0 解析和校验 YAML，返回各进程自己的单元、节点和代数布局。
