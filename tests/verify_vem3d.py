@@ -1009,6 +1009,10 @@ def boundary_volume(launch, work):
     shell.write_text(source.read_text()+"\nmatrix_free: true\nmatrix_free_pc: gamg\n")
     overlapped = work / "boundary_overlap.yaml"
     overlapped.write_text(shell.read_text()+"matrix_free_overlap: true\n")
+    # At step 3 the first full Newton update gives 0.42197446 on
+    # rank zero. The converged minimum is 0.42254179. Force a retry.
+    retry = work / "boundary_retry.yaml"
+    retry.write_text(overlapped.read_text().replace("min_fan_jacobian: 0.0", "min_fan_jacobian: 0.42225"))
     points, faces = mesh(2)
     shape = enriched_mesh([(x, 2*y, 2*z) if x == 2 else (x, y, z) for x, y, z in points], faces)
 
@@ -1024,7 +1028,8 @@ def boundary_volume(launch, work):
     # Independent ratios of signed tetrahedron volumes from the cell vertex
     # mean to each face-center fan, including the moving interior node.
     fan = [(.834228644022, .953111272288), (.630692540807, .914023747197), (.422541791917, .887419621716)]
-    for case, ranks, pin in ((source, 1, 0), (pinned, 1, 1), (shell, 2, 0), (overlapped, 2, 0)):
+    for case, ranks, pin in ((source, 1, 0), (pinned, 1, 1), (shell, 2, 0), (overlapped, 2, 0), (retry, 2, 0)):
+        overlap = case in (overlapped, retry)
         spectra, reports = [], []
         path = launch(case, ranks, spectra=spectra if ranks == 1 else None, reports=reports,
                       options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
@@ -1032,9 +1037,11 @@ def boundary_volume(launch, work):
         frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
         require(len(frames) == len(reports) == 3 and all(int(s["dofs"]) == 39 for s in reports),
                 "boundary volume fields and algebraic size")
+        if case == retry:
+            require(rows[-1]["domain_rejections"] > 0, "fan floor did not trigger collective backtracking")
         if ranks == 2:
             for stats in reports:
-                expected_count = int(stats["matrix_free_actions"]) if case == overlapped else 0
+                expected_count = int(stats["matrix_free_actions"]) if overlap else 0
                 require(int(stats["matrix_free_overlapped_actions"]) == expected_count, "boundary overlap count")
             require(all(int(s["gamg_block_size"]) == 1 and int(s["pressure_mass"]) == 1
                         and int(s["gamg_modes"]) > 0 for s in reports), "boundary GAMG blocks")
@@ -1070,7 +1077,8 @@ def boundary_volume(launch, work):
             reference = rows, states
         elif ranks == 2:
             compare(reference, (rows, states))
-        print(f"boundary_volume ranks={ranks} overlap={int(case == overlapped)} pin={pin} q={q:.10g} J={cells[1][0]:.12g} "
+        print(f"boundary_volume ranks={ranks} overlap={int(overlap)} pin={pin} q={q:.10g} J={cells[1][0]:.12g} "
+              f"fan_min={rows[-1]['min_J_fan']:.9g} rejected={rows[-1]['domain_rejections']:g} "
               f"actions={sum(r['matrix_free_actions'] for r in rows):g} "
               f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
 
@@ -1098,8 +1106,9 @@ def boundary_fold(launch, work):
     output = launch(case("diagnostic", .25), 2)
     row, = history(output, 1, 0, boundary=True)
     close([row["min_J"], row["min_J_fan"]], [.170309635153, -1], "self-intersecting base")
-    fields(output, 2, (points, cells), order=1, pressures=[0, -9.080173190508],
-           expected_minima=[1, .170309635153], fan_minima=[1, -1])
+    _, elements = fields(output, 2, (points, cells), order=1, pressures=[0, -9.080173190508],
+                         expected_minima=[1, .170309635153], fan_minima=[1, -1])
+    close([elements[i][0] for i in range(2)], [1, 1], "folded patch projected volumes")
 
     # A strictly positive floor must also reject a valid but compressed fan
     # (minimum 1/2). A rejected initial Dirichlet state publishes no frames.

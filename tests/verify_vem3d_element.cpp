@@ -886,6 +886,8 @@ void boundary_fan_guard() {
     // collapses, then edges 1-2 and 3-0 cross at (0,1/11,0).
     const Points x{{0,0,0},{.125,0,0},{1,1,0},{0,1,0},{.25,.5,1}};
     const Faces faces{{0,1,2,3},{0,1,4},{1,2,4},{2,3,4},{3,0,4}};
+    rejects<std::invalid_argument>([&]{project(x,faces,mode,6,true,false,0.);});
+    rejects<std::invalid_argument>([&]{project(x,faces,mode,6,true,true,std::numeric_limits<double>::quiet_NaN());});
     const auto diagnostic=project(x,faces,mode,6,true,true);
     const auto guard=project(x,faces,mode,6,true,true,0.);
     for(double d:{.125,.25}) {
@@ -898,6 +900,12 @@ void boundary_fan_guard() {
         for(bool tangent:{false,true})
             rejected([&]{evaluate_incompressible(guard,u,0.,E,law,tangent);});
         rejected([&]{apply_incompressible_tangent(guard,u,0.,u,1.,E,law);});
+        // A Krylov vector may fold the mesh at unit amplitude. Only the
+        // base point is subject to the guard.
+        apply_incompressible_tangent(guard,Points(x.size()),0.,u,1.,E,law);
+        std::vector<std::array<int,3>> fixed(x.size(),{1,1,1});
+        fixed.back()[2]=0;
+        rejected([&]{pressure_spectrum(x,{faces},fixed,mode,6,u,{law},{},true,0.);});
     }
     // z -> z + 3xy warps both horizontal faces but preserves every fan volume.
     const Points box{{0,0,0},{1,0,0},{1,1,0},{0,1,0},{0,0,1},{1,0,1},{1,1,1},{0,1,1}};
