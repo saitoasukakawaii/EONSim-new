@@ -604,13 +604,8 @@ std::vector<Term> action_scales(const Problem& p,const Space& s,const Evaluation
         scale.push_back({s.wall0+i,p.wall->mass[ii]/p.dt+p.dt*p.wall->stiffness[ii]});
     }
     if(s.rank==0 && p.vessel) {
-        Vector unit(s.nw);
-        for(int j=0;j<s.nw;++j) {
-            unit[j]=1;
-            const auto d=solid_action(p,state.diagnostics,unit)[j];
-            unit[j]=0;
-            scale.push_back({s.wall0+j,std::abs(d)});
-        }
+        const auto d=p.vessel->diagonal(state.diagnostics.wall_displacement,p.dt);
+        for(int j=0;j<s.nw;++j) scale.push_back({s.wall0+j,std::abs(d[j])});
     }
     return scale;
 }

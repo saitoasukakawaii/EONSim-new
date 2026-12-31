@@ -19,6 +19,8 @@ struct Vessel {
     Vector force(const Vector& u) const; ///< Internal force +dE/du.
     double energy(const Vector& u) const; ///< Stored energy in reference volume.
     Vector tangent(const Vector& u,const Vector& du) const; ///< d(force)[du].
+    /// Exact diagonal of M/dt + dt*K_tan(u) for a positive time step.
+    Vector diagonal(const Vector& u,double dt) const;
 
 private:
     struct Sample {
@@ -26,6 +28,7 @@ private:
         std::array<int,6> ids;
         std::array<double,6> shape;
         std::array<Point,6> gradient;
+        std::array<Point,3> displacementGradient(const Vector& u) const;
     };
     std::vector<Sample> samples;
     double thickness=0,density=0,mu=0,lambda=0;

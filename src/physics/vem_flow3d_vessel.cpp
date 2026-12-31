@@ -124,10 +124,9 @@ void gauss(const double (&x)[N],const double (&w)[N],Visit visit) {
         visit(.5*(1+sign*x[i]),.5*w[i]);
 }
 
-// W = mu/2 (F:F-3) - mu log J + lambda/2 (log J)^2.
-// Evaluate the stress or its directional derivative without a 9x9 tensor.
-double material(const Matrix& g,const Matrix& h,double mu,double lambda,bool tangent,Matrix& p) {
-    Matrix f=g,invT;
+// Shared kinematics for the stress, tangent action and tangent diagonal.
+double deformation(const Matrix& g,Matrix& invT,double& distortion) {
+    Matrix f=g;
     for(int i=0;i<3;++i) f[i][i]+=1;
     const double j=det(f);
     require(j>0&&std::isfinite(j),"Invalid vessel deformation Jacobian");
@@ -136,7 +135,7 @@ double material(const Matrix& g,const Matrix& h,double mu,double lambda,bool tan
         for(double& a:invT[i]) a/=j;
     }
     const double norm2=dot(g[0],g[0])+dot(g[1],g[1])+dot(g[2],g[2]);
-    double logj,distortion;
+    double logj;
     if(norm2<.0625) {
         // Expand det(I+g) to avoid cancellation in small displacements.
         double higher=det(g);
@@ -153,6 +152,15 @@ double material(const Matrix& g,const Matrix& h,double mu,double lambda,bool tan
         logj=std::log(j);
         distortion=.5*(dot(f[0],f[0])+dot(f[1],f[1])+dot(f[2],f[2])-3)-logj;
     }
+    return logj;
+}
+
+// W = mu/2 (F:F-3) - mu log J + lambda/2 (log J)^2.
+// Evaluate the stress or its directional derivative without a 9x9 tensor.
+double material(const Matrix& g,const Matrix& h,double mu,double lambda,bool tangent,Matrix& p) {
+    Matrix invT;
+    double distortion;
+    const double logj=deformation(g,invT,distortion);
     double dlogj=0;
     if(tangent) for(int i=0;i<3;++i) dlogj+=dot(invT[i],h[i]);
     for(int i=0;i<3;++i) for(int k=0;k<3;++k) {
@@ -253,17 +261,46 @@ Vector Vessel::mass(const Vector& v) const {
     return result;
 }
 
+Matrix Vessel::Sample::displacementGradient(const Vector& u) const {
+    Matrix g{};
+    for(int j=0;j<6;++j) for(int i=0;i<3;++i) for(int k=0;k<3;++k)
+        g[i][k]+=u[ids[j]+i]*gradient[j][k];
+    return g;
+}
+
+Vector Vessel::diagonal(const Vector& u,double dt) const {
+    require(dt>0&&std::isfinite(dt),"Invalid vessel time step");
+    validate(u);
+    certify(u,radius,thickness,length);
+    Vector result(size);
+    for(const auto& q:samples) {
+        Matrix invT;
+        double distortion;
+        const double logj=deformation(q.displacementGradient(u),invT,distortion);
+        const double coeff=mu+lambda-lambda*logj;
+        for(int j=0;j<6;++j) {
+            const auto& grad=q.gradient[j];
+            const double mass=density*q.shape[j]*q.shape[j];
+            const double shear=mu*dot(grad,grad);
+            for(int i=0;i<3;++i) {
+                const double a=dot(invT[i],grad);
+                result[q.ids[j]+i]+=q.volume*(mass/dt+dt*(shear+coeff*a*a));
+            }
+        }
+    }
+    validate(result);
+    return result;
+}
+
 double Vessel::elasticity(const Vector& u,const Vector* direction,Vector* result) const {
     validate(u);
     if(direction) validate(*direction);
     certify(u,radius,thickness,length);
     double value=0;
     for(const auto& q:samples) {
-        Matrix g{},h{},stress;
-        for(int j=0;j<6;++j) for(int i=0;i<3;++i) for(int k=0;k<3;++k) {
-            g[i][k]+=u[q.ids[j]+i]*q.gradient[j][k];
-            if(direction) h[i][k]+=(*direction)[q.ids[j]+i]*q.gradient[j][k];
-        }
+        const auto g=q.displacementGradient(u);
+        const auto h=direction?q.displacementGradient(*direction):Matrix{};
+        Matrix stress;
         value+=q.volume*material(g,h,mu,lambda,direction!=nullptr,stress);
         if(result) for(int j=0;j<6;++j) for(int i=0;i<3;++i)
             (*result)[q.ids[j]+i]+=q.volume*dot(stress[i],q.gradient[j]);

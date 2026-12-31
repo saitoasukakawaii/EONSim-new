@@ -93,6 +93,20 @@ void exact(const Vessel& v,double thickness,double rho,double mu,double lambda) 
     near(v.energy(column(0,1e-10))*1e20,.5*mu*volume*dz2,"Small shear energy",1e-9);
 }
 
+void diagonal(const Vessel& v,const Vector& u) {
+    constexpr double dt1=.002,dt2=.48;
+    const auto d1=v.diagonal(u,dt1),d2=v.diagonal(u,dt2);
+    check(int(d1.size())==v.size&&int(d2.size())==v.size,"Invalid diagonal size");
+    Vector e(v.size);
+    for(int i=0;i<v.size;++i) {
+        e[i]=1;
+        const double m=v.mass(e)[i],k=v.tangent(u,e)[i];
+        near(d1[i],m/dt1+dt1*k,"Vessel diagonal with small time step",1e-13);
+        near(d2[i],m/dt2+dt2*k,"Vessel diagonal with large time step",1e-13);
+        e[i]=0;
+    }
+}
+
 void derivatives(const Vessel& v) {
     Vector u(v.size),a(v.size),b(v.size);
     for(int i=0;i<v.size;++i) {
@@ -100,6 +114,8 @@ void derivatives(const Vessel& v) {
         a[i]=.21*std::cos(1.31*i+.13);
         b[i]=.44*std::sin(2.17*i+.1);
     }
+    diagonal(v,Vector(v.size));
+    diagonal(v,u);
     constexpr double eps=1e-6;
     const auto up=shift(u,a,eps),um=shift(u,a,-eps);
     const double slope=(v.energy(up)-v.energy(um))/(2*eps);
@@ -134,6 +150,11 @@ int main() {
         const auto bad=expansion(0,-2.01*h);
         reject([&]{ v.force(bad); });
         reject([&]{ v.tangent(bad,column(0,1)); });
+        reject([&]{ v.diagonal(bad,.01); });
+        reject([&]{ v.diagonal(Vector(47),.01); });
+        reject([&]{ v.diagonal(Vector(48),0); });
+        reject([&]{ v.diagonal(Vector(48),-1); });
+        reject([&]{ v.diagonal(Vector(48),std::numeric_limits<double>::infinity()); });
         // Mixed Bernstein coefficients can still define an admissible map.
         check(v.energy(expansion(0,-1.96*h))>0,"Positive compressed span rejected");
         reject([&]{ vessel(0,h,L,rho,mu,lambda); });
@@ -145,7 +166,7 @@ int main() {
         reject([&]{ v.force(Vector(47)); });
         reject([&]{ v.mass(column(1,std::numeric_limits<double>::infinity())); });
         reject([&]{ v.tangent(Vector(48),Vector(49)); });
-        std::cout<<"Vessel traces, mass, constitutive response and span checks passed\n";
+        std::cout<<"Vessel traces, mass, constitutive response, diagonal and span checks passed\n";
         return 0;
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';
