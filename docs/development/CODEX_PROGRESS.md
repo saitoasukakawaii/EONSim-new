@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | 二维流体 VEM
+
+6880bca、0b69db9 实现[二阶无散度虚单元](../../cases/vem/FLOW.md)，包括稳态 Stokes 和 Navier–Stokes、后向欧拉、YAML 与 VTU。串行参考解通过局部再现、制造解收敛、通道流、方腔及时间推进检查。PETSc 入口已接线，本地未实测。
+
 ## 2026-12-28 | FSI 运动初态
 
 [Womersley 与壁面运动](FSI_INITIAL_MOTION.md)支持匹配双域的同相位初始速度、壁面和 ALE 加速度以及检查点签名。4 套网格的 1D 校准、初场、128 核两步试跑已验证。长期周期性留待正式计算完成后检查。

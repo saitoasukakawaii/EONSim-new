@@ -1,5 +1,7 @@
 # EONSim
 
+[二维不可压缩流体 VEM](cases/vem/FLOW.md) 提供独立的 `eonsim-vem-flow` 入口，支持直边多边形上的 Stokes、Navier–Stokes 与固定步长后向欧拉。示例包括解析通道流与正则化顶盖方腔。
+
 [二维多边形虚拟元](cases/vem/README.md)提供独立的 C++17 入口 `eonsim-vem`，支持一阶泊松、平面应力、平面应变与稳态导热驱动的平面应力。附[研究资料与示例核对](docs/research/VEMHUB.md)。
 
 [跨算例调参与精度回归](benchmarks/portable/README.md)提供独立流体、超弹性固体和 FSI 的配置示例，说明如何切换线程、校验原方程残差、按同轮实测成本筛选参数。
