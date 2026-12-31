@@ -62,6 +62,20 @@ void verify(MPI_Comm comm,int rank,int size) {
     double maximum=0;
     MPI_Allreduce(&error,&maximum,1,MPI_DOUBLE,MPI_MAX,comm);
     expect(comm,ok&&maximum<1e-8,"PETSc shear velocity, pressure or cell ownership");
+    // The same shear also solves the rotational form with the gradient
+    // of x^3. Check the P0 Bernoulli pressure, not the static pressure.
+    p.rotational=p.pressure_robust=true;
+    p.force=[](Point x,double)->Point { return {3*x[0]*x[0],0,0}; };
+    const auto robust=solve(comm,p,petsc_solve);
+    bool balanced=true;
+    for(const auto& c:robust.local) {
+        const double x=c.center[0],y=c.center[1];
+        const double target=x*x*x+x/16-.25+.5*(y*y+1./48-1./3);
+        balanced=balanced && std::abs(c.pressure-target)<1e-8 &&
+                 std::hypot(c.mean_velocity[0]-y,c.mean_velocity[1],c.mean_velocity[2])<1e-8;
+    }
+    expect(comm,balanced && std::abs(robust.history[0].convective_power)<1e-12,
+           "PETSc reconstructed rotational shear");
     if(!rank) std::cout<<"PETSc VEM shear ranks="<<size<<" max_error="<<maximum
                        <<" residual="<<s.residual<<" div="<<s.divergence_l2<<'\n';
 }

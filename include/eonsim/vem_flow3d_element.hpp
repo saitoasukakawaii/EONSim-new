@@ -14,6 +14,7 @@ using Vector = std::vector<double>;
 struct Element {
     double volume=0, h=0; ///< Positive volume and cell diameter.
     Point center{}; ///< Volume centroid of the triangulated boundary geometry.
+    Point kernel_point{}; ///< Interior point visible from the entire boundary.
     std::vector<Point> nodes;
     std::vector<std::array<int,3>> triangles; ///< Outward oriented surface triangles.
     Vector B; ///< n entries, integral of the divergence.

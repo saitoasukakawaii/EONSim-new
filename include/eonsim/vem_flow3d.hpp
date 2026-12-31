@@ -30,16 +30,18 @@ struct Problem {
     bool convection=true;
     Field boundary; ///< velocity at current position and time, defaults to zero
     Field initial; ///< initial velocity at physical nodes, default rest
-    Field force; ///< body force per unit volume, sampled at current cell centroid
+    Field force; ///< body force per volume, evaluated in physical coordinates
     Field motion; ///< prescribed ALE position from reference point and time
     std::optional<Wall> wall; ///< unit cube top membrane, remaining walls fixed
     std::function<Vector(double)> wall_load; ///< generalized external loads in N
+    bool pressure_robust=false; ///< BDM1 load instead of cell-centroid sampling
+    bool rotational=false; ///< fixed-domain NS with BDM1 transport and Bernoulli pressure
 };
 
 struct CellState {
     int id;
     Point center;
-    double volume,pressure,divergence;
+    double volume,pressure,divergence; ///< pressure is Bernoulli pressure if rotational
     Point mean_velocity;
     std::array<Point,3> velocity_slope; ///< gradient of P1 L2 fit, indexed [component][direction]
     std::vector<int> ids; ///< global vertex IDs followed by shared face-center IDs
@@ -50,6 +52,10 @@ struct Step {
     double time=0,residual=0,divergence_l2=0,gcl=0,volume=0;
     int iterations=0,krylov_iterations=0;
     Vector wall_displacement,wall_velocity,fluid_on_wall;
+    double kinetic_energy=0; ///< fluid kinetic energy from the stabilized mass, J
+    double viscous_dissipation=0; ///< symmetric-gradient and stabilization power, W
+    double be_dissipation=0; ///< backward Euler jump norm in the current mass metric, W
+    double convective_power=0; ///< velocity times convection, including ALE transport, W
     double power_defect=0; ///< absolute virtual-work mismatch at the interface, W
 };
 struct Result {

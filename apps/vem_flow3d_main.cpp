@@ -14,8 +14,8 @@
 namespace {
 using namespace eonsim::flow3d;
 constexpr const char* usage =
-    "Usage: eonsim-vem-flow3d {shear|ale|membrane} output_prefix [n=3] [steps]\n"
-    "  n >= 3, shear uses one steady step, ale and membrane default to two steps.\n";
+    "Usage: eonsim-vem-flow3d {shear|ale|membrane|centroid|gradient|vortex} output_prefix [n=3] [steps]\n"
+    "  n >= 3, shear/centroid/gradient use one steady step. Other cases default to two steps.\n";
 
 int positive(std::string_view arg) {
     int n=0;
@@ -38,6 +38,22 @@ Problem example(std::string_view name,int n,int steps) {
     if(name=="shear") {
         if(steps!=1) throw std::runtime_error("Steady shear takes one step");
         p.boundary=[](Point x,double) -> Point { return {x[1],0,0}; };
+    } else if(name=="centroid" || name=="gradient") {
+        if(steps!=1) throw std::runtime_error("Gradient balance takes one steady step");
+        p.viscosity=.05;
+        p.convection=false;
+        p.pressure_robust=name=="gradient";
+        // f=grad(x^3+2xy-z^2), with zero velocity and a nontrivial pressure.
+        p.force=[](Point x,double)->Point { return {3*x[0]*x[0]+2*x[1],2*x[0],-2*x[2]}; };
+    } else if(name=="vortex") {
+        p.dt=.025;
+        p.viscosity=.08;
+        p.pressure_robust=p.rotational=true;
+        p.initial=[](Point a,double)->Point {
+            const auto [x,y,z]=a;
+            const double X=x*(1-x),Y=y*(1-y),w=256*X*Y*z*(1-z);
+            return {w*X*(1-2*y),-w*Y*(1-2*x),0};
+        };
     } else if(name=="ale") {
         p.dt=.05;
         p.initial=p.boundary=[](Point,double) -> Point { return {.25,-.1,.2}; };
@@ -56,16 +72,23 @@ Problem example(std::string_view name,int n,int steps) {
         throw std::runtime_error("Unknown 3D VEM flow case");
     }
     p.mesh=box(n,n,n);
+    if(name=="centroid" || name=="gradient") {
+        // Avoid the accidental cancellation of a centroid load on uniform cubes.
+        constexpr Point stretch{-.52,.32,-.16};
+        for(auto& x:p.mesh.vertices) for(int d=0;d<3;++d)
+            x[d]+=stretch[d]*x[d]*(1-x[d]);
+    }
     return p;
 }
 
-void write_owned(const std::string& prefix,int rank,const Result& result) {
+void write_owned(const std::string& prefix,int rank,const Result& result,bool bernoulli) {
     std::ofstream file;
     file.exceptions(std::ios::badbit|std::ios::failbit);
     file.open(prefix+".rank"+std::to_string(rank)+".csv");
     file.imbue(std::locale::classic());
     file<<std::setprecision(std::numeric_limits<double>::max_digits10)
-        <<"cell_id,x,y,z,volume,pressure,divergence,mean_ux,mean_uy,mean_uz\n";
+        <<"cell_id,x,y,z,volume,"<<(bernoulli?"bernoulli_pressure":"pressure")
+        <<",divergence,mean_ux,mean_uy,mean_uz\n";
     for(const auto& c:result.local) {
         file<<c.id;
         for(double a:c.center) file<<','<<a;
@@ -82,7 +105,9 @@ void report(const Result& result) {
     for(const auto& s:result.history) {
         std::cout<<"time="<<s.time<<" newton="<<s.iterations<<" krylov="<<s.krylov_iterations
                  <<" residual="<<s.residual<<" divergence_l2="<<s.divergence_l2
-                 <<" gcl="<<s.gcl<<" volume="<<s.volume<<" power_defect="<<s.power_defect<<'\n';
+                 <<" gcl="<<s.gcl<<" volume="<<s.volume<<" power_defect="<<s.power_defect
+                 <<" viscous_dissipation="<<s.viscous_dissipation<<" be_dissipation="<<s.be_dissipation
+                 <<" kinetic_energy="<<s.kinetic_energy<<" convective_power="<<s.convective_power<<'\n';
         for(std::size_t i=0;i<s.wall_displacement.size();++i)
             std::cout<<"control="<<i<<" displacement="<<s.wall_displacement[i]
                      <<" velocity="<<s.wall_velocity.at(i)<<" fluid_on_wall="<<s.fluid_on_wall.at(i)<<'\n';
@@ -103,8 +128,9 @@ int main(int argc,char** argv) {
         const std::string_view name=argv[1];
         const auto prefix=std::filesystem::path(argv[2]).filename();
         if(prefix.empty()||prefix=="."||prefix=="..") throw std::runtime_error("Invalid output prefix");
+        const bool steady=name=="shear" || name=="centroid" || name=="gradient";
         const auto p=example(name,argc>3?positive(argv[3]):3,
-                             argc>4?positive(argv[4]):(name=="shear"?1:2));
+                             argc>4?positive(argv[4]):(steady?1:2));
         result=solve(MPI_COMM_WORLD,p);
         if(result.history.size()!=static_cast<std::size_t>(p.steps))
             throw std::runtime_error("Incomplete flow history");
@@ -112,7 +138,7 @@ int main(int argc,char** argv) {
             if(step.wall_displacement.size()!=step.wall_velocity.size()||
                step.wall_displacement.size()!=step.fluid_on_wall.size())
                 throw std::runtime_error("Incomplete membrane response");
-        write_owned(argv[2],rank,result);
+        write_owned(argv[2],rank,result,p.rotational);
     } catch(const std::exception& error) {
         std::cerr<<"eonsim-vem-flow3d rank "<<rank<<": "<<error.what()<<'\n';
         local=1;

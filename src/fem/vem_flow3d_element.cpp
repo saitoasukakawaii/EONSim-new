@@ -167,6 +167,7 @@ Tensor moments(Element& e,std::vector<Point>& x,double& volume) {
     c=p+(1/volume)*c;
     const Point base=e.nodes.front();
     e.center=base+e.h*c;
+    e.kernel_point=base+e.h*p;
     for(std::size_t j=e.nodes.size();j<x.size();++j) e.nodes.push_back(base+e.h*x[j]);
     for(auto& a:x) a=a-c;
     Tensor M{};

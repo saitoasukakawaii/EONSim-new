@@ -1,4 +1,4 @@
-"""Regression for the three built-in 3x3x3 MPI VEM flow examples."""
+"""Regression for the built-in 3x3x3 MPI VEM flow examples."""
 import argparse
 import csv
 import math
@@ -29,10 +29,12 @@ def history(case, stdout):
         else:
             require(controls and data["control"] == len(controls[-1]), "control ordering")
             controls[-1].append(data)
-    require(len(steps) == (1 if case == "shear" else 2), "incomplete or duplicated history")
+    steady = case in ("shear", "centroid", "gradient")
+    dt = 0 if steady else (.025 if case == "vortex" else .05)
+    require(len(steps) == (1 if steady else 2), "incomplete or duplicated history")
     previous = [0.]*4
     for i, (step, wall) in enumerate(zip(steps, controls)):
-        near(step["time"], 0 if case == "shear" else .05*(i+1), 1e-14, "time")
+        near(step["time"], dt*(i+1), 1e-14, "time")
         for key, limit in (("residual", 1e-9), ("divergence_l2", 1e-9),
                            ("gcl", 1e-10), ("power_defect", 1e-11)):
             require(0 <= step[key] <= limit, f"step {i}: {key}={step[key]}")
@@ -46,6 +48,17 @@ def history(case, stdout):
                 require(max(abs(c[key]) for c in wall) > 1e-6, f"missing {key}")
             power = sum(c["fluid_on_wall"]*c["velocity"] for c in wall)
             require(abs(power) > 1e-6, "trivial interface power")
+    if case == "vortex":
+        require(steps[0]["kinetic_energy"] > steps[1]["kinetic_energy"] > 0, "vortex decay")
+        loss = (steps[0]["kinetic_energy"]-steps[1]["kinetic_energy"])/dt
+        near(loss, steps[1]["viscous_dissipation"]+steps[1]["be_dissipation"], 1e-9,
+             "vortex energy balance")
+        for step in steps:
+            near(step["convective_power"], 0, 1e-12, "spurious rotational work")
+    if case == "gradient":
+        near(steps[0]["kinetic_energy"], 0, 1e-16, "gradient-induced flow")
+    if case == "centroid":
+        require(steps[0]["kinetic_energy"] > 1e-10, "missing centroid load control")
     return steps, controls
 
 
@@ -60,7 +73,14 @@ def wall_height(x, y, wall):
     return 1.125*sum(w*c["displacement"] for w, c in zip(f, wall))/(1+.125*sum(f))
 
 
+def widths(cell):
+    return [(1 + c*(1-(2*j+1)/3))/3 for c, j in
+            zip((-.52, .32, -.16), (cell % 3, cell//3 % 3, cell//9))]
+
+
 def expected_volume(case, cell, wall):
+    if case in ("gradient", "centroid"):
+        return math.prod(widths(cell))
     # On a face with its fan center at the corner mean, the integral of
     # the piecewise-linear normal displacement is area times the corner mean.
     i, j, k = (cell % 3)/3, (cell//3 % 3)/3, (cell//9)/3
@@ -87,7 +107,16 @@ def fields(case, prefix, ranks, step, wall):
                 require(c["volume"] > 0, f"inverted cell {key}")
                 near(c["volume"], expected_volume(case, key, wall), 1e-11, f"cell {key} volume")
                 near(c["divergence"], 0, 1e-8, f"cell {key} divergence")
-                if case != "membrane":
+                if case == "vortex":
+                    require("bernoulli_pressure" in c and "pressure" not in c, "pressure name")
+                if case == "gradient":
+                    x, y, z = c["x"], c["y"], c["z"]
+                    dx, _, dz = widths(key)
+                    p = x**3+x*dx**2/4+2*x*y-z*z-dz**2/12-5/12
+                    near(c["pressure"], p, 1e-8, f"cell {key} mean pressure")
+                    for axis in "xyz":
+                        near(c["mean_u"+axis], 0, 1e-9, f"cell {key} spurious velocity")
+                if case in ("shear", "ale"):
                     velocity = (c["y"], 0., 0.) if case == "shear" else (.25, -.1, .2)
                     for axis, component in zip("xyz", velocity):
                         near(c["mean_u"+axis], component, 1e-9, f"cell {key} u{axis}")
@@ -131,7 +160,7 @@ def main():
     args.executable = args.executable.resolve(strict=True)
     if min(args.ranks) < 1:
         parser.error("ranks must be positive")
-    for case in ("shear", "ale", "membrane"):
+    for case in ("shear", "ale", "membrane", "centroid", "gradient", "vortex"):
         baseline = run(args, case, args.ranks[0])
         for ranks in args.ranks[1:]:
             actual = run(args, case, ranks)

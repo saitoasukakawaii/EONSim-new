@@ -570,13 +570,15 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(s.test_filter(['a','b']),['-R','^(a|b)$'])
 
     def test_vem_flow3d(self):
-        for path in ('src/fem/vem_flow3d_element.cpp', 'src/physics/vem_flow3d.cpp',
+        for path in ('src/fem/vem_flow3d_reconstruction.cpp', 'tests/verify_vem_flow3d_robust.cpp',
+                     'src/fem/vem_flow3d_element.cpp', 'src/physics/vem_flow3d.cpp',
                      'src/physics/vem_flow3d_wall.cpp', 'src/algebra/vem_flow3d_mpi.cpp',
                      'src/algebra/vem_flow3d_petsc.cpp', 'apps/vem_flow3d_main.cpp',
                      'cmake/EONSimVemFlow3DTests.cmake', 'tests/verify_vem_flow3d.py'):
             selected = s.classify([path], POLICY)['tests']
             self.assertTrue({'vem_flow3d_cli', 'vem_flow3d_element', 'vem_flow3d_wall',
                              'vem_flow3d_mpi1', 'vem_flow3d_mpi2', 'vem_flow3d_mpi4',
+                             'vem_flow3d_reconstruction', 'vem_flow3d_robust_mpi2',
                              'vem_flow3d_coupled_mpi2', 'vem_flow3d_petsc_mpi2'} <= set(selected))
             self.assertIn('eonsim-vem-flow3d', s.targets_for(selected, POLICY['tests']))
 
