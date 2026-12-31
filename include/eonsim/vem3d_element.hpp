@@ -53,6 +53,20 @@ struct Projection : CellGeometry {
 Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                    Formulation formulation=Formulation::standard,int max_order=6,bool mixed_pressure=false);
 
+/// 小网格参考构形的混合谱诊断。按连通分量排除确实为零模态的常压力。
+struct PressureSpectrum {
+    int free_dofs=0,constant_modes=0,extra_null=0;
+    double beta=0; ///< 额外核存在时为 0。若所有压力都是常数基准，商空间为空。
+    std::vector<double> eigenvalues; ///< 质量归一化压力 Schur 矩阵升序特征值（含零）。
+};
+
+/// 以单元混合线性切线、单位剪切模量和参考体积压力质量计算 inf-sup 数值指标。
+/// cells 使用整个网格的顶点编号，每顶点 fixed 的三个非零分量分别约束对应位移。
+/// 仅用于已校验的小型网格。稠密诊断最多 128 单元、1200 个自由位移分量。
+/// 未施加压力基准或接触约束，不含材料切线、载荷或已变形状态的影响。
+PressureSpectrum pressure_spectrum(const std::vector<Vec3>& points,const std::vector<std::vector<Face>>& cells,
+                                   const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order);
+
 struct Response {
     double energy=0;                     ///< 含稳定项的单元总应变能（J）。
     double pressure=0;                   ///< 混合离散的单元压力（Pa，压缩为正），纯位移时为 0。

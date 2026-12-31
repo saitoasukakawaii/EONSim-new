@@ -373,6 +373,8 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 - 单进程运行 `g++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Wpedantic -I../deps/include -Iinclude tests/verify_vem3d_element.cpp src/physics/vem3d_element.cpp src/physics/hyperelastic.cpp -o ../joint_sfv && ../joint_sfv`。联合切线作用最大缩放差 1.30451e−14，中心差分 4.93349e−9。全边界固定位移，2³/3³/4³ 单元规则网格分别多出 4/7/10 个零模态。内面分片星形网格均只有常数核，β 为 0.456758/0.422634/0.405206。3³ 改变长度尺度后全谱通过。
 - 本地 `python3 -m py_compile tests/verify_vem3d.py tests/verify_vem3d_interfaces.py` 通过。辅助稠密 Newton 验算双单元平面接触和滑移的六个解析状态，Open MPI 单、双进程辅助读取与分区核对通过。双体两种材料的辅助 Newton 在 1、2 进程上核对接触力 40 N、两侧压力 3.33333 和 13.33333 Pa。辅助测试用 PETSc 类型声明，不作为真实 PETSc 求解证据。实际 PETSc 3.23.7 Release 联合求解以本 PR 的 Core numerical validation 日志为准。未跑 Debug、历史版本、GPU 或多机。
 
+- 把 `3fc4a3f` 的测试谱例程提升为按实际掩码逐分量装配的单进程诊断。优化编译重跑谱与单元测试。另用正式 YAML、MPI 单进程入口和替代 PETSc 初始化的辅助程序核对 `--pressure-spectrum`。27 个非均匀单元三面对称约束时自由分量 144、β=0.434252，改全边界固定位移后自由分量 24、常压力核 1、额外核 7，退出码 3。PETSc 3.23.7 的 `PCGAMGSetType` 会清理聚合数据，重复数值更新时仅在聚合类型确需变化时设置。
+
 ## 2026-12-31 | SFVEM 独立压力与接触
 
 基于 `f5d134a`。`f75e596` 接触切线作用与对角，`58f4d27` 独立压力单元，`6a01d48` GAMG，`c860ac7` MPI 鞍点，`ab90c93` 接入算例与诊断。[算法草稿](../../website/drafts/vem3d-pressure-gamg-contact.md)。

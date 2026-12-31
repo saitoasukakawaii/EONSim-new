@@ -62,7 +62,11 @@ Mat prepare_mixed_metric(PC pc,Mat action,Mat metric) {
     for(KSP solver:parts) EONSIM_PETSC(KSPSetType(solver,KSPPREONLY));
     EONSIM_PETSC(PCSetType(mass,PCJACOBI));
     EONSIM_PETSC(PCSetType(elastic,PCGAMG));
-    EONSIM_PETSC(PCGAMGSetType(elastic,PCGAMGAGG));
+    // Re-selecting the current type destroys the aggregation data in PETSc.
+    PCGAMGType aggregation=nullptr;
+    EONSIM_PETSC(PCGAMGGetType(elastic,&aggregation));
+    if(!aggregation||std::strcmp(aggregation,PCGAMGAGG))
+        EONSIM_PETSC(PCGAMGSetType(elastic,PCGAMGAGG));
     PetscReal threshold=0.;
     EONSIM_PETSC(PCGAMGSetThreshold(elastic,&threshold,1));
     Mat block=nullptr;

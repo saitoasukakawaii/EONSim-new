@@ -1117,4 +1117,126 @@ std::vector<double> tangent_diagonal(const Projection& g,const std::vector<Vec3>
     if(force) *force=std::move(r.force);
     return std::move(r.tangent);
 }
+PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<std::vector<Face>>& cells,
+                                   const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order) {
+    if(cells.empty()||x.empty()||x.size()!=fixed.size()||formulation==Formulation::standard)
+        throw std::invalid_argument("Pressure spectrum requires a complete SFVEM mesh and constraint masks");
+    if(cells.size()>128||x.size()>8192)
+        throw std::invalid_argument("Dense pressure spectrum limited to 128 cells and 8192 vertices");
+    PressureSpectrum result;
+    std::vector<std::array<int,3>> free(x.size());
+    std::vector<int> parent(x.size());
+    std::vector<bool> used(x.size());
+    std::iota(parent.begin(),parent.end(),0);
+    const auto root=[&](int i) {
+        while(parent[i]!=i) {
+            parent[i]=parent[parent[i]];
+            i=parent[i];
+        }
+        return i;
+    };
+    for(std::size_t i=0;i<x.size();++i) for(int k=0;k<3;++k)
+        free[i][k]=fixed[i][k]?-1:result.free_dofs++;
+    const int nd=result.free_dofs;
+    if(nd>1200) throw std::invalid_argument("Dense pressure spectrum limited to 1200 free displacement components");
+    using Dense=std::vector<std::vector<double>>;
+    const int np=static_cast<int>(cells.size());
+    Dense a(nd,std::vector<double>(nd)),b(np,std::vector<double>(nd));
+    std::vector<double> flux(nd),magnitude(x.size());
+    for(int e=0;e<np;++e) {
+        auto faces=cells[e];
+        std::vector<int> ids,rows;
+        std::vector<Vec3> local;
+        for(auto& face:faces) for(auto& i:face) {
+            const int j=static_cast<int>(std::find(ids.begin(),ids.end(),i)-ids.begin());
+            if(j==static_cast<int>(ids.size())) {
+                if(i<0||std::size_t(i)>=x.size()) throw std::invalid_argument("Invalid spectrum vertex");
+                if(!ids.empty()) parent[root(i)]=root(ids.front());
+                used[i]=true;
+                ids.push_back(i);
+                local.push_back(x[i]);
+                for(int k=0;k<3;++k) rows.push_back(free[i][k]);
+            }
+            i=j;
+        }
+        // At mu=1 use the discrete strain norm A = Kdev + B^T M^-1 B.
+        // This norm weights the mean divergence only in the test metric.
+        // The element's pressure block stays identically zero.
+        const auto g=project(local,faces,formulation,max_order,true);
+        const auto r=evaluate_incompressible(g,std::vector<Vec3>(local.size()),0.,3.,SolidLaw::linear,true);
+        const int m=static_cast<int>(rows.size());
+        const auto* p=r.tangent.data()+m*(m+1);
+        for(int i=0;i<m;++i) if(rows[i]>=0) {
+            const int d=rows[i];
+            flux[d]+=p[i];
+            magnitude[ids[i/3]]+=std::abs(p[i]);
+            b[e][d]=p[i]/std::sqrt(g.volume);
+            for(int j=0;j<m;++j) if(rows[j]>=0)
+                a[d][rows[j]]+=r.tangent[i*(m+1)+j]+p[i]*p[j]/g.volume;
+        }
+    }
+    if(std::find(used.begin(),used.end(),false)!=used.end()) throw std::invalid_argument("Unused spectrum vertex");
+    // Each connected body can have a separate hydrostatic gauge. A free
+    // boundary can instead determine its pressure. Test B^T 1 before
+    // quotienting; never infer gauge freedom from the user's pressure pin.
+    std::vector<bool> constant(x.size(),true);
+    for(std::size_t i=0;i<x.size();++i) for(int d:free[i])
+        if(d>=0&&std::abs(flux[d])>1.e-11*magnitude[i]) constant[root(static_cast<int>(i))]=false;
+    for(std::size_t i=0;i<x.size();++i)
+        if(parent[i]==static_cast<int>(i)&&constant[i]) ++result.constant_modes;
+
+    // A=LL^T. The Gram matrix of M^(-1/2) B L^(-T) has eigenvalues beta^2.
+    for(int i=0;i<nd;++i) {
+        for(int j=0;j<=i;++j) {
+            double d=a[i][j];
+            for(int k=0;k<j;++k) d-=a[i][k]*a[j][k];
+            if(i==j&&!(d>1.e-12*a[i][i]&&d>0.)) throw std::runtime_error("Singular SFVEM strain norm");
+            a[i][j]=i==j?std::sqrt(d):d/a[j][j];
+        }
+        for(auto& v:b) {
+            for(int k=0;k<i;++k) v[i]-=a[i][k]*v[k];
+            v[i]/=a[i][i];
+        }
+    }
+    Dense s(np,std::vector<double>(np));
+    for(int i=0;i<np;++i) for(int j=0;j<=i;++j) {
+        for(int k=0;k<nd;++k) s[i][j]+=b[i][k]*b[j][k];
+        s[j][i]=s[i][j];
+    }
+    // Cyclic symmetric Jacobi rotations for the small pressure space.
+    for(int sweep=0;sweep<50;++sweep) {
+        bool converged=true;
+        for(int i=0;i<np;++i) for(int j=0;j<i;++j) {
+            if(std::abs(s[i][j])<=1.e-14) continue;
+            converged=false;
+            const double z=.5*(s[j][j]-s[i][i])/s[i][j];
+            const double t=std::copysign(1./(std::abs(z)+std::hypot(1.,z)),z);
+            const double c=1./std::hypot(1.,t);
+            s[i][i]-=t*s[i][j];
+            s[j][j]+=t*s[i][j];
+            s[i][j]=s[j][i]=0.;
+            for(int k=0;k<np;++k) if(k!=i&&k!=j) {
+                const double u=s[k][i],v=s[k][j];
+                s[k][i]=s[i][k]=c*(u-t*v);
+                s[k][j]=s[j][k]=c*(v+t*u);
+            }
+        }
+        if(converged) {
+            auto& values=result.eigenvalues;
+            for(int i=0;i<np;++i) {
+                const double d=s[i][i];
+                if(!(d>=-1.e-11&&d<=1.+1.e-11)) throw std::runtime_error("Invalid pressure spectrum");
+                values.push_back(d);
+            }
+            std::sort(values.begin(),values.end());
+            const int nullity=static_cast<int>(std::upper_bound(values.begin(),values.end(),1.e-10)-values.begin());
+            if(nullity<result.constant_modes) throw std::runtime_error("Inconsistent pressure gauge count");
+            result.extra_null=nullity-result.constant_modes;
+            if(!result.extra_null&&nullity<np) result.beta=std::sqrt(values[nullity]);
+            return result;
+        }
+    }
+    throw std::runtime_error("Pressure spectrum did not converge");
+}
+
 } // namespace eonsim::vem3d

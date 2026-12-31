@@ -654,7 +654,7 @@ def incompressible(launch, work):
     launch(bad, 2, "volume constraint")
 
 
-def mixed_multilevel(launch, work):
+def mixed_multilevel(launch, work, executable):
     # Nonuniform brick patch, traction-free lateral faces. Unlike a fully
     # clamped box these symmetry conditions leave no pressure gauge.
     grid = (0., .28, .61, 1.)
@@ -677,6 +677,23 @@ def mixed_multilevel(launch, work):
     case.write_text(json.dumps(dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5,
                model="linear", formulation="sfvem_adaptive", incompressible=True, matrix_free=True,
                matrix_free_pc="gamg", contact=dict(normal=[-1, 0, 0], offset=-1.03, penalty=1200, faces=faces))))
+    # Reuse the exact same topology for a closed-boundary negative control.
+    closed = work / "closed_spectrum.yaml"
+    data = json.loads(case.read_text())
+    del data["contact"]
+    data["dirichlet"] = [[a, d, 0.] for a, xyz in enumerate(points) if min(xyz) == 0 or max(xyz) == 1
+                         for d in range(3)]
+    closed.write_text(json.dumps(data))
+    for source, gauges, extra in ((case, 0, 0), (closed, 1, 7)):
+        run = subprocess.run([executable, source, "--pressure-spectrum"], cwd=work, text=True, timeout=30,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        require(run.returncode == (3 if extra else 0), f"pressure spectrum failed: {run.stdout}")
+        line, = [s for s in run.stdout.splitlines() if s.startswith("sfvem_pressure_spectrum ")]
+        values = dict(item.split("=", 1) for item in line.split()[1:])
+        require(int(values["constant_modes"]) == gauges and int(values["extra_null"]) == extra and
+                len(values["eigenvalues"].split(",")) == len(cells), "incorrect pressure kernel dimensions")
+        require((float(values["beta"]) == 0 if extra else float(values["beta"]) > 0), "incorrect inf-sup result")
+        print(line.split(" eigenvalues=")[0], flush=True)
     reports = []
     path = launch(case, 2, options=("-ksp_gmres_restart", "180", "-ksp_rtol", "1e-12"), reports=reports)
     row, = history(path, 1, 0, matrix_free=True)
@@ -1099,7 +1116,7 @@ def main():
         sfvem_octagon(launch, work)
         sfvem_star(launch)
         incompressible(launch, work)
-        mixed_multilevel(launch, work)
+        mixed_multilevel(launch, work, args.executable.resolve())
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)
