@@ -365,6 +365,15 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 随动面法向
+
+基于 `fef442e`。`889913c` 为随动运动学和受限谱，`7b7a575` 为分布式约化残量与切线，`56b79ff` 为转动与接触测试，`4e9c038` 加入极小面修正和预条件器复用回归。见[随动法向推导](../../website/drafts/vem3d-follower-face.md)。
+
+- g++ 14.2，`g++ -std=c++17 -O2 -DNDEBUG -Iinclude tests/verify_vem3d_element.cpp src/physics/vem3d_element.cpp src/physics/hyperelastic.cpp -o check && ./check`。90° 固定法向、随动法向、三分量的 β 分别为 0、0.522233、0.522671。翘曲五边形一、二阶导最大缩放误差 1.16e−11。
+- 单进程辅助驱动以 `read_case` 和 `case_pressure_spectrum` 测试给定位移。上一轮 9 组截断 Voronoi、3 组六面体、1 组四面体在参考、90°、剪切 0.6 后转 90°、180° 四态中有 3 次误判。64 单元种子 1001 的微小内面上，高阶舍入误差在法向通量中占比超过 1e−11。保持原判据和全部 Schur 模态，只在常压判断中对机器精度内的仿射梯度使用解析通量。再加双截锥复核，56/56 均保留一个常压力且无额外零模。切向扰动能消除常压力。`small_face_pressure` 固化失效和扰动样例。
+- 本地临时驱动用真实单元核和 MPI 分区，未调用 PETSc。两进程三组共 24 个裁剪多面体单元施加非零面心幅值、压力和面心载荷，组装切线与 Matrix-Free 作用最大相对无穷范数差 4.86e−15，与残量中心差分差 3.13e−10。独立稠密 Newton 在双块接触的三个载荷步得到合力 0、13.1207644、40.4832871 N，780 列体切线最大绝对差 5.97e−13。
+- `python3 -m py_compile tests/verify_vem3d.py tests/verify_vem3d_interfaces.py` 和 `git diff --check` 通过。PETSc 3.23.7 Release 以本次 PR 的自动选测为准，指定命令见草稿。未执行 Debug、旧版本、GPU 和多机全流程。
+
 ## 2026-12-31 | SFVEM 法向面迹和变形谱
 
 基于 `37a6580`，`c9fbf5b` 为变形谱及 MPI 基准，`b843ba0` 为法向混合解，`542e3a8` 处理小内面并支持给定仿射基态的精确作用，`548b7f6` 扩展四进程回归。见[算法及使用边界](../../website/drafts/vem3d-normal-finite-pressure.md)。
