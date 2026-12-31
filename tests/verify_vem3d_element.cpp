@@ -129,6 +129,30 @@ void affine_load() {
     rejects<std::invalid_argument>([&]{affine_body_load(prism,rings,value,bad);});
 }
 
+void shear_equilibrium() {
+    // Validate the continuous problem used by the pressure refinement test
+    // against the actual constitutive law, independently of mesh quadrature.
+    // A proportional boundary lift and body load require a quadratic term
+    // in load factor t in the pressure, even though J remains one.
+    constexpr double h=.01;
+    for(double t:{.125,.25,.5,.75,1.}) for(double gauge:{0.,-90.,150.})
+        for(double x:{.13,.47,.86}) for(double y:{.03,.29,.52,.81,.96}) {
+            Vec3 body{};
+            // A four-point centered derivative is exact for this cubic P.
+            for(int j=0;j<3;++j) for(int k:{-2,-1,1,2}) {
+                Vec3 X{x,y,.5};
+                X[j]+=k*h;
+                const double p=t*(100*X[0]+(385-25*t)*X[1]*X[1]/3)+gauge;
+                const std::array<double,9> grad{0.,.5*t*X[1]};
+                const auto r=eonsim::mixed_nhk_from_displacement_gradient(grad,800.,0.,p,false);
+                const double weight=(k<0?-1.:1.)*(std::abs(k)==2?-1.:8.)/(12*h);
+                for(int i=0;i<3;++i) body[i]-=weight*r.first_piola[3*i+j];
+            }
+            const Vec3 exact{-100*t,770*t*y/3,0.};
+            for(int i=0;i<3;++i) near(body[i],exact[i],"manufactured -Div P",work_error,1.e-9);
+        }
+}
+
 Points rotate(const Points& u) {
     Points out=prism;
     for(std::size_t a=0;a<u.size();++a) {
@@ -1110,6 +1134,7 @@ int main() {
     try {
         geometry();
         affine_load();
+        shear_equilibrium();
         stabilization();
         materials(project(prism,rings));
         materials(project(prism,rings,Formulation::sfvem));
