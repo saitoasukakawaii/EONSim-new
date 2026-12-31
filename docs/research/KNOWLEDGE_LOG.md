@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | 分解 Greville 传递
+
+[原理和文献](../../website/drafts/nurbs-matrix-free-fsi.md)补充有理对角缩放、逐轴 LU、界面消元和多块对偶权重。[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 和 [a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 的[算子及内存对照](../development/CODEX_SESSION_LOG.md)区分显式投影图、低阶图与进程峰值。
+
 ## 2026-12-31 | 高阶系数到低阶节点的有理传递
 
 [6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 在[矩阵自由切线草稿](../../website/drafts/nurbs-matrix-free-fsi.md)补入 Q1 辅助算子、两种传递和刚体平移诊断。[数值记录](../development/CODEX_SESSION_LOG.md)列出四步曲管的迭代与 CSR 存储。

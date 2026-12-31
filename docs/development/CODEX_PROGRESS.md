@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | NURBS 预条件的张量逆传递
+
+[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 实现有理 Greville 逐轴求逆，[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 接入分布式 PETSc。构造 FsiSolver 时选用 `FsiPreconditioner::tensor`。三档独立脉冲管试算保留显式投影的迭代次数，完整 P 的 CSR 与逆因子数组少用 73%–80% 存储。[算例、约束边界与峰值内存](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-31 | NURBS 单体 FSI 稀疏预条件
 
 [6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 增加 Q1 及 Greville 投影两种可选 P，保留精确矩阵自由 Jv 和默认对角缩放。五项本地 C++ 检查通过，独立四步曲管驱动的迭代和存储见[会话日志](CODEX_SESSION_LOG.md)。原生 PETSc 增加脉冲管及变步长盖板回归，执行状态见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。

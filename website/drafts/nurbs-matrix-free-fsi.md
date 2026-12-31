@@ -6,7 +6,7 @@ algorithm: "Conforming NURBS ALE FSI"
 sourceReferences:
   - "EONSim L2_MONOLITHIC_FSI.md"
   - "EONSim src/physics/fsi/mapped_law.hpp"
-eonsimCommit: "6f02f735dce065d3214186f54e409fd2532eb5ad"
+eonsimCommit: "a9de8c559d64ef24196a00f84571ae35ac233a9a"
 ---
 
 # 三维 NURBS 流固耦合中的矩阵自由切线
@@ -49,6 +49,30 @@ $$
 对 ALE 内部行，记内部和界面下标为 $I$ 和 $T$。试增量的内部样本为 $C_{II}\delta d_I+\Delta t C_{IT}\delta v_T$，测试函数只用 $C_{II}$。保留完整有理分母。若遗漏壁速一项，即使所有速度相同、内部位移增量也匹配，靠壁配点的平移量仍会偏小。若在转置端也加同一项，网格反力就会进入物理动量。
 
 因此[预条件矩阵](../../src/physics/nurbs_projection.cpp)用 $C_0^T P_{Q1} C_{\Delta t}$。按行计算稀疏乘积，保留符号图，时间步变化时更新数值。显式投影会扩大图。在两组独立小管段试算中，Q1 的 21658 和 51646 个结构项分别扩大到 81900 和 258804 项。选择时需要把分解存储与迭代数一起比较。
+
+## 用三个一维带状求解代替三维投影
+
+[Pazner](https://doi.org/10.1137/19M1282052)将高阶矩阵自由作用与细化低阶有限元预条件相结合。[Loli、Sangalli 和 Tani](https://arxiv.org/abs/2006.02313)用对角缩放与一维矩阵的 Kronecker 积构造等几何质量矩阵预条件，并讨论多块加性 Schwarz 方法。[Mika、Hiemstra 和 Schillinger](https://doi.org/10.1007/s10915-026-03253-4)研究了张量积离散中的矩阵自由近似预条件。这里借鉴低阶辅助空间与张量结构，把它们用于非对称单体 FSI 的传递步骤。上述椭圆问题或质量矩阵的收敛结论不能直接外推到当前流固耦合系统。
+
+令 $B=B_w\otimes B_v\otimes B_u$，三因子分别为沿参数方向的一维 B 样条配点矩阵，$w$ 为全体权重。用 $D(a)$ 表示向量 $a$ 构成的对角矩阵。由有理基定义直接得到
+
+$$
+ C=D(Bw)^{-1} B D(w),\qquad
+ C^{-1}=D(w)^{-1}(B_w^{-1}\otimes B_v^{-1}\otimes B_u^{-1})D(Bw).
+$$
+
+左右缩放保留完整的三维权重信息，不要求权重能按方向分离。一至三次的每个一维配点矩阵半带宽至多为二。构造时做带状 LU，应用时沿三轴原位代回。[逆传递](../../src/physics/nurbs_inverse.cpp)先求流体速度和压力，再从固体和网格内层样本中扣除已知壁面系数的贡献。对偶端反向执行，网格取零提升。
+
+对于单对体块和保持约束子空间的传递，若低阶系统精确求解，在自由行上可按下式施加显式投影的逆。
+
+$$
+ (C_0^T P_{Q1} C_{\Delta t})^{-1}r
+ =C_{\Delta t}^{-1}P_{Q1}^{-1}C_0^{-T}r .
+$$
+
+[分布式实现](../../src/physics/nurbs_tensor_pc.cpp)用 PETSc 的 PCShell 包装原有低阶预条件。若 $R_k$ 提取局部控制量，$M=\sum_k R_k^T R_k$ 对自由行记录共享次数，$D$ 投影到自由行，则原变量传递取 $T_s=D M^{-1}\sum_k R_k^T C_{s,k}^{-1}R_k D$。先应用 $T_0^T$，再调用低阶 PC，最后应用 $T_{\Delta t}$ 并恢复约束单位行。这样对偶载荷在散发前分摊，原变量在汇总后平均。若采用任意内部点约束、一般共享映射或不完全分解，这个组合只作为近似预条件。完整高阶残量和真实线性残量继续独立检查。
+
+构造时选用 `FsiPreconditioner::tensor`，指定的 PETSc PC 作用于 Q1 矩阵。代码见 [a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a)。三个尺寸的[四步脉冲试算](../../docs/development/CODEX_SESSION_LOG.md)中，分方向施加的迭代次数与显式投影相同。小系统每次变换的代价可能超过减小分解填充的收益，应同时比较建图、刷新、回代、通信和总耗时。
 
 ## 调用路径与验证
 

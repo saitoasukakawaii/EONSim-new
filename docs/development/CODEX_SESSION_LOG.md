@@ -1,5 +1,38 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | 把 Greville 逆传递移到低阶预条件的两侧
+
+基于 67806f56。[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 在各轴用半带宽 2 的一维 LU 求解 Greville 插值，保留三维权重和配点分母两个对角因子。[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 把逆转置、原 PETSc Q1 预条件和试函数逆传递串联。高阶 Jv、物理残量和接受条件不变。Q1 仍需装配。默认对角模式保持不变。
+
+上轮显式投影需要存储更宽的图和分解填充。改为分开求逆时有三个容易漏掉的条件。第一，任意 NURBS 权重未必能按方向拆分。第二，试增量必须扣除壁速在网格内部点的贡献，转置端只能回传真实固体载荷。第三，共享面上先平均原变量还是先分配对偶量会改变结果。实现采用配对的计数权重，约束分量在变换前后投影，最后恢复单位行。任意内部约束下只作为近似 P 使用。
+
+### 执行证据
+
+GCC 14.2，C++17、-O3 -DNDEBUG、单进程。复用同一工作区未改动的 6 个 PIC 对象（下文编译命令），新增或重编以下对象。
+
+```bash
+flags="-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude"
+for k in nurbs_transfer nurbs_inverse; do
+    g++ $flags -fPIC -c src/physics/$k.cpp -o ../build/$k.pic.o
+done
+g++ $flags tests/verify_nurbs_transfer.cpp ../build/*.pic.o -o ../build/verify_nurbs_inverse_test
+../build/verify_nurbs_inverse_test
+```
+
+通过。两种时间步的投影算子消去、逆变换往返和对偶验证最大缩放误差 9.28e-15 以内。临时驱动 `/tmp/verify_inverse_all` 对四个方向次数的 81 组组合做了额外复核，正向和转置误差均小于 2.34e-15。测试含重复结点及非可分权重。正权重归一化后若下溢为零则拒绝。
+
+同一工作区父目录临时驱动执行 `bash bench2/build.sh && bash bench2/campaign.sh`、`python3 bench2/table.py`。NumPy 2.3.5、SciPy 1.17.0，单线程，固定 CPU 4，SuperLU 求自由行系统，右 GMRES 的相对、绝对容差 1e-10、1e-14，重启长度为自由行数。四步脉冲，12 次 Newton 更新，每项三次独立进程中位数。下表每对数均按显式投影 → 分方向求逆排列。
+
+| 总行 / 自由行 | 迭代 | 完整 CSR 与逆因子 (B) | 末次自由行 LU 与置换 (B) | 峰值 RSS (MiB) | 建图、装配、分解 (s) | PC 应用累计 (s) | 全程 (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 465 / 221 | 407 → 407 | 1314128 → 352888 | 333160 → 205900 | 53.92 → 50.84 | 0.144 → 0.045 | 0.021 → 0.043 | 0.441 → 0.363 |
+| 1023 / 587 | 473 → 473 | 4149056 → 839656 | 1877260 → 823192 | 67.05 → 59.18 | 0.397 → 0.099 | 0.106 → 0.101 | 1.183 → 0.807 |
+| 1767 / 1075 | 528 → 528 | 7195136 → 1488680 | 4642536 → 2319660 | 164.27 → 93.69 | 0.952 → 0.281 | 0.363 → 0.231 | 2.736 → 1.694 |
+
+CSR 计数按双精度及 64 位下标计算，分解方案加上两体的轴向因子、权重和分母，未计其他缓存。RSS 包含 Python、SciPy 及求解器工作区。108 个逆作用与独立样条投影直接解的最大相对二范数误差小于 5.77e-13。状态与位移最大绝对差低于 6.85e-15 和 2.79e-17。最小算例的变换成本超过单次三角回代节省的时间。以上时间只反映独立驱动。不能从这些数据推断多节点性能。
+
+原生重放在 PETSc 3.23.7 Release 运行 `ctest --test-dir <build> -R '^nurbs_(transfer|pulse|fsi_solver_mpi[12])$' -V`。脉冲管默认 465 行，`mpiexec -n 1 <build>/verify_nurbs_pulse -nurbs_pulse_level 3` 为 1767 行。单、双进程检查共享面反力、含空积分进程的变步长盖板和真实 PC 调用。原生检查以 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 对应收据为准。本机未运行 PETSc、Debug 或兼容锁。
+
 ## 2026-12-31 | 高阶 NURBS 的低阶预条件与壁面传递
 
 **脉冲算例的正交化复核** 8c694300 的 [PETSc 3.23.7 Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52916293563) 通过 227 项，失败 1 项，跳过 0 项。单、双进程制造解与变步长盖板通过。单进程 `nurbs_pulse` 在 Jacobi 基线达到 1200 步时报告残量 1.2521e-12 并返回 DIVERGED_ITS。用下述临时驱动的 465 行首步、首个 Newton 点复查，执行 `python3 pcbench/orth.py`，在自由行上固定右对角缩放，分别做一遍和两遍经典 Gram-Schmidt。第 136 维时，基向量 Gram 矩阵相对单位阵的 Frobenius 差为 50.08 和 6.30e-15，重算线性残量为 1.52e-7 和 4.86e-12，目标 1.45e-11。该实验检查失正交机制，与 PETSc 的失败迭代分开记录。[889d0876](https://github.com/saitoasukakawaii/EONSim-new/commit/889d08769f870f9138792ff63e740a8c20c5044c) 对此算例的三种 P 统一加 `-ksp_gmres_cgs_refinement_type refine_always`。保留真实残量核验、迭代上限、全部容差和应用默认配置。复测见 PR 的最新收据。
