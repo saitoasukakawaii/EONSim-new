@@ -1,5 +1,6 @@
 #pragma once
 #include <mpi.h>
+#include <functional>
 #include <vector>
 
 namespace eonsim::flow3d {
@@ -18,6 +19,18 @@ struct Update {
 Update distributed_solve(MPI_Comm comm,int n,const std::vector<Entry>& matrix,
                          const std::vector<Term>& rhs,const std::vector<int>& requested,
                          double tolerance);
+
+/// Rank-local linear action. Input follows requested, including repeated IDs.
+/// Return additive global rows. The callback must not issue MPI collectives.
+using Action=std::function<std::vector<Term>(const std::vector<double>&)>;
+
+/// Collective GMRES with distributed_solve's ownership and tolerance contract.
+/// All ranks supply an action, even on an empty partition. If any rank supplies
+/// scale, positive contributions must cover all rows. Use D A D with
+/// D_i = 1/sqrt(sum(scale_i)), or identity if all scale lists are empty.
+Update matrix_free_solve(MPI_Comm comm,int n,const Action& action,
+                         const std::vector<Term>& rhs,const std::vector<int>& requested,
+                         const std::vector<Term>& scale,double tolerance);
 
 /// Euclidean norm after summing duplicate terms on their owning ranks.
 double assembled_norm(MPI_Comm comm,int n,const std::vector<Term>& rhs);

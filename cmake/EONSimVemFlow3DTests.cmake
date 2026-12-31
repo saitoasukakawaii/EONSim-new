@@ -26,6 +26,10 @@ add_executable(verify_vem_flow3d_robust tests/verify_vem_flow3d_robust.cpp)
 target_link_libraries(verify_vem_flow3d_robust PRIVATE EONSim::flow3d)
 eonsim_flow3d_mpi_test(vem_flow3d_robust_mpi2 verify_vem_flow3d_robust 2)
 
+add_executable(verify_vem_flow3d_matrix_free tests/verify_vem_flow3d_matrix_free.cpp)
+target_link_libraries(verify_vem_flow3d_matrix_free PRIVATE EONSim::flow3d)
+eonsim_flow3d_mpi_test(vem_flow3d_matrix_free_mpi2 verify_vem_flow3d_matrix_free 2)
+
 add_executable(verify_vem_flow3d_rotation_ale tests/verify_vem_flow3d_rotation_ale.cpp)
 target_link_libraries(verify_vem_flow3d_rotation_ale PRIVATE EONSim::flow3d)
 eonsim_flow3d_mpi_test(vem_flow3d_rotation_ale_mpi2 verify_vem_flow3d_rotation_ale 2)

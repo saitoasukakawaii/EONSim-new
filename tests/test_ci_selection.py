@@ -572,6 +572,7 @@ class SelectionTests(unittest.TestCase):
     def test_vem_flow3d(self):
         for path in ('src/fem/vem_flow3d_reconstruction.cpp', 'tests/verify_vem_flow3d_robust.cpp',
                      'tests/verify_vem_flow3d_rotation_ale.cpp',
+                     'tests/verify_vem_flow3d_matrix_free.cpp',
                      'src/fem/vem_flow3d_element.cpp', 'src/physics/vem_flow3d.cpp',
                      'src/physics/vem_flow3d_wall.cpp', 'src/algebra/vem_flow3d_mpi.cpp',
                      'src/algebra/vem_flow3d_petsc.cpp', 'apps/vem_flow3d_main.cpp',
@@ -581,6 +582,7 @@ class SelectionTests(unittest.TestCase):
                              'vem_flow3d_mpi1', 'vem_flow3d_mpi2', 'vem_flow3d_mpi4',
                              'vem_flow3d_reconstruction', 'vem_flow3d_robust_mpi2',
                              'vem_flow3d_rotation_ale_mpi2',
+                             'vem_flow3d_matrix_free_mpi2',
                              'vem_flow3d_coupled_mpi2', 'vem_flow3d_petsc_mpi2'} <= set(selected))
             self.assertIn('eonsim-vem-flow3d', s.targets_for(selected, POLICY['tests']))
 

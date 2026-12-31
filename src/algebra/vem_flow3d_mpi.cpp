@@ -130,6 +130,32 @@ struct Halo {
     }
 };
 
+// Compute the gather map once. A repeated element ID costs one halo entry
+// but still appears at each requested position in the callback and result.
+struct Requests {
+    Halo halo;
+    Ids slots;
+    Requests(const Layout& l,const Ids& ids):halo(l,ids) {
+        slots.reserve(ids.size());
+        for(int id:ids) slots.push_back(halo.slot(id));
+    }
+    Vec gather(const Vec& owned) const {
+        const Vec values=halo.extend(owned);
+        Vec result;
+        result.reserve(slots.size());
+        for(int i:slots) result.push_back(values[i]);
+        return result;
+    }
+};
+
+void validate(const Layout& l,const Ids& requested,double tolerance) {
+    double common=0;
+    check(MPI_Allreduce(&tolerance,&common,1,MPI_DOUBLE,MPI_MAX,l.comm));
+    require(l.comm,tolerance>0&&std::isfinite(tolerance)&&tolerance==common&&
+        std::all_of(requested.begin(),requested.end(),[&](int i){return l.valid(i);}),
+        "Invalid VEM solve tolerance or requested ID");
+}
+
 struct Csr {
     Ids offset,col;
     Vec value;
@@ -226,13 +252,14 @@ void rotate(double c,double s,double& a,double& b) {
 // Restarted GMRES on D A D with reorthogonalized classical Gram-Schmidt.
 // Only small arrays of inner products are reduced. x and r are kept in
 // physical units. Check the original residual after every restart.
-Vec gmres(const Csr& A,const Halo& halo,const Vec& b,double tolerance,Update& report) {
-    const auto& l=halo.l;
+template<class Product,class Scaling>
+Vec gmres(const Layout& l,const Vec& b,double tolerance,Update& report,
+          const Product& apply,const Scaling& scaling) {
     const int restart=std::min(120,l.n);
     Vec x(l.size),r=b;
     report.residual=norm(l.comm,r);
     if(report.residual<=tolerance) return x;
-    const Vec d=equilibrate(A,halo);
+    const auto& d=scaling();
     while(report.residual>tolerance) {
         if(report.iterations>=30*restart) throw std::runtime_error("VEM GMRES failed true residual check");
         scale_by(r,d);
@@ -248,7 +275,7 @@ Vec gmres(const Csr& A,const Halo& halo,const Vec& b,double tolerance,Update& re
             ++report.iterations;
             Vec z=q[j];
             scale_by(z,d);
-            Vec w=multiply(A,halo,z);
+            Vec w=apply(z);
             scale_by(w,d);
             H.emplace_back(j+2);
             auto& h=H.back();
@@ -283,7 +310,7 @@ Vec gmres(const Csr& A,const Halo& halo,const Vec& b,double tolerance,Update& re
         scale_by(dx,d);
         axpy(x,1,dx);
         r=b;
-        axpy(r,-1,multiply(A,halo,x));
+        axpy(r,-1,apply(x));
         report.residual=norm(l.comm,r);
     }
     return x;
@@ -294,21 +321,50 @@ Update distributed_solve(MPI_Comm comm,int n,const std::vector<Entry>& matrix,
                          const std::vector<Term>& rhs,const std::vector<int>& requested,
                          double tolerance) {
     const Layout l(comm,n);
-    double common=0;
-    check(MPI_Allreduce(&tolerance,&common,1,MPI_DOUBLE,MPI_MAX,comm));
-    require(comm,tolerance>0&&std::isfinite(tolerance)&&tolerance==common&&
-        std::all_of(requested.begin(),requested.end(),[&](int i){return l.valid(i);}),
-        "Invalid VEM solve tolerance or requested ID");
+    validate(l,requested,tolerance);
     auto A=assemble_matrix(l,matrix);
     const auto b=assemble(l,rhs);
     const Halo halo(l,A.col);
     for(int& j:A.col) j=halo.slot(j);
     Update report{};
-    const auto x=gmres(A,halo,b,tolerance,report);
-    const Halo output(l,requested);
-    const auto values=output.extend(x);
-    report.values.reserve(requested.size());
-    for(int i:requested) report.values.push_back(values[output.slot(i)]);
+    const auto x=gmres(l,b,tolerance,report,[&](const Vec& v){return multiply(A,halo,v);},
+                       [&]{return equilibrate(A,halo);});
+    report.values=Requests(l,requested).gather(x);
+    return report;
+}
+
+Update matrix_free_solve(MPI_Comm comm,int n,const Action& action,
+                         const std::vector<Term>& rhs,const std::vector<int>& requested,
+                         const std::vector<Term>& scale,double tolerance) {
+    const Layout l(comm,n);
+    validate(l,requested,tolerance);
+    require(comm,bool(action),"Missing VEM matrix-free action");
+    const auto b=assemble(l,rhs);
+    int scaled=!scale.empty();
+    check(MPI_Allreduce(MPI_IN_PLACE,&scaled,1,MPI_INT,MPI_MAX,comm));
+    Vec d(l.size,1.);
+    if(scaled) {
+        require(comm,std::all_of(scale.begin(),scale.end(),[](const Term& t){return t.value>0;}),
+                "Nonpositive VEM matrix-free scale contribution");
+        d=assemble(l,scale);
+        require(comm,std::all_of(d.begin(),d.end(),[](double a){return a>0&&std::isfinite(a);}),
+                "Missing or non-finite VEM matrix-free row scale");
+        for(double& a:d) a=1/std::sqrt(a);
+    }
+    const Requests support(l,requested);
+    const auto product=[&](const Vec& owned) {
+        const auto input=support.gather(owned);
+        std::vector<Term> terms;
+        bool ok=true;
+        try { terms=action(input); }
+        catch(...) { ok=false; }
+        // No rank may start the row exchange if a peer failed locally.
+        require(comm,ok,"VEM matrix-free action failed");
+        return assemble(l,terms);
+    };
+    Update report{};
+    const auto x=gmres(l,b,tolerance,report,product,[&]() -> const Vec& {return d;});
+    report.values=support.gather(x);
     return report;
 }
 

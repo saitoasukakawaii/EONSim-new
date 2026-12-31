@@ -52,7 +52,7 @@ struct CellState {
 
 struct Step {
     double time=0,residual=0,divergence_l2=0,gcl=0,volume=0;
-    int iterations=0,krylov_iterations=0;
+    int iterations=0,krylov_iterations=0,jacobian_actions=0;
     Vector wall_displacement,wall_velocity,fluid_on_wall;
     double kinetic_energy=0; ///< fluid kinetic energy from the stabilized mass, J
     double viscous_dissipation=0; ///< symmetric-gradient and stabilization power, W
@@ -81,4 +81,8 @@ struct Result {
 /// FSI retains the pressure constant. In rotation form pressure is Bernoulli,
 /// while interface forces include the boundary correction for physical traction.
 Result solve(MPI_Comm comm,const Problem& p,const Solver& linear=distributed_solve);
+
+/// Same nonlinear equations as solve(), using distributed operator actions
+/// instead of assembled Jacobian entries. Keeps local geometric operators.
+Result solve_matrix_free(MPI_Comm comm,const Problem& p);
 } // namespace eonsim::flow3d

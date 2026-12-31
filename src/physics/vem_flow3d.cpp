@@ -452,6 +452,28 @@ void column(const Cell& c,int col,const Vector& r,double pressure,std::vector<En
     if(c.pressure>=0) matrix.push_back({c.pressure,col,pressure});
 }
 
+void transport_action(const Cell& c,const Problem& p,const Frame& f,const Vector& du,
+                      Vector& r,Vector& surface,int unit=-1) {
+    const auto& a=f.op;
+    const int n=int(du.size());
+    if(p.rotational) {
+        const auto& lift=c.lifting?*c.lifting:*f.moving_lifting;
+        lift.tangent(f.u,du,r);
+        if(p.energy_balanced_ale) {
+            for(int i=0;i<n;++i)
+                r[i]+=unit>=0 ? f.mesh_matrix[i*n+unit] :
+                    std::inner_product(du.begin(),du.end(),f.mesh_matrix.data()+i*n,0.);
+        } else if(p.motion || p.wall) a.advect(f.relative,du,r);
+        // d(|u|^2/2) = u.du. The two arguments are symmetric.
+        std::fill(surface.begin(),surface.end(),0.);
+        a.kinetic_flux(f.u,du,surface);
+        for(int i=0;i<n;++i) r[i]+=2*surface[i];
+    } else {
+        a.advect(f.relative,du,r);
+        if(p.convection) a.advect(du,f.u,r);
+    }
+}
+
 void linearize(const Cell& c,const Problem& p,const Space& s,const Values& x,
                const Frame& f,Evaluation& out) {
     auto& mat=out.matrix;
@@ -465,20 +487,7 @@ void linearize(const Cell& c,const Problem& p,const Space& s,const Values& x,
         const auto J=c.scatter[j].front().row;
         std::fill(r.begin(),r.end(),0);
         du[j]=1;
-        if(p.rotational) {
-            const auto& lift=c.lifting?*c.lifting:*f.moving_lifting;
-            lift.tangent(f.u,du,r);
-            if(p.energy_balanced_ale) {
-                for(int i=0;i<n;++i) r[i]+=f.mesh_matrix[i*n+j];
-            } else if(p.motion || p.wall) a.advect(f.relative,du,r);
-            // d(|u|^2/2) = u.du. The two arguments are symmetric.
-            std::fill(surface.begin(),surface.end(),0.);
-            a.kinetic_flux(f.u,du,surface);
-            for(int i=0;i<n;++i) r[i]+=2*surface[i];
-        } else {
-            a.advect(f.relative,du,r);
-            if(p.convection) a.advect(du,f.u,r);
-        }
+        transport_action(c,p,f,du,r,surface,j);
         du[j]=0;
         for(int i=0;i<n;++i)
             r[i]=p.density*r[i]+p.viscosity*a.stiffness[i*n+j]+rate*inertia_mass[i*n+j];
@@ -507,6 +516,93 @@ void linearize(const Cell& c,const Problem& p,const Space& s,const Values& x,
         for(int i=0;i<n;++i) r[i]=(plus.momentum[i]-minus.momentum[i])/(2*delta);
         column(c,J,r,(minus.flux-plus.flux)/(2*delta),mat);
     }
+}
+
+// Scale free velocities by a lumped diagonal and pressure by the
+// cell-wise diagonal Schur approximation. No pressure diagonal is assumed.
+std::vector<Term> action_scales(const Problem& p,const Space& s,const Evaluation& state) {
+    std::vector<Term> scale;
+    for(std::size_t k=0;k<s.cells.size();++k) {
+        const auto& c=s.cells[k];
+        const auto& a=state.frames[k].op;
+        const auto& m=p.energy_balanced_ale?c.old.mass:a.mass;
+        const auto n=a.B.size();
+        double schur=0;
+        for(std::size_t i=0;i<n;++i) {
+            const double d=p.viscosity*a.stiffness[i*n+i]+(p.dt?p.density*m[i*n+i]/p.dt:0);
+            for(auto t:c.scatter[i]) scale.push_back({t.row,t.value*t.value*d});
+            schur+=a.B[i]*a.B[i]/d;
+        }
+        if(c.pressure>=0) scale.push_back({c.pressure,schur});
+    }
+    if(s.rank==0 && p.wall) for(int i=0;i<s.nw;++i) {
+        const int ii=i*s.nw+i;
+        scale.push_back({s.wall0+i,p.wall->mass[ii]/p.dt+p.dt*p.wall->stiffness[ii]});
+    }
+    return scale;
+}
+
+// Apply the current Newton derivative on the cell owners. Wall directions
+// include both the kinematic constraint and the geometry dependence in
+// one centered difference, independent of the number of wall controls.
+std::vector<Term> apply_jacobian(const Problem& p,const Space& s,const Evaluation& state,
+                                 const Vector& direction) {
+    Values v;
+    for(std::size_t i=0;i<s.requested.size();++i) v.emplace(s.requested[i],direction[i]);
+    Vector dw(s.nw);
+    double length=0;
+    for(int i=0;i<s.nw;++i) {
+        dw[i]=v.at(s.wall0+i);
+        length=std::max(length,std::abs(dw[i]));
+    }
+    std::vector<Term> y;
+    const auto& info=state.diagnostics;
+    for(std::size_t k=0;k<s.cells.size();++k) {
+        const auto& c=s.cells[k];
+        const auto& f=state.frames[k];
+        const auto& a=f.op;
+        const auto& m=p.energy_balanced_ale?c.old.mass:a.mass;
+        const auto n=f.u.size();
+        Vector du(n),r(n),surface(n);
+        for(std::size_t i=0;i<n;++i) for(auto t:c.scatter[i])
+            if(t.row<s.wall0) du[i]+=t.value*v.at(t.row);
+        transport_action(c,p,f,du,r,surface);
+        const double dp=c.pressure>=0?v.at(c.pressure):0;
+        double continuity=-dot(a.B,du);
+        for(std::size_t i=0;i<n;++i) {
+            r[i]=p.density*r[i]-a.B[i]*dp;
+            for(std::size_t j=0;j<n;++j)
+                r[i]+=(p.viscosity*a.stiffness[i*n+j]+(p.dt?p.density*m[i*n+j]/p.dt:0))*du[j];
+        }
+        if(length>0) {
+            const double step=std::cbrt(std::numeric_limits<double>::epsilon());
+            auto trial=[&](double sign) {
+                auto x=s.x;
+                auto d=info.wall_displacement;
+                for(int j=0;j<s.nw;++j) {
+                    const double dv=sign*step*(dw[j]/length);
+                    x.at(s.wall0+j)+=dv;
+                    d[j]+=p.dt*dv;
+                }
+                return frame(c,p,s,x,info.time,d);
+            };
+            const auto plus=trial(1),minus=trial(-1);
+            for(std::size_t i=0;i<n;++i)
+                r[i]+=(plus.momentum[i]-minus.momentum[i])*(length/(2*step));
+            continuity+=(minus.flux-plus.flux)*(length/(2*step));
+        }
+        for(std::size_t i=0;i<n;++i) for(auto t:c.scatter[i]) y.push_back({t.row,t.value*r[i]});
+        if(c.pressure>=0) y.push_back({c.pressure,continuity});
+    }
+    if(s.rank==0 && p.wall) for(int i=0;i<s.nw;++i) {
+        double value=0;
+        for(int j=0;j<s.nw;++j) {
+            const int ij=i*s.nw+j;
+            value+=(p.wall->mass[ij]/p.dt+p.dt*p.wall->stiffness[ij])*dw[j];
+        }
+        y.push_back({s.wall0+i,value});
+    }
+    return y;
 }
 
 Evaluation evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Values& x,
@@ -646,7 +742,7 @@ Mesh box(int nx,int ny,int nz) {
     return m;
 }
 
-Result solve(MPI_Comm comm,const Problem& p,const Solver& linear) {
+static Result solve_impl(MPI_Comm comm,const Problem& p,const Solver& linear,bool matrix_free) {
     Space s;
     local_phase(comm,[&] {
         need(bool(linear),"Missing flow linear solver");
@@ -670,7 +766,7 @@ Result solve(MPI_Comm comm,const Problem& p,const Solver& linear) {
     }
     for(int step=0;step<p.steps;++step) {
         const double time=(step+1)*p.dt;
-        int iterations=0,krylov=0;
+        int iterations=0,krylov=0,actions=0;
         if(p.pressure_robust && p.force && !p.motion && !p.wall) local_phase(comm,[&] {
             for(auto& c:s.cells)
                 c.fixed_load=c.lifting->load([&](Point y){return field(p.force,y,time);});
@@ -679,18 +775,29 @@ Result solve(MPI_Comm comm,const Problem& p,const Solver& linear) {
         while(current.diagnostics.residual>p.tolerance || current.diagnostics.divergence_l2>p.tolerance) {
             need(s.n>0,"Incompatible prescribed flux");
             need(iterations<p.max_iterations,"VEM flow Newton iteration limit");
-            // Rebuild every block at the same Newton state, including the
-            // structural mass and stiffness on every subsequent iteration.
-            local_phase(comm,[&] {
-                for(std::size_t i=0;i<s.cells.size();++i)
-                    linearize(s.cells[i],p,s,s.x,current.frames[i],current);
-                if(s.rank==0 && p.wall) for(int i=0;i<s.nw;++i) for(int j=0;j<s.nw;++j) {
-                    const int a=i*s.nw+j;
-                    current.matrix.push_back({s.wall0+i,s.wall0+j,
-                        p.wall->mass[a]/p.dt+p.dt*p.wall->stiffness[a]});
-                }
-            });
-            const auto dx=linear(comm,s.n,current.matrix,current.rhs,s.requested,p.linear_tolerance);
+            Update dx{};
+            if(matrix_free) {
+                std::vector<Term> scales;
+                local_phase(comm,[&] { scales=action_scales(p,s,current); });
+                const auto action=[&](const Vector& v) {
+                    ++actions;
+                    return apply_jacobian(p,s,current,v);
+                };
+                dx=matrix_free_solve(comm,s.n,action,current.rhs,s.requested,scales,p.linear_tolerance);
+            } else {
+                // Rebuild every block at the same Newton state, including the
+                // structural mass and stiffness on every subsequent iteration.
+                local_phase(comm,[&] {
+                    for(std::size_t i=0;i<s.cells.size();++i)
+                        linearize(s.cells[i],p,s,s.x,current.frames[i],current);
+                    if(s.rank==0 && p.wall) for(int i=0;i<s.nw;++i) for(int j=0;j<s.nw;++j) {
+                        const int a=i*s.nw+j;
+                        current.matrix.push_back({s.wall0+i,s.wall0+j,
+                            p.wall->mass[a]/p.dt+p.dt*p.wall->stiffness[a]});
+                    }
+                });
+                dx=linear(comm,s.n,current.matrix,current.rhs,s.requested,p.linear_tolerance);
+            }
             local_phase(comm,[&] {
                 need(dx.values.size()==s.requested.size() && std::isfinite(dx.residual)
                      && dx.residual<=p.linear_tolerance,"Invalid distributed flow update");
@@ -725,6 +832,7 @@ Result solve(MPI_Comm comm,const Problem& p,const Solver& linear) {
         previous_energy=energy;
         info.iterations=iterations;
         info.krylov_iterations=krylov;
+        info.jacobian_actions=actions;
         for(std::size_t i=0;i<s.cells.size();++i) {
             auto& c=s.cells[i];
             auto& f=current.frames[i];
@@ -739,5 +847,13 @@ Result solve(MPI_Comm comm,const Problem& p,const Solver& linear) {
         result.history.push_back(std::move(info));
     }
     return result;
+}
+
+Result solve(MPI_Comm comm,const Problem& p,const Solver& linear) {
+    return solve_impl(comm,p,linear,false);
+}
+
+Result solve_matrix_free(MPI_Comm comm,const Problem& p) {
+    return solve_impl(comm,p,distributed_solve,true);
 }
 } // namespace eonsim::flow3d
