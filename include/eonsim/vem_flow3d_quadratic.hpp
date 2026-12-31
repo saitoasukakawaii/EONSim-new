@@ -27,12 +27,23 @@ struct Quadratic {
     /// Unit-viscosity full-gradient form, without pressure. Uses factored
     /// polynomial consistency and kernel stabilization, no dense nv x nv block.
     Vector apply(const Vector& u) const;
+    /// Unit-density mass of the H1-projected fields with stabilization on
+    /// their virtual remainder. Exact on pairs of vector polynomials in P2.
+    Vector mass(const Vector& u) const;
+    /// Unit-viscosity stress form 2 (epsilon(u),epsilon(v)). Rigid motions
+    /// are null modes. Includes the three internal test rows for recovery.
+    Vector strain(const Vector& u) const;
     /// Evaluate the H1 projection of u at a physical point.
     Point value(const Vector& u,Point x) const;
 
 private:
+    enum class Form { Gradient, Mass, Strain };
+    Vector action(const Vector& u,Form form) const;
     Vector samples; // Scalar trace samples followed by the 3 x 30 interior map.
     std::array<double,100> gram{}; // Scalar gradient Gram matrix.
+    std::array<double,100> mass_gram{}; // Products up to degree four.
+    Vector stress; // 24 x nv traction and volume moments after orthonormalization.
+    friend struct MeshTransport2;
     friend Quadratic quadratic(const Element&);
 };
 

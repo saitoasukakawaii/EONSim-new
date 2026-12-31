@@ -34,6 +34,26 @@ Scalar monomials(Point x) {
     return {1,a,b,c,a*a,a*b,a*c,b*b,b*c,c*c};
 }
 
+// Each product m_i m_j is homogeneous about the centroid. Its volume
+// integral equals the outward flux of (x-center) m_i m_j / (3+deg_i+deg_j).
+// The signed face height works even for cells with an exterior centroid.
+void mass_face(std::array<double,100>& gram,const Point (&x)[3],double height) {
+    constexpr double points[]={.11270166537925831,.5,.88729833462074169};
+    constexpr double weights[]={5./18,4./9,5./18};
+    constexpr int degree[]={0,1,1,1,2,2,2,2,2,2};
+    for(int a=0;a<3;++a) for(int b=0;b<3;++b) {
+        // Duffy's triangle Jacobian raises the first degree from four to five.
+        const double s=points[a],t=points[b];
+        Point y{};
+        for(int d=0;d<3;++d)
+            y[d]=s*x[0][d]+(1-s)*(t*x[1][d]+(1-t)*x[2][d]);
+        const auto p=monomials(y);
+        const double w=2*height*(1-s)*weights[a]*weights[b];
+        for(int i=0;i<10;++i) for(int j=0;j<=i;++j)
+            gram[10*i+j]+=w*p[i]*p[j]/(3+degree[i]+degree[j]);
+    }
+}
+
 // Derivatives with respect to X,Y,Z. Physical gradients require 1/h.
 struct Derivatives {
     Linear grad[10][3]{};
@@ -48,6 +68,46 @@ struct Derivatives {
         }
     }
 };
+
+// P2^3 modulo translations and rotations. Retain one triangular half of
+// the affine gradient and all quadratics. Each index is 10*component+mode.
+constexpr int modes[]={1,2,3,4,5,6,7,8,9,12,13,14,15,16,17,18,19,23,24,25,26,27,28,29};
+constexpr int mode_count=sizeof(modes)/sizeof(*modes);
+
+// H_ij = (2 epsilon(p_i),epsilon(v_j)) uses integration by parts. The
+// face traction is already accumulated. Subtract div(stress) against
+// the virtual means, then store L^{-1} H for G = L L^T on the quotient.
+void factor_stress(Vector& h,const Quadratic& q,const Derivatives& basis,
+                   const std::array<double,100>& gram) {
+    double l[mode_count][mode_count]{};
+    for(int i=0;i<mode_count;++i) {
+        const int c=modes[i]/10,m=modes[i]%10;
+        auto r=h.begin()+i*q.nv;
+        for(int d=0;d<3;++d) {
+            const double div=((c==d?basis.laplace[m]:0.)+basis.grad[m][d][1+c])
+                *q.volume/(q.h*q.h);
+            if(div!=0) for(std::size_t k=0;k<q.nv;++k) r[k]-=div*q.mean[d*q.nv+k];
+        }
+        for(int j=0;j<=i;++j) {
+            const int d=modes[j]/10,n=modes[j]%10;
+            double mixed=0;
+            for(int a=0;a<4;++a) for(int b=0;b<4;++b)
+                mixed+=basis.grad[m][d][a]*basis.grad[n][c][b]*q.pressure_mass[4*a+b];
+            const double g=(c==d?gram[10*m+n]:0.)+mixed/(q.h*q.h);
+            double v=g;
+            for(int k=0;k<j;++k) v-=l[i][k]*l[j][k];
+            if(i==j) {
+                require(v>256*std::numeric_limits<double>::epsilon()*g);
+                l[i][i]=std::sqrt(v);
+                for(std::size_t k=0;k<q.nv;++k) r[k]/=l[i][i];
+            } else {
+                l[i][j]=v/l[j][j];
+                if(v!=0) for(std::size_t k=0;k<q.nv;++k) r[k]-=l[i][j]*h[j*q.nv+k];
+            }
+        }
+    }
+    finite(h);
+}
 
 // The nonconstant modes span P2 modulo constants. Reuse one Cholesky
 // factorization for all three components and every virtual basis function.
@@ -130,6 +190,7 @@ Quadratic quadratic(const Element& e) {
     q.pressure_mass.assign(16,0);
     q.pressure_mass[0]=q.volume;
     q.projection.assign(30*n,0);
+    q.stress.assign(mode_count*n,0);
     const Derivatives basis;
     const Point apex=local(q,e.kernel_point);
     double volume=0;
@@ -140,6 +201,7 @@ Quadratic quadratic(const Element& e) {
         auto normal=cross(b-a,c-a);
         for(auto& v:normal) v*=.5;
         const Point x[]={local(q,a),local(q,b),local(q,c)};
+        mass_face(q.mass_gram,x,dot(normal,a-e.center));
         const Point sum{x[0][0]+x[1][0]+x[2][0],x[0][1]+x[1][1]+x[2][1],x[0][2]+x[1][2]+x[2][2]};
         // Exact second moments over the apex tetrahedra. Only geometric
         // moments use this subdivision; all velocity traces remain on faces.
@@ -163,11 +225,17 @@ Quadratic quadratic(const Element& e) {
                 q.B[k]+=normal[d]*w[0];
                 for(int r=0;r<3;++r) q.mean[r*n+k]+=q.h/q.volume*normal[d]*w[r+1];
             }
+            Point grad[10]{};
             for(int i=1;i<10;++i) {
-                double flux=0;
                 for(int d=0;d<3;++d)
-                    flux+=normal[d]*std::inner_product(w.begin(),w.end(),basis.grad[i][d].begin(),0.);
-                for(int d=0;d<3;++d) q.projection[(10*d+i)*n+3*ids[j]+d]+=flux/q.h;
+                    grad[i][d]=std::inner_product(w.begin(),w.end(),basis.grad[i][d].begin(),0.);
+                const double flux=dot(grad[i],normal)/q.h;
+                for(int d=0;d<3;++d) q.projection[(10*d+i)*n+3*ids[j]+d]+=flux;
+            }
+            for(int i=0;i<mode_count;++i) {
+                const int component=modes[i]/10,m=modes[i]%10;
+                for(int d=0;d<3;++d)
+                    q.stress[i*n+3*ids[j]+d]+=normal[component]*grad[m][d]/q.h;
             }
         }
     }
@@ -188,6 +256,12 @@ Quadratic quadratic(const Element& e) {
     finite(q.mean);
     finite(q.pressure_mass);
     finite(q.gram);
+    for(int i=0;i<10;++i) for(int j=0;j<i;++j) q.mass_gram[10*j+i]=q.mass_gram[10*i+j];
+    finite(q.mass_gram);
+    // Symmetric traction has the full-gradient part plus its transpose.
+    for(int i=0;i<mode_count;++i) for(std::size_t j=0;j<n;++j)
+        q.stress[i*n+j]+=q.projection[modes[i]*n+j];
+    factor_stress(q.stress,q,basis,q.gram);
     project(q,basis,q.gram);
 
     // D samples a vector polynomial in the same order as the input DoFs.
@@ -205,23 +279,40 @@ Quadratic quadratic(const Element& e) {
     return q;
 }
 
-Vector Quadratic::apply(const Vector& u) const {
+Vector Quadratic::apply(const Vector& u) const { return action(u,Form::Gradient); }
+Vector Quadratic::mass(const Vector& u) const { return action(u,Form::Mass); }
+Vector Quadratic::strain(const Vector& u) const { return action(u,Form::Strain); }
+
+Vector Quadratic::action(const Vector& u,Form form) const {
     const auto p=coefficients(*this,u);
     const auto start=10*nodes.size();
     require(nv==3*nodes.size()+3&&samples.size()==start+90);
     Vector out(nv);
     Coefficients y{};
-    for(int d=0;d<3;++d) for(int i=0;i<10;++i)
-        for(int j=0;j<10;++j) y[10*d+i]+=gram[10*i+j]*p[10*d+j];
-    // A u = h r + P^T (G P u - h D^T r), r=(I-DP)u.
+    if(form!=Form::Strain) {
+        const auto& g=form==Form::Mass?mass_gram:gram;
+        for(int d=0;d<3;++d) for(int i=0;i<10;++i)
+            for(int j=0;j<10;++j) y[10*d+i]+=g[10*i+j]*p[10*d+j];
+    }
+    // All forms add scale * (I-DP)^T (I-DP). This vanishes on P2 even
+    // when the consistent part uses the separate stress projection.
+    const double scale=form==Form::Mass?volume/nodes.size():h;
     for(std::size_t k=0;k<nv;++k) {
         const bool interior=k>=nv-3;
         const auto entry=samples.begin()+(interior?start+30*(k-(nv-3)):10*(k/3));
         const int offset=interior?0:10*int(k%3),count=interior?30:10;
-        out[k]=h*(u[k]-std::inner_product(entry,entry+count,p.begin()+offset,0.));
+        out[k]=scale*(u[k]-std::inner_product(entry,entry+count,p.begin()+offset,0.));
         for(int i=0;i<count;++i) y[offset+i]-=out[k]*entry[i];
     }
     for(int i=0;i<30;++i) for(std::size_t k=0;k<nv;++k) out[k]+=projection[i*nv+k]*y[i];
+    if(form==Form::Strain) {
+        require(stress.size()==mode_count*nv);
+        for(int i=0;i<mode_count;++i) {
+            const auto r=stress.begin()+i*nv;
+            const double v=std::inner_product(u.begin(),u.end(),r,0.);
+            for(std::size_t k=0;k<nv;++k) out[k]+=r[k]*v;
+        }
+    }
     finite(out);
     return out;
 }
