@@ -25,6 +25,7 @@ struct Options {
     int max_order=6;               ///< sfvem_adaptive 的逐单元投影阶数上限，范围 1 至 6。
     bool mixed_pressure=false;     ///< SFVEM 单元常压力，默认对有限体积模量局部凝聚。
     bool boundary_volume=false;   ///< 有限变形独立压力约束闭合面扇包围的体积。
+    double min_fan_jacobian=-1.; ///< 几何体积模式的最小扇体积比下限，-1 仅诊断。
     bool incompressible=false;    ///< 静力混合 SFVEM，保留每个单元的独立拉格朗日乘子。
     int internal_face_nodes=0;   ///< 分区前按原始内面追加的全局共享位移节点数。由 read_case 填写。
     bool normal_enrichment=false; ///< 内面心仅保留相对角点平均位移的一个法向分量。
@@ -68,6 +69,8 @@ struct Step {
     std::vector<double> displacement,velocity,acceleration,reaction,contact;
     std::vector<double> jacobian,cauchy; ///< 参考体积平均 J 及行主序的 3×3 应力 (Pa)。
     std::vector<double> boundary_jacobian; ///< 几何体积比 V/V₀，仅在 boundary_volume 时填充。
+    std::vector<double> min_fan_jacobian; ///< 几何体积模式下各单元最小有向扇体积比。
+    double min_j_fan=1.;                ///< 几何体积模式下所有单元和面扇的最小体积比。
     std::vector<double> min_jacobian;    ///< 各单元参考积分点上的最小 J。
     std::vector<int> projection_order;   ///< 各单元的实际梯度投影阶数。
     std::vector<double> pressure;        ///< 单元压力（Pa），受压为正，未启用时为零。
