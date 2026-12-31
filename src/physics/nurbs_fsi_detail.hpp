@@ -46,12 +46,13 @@ template<bool fluid> struct Volume {
     const std::array<int,3> degree;
     const std::array<Vector,3> knots;
     const Vector weights;
+    const int minimum_rule;
     std::vector<Span> spans;
     Orientation orientation;
     std::vector<Map<double>> maps;
     std::vector<Geometry> reference; // Only the fluid needs a moving, curved map.
-    explicit Volume(const Patch& p):shape(p.shape()),degree(p.degree),knots(p.knots),
-        weights(p.weights),spans(make_spans(p)),orientation(p) {
+    explicit Volume(const Patch& p,int rule=0):shape(p.shape()),degree(p.degree),knots(p.knots),
+        weights(p.weights),minimum_rule(rule),spans(make_spans(p,rule)),orientation(p) {
         Vector local;
         std::vector<Sample> sample;
         std::vector<Hessian> h;
@@ -84,8 +85,8 @@ struct PatchPair {
     Volume<true> fluid;
     std::optional<Volume<false>> solid;
     std::size_t nf,ns,nt,inner,n;
-    explicit PatchPair(const Patch& f):fluid(f),nf(f.control.size()),ns(0),nt(0),inner(nf),n(7*nf) {}
-    PatchPair(const Patch& f,const Patch& s):fluid(f),solid(std::in_place,s),nf(f.control.size()),
+    explicit PatchPair(const Patch& f,int rule):fluid(f,rule),nf(f.control.size()),ns(0),nt(0),inner(nf),n(7*nf) {}
+    PatchPair(const Patch& f,const Patch& s,int rule):fluid(f,rule),solid(std::in_place,s),nf(f.control.size()),
         ns(s.control.size()),nt(fluid.shape[0]*fluid.shape[1]),inner(nf-nt),n(4*nf+3*inner+3*(ns-nt)) {
         for(int axis=0;axis<2;++axis)
             if(f.degree[axis]!=s.degree[axis] || f.knots[axis]!=s.knots[axis])

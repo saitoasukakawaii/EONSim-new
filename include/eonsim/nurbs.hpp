@@ -33,6 +33,7 @@ struct Sample {
 };
 
 /// One nonempty knot box. Local controls and Gauss points both use u-fast order.
+/// With overintegration, weights().size() can exceed indices().size().
 /// Immutable after setup. Reuse caller-owned output capacity between applications.
 class Span {
 public:
@@ -51,7 +52,7 @@ public:
     void transpose(const std::vector<Sample>& in, std::vector<double>& local) const;
 
 private:
-    friend std::vector<Span> make_spans(const Patch&);
+    friend std::vector<Span> make_spans(const Patch&, int);
     Span() = default;
     struct Axis;
     std::array<std::shared_ptr<const Axis>,3> axes_; // shared by boxes on this knot interval
@@ -62,8 +63,9 @@ private:
     std::vector<std::array<double,6>> denominator_second_;
 };
 
-/// Validate patch data and tabulate (p+1)-point Gauss rules in each direction.
+/// Validate patch data and use max(p+1, minimum_rule) Gauss points per axis.
+/// The optional lower bound is 0 through 4. It never reduces the default rule.
 /// The physical map and its orientation must be checked by the geometry consumer.
-std::vector<Span> make_spans(const Patch& patch);
+std::vector<Span> make_spans(const Patch& patch, int minimum_rule=0);
 
 } // namespace eonsim::iga

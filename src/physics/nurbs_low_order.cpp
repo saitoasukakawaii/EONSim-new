@@ -66,8 +66,11 @@ struct Axis {
     std::vector<Interval> cells;
     Index spans;
     int width;
-    Axis(const Vector& t,int degree):width(degree+1) {
-        const auto n=t.size()-width;
+    Axis(const Vector& t,int degree,int rule):width(std::max(degree+1,rule)) {
+        // Quadrature density changes the frozen sample index, never the
+        // Greville intervals or the number of Q1 cells.
+        const int controls=degree+1;
+        const auto n=t.size()-controls;
         const auto* gauss=width==2?GaussLegendre<2>::points.data():
                           width==3?GaussLegendre<3>::points.data():GaussLegendre<4>::points.data();
         std::vector<long double> samples;
@@ -80,7 +83,7 @@ struct Axis {
         Index next=0;
         for(Index i=0;i+1<n;++i) {
             // Difference of adjacent knot averages without subtracting large origins.
-            Interval cell{(t[i+width]-t[i+1])/degree,{}};
+            Interval cell{(t[i+controls]-t[i+1])/degree,{}};
             if(!(cell.h>0)) throw std::invalid_argument("Collapsed Greville interval");
             long double start=0;
             for(int k=1;k<=degree;++k) start+=static_cast<long double>(t[i+k])-t.front();
@@ -103,7 +106,7 @@ struct Cell {
 
 template<bool fluid,class Visitor>
 void cells(const Volume<fluid>& volume,Visitor visit) {
-    const auto axis=[&](int i){return Axis(volume.knots[i],volume.degree[i]);};
+    const auto axis=[&](int i){return Axis(volume.knots[i],volume.degree[i],volume.minimum_rule);};
     const std::array<Axis,3> axes{axis(0),axis(1),axis(2)};
     const auto& n=volume.shape;
     for(Index k=0;k+1<n[2];++k) for(Index j=0;j+1<n[1];++j) for(Index i=0;i+1<n[0];++i) {

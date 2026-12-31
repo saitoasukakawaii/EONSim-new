@@ -25,16 +25,17 @@ constexpr double gauss_weights[3][4] = {
 
 // One contraction replaces one control index by one point index. At direction d,
 // only derivatives in earlier directions exist. The reverse sweep accumulates
-// both the value and derivative channels back to the same input.
+// both the value and derivative channels back to the same input. Faster axes
+// have point extents (stride), slower axes have control extents (groups).
 template<int d, bool transpose, bool second, class Table, class Point>
-void sweep(const Table& a, int n, int stride, const Point* src, Point* dst) {
-    const int block = stride*a.width;
-    for(int start=0; start<n; start+=block)
-        for(int j=0; j<a.width; ++j)
+void sweep(const Table& a, int groups, int stride, const Point* src, Point* dst) {
+    const int inputs=transpose?a.points:a.width, outputs=transpose?a.width:a.points;
+    for(int group=0; group<groups; ++group)
+        for(int j=0; j<outputs; ++j)
             for(int offset=0; offset<stride; ++offset) {
                 Point v{};
-                for(int k=0; k<a.width; ++k) {
-                    const auto& s = src[start+offset+k*stride];
+                for(int k=0; k<inputs; ++k) {
+                    const auto& s = src[(group*inputs+k)*stride+offset];
                     const int q = transpose ? k : j, i = transpose ? j : k;
                     const double b = a.basis[q][i], g = a.derivative[q][i];
                     v.value += b*s.value;
@@ -50,7 +51,7 @@ void sweep(const Table& a, int n, int stride, const Point* src, Point* dst) {
                         }
                     }
                 }
-                dst[start+offset+j*stride] = v;
+                dst[(group*outputs+j)*stride+offset] = v;
             }
 }
 
@@ -60,10 +61,11 @@ void forward(const Axes& axes, const std::vector<double>& local,
     Point tmp[max_points];
     const int n = static_cast<int>(local.size());
     for(int i=0; i<n; ++i) tmp[i].value = weights.empty() ? local[i] : weights[i]*local[i];
-    const int nu = axes[0]->width, nv = axes[1]->width;
-    sweep<0,false,second>(*axes[0], n, 1, tmp, out);
-    sweep<1,false,second>(*axes[1], n, nu, out, tmp);
-    sweep<2,false,second>(*axes[2], n, nu*nv, tmp, out);
+    const int nv=axes[1]->width, nw=axes[2]->width;
+    const int qu=axes[0]->points, qv=axes[1]->points;
+    sweep<0,false,second>(*axes[0],nv*nw,1,tmp,out);
+    sweep<1,false,second>(*axes[1],nw,qu,out,tmp);
+    sweep<2,false,second>(*axes[2],1,qu*qv,tmp,out);
 }
 
 Sample quotient(const Sample& a, const Sample& inv) {
@@ -76,17 +78,17 @@ Sample quotient(const Sample& a, const Sample& inv) {
 
 struct Span::Axis {
     std::size_t first;
-    int width;
+    int width,points;
     double length;
     double basis[4][4]{}, derivative[4][4]{}, second[4][4]{}; // [Gauss][control]
 
-    Axis(int p, const std::vector<double>& knots, std::size_t span)
-        : first(span-p), width(p+1), length(knots[span+1]-knots[span]) {
-        for(int q=0; q<width; ++q) {
+    Axis(int p, const std::vector<double>& knots, std::size_t span, int minimum_rule)
+        : first(span-p), width(p+1), points(std::max(p+1,minimum_rule)), length(knots[span+1]-knots[span]) {
+        for(int q=0; q<points; ++q) {
             // Build all active functions together by Cox–de Boor. Distances to
             // knots are relative to the span ends to avoid losing small spans
             // when the parameter origin is large. Denominators straddle the span.
-            const double t = nodes[p-1][q];
+            const double t = nodes[points-2][q];
             auto& b = basis[q];
             auto& g = derivative[q];
             auto& h = second[q];
@@ -233,13 +235,15 @@ Patch insert_knots(const Patch& patch, int axis, const std::vector<double>& knot
     return out;
 }
 
-std::vector<Span> make_spans(const Patch& patch) {
+std::vector<Span> make_spans(const Patch& patch, int minimum_rule) {
+    if(minimum_rule<0 || minimum_rule>4)
+        throw std::invalid_argument("NURBS quadrature minimum must be 0 through 4");
     const auto count = validate_patch(patch);
     std::array<std::vector<std::shared_ptr<const Span::Axis>>,3> tables;
     for(int d=0; d<3; ++d)
         for(std::size_t s=patch.degree[d]; s<count[d]; ++s)
             if(patch.knots[d][s]<patch.knots[d][s+1])
-                tables[d].push_back(std::make_shared<Span::Axis>(patch.degree[d],patch.knots[d],s));
+                tables[d].push_back(std::make_shared<Span::Axis>(patch.degree[d],patch.knots[d],s,minimum_rule));
 
     std::vector<Span> spans;
     spans.reserve(tables[0].size()*tables[1].size()*tables[2].size());
@@ -247,9 +251,9 @@ std::vector<Span> make_spans(const Patch& patch) {
         Span span;
         span.axes_ = {u,v,w};
         span.lengths_ = {u->length,v->length,w->length};
-        const std::size_t n = u->width*v->width*w->width;
-        span.indices_.reserve(n);
-        span.gauss_.reserve(n);
+        const std::size_t nc=u->width*v->width*w->width, nq=u->points*v->points*w->points;
+        span.indices_.reserve(nc);
+        span.gauss_.reserve(nq);
         double lo=patch.weights.front(), hi=lo;
         for(int k=0; k<w->width; ++k) for(int j=0; j<v->width; ++j) for(int i=0; i<u->width; ++i) {
             const auto id = (w->first+k)*count[0]*count[1]+(v->first+j)*count[0]+u->first+i;
@@ -257,9 +261,11 @@ std::vector<Span> make_spans(const Patch& patch) {
             lo = std::min(lo,patch.weights[id]);
             hi = std::max(hi,patch.weights[id]);
             span.indices_.push_back(id);
-            const double weight = (u->length*0.5*gauss_weights[u->width-2][i])*
-                                  (v->length*0.5*gauss_weights[v->width-2][j])*
-                                  (w->length*0.5*gauss_weights[w->width-2][k]);
+        }
+        for(int k=0; k<w->points; ++k) for(int j=0; j<v->points; ++j) for(int i=0; i<u->points; ++i) {
+            const double weight = (u->length*0.5*gauss_weights[u->points-2][i])*
+                                  (v->length*0.5*gauss_weights[v->points-2][j])*
+                                  (w->length*0.5*gauss_weights[w->points-2][k]);
             if(!std::isfinite(weight) || !(weight>0.))
                 throw std::invalid_argument("Invalid NURBS quadrature scale");
             span.gauss_.push_back(weight);
@@ -268,13 +274,13 @@ std::vector<Span> make_spans(const Patch& patch) {
         // invariance to common rescaling before computing D and its derivatives.
         if(hi!=lo) {
             if(lo/hi==0.) throw std::invalid_argument("NURBS weight ratio underflows");
-            span.rational_.reserve(n);
+            span.rational_.reserve(nc);
             for(auto i:span.indices_) span.rational_.push_back(patch.weights[i]/hi);
             SecondSample den[max_points];
             forward<true>(span.axes_, span.rational_, {}, den);
-            span.inverse_.resize(n);
-            span.denominator_second_.resize(n);
-            for(std::size_t q=0; q<n; ++q) {
+            span.inverse_.resize(nq);
+            span.denominator_second_.resize(nq);
+            for(std::size_t q=0; q<nq; ++q) {
                 if(!(den[q].value>0.) || !std::isfinite(1./den[q].value))
                     throw std::invalid_argument("Invalid NURBS denominator");
                 span.inverse_[q] = {1./den[q].value,den[q].grad};
@@ -288,7 +294,7 @@ std::vector<Span> make_spans(const Patch& patch) {
 
 void Span::evaluate(const std::vector<double>& local, std::vector<Sample>& out) const {
     if(local.size()!=indices_.size()) throw std::invalid_argument("NURBS local size mismatch");
-    out.resize(local.size());
+    out.resize(gauss_.size());
     forward<false>(axes_,local,rational_,out.data());
     for(std::size_t q=0; q<inverse_.size(); ++q) out[q] = quotient(out[q],inverse_[q]);
 }
@@ -296,11 +302,11 @@ void Span::evaluate(const std::vector<double>& local, std::vector<Sample>& out) 
 void Span::evaluate_second(const std::vector<double>& local, std::vector<Sample>& out,
                            std::vector<Hessian>& hessian) const {
     if(local.size()!=indices_.size()) throw std::invalid_argument("NURBS local size mismatch");
-    out.resize(local.size());
-    hessian.resize(local.size());
+    out.resize(gauss_.size());
+    hessian.resize(gauss_.size());
     SecondSample a[max_points];
     forward<true>(axes_,local,rational_,a);
-    for(std::size_t q=0; q<local.size(); ++q) {
+    for(std::size_t q=0; q<gauss_.size(); ++q) {
         if(inverse_.empty()) {
             out[q] = a[q];
             hessian[q] = a[q].h;
@@ -329,12 +335,13 @@ void Span::transpose(const std::vector<Sample>& in, std::vector<double>& local) 
         }
         a[q].value *= inv.value;
     }
-    const int nu = axes_[0]->width, nv = axes_[1]->width, n = static_cast<int>(in.size());
-    sweep<2,true,false>(*axes_[2],n,nu*nv,inverse_.empty() ? in.data() : a,b);
-    sweep<1,true,false>(*axes_[1],n,nu,b,a);
-    sweep<0,true,false>(*axes_[0],n,1,a,b);
-    local.resize(in.size());
-    for(int i=0; i<n; ++i) local[i] = rational_.empty() ? b[i].value : b[i].value*rational_[i];
+    const int nv=axes_[1]->width, nw=axes_[2]->width;
+    const int qu=axes_[0]->points, qv=axes_[1]->points;
+    sweep<2,true,false>(*axes_[2],1,qu*qv,inverse_.empty() ? in.data() : a,b);
+    sweep<1,true,false>(*axes_[1],nw,qu,b,a);
+    sweep<0,true,false>(*axes_[0],nv*nw,1,a,b);
+    local.resize(indices_.size());
+    for(std::size_t i=0; i<local.size(); ++i) local[i] = rational_.empty() ? b[i].value : b[i].value*rational_[i];
 }
 
 } // namespace eonsim::iga

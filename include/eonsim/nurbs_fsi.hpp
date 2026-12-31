@@ -64,13 +64,16 @@ private:
  * with fluid a = nf-nt+b. Their displacement is recovered from solid history.
  * A fluid-only core has nt=0. All nf mesh displacements are independent,
  * including those at w-max. Share them with adjacent fluid patches by layout.
+ * Fluid volume quadrature uses max(p+1, fluid_min_rule) points per axis.
+ * A minimum of 0 through 4 affects the fluid, ALE and their frozen Q1 samples.
+ * Solid volume and fixed port quadrature are independent of this setting.
  * Raw local contributions only. Apply loads and physical Dirichlet rows outside.
  */
 class FsiPatch {
 public:
     /// ALE fluid volume with no structural wall and no kinematic elimination.
-    explicit FsiPatch(const Patch& fluid);
-    FsiPatch(const Patch& fluid,const Patch& solid);
+    explicit FsiPatch(const Patch& fluid,int fluid_min_rule=0);
+    FsiPatch(const Patch& fluid,const Patch& solid,int fluid_min_rule=0);
     std::size_t size() const;
     std::size_t fluid_controls() const;
     std::size_t trace_controls() const;

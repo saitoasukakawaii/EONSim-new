@@ -33,9 +33,9 @@ Patch tube(bool solid) {
     return p;
 }
 
-double tangent_check() {
+double tangent_check(int rule) {
     const auto f=tube(false),s=tube(true);
-    FsiPatch patch(f,s);
+    FsiPatch patch(f,s,rule);
     constexpr std::size_t nf=60,nt=15,inner=nf-nt;
     check(patch.size()==4*nf+3*inner+3*(45-nt),"Reduced trace size");
     auto history=patch.rest();
@@ -169,7 +169,7 @@ double shear_history() {
 } // namespace
 
 int main() {
-    const auto error=tangent_check();
+    const auto error=std::max(tangent_check(0),tangent_check(4));
     const auto response=shear_history();
     std::cout<<"NURBS FSI max relative Jv error="<<error<<" peak shear velocity="<<response<<'\n';
 }

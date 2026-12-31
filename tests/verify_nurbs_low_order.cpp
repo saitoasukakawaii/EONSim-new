@@ -136,6 +136,23 @@ double affine() {
     return worst;
 }
 
+// Different constant Jacobians on neighboring trilinear spans. Overintegration
+// changes which point is nearest, but must sample the same physical subcell.
+void sample_index() {
+    auto f=box(false);
+    for(std::size_t i=0;i<f.control.size();++i) {
+        if(i%3==1) f.control[i][0]+=.09;
+        if(i/6==1) f.control[i][2]-=.06;
+    }
+    const FsiPatch base(f),dense(f,4);
+    const auto g=base.low_order_pattern();
+    const auto state=base.rest();
+    const auto a=base.linearize({},state,state.state).low_order_values(g);
+    const auto b=dense.linearize({},state,state.state).low_order_values(g);
+    for(std::size_t j=0;j<a.size();++j)
+        check(std::abs(a[j]-b[j])<3.e-12*(1.+std::abs(a[j])),"Wrong frozen Q1 sample");
+}
+
 Patch quarter(bool solid) {
     Patch p;
     p.degree={2,3,solid?1:2};
@@ -151,9 +168,9 @@ Patch quarter(bool solid) {
     return p;
 }
 
-void curved() {
+void curved(int rule) {
     auto f=quarter(false),s=quarter(true);
-    const FsiPatch pair(f,s);
+    const FsiPatch pair(f,s,rule);
     const auto g=pair.low_order_pattern();
     graph(g,pair.size(),7*13*(16*10+9*(7-1)+3*(10-2)));
     constexpr std::size_t nf=60,nt=15,end=4*nf+3*(nf-nt);
@@ -194,7 +211,7 @@ void curved() {
     // An affine change of knot units leaves physical coefficients unchanged.
     for(auto a:{&f,&s}) for(int j=0;j<3;++j)
         for(double& knot:a->knots[j]) knot*=double(2<<j);
-    const FsiPatch rescaled(f,s);
+    const FsiPatch rescaled(f,s,rule);
     const auto foreign=rescaled.linearize(p,old,x);
     const auto other=foreign.low_order_values(g);
     bool rejected=false;
@@ -221,6 +238,8 @@ void curved() {
 
 int main() {
     const auto error=affine();
-    curved();
+    sample_index();
+    curved(0);
+    curved(4);
     std::cout<<"NURBS low-order Q1 max scaled affine action error="<<error<<'\n';
 }

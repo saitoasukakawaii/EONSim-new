@@ -302,8 +302,10 @@ void evaluate(const PatchPair& g,const FsiParameters& p,const FsiHistory* old,co
 } // namespace
 } // namespace detail
 
-FsiPatch::FsiPatch(const Patch& f):pair_(std::make_shared<detail::PatchPair>(f)) {}
-FsiPatch::FsiPatch(const Patch& f,const Patch& s):pair_(std::make_shared<detail::PatchPair>(f,s)) {}
+FsiPatch::FsiPatch(const Patch& f,int rule)
+    :pair_(std::make_shared<detail::PatchPair>(f,rule)) {}
+FsiPatch::FsiPatch(const Patch& f,const Patch& s,int rule)
+    :pair_(std::make_shared<detail::PatchPair>(f,s,rule)) {}
 std::size_t FsiPatch::size() const { return pair_->n; }
 std::size_t FsiPatch::fluid_controls() const { return pair_->nf; }
 std::size_t FsiPatch::trace_controls() const { return pair_->nt; }
