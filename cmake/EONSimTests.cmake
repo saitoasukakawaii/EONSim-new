@@ -6,6 +6,14 @@
         add_test(NAME ${test} COMMAND verify_${test})
         set_tests_properties(${test} PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     endforeach()
+    add_executable(verify_nurbs_fsi_solver tests/verify_nurbs_fsi_solver.cpp)
+    target_link_libraries(verify_nurbs_fsi_solver PRIVATE EONSim::physics)
+    foreach(ranks IN ITEMS 1 2)
+        add_test(NAME nurbs_fsi_solver_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_nurbs_fsi_solver> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(nurbs_fsi_solver_mpi${ranks} PROPERTIES TIMEOUT 90 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
     if(EONSIM_VERIFY_LOCKED_RUNTIME)
         add_executable(verify_runtime tests/verify_runtime.cpp)
         target_link_libraries(verify_runtime PRIVATE PETSc::PETSc MPI::MPI_CXX)

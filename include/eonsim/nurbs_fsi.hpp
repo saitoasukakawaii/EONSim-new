@@ -1,0 +1,63 @@
+#pragma once
+/** @file Conforming, three-dimensional NURBS ALE/FSI in control variables. */
+#include "eonsim/hyperelastic.hpp"
+#include "eonsim/nurbs.hpp"
+#include <memory>
+
+namespace eonsim::iga {
+
+/// Backward Euler, SI units. SUPG/PSPG with a current-map metric, optional VMS.
+/// mesh_stiffness multiplies the reference harmonic extension only.
+struct FsiParameters {
+    double dt=.1, fluid_density=1, viscosity=.1, solid_density=1;
+    double young=10, poisson=.3, mesh_stiffness=1;
+    bool vms=false;
+    SolidLaw law=SolidLaw::neo_hookean; ///< Also nhk_m94, nhk_st91 or nhk_quad.
+};
+
+struct FsiHistory {
+    std::vector<double> state; ///< Last accepted reduced unknowns, including interior ALE.
+    std::vector<std::array<double,3>> displacement; ///< All solid controls, including the trace.
+};
+
+namespace detail { struct PatchPair; struct Frozen; }
+
+/// Immutable Newton point. Owns the shared geometry and point coefficients.
+/// No element Jacobian, global matrix, differencing or reference to a live iterate.
+class FsiLinearization {
+public:
+    std::vector<double> apply(const std::vector<double>& direction) const;
+    /// Positive lumped field scaling for P. This is an approximation, not diag(J).
+    const std::vector<double>& diagonal() const;
+private:
+    friend class FsiPatch;
+    explicit FsiLinearization(std::shared_ptr<const detail::Frozen> data);
+    std::shared_ptr<const detail::Frozen> data_;
+};
+
+/** Fluid w-max and solid w-min must have identical oriented u,v trace spaces
+ * and coincident controls. No permutation or nonmatching projection is inferred.
+ * With nf fluid controls, nt interface controls and u fastest, local slots are
+ * 4*a + (0,1,2,3) for fluid velocity and pressure, 4*nf + 3*a + i for
+ * a < nf-nt (ALE displacement), then 4*nf + 3*(nf-nt) + 3*(b-nt) + i for
+ * b >= nt (solid velocity). Solid controls b < nt share velocity and momentum
+ * with fluid a = nf-nt+b. Their displacement is recovered from solid history.
+ * Raw local contributions only. Apply loads and physical Dirichlet rows outside.
+ */
+class FsiPatch {
+public:
+    FsiPatch(const Patch& fluid,const Patch& solid);
+    std::size_t size() const;
+    FsiHistory rest() const;
+    std::vector<double> residual(const FsiParameters&,const FsiHistory&,
+                                 const std::vector<double>& trial) const;
+    FsiLinearization linearize(const FsiParameters&,const FsiHistory&,
+                               const std::vector<double>& trial) const;
+    /// Build a new history only after global acceptance. Never modifies its inputs.
+    FsiHistory advance(const FsiParameters&,const FsiHistory&,
+                       const std::vector<double>& accepted) const;
+private:
+    std::shared_ptr<const detail::PatchPair> pair_;
+};
+
+} // namespace eonsim::iga
