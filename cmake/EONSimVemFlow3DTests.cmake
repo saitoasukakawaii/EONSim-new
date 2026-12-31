@@ -1,5 +1,5 @@
 # Keep the geometric kernels independent of the MPI and PETSc implementations.
-foreach(part IN ITEMS element wall reconstruction)
+foreach(part IN ITEMS element quadratic wall reconstruction)
     add_executable(verify_vem_flow3d_${part} tests/verify_vem_flow3d_${part}.cpp)
     target_link_libraries(verify_vem_flow3d_${part} PRIVATE EONSim::flow3d_kernels)
     add_test(NAME vem_flow3d_${part} COMMAND verify_vem_flow3d_${part})

@@ -228,6 +228,7 @@ eonsim_module(meshopt SOURCES
 # independently of PETSc. The KSP adapter reuses the project's algebra layer.
 eonsim_module(flow3d_kernels SOURCES
     src/fem/vem_flow3d_element.cpp
+    src/fem/vem_flow3d_quadratic.cpp
     src/fem/vem_flow3d_reconstruction.cpp
     src/physics/vem_flow3d_wall.cpp)
 eonsim_module(flow3d SOURCES
