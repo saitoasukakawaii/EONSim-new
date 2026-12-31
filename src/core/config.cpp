@@ -375,7 +375,8 @@ SolidArcLength read_solid_arc_length(const YAML::Node& c)
 void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
 {
     const auto boundaries=f["boundaries"];
-    if(!boundaries.IsSequence()||boundaries.size()==0) throw std::runtime_error("fluid.boundaries must be a nonempty sequence");
+    const std::string where=solid?"solid.boundaries":"fluid.boundaries";
+    if(!boundaries.IsSequence()||boundaries.size()==0) throw std::runtime_error(where+" must be a nonempty sequence");
     if(f["pressure_drop"]||f["outlet"]||f["ramp_time"]) throw std::runtime_error("Tagged boundaries cannot use benchmark pressure_drop/outlet/ramp_time");
     std::map<int,std::set<int>> tag_components; bool natural=false,velocity=false;
     for(const auto& entry:boundaries) {
@@ -387,7 +388,7 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
             b.pressure=entry["value"].as<double>();
             if(!std::isfinite(b.pressure)) throw std::runtime_error("Follower pressure must be finite");
         } else if(type=="pressure") {
-            keys(entry,{"tag","type","value","ramp_time","components","pressure_time"},"fluid.boundaries.pressure");
+            keys(entry,{"tag","type","value","ramp_time","components","pressure_time"},where+".pressure");
             b.type=FluidBoundary::Type::pressure; b.pressure=entry["value"].as<double>();
             if(!std::isfinite(b.pressure)) throw std::runtime_error("Boundary pressure must be finite");
             if(const auto profile=entry["pressure_time"]) {
@@ -398,9 +399,10 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
                 b.pressure_time=read_pressure_time(profile,"fluid.boundaries.pressure_time");
             }
         } else {
-            keys(entry,{"tag","type","value","origin","gradient","ramp_time","components"},"fluid.boundaries");
-            if(type=="velocity"|| (solid&&type=="displacement")) b.type=FluidBoundary::Type::velocity;
+            keys(entry,{"tag","type","value","origin","gradient","ramp_time","components"},where);
+            if(type==(solid?"displacement":"velocity")) b.type=FluidBoundary::Type::velocity;
             else if(type=="traction") b.type=FluidBoundary::Type::traction;
+            else if(solid) throw std::runtime_error("Solid boundary type must be displacement, traction, pressure or follower_pressure");
             else throw std::runtime_error("Boundary type must be velocity, traction or pressure");
             b.value=vector3(entry["value"],"boundary value");
             if(entry["origin"]) b.origin=vector3(entry["origin"],"boundary origin");
@@ -428,7 +430,8 @@ void fluid_boundaries(const YAML::Node& f,FluidConfig& config,bool solid=false)
         natural|=b.type!=FluidBoundary::Type::velocity; velocity|=b.type==FluidBoundary::Type::velocity;
         config.boundaries.push_back(b);
     }
-    if(!velocity) throw std::runtime_error("At least one velocity boundary is required");
+    if(!velocity) throw std::runtime_error(solid?"At least one displacement boundary is required":
+                                                "At least one velocity boundary is required");
     if(const auto gauge=f["pressure_gauge"]) {
         keys(gauge,{"node","value"},"fluid.pressure_gauge");
         config.pressure_gauge=PressureGauge{gauge["node"].as<std::int64_t>(),gauge["value"].as<double>()};
@@ -688,6 +691,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         if(s["matrix_free"]) v.matrix_free=s["matrix_free"].as<bool>();
         if(s["cell_fields"]) v.cell_fields=s["cell_fields"].as<bool>();
         if(s["boundaries"]) {
+            if(s["traction"]) throw std::runtime_error("solid.traction and solid.boundaries are mutually exclusive");
             FluidConfig boundary_config; fluid_boundaries(s,boundary_config,true); v.boundaries=boundary_config.boundaries;
             for(const auto& b:v.boundaries) if(b.ramp_time!=0)
                 throw std::runtime_error("Solid static/unload requires constant-in-time displacement and load");
