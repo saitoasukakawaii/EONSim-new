@@ -27,7 +27,7 @@ $$
 
 ## 多重网格中的两个算子
 
-无接触位移系统中，MatShell 提供真实切线作用，保留自由方程对约束列的导数。供 [PETSc GAMG](https://petsc.org/release/manualpages/PC/PCGAMG/) 聚合的组装矩阵对约束行、列同时消元。`src/physics/vem3d_gamg.hpp` 用三个平移和三个绕中心转动构造候选向量，清除受约束分量，在全局自有行上重正交，跳过相关模式。位移按节点分成三分量块。回归通过 `PCMGGetLevels` 核对实际层数。该预条件器尚未求解上述零压力块的鞍点系统。
+无接触位移系统中，MatShell 提供真实切线作用，保留自由方程对约束列的导数。供 [PETSc GAMG](https://petsc.org/release/manualpages/PC/PCGAMG/) 聚合的组装矩阵对约束行、列同时消元。`src/physics/vem3d.cpp` 中的 `configure_gamg` 用三个平移和三个绕中心转动构造候选向量，清除受约束分量，在全局自有行上重正交，跳过相关模式。位移按节点分成三分量块。回归通过 `PCMGGetLevels` 核对实际层数。该预条件器尚未求解上述零压力块的鞍点系统。
 
 ## 在同一接触分支上求导
 
