@@ -179,6 +179,7 @@ eonsim_module(physics SOURCES
     src/physics/fsi_diagnostics.cpp
     src/physics/fsi.cpp
     src/physics/nurbs_fsi_solver.cpp
+    src/physics/nurbs_tensor_pc.cpp
     src/physics/fsi_output.cpp
     src/physics/fsi/assembly_plan.cpp
     src/physics/fsi/assembly_workspace.cpp

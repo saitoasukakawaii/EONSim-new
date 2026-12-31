@@ -13,23 +13,30 @@ struct LocalFsiPatch {
     std::vector<PetscInt> local;
 };
 
-/// Controls only the assembled P. The full coupled J is always matrix-free.
+namespace detail { class TensorPc; }
+
+/// Controls only the preconditioner. The full coupled J is always matrix-free.
 enum class FsiPreconditioner {
     diagonal,   ///< Lumped field scaling.
     low_order,  ///< Auxiliary trilinear operator P_Q1.
-    greville    ///< C_0^T P_Q1 C_dt. Only the trial map lifts wall motion into ALE samples.
+    greville,   ///< Explicit C_0^T P_Q1 C_dt.
+    tensor      ///< Q1 PC between inverse Greville maps. No projected graph.
 };
 
 struct FsiStepResult {
     NonlinearResult nonlinear;       ///< Synchronized solution and raw reactions.
     std::vector<FsiHistory> next;    ///< Candidate histories, in local patch order.
+    PetscInt tensor_pc_applications=0; ///< Successful factorized PC applications during this solve.
 };
 
 /** Collective on a borrowed communicator. Layout and connectivity are fixed
  * for the session. The caller supplies conforming patch traces, ownership and
  * disjoint physical fields. Choose the same P on all ranks. Diagonal scaling
- * works with -pc_type jacobi. Both sparse AIJ choices support local
+ * works with -pc_type jacobi. Sparse AIJ choices support local
  * factorization, e.g. -pc_type bjacobi -sub_pc_type ilu. Use FGMRES for J.
+ * In tensor mode -pc_type acts on the Q1 matrix. Shared values are averaged,
+ * and the transpose distributes a dual load by the same multiplicities. For
+ * arbitrary point constraints the masked inverse is an approximation.
  * Destroy before PetscFinalize. A rank may own no patches.
  */
 class FsiSolver {
@@ -57,6 +64,7 @@ private:
     std::vector<LowOrderPattern> patterns_;
     std::vector<GrevillePreconditioner> greville_;
     const LowOrderPattern& sparse_pattern(std::size_t k) const;
+    std::shared_ptr<detail::TensorPc> tensor_;
     std::unique_ptr<NonlinearSystem> system_;
 };
 

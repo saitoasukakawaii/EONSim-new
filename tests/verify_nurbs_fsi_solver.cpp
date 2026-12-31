@@ -74,7 +74,7 @@ Patch slab(bool solid) {
     return p;
 }
 
-void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config) {
+void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config,FsiPreconditioner mode) {
     // 3 fluid layers (u,p), 2 interior ALE layers, 1 solid velocity layer.
     // The second rank owns equations but supplies no patch contributions.
     AlgebraLayout layout;
@@ -102,7 +102,7 @@ void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config) {
                 pairs.front().local.push_back(first+i);
         }
     }
-    FsiSolver solver(comm,layout,std::move(pairs),FsiPreconditioner::greville);
+    FsiSolver solver(comm,layout,std::move(pairs),mode);
     FsiParameters p;
     p.viscosity=.8; p.fluid_density=1.2; p.solid_density=1.7; p.young=20.;
     std::vector<double> initial(layout.local_to_global.size()),prescribed(constraints.size());
@@ -111,6 +111,8 @@ void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config) {
         p.dt=dt;
         if(rank==0) prescribed.front()=drive;
         auto step=solver.solve(p,accepted,config,initial,constraints,prescribed);
+        require((step.tensor_pc_applications>0)==(mode==FsiPreconditioner::tensor),
+                "Incorrect tensor PC use on a variable time step");
         const auto& x=step.nonlinear.values;
         if(rank==0) {
             // Exact thickness integrals of the Bernstein mass and viscous
@@ -131,7 +133,8 @@ void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config) {
     }
     if(rank==0) {
         require(peak>.01,"No flow-driven cover response");
-        std::cout<<"nurbs_fsi_driven ranks="<<ranks<<" p=greville peak_wall_velocity="<<peak<<'\n';
+        std::cout<<"nurbs_fsi_driven ranks="<<ranks<<" p="<<(mode==FsiPreconditioner::tensor?"tensor":"greville")
+                 <<" peak_wall_velocity="<<peak<<'\n';
     }
 }
 
@@ -195,16 +198,17 @@ void verify(MPI_Comm comm) {
     config.absolute_tolerance=1e-12;
     config.relative_tolerance=1e-10;
     const std::vector<double> initial(layout.local_to_global.size(),0.);
-    if(ranks==2) for(auto different:{FsiPreconditioner::diagonal,FsiPreconditioner::greville}) {
+    if(ranks==2) for(auto different:{FsiPreconditioner::diagonal,FsiPreconditioner::greville,FsiPreconditioner::tensor}) {
         bool rejected=false;
         try {
             FsiSolver invalid(comm,layout,pairs,rank==0?different:FsiPreconditioner::low_order);
         } catch(const std::runtime_error&) { rejected=true; }
         require(rejected,"Inconsistent preconditioners reached collective COO setup");
     }
-    const auto run=[&](FsiSolver& solver,const char* mode) {
+    const auto run=[&](FsiSolver& solver,const char* mode,bool tensor=false) {
         auto result=solver.solve(parameters,accepted,config,initial,constraints,prescribed,load);
         const auto& solve=result.nonlinear;
+        require((result.tensor_pc_applications>0)==tensor,"Incorrect tensor PC registration");
         require(solve.matrix_free_actions>0&&solve.matrix_free_preparations==solve.jacobian_callbacks&&
                 solve.assembled_pc_reuses>0&&solve.true_residual_checks>0,"Missing shell, frozen J, P reuse or Krylov check");
         require(solve.field_residuals.size()==4,"Missing physical fields");
@@ -234,7 +238,7 @@ void verify(MPI_Comm comm) {
         if(rank==0) std::cout<<"nurbs_fsi ranks="<<ranks<<" p="<<mode<<" max_error="<<maximum[0]
             <<" raw_error="<<maximum[1]<<" shared_reaction="<<solve.raw_residual.at(width)
             <<" newton="<<solve.iterations<<" linear_iterations="<<solve.linear_iterations
-            <<" actions="<<solve.matrix_free_actions<<" true_checks="<<solve.true_residual_checks
+            <<" tensor_applies="<<result.tensor_pc_applications<<" actions="<<solve.matrix_free_actions<<" true_checks="<<solve.true_residual_checks
             <<" p_assemblies="<<solve.jacobian_assemblies<<" pc_reuses="<<solve.assembled_pc_reuses<<'\n';
         return std::move(result.nonlinear);
     };
@@ -261,9 +265,10 @@ void verify(MPI_Comm comm) {
         option("-sub_pc_type","ilu");
         option("-sub_pc_factor_levels","0");
     }
-    for(auto mode:{FsiPreconditioner::low_order,FsiPreconditioner::greville}) {
+    for(auto mode:{FsiPreconditioner::low_order,FsiPreconditioner::greville,FsiPreconditioner::tensor}) {
         FsiSolver sparse(comm,layout,pairs,mode);
-        const auto alternative=run(sparse,mode==FsiPreconditioner::low_order?"low_order":"greville");
+        const bool tensor=mode==FsiPreconditioner::tensor;
+        const auto alternative=run(sparse,tensor?"tensor":mode==FsiPreconditioner::low_order?"low_order":"greville",tensor);
         for(std::size_t i=0;i<layout.local_to_global.size();++i) {
             require(std::abs(alternative.values.at(i)-baseline.values.at(i))<2e-8,
                     "Sparse P changed the coupled solution");
@@ -271,7 +276,8 @@ void verify(MPI_Comm comm) {
                     "Sparse P changed the unconstrained reactions");
         }
     }
-    driven_cover(comm,rank,ranks,config);
+    driven_cover(comm,rank,ranks,config,FsiPreconditioner::greville);
+    driven_cover(comm,rank,ranks,config,FsiPreconditioner::tensor);
 }
 }
 

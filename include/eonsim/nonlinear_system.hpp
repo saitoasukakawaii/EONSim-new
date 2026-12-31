@@ -111,6 +111,12 @@ public:
     NonlinearSystem(MPI_Comm communicator,const AlgebraLayout& layout,
                     PetscOwner<Mat,MatDestroy> pattern={});
     ~NonlinearSystem();
+    /** Collective, once before solving. Decorate the configured PC of each
+     * new matrix-free KSP session. The callback owns its data for this
+     * system's lifetime. It must preserve the operators and collective
+     * failure protocol. Retained sessions reuse their installed wrapper.
+     */
+    void set_matrix_free_pc_wrapper(std::function<void(KSP)> install);
     /// Collective preflight of the same field tolerances and owned constraint
     /// rows used for nonlinear acceptance. Does not create SNES or evaluate a residual.
     void validate_constraints(const SolverConfig& config,const std::vector<PetscInt>& constraints) const;
@@ -234,6 +240,7 @@ private:
     std::vector<PetscInt> residual_coo_rows_;
     std::vector<PetscScalar> residual_coo_values_;
     std::vector<PetscObjectId> residual_coo_vectors_; ///< IDs only; never retains borrowed Vec handles.
+    std::function<void(KSP)> pc_wrapper_;
     PetscInt solver_generation_=0;
     struct Workspace;
     std::unique_ptr<Workspace> workspace_; ///< Destroy solver/PC before the referenced matrix and vectors.

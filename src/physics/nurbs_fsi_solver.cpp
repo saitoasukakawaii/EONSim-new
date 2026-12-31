@@ -1,5 +1,6 @@
 #include "eonsim/nurbs_fsi_solver.hpp"
 #include "eonsim/time_step.hpp"
+#include "nurbs_tensor_pc.hpp"
 #include "../core/collective_stage.hpp"
 #include <algorithm>
 #include <cmath>
@@ -26,11 +27,12 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
     // Sparse modes use different collective COO graphs. Agree on the
     // operator before registration, even on ranks with no patch pairs.
     const bool transformed=preconditioner==FsiPreconditioner::greville;
-    const bool sparse=transformed||preconditioner==FsiPreconditioner::low_order;
-    const int mode=transformed?4:sparse?1:preconditioner==FsiPreconditioner::diagonal?2:8;
+    const bool tensor=preconditioner==FsiPreconditioner::tensor;
+    const bool sparse=transformed||tensor||preconditioner==FsiPreconditioner::low_order;
+    const int mode=tensor?8:transformed?4:sparse?1:preconditioner==FsiPreconditioner::diagonal?2:16;
     int modes=0;
     collective::check(comm,MPI_Allreduce(&mode,&modes,1,MPI_INT,MPI_BOR,comm));
-    if(modes!=1&&modes!=2&&modes!=4)
+    if(modes!=1&&modes!=2&&modes!=4&&modes!=8)
         throw std::runtime_error("NURBS FSI preconditioner must be valid and identical on every rank");
     std::vector<PetscInt> coo_rows,coo_columns;
 
@@ -103,6 +105,10 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
     });
     system_=std::make_unique<NonlinearSystem>(comm,layout);
     if(sparse) system_->set_jacobian_coo(coo_rows,coo_columns);
+    if(tensor) {
+        tensor_=std::make_shared<detail::TensorPc>(comm,layout,patches_,rows_);
+        system_->set_matrix_free_pc_wrapper([state=tensor_](KSP solver){state->install(solver);});
+    }
 }
 
 FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector<FsiHistory>& accepted,
@@ -123,6 +129,7 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
         frozen.reserve(patches_.size());
     });
 
+    if(tensor_) tensor_->begin_step(parameters.dt,constraints);
     NonlinearAssemblyPhases phases;
     phases.prepare_jacobian_action=[&](const std::vector<double>& x) {
         // A P refresh may already have built these coefficients. A lagged
@@ -178,6 +185,7 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
 
     FsiStepResult result;
     result.nonlinear=system_->solve(config,initial,constraints,prescribed,assemble,phases);
+    if(tensor_) result.tensor_pc_applications=tensor_->applications();
     collective::trial_stage<StepRejected>(comm_,"NURBS FSI accepted state",[&] {
         result.next.reserve(patches_.size());
         for(std::size_t k=0;k<patches_.size();++k) {

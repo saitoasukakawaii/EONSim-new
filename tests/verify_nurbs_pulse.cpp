@@ -1,5 +1,5 @@
 /** Four inlet samples on a compliant quarter annulus. For a finer axial
- * grid run verify_nurbs_pulse -nurbs_pulse_level 2 on one MPI rank.
+ * grid run verify_nurbs_pulse -nurbs_pulse_level 2 or 3 on one MPI rank.
  */
 #include "eonsim/nurbs_fsi_solver.hpp"
 #include <algorithm>
@@ -93,7 +93,8 @@ std::vector<FsiHistory> run(const Tube& tube,FsiPreconditioner mode,const char* 
     config.maximum_iterations=12;
     FsiParameters p;
     std::vector<FsiHistory> history{tube.local.patch.rest()};
-    PetscInt total=0;
+    PetscInt total=0,calls=0;
+    const auto start=MPI_Wtime();
     double peak=0.,worst=0.;
     for(double drive:{.03,.06,.015,0.}) {
         Vector bc=tube.profile;
@@ -103,6 +104,9 @@ std::vector<FsiHistory> run(const Tube& tube,FsiPreconditioner mode,const char* 
         const auto& solve=step.nonlinear;
         require(solve.matrix_free_actions>0 && solve.true_residual_checks>0,"Missing shell or Krylov check");
         total+=solve.linear_iterations;
+        calls+=step.tensor_pc_applications;
+        require((step.tensor_pc_applications>0)==(mode==FsiPreconditioner::tensor),
+                "Unexpected tensor PC use");
         auto residual=tube.local.patch.residual(p,old,solve.values);
         for(std::size_t i=0;i<bc.size();++i) {
             const auto row=tube.constraints[i];
@@ -119,6 +123,7 @@ std::vector<FsiHistory> run(const Tube& tube,FsiPreconditioner mode,const char* 
     }
     require(peak>1.e-8,"No response of the free interface");
     std::cout<<"nurbs_pulse n="<<tube.layout.global<<" p="<<name<<" linear_iterations="<<total
+             <<" tensor_applies="<<calls<<" solve_seconds="<<(MPI_Wtime()-start)
              <<" max_free_residual="<<worst<<" peak_mid_control="<<peak<<'\n';
     return history;
 }
@@ -129,7 +134,7 @@ void verify() {
     require(ranks==1,"Run the tube comparison on one rank");
     PetscInt level=0;
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_pulse_level",&level,nullptr));
-    require(level>=0 && level<=2,"Expected refinement level 0, 1 or 2");
+    require(level>=0 && level<=3,"Expected refinement level 0 through 3");
     const Tube tube(static_cast<int>(level));
     option("-ksp_type","fgmres");
     option("-ksp_pc_side","right");
@@ -143,8 +148,9 @@ void verify() {
     option("-ksp_atol","1e-13");
     option("-nonlinear_true_residual","true");
     const auto baseline=run(tube,FsiPreconditioner::diagonal,"diagonal");
-    for(const auto mode:{FsiPreconditioner::low_order,FsiPreconditioner::greville}) {
-        const auto next=run(tube,mode,mode==FsiPreconditioner::low_order?"low_order":"greville");
+    for(const auto mode:{FsiPreconditioner::low_order,FsiPreconditioner::greville,FsiPreconditioner::tensor}) {
+        const char* name=mode==FsiPreconditioner::tensor?"tensor":mode==FsiPreconditioner::low_order?"low_order":"greville";
+        const auto next=run(tube,mode,name);
         for(std::size_t k=1;k<baseline.size();++k) {
             for(std::size_t i=0;i<baseline[k].state.size();++i)
                 require(std::abs(baseline[k].state[i]-next.at(k).state.at(i))<2.e-8,"Pulse state mismatch");
