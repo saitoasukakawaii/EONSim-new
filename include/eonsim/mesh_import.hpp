@@ -25,6 +25,8 @@ struct MeshImportData {
     int coordinate_dimension=3;
 };
 MeshImportData read_gmsh(const std::filesystem::path& path);
+/// Retain the native affine representation and partition fingerprint.
+MeshPartition build_tet4(const MeshImportData& input,bool fluid=false);
 /// Validate a complete Tet4 mesh or the vertex stars of its first owned
 /// nodes. Return whether the mesh satisfies the additional flow constraints.
 /// Supply the exterior triangles only when checking the complete mesh.

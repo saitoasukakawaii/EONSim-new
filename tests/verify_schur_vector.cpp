@@ -85,6 +85,28 @@ void inspect_and_solve(MPI_Comm comm,KSP solver,Mat a,bool enabled) {
 void run(MPI_Comm comm) {
     int rank=0,size=0;MPI_Comm_rank(comm,&rank);MPI_Comm_size(comm,&size);
     auto l=layout(comm);PetscOwner<Mat,MatDestroy> a;matrix(comm,l,a.put());
+    {
+        // Reproduce the nested fluid prefix with different PCs on the two fields.
+        const char* velocity="-fieldsplit_fluid_fieldsplit_velocity_pc_type";
+        const char* limit="-fieldsplit_fluid_fieldsplit_pressure_mg_coarse_ksp_max_it";
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,velocity,PCBJACOBI));
+        EONSIM_PETSC(PetscOptionsSetValue(nullptr,limit,"73"));
+        PetscOwner<KSP,KSPDestroy> solver;EONSIM_PETSC(KSPCreate(comm,solver.put()));
+        EONSIM_PETSC(KSPSetOptionsPrefix(solver.get(),"fieldsplit_fluid_"));
+        configure_schur_solver(comm,solver.get(),l,a.get());
+        inspect_and_solve(comm,solver.get(),a.get(),false);
+        for(const char* suffix:{"ksp_type","pc_type","ksp_rtol","ksp_max_it","ksp_norm_type"}) {
+            const auto key=std::string("-fieldsplit_fluid_fieldsplit_velocity_mg_coarse_")+suffix;
+            PetscBool found=PETSC_FALSE;
+            EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,key.c_str(),&found));
+            check(comm,!found,"Block Jacobi velocity received unused GAMG defaults");
+        }
+        PetscInt value=0;
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,limit,&value,nullptr));
+        check(comm,value==73,"Explicit pressure coarse option was overwritten");
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,velocity));
+        EONSIM_PETSC(PetscOptionsClearValue(nullptr,limit));
+    }
     for(bool enabled:{false,true}) {
         EONSIM_PETSC(PetscOptionsSetValue(nullptr,"-schur_velocity_block3",enabled?"true":"false"));
         PetscOwner<KSP,KSPDestroy> solver;EONSIM_PETSC(KSPCreate(comm,solver.put()));

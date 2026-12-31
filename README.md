@@ -1,6 +1,14 @@
 # EONSim
 
-独立流体、固体、给定运动的 ALE、Poisson 和一阶三维标量可直接读取 Tet4、Pyramid5、Prism6、Hex8 纯网格或共形混合网格。方程和边界条件由算例指定，单元类型从 Gmsh 文件自动识别。见[同一混合网格的四个算例](docs/development/VOLUME_FE.md)和[六面体直管与受拉直杆](docs/development/HEX8_MECHANICS.md)。单体 FSI 仍要求 Tet4。
+[跨算例调参与精度回归](benchmarks/portable/README.md)提供独立流体、超弹性固体和 FSI 的配置示例，说明如何切换线程、校验原方程残差、按同轮实测成本筛选参数。
+
+可选的 [NVIDIA GPU 计算路径](docs/development/CUDA_COMPUTE.md)支持双精度 CG、FGMRES、Q2/Q3 六面体部分装配和单体 FSI 的四类一阶流体体积分。用 `release-cuda` 构建，求解时加 `-eon_gpu -eon_gpu_report`。默认构建及运行仍使用 CPU。
+
+单体流体及刚体、弹性 FSI 可以用 `-schur_pc -eon_gpu -eon_gpu_schur` 将 Schur 预条件的迭代应用放到设备上。弹性管道基准另加 `-schur_local_ilu -schur_fsi_sweep -fsi_coo -fsi_gpu_assembly`。PETSc 在主机建立预条件器，原方程和物理验收保留。见 [GPU Schur 运行与大网格对照](docs/development/CUDA_SCHUR.md)。
+
+已装配算子可以用 `-eon_gpu -eon_gpu_sell` 开启 [SELL-C-σ](docs/development/CUDA_SELL.md)。与 `-eon_gpu_schur` 组合时，主矩阵和预条件内的稀疏乘法一起切换。用 `-eon_gpu_sell_c` 和 `-eon_gpu_sell_sigma` 指定每片行数与排序窗口。
+
+独立流体、固体、给定运动的 ALE、共形单体 FSI、Poisson 和一阶三维标量可直接读取 Tet4、Pyramid5、Prism6、Hex8 纯网格或共形混合网格。方程和边界条件由算例指定，单元类型从 Gmsh 文件自动识别。见[同一混合网格的四个算例](docs/development/VOLUME_FE.md)和[六面体直管与受拉直杆](docs/development/HEX8_MECHANICS.md)。[混合网格 FSI 圆管](docs/development/FSI_VOLUME_ELEMENTS.md)给出三棱柱边界层、纯 Hex8 和四类单元共形过渡的生成与对比命令。
 
 长算例可用 [Slurm 批量运行与 Agent 交接](docs/development/ASYNC_01_12.md)规划计算、分段恢复和核验。首次接入可先回放历史 CSV。
 
@@ -49,6 +57,19 @@ C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体
 需要 CMake ≥ 3.21、Ninja、C/C++17 编译器、实数双精度 PETSc、匹配的 MPI、
 BLAS/LAPACK、METIS、HDF5 和 yaml-cpp（当前验证版本 0.8.0）。运行已保存的算例不需要 Gmsh 或 Python；
 重新生成网格及可选验证脚本需要 Python 3。
+
+### 编译期 SIMD 选择
+
+`EONSIM_SIMD` 默认为 `AUTO`。本机 x86 构建时，CMake 检查配置主机的 CPU、操作系统和编译器，按 AVX-512F、AVX2、工具链默认目标的顺序选择。交叉编译时 AUTO 保留工具链目标。`PORTABLE` 不追加 ISA 参数，已有的 `-march` 等参数仍有效。构建后没有运行时分派。登录节点和计算节点型号不同时，请显式指定所有运行节点都支持的指令集。依赖库也必须兼容这些节点。
+
+```bash
+cmake -S . -B build/avx2 -DCMAKE_BUILD_TYPE=Release -DEONSIM_SIMD=AVX2
+cmake -S . -B build/avx512 -DCMAKE_BUILD_TYPE=Release -DEONSIM_SIMD=AVX512
+cmake --build build/avx2 --target eonsim --parallel 2
+cmake --build build/avx512 --target eonsim --parallel 2
+```
+
+配置输出中的 `EONSim C++ SIMD` 显示最终选择。指令集不会自动改变求解算法。跨单元作用需要 `-fsi_matrix_free -fsi_partial_assembly -fsi_matrix_free_simd`，用 `-fsi_assembly_report` 核对满批数。M5 的跨场乘法需要四场 MatNest 及 `-eon_fsi_accel` 的位值 4，配合 `-fsi_matnest_report` 核对乘法计数。外层分块 Arnoldi 通过 `-eon_outer_report` 查看向量宽度。M5 与 Matrix-free 需分开测试。单元内的 28 列 VMS Pack4 仍为四列路径。
 
 云端主验证环境固定PETSc 3.23.7、OpenMPI 5.0.8及GCC15.3，另保留PETSc3.19.6手动故障兼容专项，不进入日常CI。
 完整版本/来源见[依赖锁](environments/README.md)，干净恢复及证据查看见[构建与验证](docs/development/BUILD_AND_VALIDATION.md)。
@@ -540,7 +561,7 @@ solid:
 
 ## 三维固体材料
 
-在 `solid`、每个 `solid.regions[]` 条目或 `fsi` 下指定 `material`。弹性 FSI 还需 `body: elastic`。省略材料名时使用 `linear`。配置区域后每个体标签都要有对应条目，各条目独立给出 `young`、`poisson`、`density` 和本构参数。独立固体支持 Tet4、Hex8、Prism6、Pyramid5 和共形混合网格，单体 FSI 仍使用 Tet4。
+在 `solid`、每个 `solid.regions[]` 条目或 `fsi` 下指定 `material`。弹性 FSI 还需 `body: elastic`。省略材料名时使用 `linear`。配置区域后每个体标签都要有对应条目，各条目独立给出 `young`、`poisson`、`density` 和本构参数。独立固体和共形单体 FSI 的实体壁支持 Tet4、Hex8、Prism6、Pyramid5 和共形混合网格。
 
 [双纤维拉伸算例](cases/solid/hgo.yaml)可用 `./build/release/eonsim -case cases/solid/hgo.yaml` 运行。以下为其材料部分。方向在参考构形下给定，数值仅用于演示。
 

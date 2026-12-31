@@ -1,0 +1,390 @@
+{
+  "metadata": {
+    "ranks": 8,
+    "steps": 4,
+    "parent_sha256": "edfb9e2c841c0eb2ac80da610442f9fbac6888bb1396b18a16cd6d474d02382a",
+    "exe_sha256": "722919b53298e05c0e37dff6454a1b405782c704d02b9b39489c114c0ac704f8",
+    "side": 16,
+    "axial": 80,
+    "driver_sha256": "abe21be00b49db7ad4e53e00763af6a93303cfcd90d309a9de050b4b91bb1f63",
+    "fluid_sha256": "8146db197508ba930e095c03d20bd56070704190d24f7e9cf7d4ee52f97d3c12"
+  },
+  "case": {
+    "mesh": "fluid.msh",
+    "output": "tube.vtu",
+    "fsi": {
+      "body": "elastic",
+      "material": "linear",
+      "domains": {
+        "solid_mesh": "solid.msh",
+        "fluid_region": 10,
+        "solid_region": 20,
+        "fluid_interface": 3,
+        "solid_interface": 13,
+        "pressure_tags": [
+          2
+        ],
+        "fluid_constraints": [],
+        "mesh_constraints": [
+          {
+            "tag": 1,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 2,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ],
+        "solid_constraints": [
+          {
+            "tag": 11,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 12,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "pressure": 0,
+      "density": 1.0,
+      "viscosity": 0.04,
+      "young": 1000.0,
+      "poisson": 0.3,
+      "solid_density": 1.0,
+      "dt": 0.002,
+      "steps": 4,
+      "output_interval": 1,
+      "pressure_face_history": true,
+      "stabilization_model": "svfsi_vms",
+      "inlet": {
+        "tag": 1,
+        "ramp_time": 0.01,
+        "flow_rate": {
+          "profile": "circle",
+          "axis": 0,
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "radius": 1.0,
+          "mean": 0.01,
+          "amplitude": 0.005,
+          "period": 0.04
+        }
+      }
+    },
+    "time": {
+      "scheme": "generalized_alpha",
+      "rho_infinity": 0.5
+    },
+    "solver": {
+      "relative_tolerance": 1e-09,
+      "absolute_tolerance": 1e-12,
+      "maximum_iterations": 20
+    }
+  },
+  "meshes": {
+    "tet": {
+      "kind": "tet-prism",
+      "side": 16,
+      "sectors": 64,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.683973883457035,
+      "fluid_volume": 18.819290943275636,
+      "fluid": {
+        "nodes": 70065,
+        "volumes": {
+          "Tet4": 337920,
+          "Prism6": 20480
+        },
+        "faces": {
+          "1": 1536,
+          "3": 10240,
+          "2": 1536
+        }
+      },
+      "solid": {
+        "nodes": 15552,
+        "volumes": {
+          "Tet4": 61440
+        },
+        "faces": {
+          "11": 256,
+          "13": 10240,
+          "14": 10240,
+          "12": 256
+        }
+      },
+      "cells": 419840,
+      "nodes": 80433,
+      "input_sha256": "cfdbc74eea10017417e9948119b6e13c93137ffac67fcd07bd3157565ecd0daa",
+      "fluid_points": 1474560
+    },
+    "prism": {
+      "kind": "tet-prism",
+      "side": 16,
+      "sectors": 64,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.683973883457035,
+      "fluid_volume": 18.819290943275636,
+      "fluid": {
+        "nodes": 70065,
+        "volumes": {
+          "Tet4": 337920,
+          "Prism6": 20480
+        },
+        "faces": {
+          "1": 1536,
+          "3": 10240,
+          "2": 1536
+        }
+      },
+      "solid": {
+        "nodes": 15552,
+        "volumes": {
+          "Prism6": 20480
+        },
+        "faces": {
+          "13": 10240,
+          "11": 128,
+          "14": 10240,
+          "12": 128
+        }
+      },
+      "cells": 378880,
+      "nodes": 80433,
+      "input_sha256": "973191f2ff9dff269b7cdb6c0794186d4af313552bc834c10b6d7667ce570cf0",
+      "fluid_points": 1474560
+    }
+  },
+  "runs": {
+    "tet": [
+      {
+        "dofs": 497646,
+        "nnz": 33362941,
+        "setup_s": 0.792517,
+        "coo_entries": 34689652,
+        "coo_contributions": 196467264,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9735176900821231,
+        "max_residual": 9.735424901550688e-14,
+        "min_fluid_j": 0.9999999999481426,
+        "min_solid_j": 0.9999109958036353,
+        "max_mass_error": 3.693117860137374e-15,
+        "max_power_error": 7.616520261710669e-17,
+        "max_force_error": 1.1919718684305636e-14,
+        "max_inlet_error": 5.84601811404184e-16,
+        "step_s": [
+          11.7886643,
+          9.7789572,
+          13.065566100000002,
+          9.691459899999998
+        ],
+        "assembly_s": [
+          1.71627,
+          1.5026012,
+          1.607036,
+          1.4495822999999999
+        ],
+        "linear_s": [
+          6.84306,
+          7.1764033000000005,
+          10.5357082,
+          7.4115786
+        ],
+        "nonlinear_s": [
+          11.4157827,
+          9.4719153,
+          12.696551600000003,
+          9.303802300000001
+        ],
+        "commit_s": [
+          0.05760249999999978,
+          0.050047600000002745,
+          0.060178999999997984,
+          0.06167299999999898
+        ],
+        "output_s": [
+          0.2822534000000001,
+          0.23682000000000158,
+          0.28766570000000513,
+          0.31163899999999956
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          51,
+          52,
+          55,
+          51
+        ],
+        "endpoint_outlet": 6.547640297361781e-08,
+        "endpoint_inlet": 0.013900656614357278,
+        "endpoint_position": 1.0407788316067429e-07,
+        "stage_interface_power": 0.0010035945507785294,
+        "stage_wall_flux": 0.012462587820903613,
+        "endpoint_mean_pressure": 7.300995228794757e-09,
+        "log_sha256": "7d3d790db7c8e6b7185a876fec41c3a29a9b22a35074d978462ee9bc39489f55",
+        "history_sha256": "7cf56761ec32b1206e4120ec3824f35cce1f05fb25da54c9ab438fceeb8c0ce4"
+      }
+    ],
+    "prism": [
+      {
+        "dofs": 497646,
+        "nnz": 33904381,
+        "setup_s": 1.3350033,
+        "coo_entries": 35232514,
+        "coo_contributions": 194292288,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.887523531245822,
+        "max_residual": 8.518196059990095e-14,
+        "min_fluid_j": 0.999999999946425,
+        "min_solid_j": 0.9999113454698723,
+        "max_mass_error": 1.525537508817454e-14,
+        "max_power_error": 2.3418766925686896e-17,
+        "max_force_error": 1.6750571199194986e-14,
+        "max_inlet_error": 5.204170427930421e-16,
+        "step_s": [
+          16.016238700000002,
+          11.167109999999997,
+          11.785517600000002,
+          10.881399199999997
+        ],
+        "assembly_s": [
+          2.09462,
+          1.6481869999999998,
+          1.4867567,
+          1.5247365
+        ],
+        "linear_s": [
+          9.51325,
+          8.0016964,
+          9.5046623,
+          8.2793141
+        ],
+        "nonlinear_s": [
+          15.668480900000002,
+          10.6248647,
+          11.403757500000001,
+          10.448650799999996
+        ],
+        "commit_s": [
+          0.050715499999999025,
+          0.0769966999999987,
+          0.05324590000000029,
+          0.07088730000000254
+        ],
+        "output_s": [
+          0.2647379000000001,
+          0.43670239999999794,
+          0.2945278999999985,
+          0.32792599999999794
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          51,
+          52,
+          56,
+          52
+        ],
+        "endpoint_outlet": 6.539130017212343e-08,
+        "endpoint_inlet": 0.013900656614357201,
+        "endpoint_position": 9.039430818716081e-08,
+        "stage_interface_power": 0.0009871003026158901,
+        "stage_wall_flux": 0.012462587890920251,
+        "endpoint_mean_pressure": 7.302584753786708e-09,
+        "log_sha256": "d4ef83a585fdeef1b1d94acc576cec432db7aa6ef977db29820d206da8f0895b",
+        "history_sha256": "ec58ea4753ba0f088b0ed59d90c08f5b93b45764cadd22b393e74ab2a14d6338"
+      }
+    ]
+  },
+  "order": [
+    [
+      1,
+      "tet"
+    ],
+    [
+      1,
+      "prism"
+    ]
+  ],
+  "comparisons": {
+    "wall_only_2": {
+      "fluid_velocity": {
+        "nodes": 70065,
+        "max_abs": 0.000465933695650924,
+        "reference_max": 0.008880273005663034,
+        "relative_l2": 0.009843768456103186
+      },
+      "fluid_pressure": {
+        "nodes": 70065,
+        "max_abs": 0.007572049334435588,
+        "reference_max": 0.5576129469483252,
+        "relative_l2": 0.008065110367025643
+      },
+      "solid_displacement": {
+        "nodes": 15552,
+        "max_abs": 1.6235579411303997e-06,
+        "reference_max": 1.3933876873273596e-05,
+        "relative_l2": 0.07415946218639638
+      },
+      "interface_displacement": {
+        "nodes": 5184,
+        "max_abs": 1.6235579411303997e-06,
+        "reference_max": 1.3933876873273596e-05,
+        "relative_l2": 0.05102391347485356
+      }
+    }
+  }
+}

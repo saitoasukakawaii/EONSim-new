@@ -301,18 +301,13 @@ def check_fluid_couplings(runner, channel):
 
 
 def run_basic(runner, cases):
-    mpi = {'poisson', 'scalar2d_p2', 'scalar2d_tables', 'stokes_hierarchical', 'scalar3d_mixed', 'fsi_nonmatching', 'fixed_scalar', 'fixed_elastic'}
+    mpi = {'poisson', 'scalar2d_p2', 'scalar2d_tables', 'stokes_hierarchical', 'scalar3d_mixed', 'fsi_matching', 'fsi_nonmatching', 'fixed_scalar', 'fixed_elastic'}
     plans, parts = {}, {}
     for name, (case, model, counts) in cases.items():
-        if name == 'fsi_matching':
-            # The legacy solve remains available, but G8's new FSI preflight is
-            # bounded to the projected reference interface. It must not advance.
-            runner.reject('inspect-unsupported-fsi-matching', case, 'inspect.*reference_projection|reference_projection.*inspect')
-            continue
         checkpoint = runner.work / 'inspection-checkpoints' / name if name in ('scalar2d_tables', 'fluid_tagged') or model == 'fsi' else None
         plan = runner.inspect(name, case, model, checkpoint=checkpoint)
         check_counts(plan, counts)
-        # Fluid and projected FSI validate setup without evaluating a residual or tangent.
+        # Fluid and FSI validate setup without evaluating a residual or tangent.
         expected_stages = 0 if model in ('fsi', 'fluid') else 1
         require(plan['stages_evaluated'] == expected_stages, 'Plan misstates setup-only versus evaluated-stage scope')
         if model == 'fluid':

@@ -1,5 +1,7 @@
 #include "state.hpp"
 #include "eonsim/fsi_diagnostics.hpp"
+#include "eonsim/volume_view.hpp"
+#include "eonsim/volume_fe.hpp"
 #include "../../core/collective_stage.hpp"
 #include <algorithm>
 #include <limits>
@@ -46,7 +48,7 @@ void FsiTrialState<Elastic>::prepare(const FsiAcceptedState& state,const std::ve
             effective_physical[pressure_slot]=state.physical[pressure_slot];
             const auto& grid_map=interface[n]?maps.solid_map:maps.interior_mesh_map;
             for(int c=0;c<Space3::dimension;++c) {
-                const auto vector=Tet4Vector::dof(n,c),flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
+                const auto vector=Space3::dimension*n+c,flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
                 effective_physical[flow]=maps.fluid_map.reference(state.physical[flow],state.fluid_rate[vector]);
                 effective_physical[grid]=grid_map.displacement_reference(state.physical[grid],state.mesh_velocity[vector],state.mesh_acceleration[vector]);
                 if constexpr(Elastic) {
@@ -81,7 +83,7 @@ void FsiTrialState<Elastic>::recover_endpoint(const FsiAcceptedState& state,cons
         for(std::size_t i=0;i<alpha_reduced.size();++i) alpha_reduced[i]=maps.fluid_map.endpoint(state.accepted[i],solution[i]);
     }
     for(std::size_t n=0;n<interface.size();++n) for(int c=0;c<Space3::dimension;++c) {
-        const auto vector=Tet4Vector::dof(n,c),flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
+        const auto vector=Space3::dimension*n+c,flow=Layout::dof(n,c),grid=Layout::dof(n,Layout::mesh_offset+c);
         if(Elastic) {
             const auto structure=Layout::dof(n,Layout::structure_offset+c);
             const double stage_d=reference_d[vector]+maps.mesh_dt*next[structure];
@@ -120,9 +122,47 @@ std::array<double,4> FsiTrialState<Elastic>::validate_geometry(MPI_Comm comm,con
     bool checking_endpoint=false;
     std::exception_ptr fatal;
     try {
-        for(std::size_t e=0;e<mesh.cells.size();++e) {
+        for(std::size_t e=0;e<volume_size(mesh);++e) {
+            const auto cell=volume_cell(mesh,e);
+            if(cell.nodes.size()!=4) {
+                on_volume(cell.nodes.size(),[&](auto tag) {
+                    using T=decltype(tag);
+                    if constexpr(!T::affine) {
+                        const auto check=[&](bool wall) {
+                            std::array<Point,T::nodes> ref,stage,end;
+                            for(int a=0;a<T::nodes;++a)for(int c=0;c<3;++c) {
+                                const int n=cell.nodes[wall&&!dual?reflected_vertex(T::nodes,a):a];
+                                const double x=mesh.nodes[n].position[c];
+                                ref[a][c]=wall&&!dual&&!c?1.+f.thickness*(1.-x):x;
+                                const auto i=Layout::dof(n,(wall?Layout::structure_offset:Layout::mesh_offset)+c);
+                                stage[a][c]=ref[a][c]+(wall?reference_d[3*n+c]+mesh_dt*next[i]:next[i]);
+                                end[a][c]=ref[a][c]+(wall?next_solid[3*n+c]:next_physical[i]);
+                            }
+                            const auto ratio=[&](const auto& xyz) {
+                                // The complete map must be admissible, not just its sampled volume.
+                                try {validate_volume_geometry<T>(xyz);}
+                                catch(const std::runtime_error& ex){throw StepRejected(ex.what());}
+                                double reference=0,current=0;
+                                for(const auto& q:fe_detail::reference_rule<T,true>()) {
+                                    Scalar3DPoint p;
+                                    reference+=q.weight*map_volume_basis(ref,T::nodes,q.basis,p,nullptr,nullptr);
+                                    current+=q.weight*map_volume_basis(xyz,T::nodes,q.basis,p,nullptr,nullptr);
+                                }
+                                return current/reference;
+                            };
+                            checking_endpoint=false;
+                            const double a=ratio(stage);
+                            quality[wall]=std::min(quality[wall],a);
+                            checking_endpoint=true;
+                            quality[2+wall]=std::min(quality[2+wall],stage==end?a:ratio(end));
+                        };
+                        if(fluid_cell[e])check(false);
+                        if(solid_cell[e])check(true);
+                    }
+                });
+                continue;
+            }
             Tet4Topology::Nodal<Point> ref,stage_xyz,end_xyz;
-            const auto& cell=mesh.cells[e];
             if(fluid_cell[e]) {
                 for(int a=0;a<4;++a) for(int c=0;c<3;++c) {
                     const auto n=cell.nodes[a]; ref[a][c]=mesh.nodes[n].position[c];
@@ -443,13 +483,15 @@ void FsiAcceptedState::import_transfer(MPI_Comm comm,const Config& config,const 
                 for(int c=0;c<3;++c)if(reduced.local[10*n+7+c]<0&&!transfer_close(d[3*n+c],0.))
                     throw std::runtime_error("FSI transfer violates fixed solid displacement");
             }
-            for(const auto& cell:mesh.cells) {
-                Tet4Topology::Nodal<Point> xyz;
-                for(int a=0;a<4;++a) {
+            for(std::size_t e=0;e<volume_size(mesh);++e) {
+                const auto cell=volume_cell(mesh,e);
+                std::array<Point,8> xyz{};
+                for(int a=0;a<cell.nodes.size();++a) {
                     const auto n=cell.nodes[a];xyz[a]=mesh.nodes[n].position;
                     for(int c=0;c<3;++c)xyz[a][c]+=cell.physical_tag==config.fsi.domains.fluid_region?x[10*n+4+c]:d[3*n+c];
                 }
-                (void)tet4_geometry(xyz);
+                if(cell.nodes.size()==4)(void)tet4_geometry({xyz[0],xyz[1],xyz[2],xyz[3]});
+                else validate_scalar3d_geometry(xyz,cell.nodes.size());
             }
         };
         validate(physical,solid_d,clock.time);

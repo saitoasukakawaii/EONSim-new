@@ -28,26 +28,33 @@ struct ReferencePoint {
     // Mixed reference second derivatives (s,t), (t,r), (r,s).
     std::array<std::array<double,8>,3> mixed{};
 };
-template<class T> const auto& reference_rule() {
+// Full first-order tensor rules are also available for the moving FSI
+// configuration. The collapsed pyramid needs three axial points for mass
+// because det(J) already contributes two powers of (1-t).
+template<class T,bool Compact=false> const auto& reference_rule() {
     static_assert(T::nodes==5 || T::nodes==6 || T::nodes==8,"Unsupported mapped volume");
     static const auto rule=[] {
-        std::array<ReferencePoint,64> points{};
+        constexpr int side=Compact?2:4;
+        constexpr int axial=Compact&&T::nodes==5?3:side;
+        constexpr int base=Compact&&T::nodes==6?3:side*side;
+        std::array<ReferencePoint,base*axial> points{};
         const auto& corners=cell_topology3d(T::nodes).reference;
-        using Line=GaussLegendre<4>;
-        for(int i=0;i<16;++i)for(int k=0;k<4;++k) {
+        using Line=GaussLegendre<side>;
+        using Height=GaussLegendre<axial>;
+        for(int i=0;i<base;++i)for(int k=0;k<axial;++k) {
             Point xi;
-            auto& q=points[4*i+k];
+            auto& q=points[axial*i+k];
             if constexpr(T::nodes==6) {
                 // Symmetric orbits keep even rational integrands invariant under
                 // triangle renumbering. The reference triangle has area 1/2.
-                const auto& tri=SimplexGauss<Tri3Topology,16>::points[i];
-                xi={tri.shape[1],tri.shape[2],Line::points[k]};
-                q.weight=.5*tri.weight*Line::weights[k];
+                const auto& tri=SimplexGauss<Tri3Topology,base>::points[i];
+                xi={tri.shape[1],tri.shape[2],Height::points[k]};
+                q.weight=.5*tri.weight*Height::weights[k];
                 q.mixed[0]={1,0,-1,-1,0,1};
                 q.mixed[1]={1,-1,0,-1,1,0};
             } else {
-                xi={Line::points[i/4],Line::points[i%4],Line::points[k]};
-                q.weight=Line::weights[i/4]*Line::weights[i%4]*Line::weights[k];
+                xi={Line::points[i/side],Line::points[i%side],Height::points[k]};
+                q.weight=Line::weights[i/side]*Line::weights[i%side]*Height::weights[k];
             }
             if constexpr(T::nodes==5) {
                 // On the collapsed cube the first four basis functions are

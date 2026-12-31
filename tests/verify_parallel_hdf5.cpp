@@ -128,6 +128,40 @@ void verify(const std::filesystem::path& directory) {
         require(H5Fclose(file)>=0,"Planar file close failed");
     }
     MPI_Barrier(MPI_COMM_WORLD);
+    // Exercise both kinds of four-node entities and map every ghost to
+    // its global algebra ID. This fixture tests serialization only.
+    MeshPartition mixed;mixed.rank=rank;mixed.ranks=ranks;mixed.general3d=true;
+    mixed.global_nodes=8;mixed.global_cells=4;
+    mixed.owned_begin=ranks==1?0:4*rank;mixed.owned_nodes=ranks==1?8:4;
+    for(int i=0;i<8;++i) {
+        const int id=(i+mixed.owned_begin)%8;
+        mixed.nodes.push_back({501+id,{double(id%2),double((id/2)%2),double(id/4)}});
+        mixed.algebra_ids.push_back(id);mixed.owners.push_back(ranks==1?0:id/4);
+    }
+    if(!rank) {
+        mixed.cells3.push_back({2001,{0,1,2,4},10,4});
+        mixed.cells3.push_back({2002,{0,1,3,2,4},20,5});
+        mixed.faces3.push_back({2101,{0,2,1},11,3});
+    }
+    if(rank==ranks-1) {
+        const auto n=[&](int i){return LocalId((i+8-mixed.owned_begin)%8);};
+        mixed.cells3.push_back({2003,{n(0),n(1),n(2),n(4),n(5),n(6)},10,6});
+        mixed.cells3.push_back({2004,{n(0),n(1),n(3),n(2),n(4),n(5),n(7),n(6)},20,8});
+        mixed.faces3.push_back({2102,{n(4),n(5),n(7),n(6)},21,4});
+    }
+    write_fields(directory/"mixed.vtu",mixed,fields(mixed));
+    if(rank==0) {
+        const auto xdmf=directory/"mixed.xdmf";
+        require(bytes(xdmf).find("TopologyType=\"Mixed\" NumberOfElements=\"4\"")!=std::string::npos,"Mixed grid missing");
+        const auto file=H5Fopen(payload(xdmf).c_str(),H5F_ACC_RDONLY,H5P_DEFAULT);require(file>=0,"Cannot read mixed output");
+        require(read<std::int64_t>(file,"/Volume/connectivity",H5T_NATIVE_INT64,{27})==
+            std::vector<std::int64_t>({6,0,1,2,4,7,0,1,3,2,4,8,0,1,2,4,5,6,9,0,1,3,2,4,5,7,6}),
+            "Mixed volume XDMF connectivity mismatch");
+        require(read<std::int64_t>(file,"/Boundary/connectivity",H5T_NATIVE_INT64,{9})==
+            std::vector<std::int64_t>({4,0,2,1,5,4,5,7,6}),"Mixed face XDMF connectivity mismatch");
+        require(H5Fclose(file)>=0,"Mixed file close failed");
+    }
+    MPI_Barrier(MPI_COMM_WORLD);
     MeshPartition empty;empty.rank=rank;empty.ranks=ranks;
     write_fields(directory/"empty.vtu",empty,{{"pressure",1,{}}});
     if(rank==0) {

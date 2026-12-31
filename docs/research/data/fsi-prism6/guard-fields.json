@@ -1,0 +1,195 @@
+{
+  "prism-layer": {
+    "max_abs": 0.0,
+    "reference": "thin-final/run-1/prism-layer",
+    "compare": "velocity/run-1/prism-layer",
+    "fields": {
+      "input_sha256": "ed04bf7e90d925eb1c5b3485aa239ff912e4334e84f622cddda803ab70fa3a3d",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 148480,
+          "vtk_types": {
+            "10": 138240,
+            "13": 10240
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 0.0,
+              "reference_max": 6.0,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 0.0,
+              "reference_max": 1.1461084520383218,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 0.0,
+              "reference_max": 0.6174003338779586,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            },
+            "mesh_displacement": {
+              "max_abs": 0.0,
+              "reference_max": 1.5114147356242071e-05,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            },
+            "mesh_velocity": {
+              "max_abs": 0.0,
+              "reference_max": 0.0040402364602535315,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            },
+            "pressure": {
+              "max_abs": 0.0,
+              "reference_max": 0.5581492779031132,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            },
+            "velocity": {
+              "max_abs": 0.0,
+              "reference_max": 0.00893153202011786,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 10240,
+          "vtk_types": {
+            "13": 10240
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 0.0,
+              "reference_max": 0.7130631608855588,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            },
+            "coordinates": {
+              "max_abs": 0.0,
+              "reference_max": 6.0,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            },
+            "displacement": {
+              "max_abs": 0.0,
+              "reference_max": 1.5114147356242071e-05,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            },
+            "velocity": {
+              "max_abs": 0.0,
+              "reference_max": 0.0040402364602535315,
+              "l2": 0.0,
+              "relative_l2": 0.0
+            }
+          }
+        }
+      }
+    }
+  },
+  "tet-layer": {
+    "max_abs": 4.884981308350689e-15,
+    "reference": "thin-final/run-1/tet-layer",
+    "compare": "velocity/run-1/tet-layer",
+    "fields": {
+      "input_sha256": "fd6936a2622d28efc29849162b149bcb0aee168ec744938efc376497734b0112",
+      "ranks": 8,
+      "steps": 4,
+      "domains": {
+        "fluid": {
+          "nodes": 29889,
+          "cells": 168960,
+          "vtk_types": {
+            "10": 168960
+          },
+          "fields": {
+            "coordinates": {
+              "max_abs": 2.6469779601696886e-22,
+              "reference_max": 6.0,
+              "l2": 2.9051581421282816e-21,
+              "relative_l2": 4.72565256877319e-24
+            },
+            "fluid_algorithmic_acceleration": {
+              "max_abs": 4.884981308350689e-15,
+              "reference_max": 1.1461084520383018,
+              "l2": 5.740179185451121e-14,
+              "relative_l2": 1.7721499755930428e-15
+            },
+            "mesh_algorithmic_acceleration": {
+              "max_abs": 2.7200464103316335e-15,
+              "reference_max": 0.5929875750613155,
+              "l2": 2.3537743429406664e-14,
+              "relative_l2": 1.6837002198247308e-15
+            },
+            "mesh_displacement": {
+              "max_abs": 5.082197683525802e-21,
+              "reference_max": 1.4137589373623609e-05,
+              "l2": 4.5941258058304534e-20,
+              "relative_l2": 1.4702189933009454e-16
+            },
+            "mesh_velocity": {
+              "max_abs": 4.7704895589362195e-18,
+              "reference_max": 0.00399389462792139,
+              "l2": 3.956531763863416e-17,
+              "relative_l2": 4.025525911724377e-16
+            },
+            "pressure": {
+              "max_abs": 1.6653345369377348e-16,
+              "reference_max": 0.5600113092913535,
+              "l2": 1.030763587040059e-15,
+              "relative_l2": 7.806554134817684e-17
+            },
+            "velocity": {
+              "max_abs": 6.938893903907228e-18,
+              "reference_max": 0.008931532020117698,
+              "l2": 7.835421161771427e-17,
+              "relative_l2": 3.2333134646912907e-16
+            }
+          }
+        },
+        "solid": {
+          "nodes": 7776,
+          "cells": 30720,
+          "vtk_types": {
+            "10": 30720
+          },
+          "fields": {
+            "algorithmic_acceleration": {
+              "max_abs": 8.881784197001252e-16,
+              "reference_max": 0.7773727746056497,
+              "l2": 6.618846996324113e-15,
+              "relative_l2": 5.590418849150476e-16
+            },
+            "coordinates": {
+              "max_abs": 2.6469779601696886e-22,
+              "reference_max": 6.0,
+              "l2": 5.71852557662685e-22,
+              "relative_l2": 1.7787552798160873e-24
+            },
+            "displacement": {
+              "max_abs": 3.3881317890172014e-21,
+              "reference_max": 1.4137589373623609e-05,
+              "l2": 1.9325600281367476e-20,
+              "relative_l2": 1.1993572021369484e-16
+            },
+            "velocity": {
+              "max_abs": 1.734723475976807e-18,
+              "reference_max": 0.00399389462792139,
+              "l2": 1.1471754314762586e-17,
+              "relative_l2": 2.1097151856245702e-16
+            }
+          }
+        }
+      }
+    }
+  }
+}

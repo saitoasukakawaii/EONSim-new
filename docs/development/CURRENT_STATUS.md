@@ -1,5 +1,19 @@
 # EONSim-new 当前实现、验证与开发边界
 
+## 2026-12-28 | 共形单体 FSI 的一阶体单元
+
+[使用与复现](FSI_VOLUME_ELEMENTS.md)覆盖原生 Tet4、Prism6、Hex8 和 Pyramid5，两域可用不同的共形组合，界面支持 Tri3 和 Quad4。装配、精确矩阵自由作用、压力辅助算子、重启与两域输出均可处理混合拓扑。CUDA 可选流体体装配。非匹配投影、非线性 ALE 四面体质量保护和灵敏度观察接口仍要求原生 Tet4。
+
+[弹性管对照](../research/data/fsi-volumes/README.md)使用单机 8 个 MPI 进程。约 20 万个流体加实体壁单元下，四轮单步中位数为 Tet4 2.255 秒、Tet4 + Prism6 3.333 秒、纯 Hex8 21.011 秒、四类混合 8.637 秒。对应自由度分别为 213,390、281,744、1,273,353、605,929。固定基础网格后，前两组与纯 Hex8 均为 213,390 个自由度，装配中位数为 0.431、0.416、0.399 秒/步。仅测了启动期四步。
+
+## 2026-12-26 | FSI Schur P0
+
+[Schur P0](../../benchmarks/kernels/fsi_server/SCHUR_P0.md) 已有显式选项。CPU 快照验证完成，两网格的正式选优待三轮对照。未改变生产配置。
+
+## 2026-12-26 | 可选 CUDA 计算路径
+
+[构建、算例和实测](CUDA_COMPUTE.md)覆盖 AIJ 的 CG/FGMRES、高阶六面体部分装配及单体 FSI 流体体积分与切线。`-eon_gpu` 和 `-fsi_gpu_assembly` 可分别启用。CPU PETSc 负责原方程验收，复杂预条件器可在主机执行。已在一张 RTX 4060 Ti 上做 1/2/4 进程弹性 FSI 对照和双进程跨后端续算。多卡、多节点和生产 FSI 加速比未验证。
+
 ## 2026-12-22 | 三维独立流体可选压力校正
 
 `5154235` 保留全耦合默认路径。SIMPLE 支持 Stokes、稳态及瞬态，PISO、Chorin、IPCS、RIPCS 用于瞬态。五法瞬态均可选 BE 或变步 BDF2。投影法报告分步收敛和最终原方程残量。牵引出口、压力驱动、混合网格和双进程重启的验证范围见[会话日志](CODEX_SESSION_LOG.md)及[示例](../../cases/fluid/piso.yaml)。
@@ -30,7 +44,7 @@
 
 ## 2026-12-18 · 一阶三维单元自动识别
 
-源码 `86b0939`。[共形混合网格算例与复现实验](VOLUME_FE.md)覆盖 Tet4、Pyramid5、Prism6、Hex8。独立流体、固体、给定运动的 ALE、Poisson 和一阶三维标量直接读取这些单元。单体 FSI 的物理算子仍限 Tet4。以下 `4c6ad91` 是重构前的历史基准。
+源码 `86b0939`。[共形混合网格算例与复现实验](VOLUME_FE.md)覆盖 Tet4、Pyramid5、Prism6、Hex8。独立流体、固体、给定运动的 ALE、Poisson 和一阶三维标量直接读取这些单元。当时单体 FSI 限于 Tet4，后续进展见[共形体单元](FSI_VOLUME_ELEMENTS.md)。以下 `4c6ad91` 是重构前的历史基准。
 
 PETSc 3.23.7 Release 通过 46 项选测，Linux Python 通过 105 项。[记录](../research/data/volume-fe/verification.json)包含三级加密误差以及两种规模的单核计时。Hex8 求解耗时下降，Tet4 不同规模的求解耗时变化在 −6.02% 至 +4.22% 之间。最细混合通道网格流量误差为 0.69%，端面均压差仍偏低 8.40%。
 

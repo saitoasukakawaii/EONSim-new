@@ -356,6 +356,139 @@ def batch_failures(run, cfg):
     return result
 
 
+def split_blocks(run, cfg, common):
+    """Check M5 using the actual constrained RCR solve, including retained time steps."""
+    cfg = copy.deepcopy(cfg)
+    cfg['fsi'].update(steps=8, output_interval=8)
+    base, history, _ = run.solve('split-reference', cfg, 2, True, common)
+    split = common + ('-fsi_matnest 5 -fsi_matnest_check true -eon_outer true '
+                      '-eon_outer_spmv true -eon_outer_reuse true -nonlinear_krylov_spmm true '
+                      '-eon_velocity_inverse_refresh_interval 1 -eon_velocity_refresh_interval 5 '
+                      '-eon_coupling_refresh_interval 3 -eon_pp_refresh_interval 2 '
+                      '-eon_up_refresh_interval 1 -eon_pu_refresh_interval 2 '
+                      '-eon_su_refresh_interval 4 -eon_as_refresh_interval 5').split()
+    run.solve('split-inconsistent', cfg, 2, True, split + ['-eon_up_max_age', '-1'],
+              fail='M5 requires consistent refresh periods')
+    evidence = {}
+    for adaptive in (False, True):
+        label = 'split-adaptive' if adaptive else 'split-periods'
+        opts = split.copy()
+        if adaptive:
+            opts += ('-eon_velocity_refresh_tolerance 1e10 -eon_velocity_max_age 6 '
+                     '-eon_velocity_inverse_refresh_tolerance 1e10 -eon_velocity_inverse_max_age 3 '
+                     '-eon_pressure_refresh_tolerance 1e10 -eon_pressure_max_age 4 '
+                     '-eon_solid_refresh_tolerance 1e10 -eon_solid_max_age 5 '
+                     '-eon_ale_refresh_tolerance 1e10 -eon_ale_max_age 6 '
+                     '-eon_pp_refresh_tolerance 1e10 -eon_pp_max_age 6 '
+                     '-eon_coupling_refresh_tolerance 1e10 -eon_coupling_max_age 6').split()
+        fields, accepted, text = run.solve(label, cfg, 2, True, opts)
+        gates, events = records(text, 'linear_residual'), records(text, 'nest_coo')
+        pc, products = records(text, 'nest_refresh'), records(text, 'nest_product')
+        updates = records(text, 'nest_update')
+        require(len(gates) == len(events) == len(pc) == len(updates) == len(products) > 8,
+                'Incomplete split solver trace')
+        require(all(g['A'] == g['P'] == 'nest' and float(g['ratio']) <= 1 for g in gates),
+                'M5 lost the operator pair or true residual gate')
+        require(all(u['direct'] == '1' and u['leaves'] == '16' and 0 <= float(u['check']) <= 1e-11
+                    for u in updates), 'Split multiply disagrees with PETSc')
+        require(all(r['mask'] == '65535' and r['root_aij'] == '0' for r in events),
+                'Stale tangent or monolithic AIJ write')
+        require(all(int(p['halos']) == int(p['spmv']) + int(p['spmm']) for p in products)
+                and int(products[-1]['spmv']) > 0 and int(products[-1]['spmm']) > 0,
+                'Missing fused halo, SpMV or H4 product')
+        periods = [5, 1, 3, 3, 2, 2, 3, 3, 4, 3, 3, 3, 3, 3, 5, 4, 1, 2]
+        caps = [6] * 18
+        caps[10], caps[16], caps[17] = 5, 3, 4
+        age = 0
+        seen = 0
+        for event, refresh in zip(events, pc):
+            require(event['parent'] == refresh['parent'], 'Split parent mismatch')
+            if refresh['parent'] == '1':
+                age = 0
+                expected = (1 << 18) - 1
+            else:
+                age += 1
+                expected = sum(1 << i for i, interval in enumerate(caps if adaptive else periods)
+                               if age % interval == 0)
+                seen |= int(refresh['mask'])
+            require(int(refresh['mask']) == expected, f'Unexpected M5 update at age {age}, {refresh}')
+        require(seen == (1 << 18) - 1, 'Some independently scheduled blocks were never updated')
+        evidence[label] = dict(field_difference=compare_fields(base, fields),
+                               history_difference=compare_histories(history, accepted))
+    return evidence
+
+
+def native_blocks(run, original):
+    """Constrained RCR tangent, pressure ports, independent updates and deferred AIJ."""
+    cfg = copy.deepcopy(original)
+    cfg.pop('time_control', None)
+    cfg['fsi'].update(steps=5, dt=.002, output_interval=5)
+    common = ('-ksp_type fgmres -ksp_pc_side right -ksp_norm_type unpreconditioned '
+              '-ksp_rtol 1e-9 -ksp_atol 1e-15 -ksp_max_it 320 -ksp_gmres_restart 90 '
+              '-nonlinear_true_residual true -nonlinear_adaptive_pc true '
+              '-nonlinear_pc_max_reuse 8 -nonlinear_pc_probe_interval 8 -nonlinear_pc_iteration_growth 40 '
+              '-nonlinear_krylov_predict true -nonlinear_krylov_history 4 -nonlinear_krylov_batched true '
+              '-nonlinear_krylov_retain_on_refresh true -nonlinear_krylov_gram true '
+              '-nonlinear_inexact_newton true -nonlinear_forcing_guard true '
+              '-nonlinear_forcing_initial .001 -nonlinear_forcing_max .01 '
+              '-pc_recipe physics -pc_plan_schur_approx nodal_trace -pc_trace_compact true '
+              '-pc_trace_response impedance -pc_trace_impedance .04 -pc_trace_direct true -pc_trace_sparse true '
+              '-fieldsplit_solid_pc_type asm -fieldsplit_solid_pc_asm_overlap 2 '
+              '-fieldsplit_solid_sub_pc_type icc -fieldsplit_solid_sub_pc_factor_levels 3 '
+              '-fieldsplit_mesh_pc_type asm -fieldsplit_mesh_sub_pc_type icc '
+              '-fieldsplit_fluid_fieldsplit_velocity_pc_type bjacobi '
+              '-fieldsplit_fluid_fieldsplit_velocity_sub_pc_type ilu '
+              '-fieldsplit_fluid_fieldsplit_pressure_pc_type bjacobi '
+              '-fieldsplit_fluid_fieldsplit_pressure_sub_pc_type lu '
+              '-linear_report -nonlinear_correction_report true -fsi_matnest_report true '
+              '-eon_refresh_report true -eon_pressure_refresh_interval 2 '
+              '-eon_solid_refresh_interval 3 -eon_ale_refresh_interval 4').split()
+    run.solve('native-no-coo', cfg, 2, False, common + ['-fsi_matnest', '3'],
+              fail='Native MatNest requires -fsi_coo true', reference=False)
+    run.solve('native-invalid-product', cfg, 2, True,
+              common + ['-fsi_matnest', '4', '-nonlinear_krylov_spmm', 'true'],
+              fail='Invalid FSI MatNest mode, PC recipe or AIJ-only product')
+    baseline, history, _ = run.solve('native-reference', cfg, 2, True, common)
+    checks = split_blocks(run, cfg, common)
+    for mode, audit, velocity in [(3, True, False), (4, True, False), (4, False, False), (3, False, True)]:
+        label = 'native-{}-{}-{}'.format(mode, int(audit), int(velocity))
+        opts = common + ['-fsi_matnest', str(mode), '-fsi_matnest_check', str(audit).lower(),
+                         '-eon_velocity_refresh_interval', str(int(velocity))]
+        fields, rows, log = run.solve(label, cfg, 2, True, opts)
+        gates, events = records(log, 'linear_residual'), records(log, 'nest_coo')
+        updates = records(log, 'nest_update')
+        require(len(gates) == len(events) > 4 and updates, 'Missing native corrections')
+        require(all(e['conversion'] == '0' and 0 <= float(e['check']) <= 1e-11 for e in updates),
+                'Native operator failed constrained AIJ verification')
+        require(all(float(g['ratio']) <= 1 and g['history'] == '4' and g['forcing'] == '1'
+                    and (g['A'], g['P']) == (('mpiaij','nest') if mode == 3 else ('nest','mpiaij'))
+                    for g in gates), 'Failed H4/EW solve or unexpected matrix path')
+        kinds = {}
+        for event in records(log, 'selective_refresh'):
+            kinds.setdefault(event['correction'], set()).add(event['kind'])
+        require({'pressure', 'solid', 'ale'} <= set.union(*kinds.values()), 'Missing independent update')
+        skipped = 0
+        for event in events:
+            refresh = kinds.get(event['correction'], set())
+            full = event['parent'] == '1'
+            require(full == ('parent' in refresh), 'Parent generations disagree')
+            expected = 4095 if full or mode == 4 else (
+                (15 if 'pressure' in refresh else 0) | (128 if 'solid' in refresh else 0) |
+                (2048 if 'ale' in refresh else 0) | (1 if velocity else 0))
+            require(int(event['mask']) == expected, 'Published the wrong native leaves')
+            if velocity and not full:
+                require('velocity' in refresh, 'Lost velocity PC update')
+            if event['root_aij'] == '0':
+                require(mode == 4 and not audit and not full, 'Stale AIJ reference')
+                skipped += 1
+        if mode == 3 and not velocity:
+            require(any(e['mask'] == '0' for e in events), 'No unchanged PC generation was retained')
+        require(mode != 4 or audit or skipped, 'Always assembled the redundant AIJ')
+        checks[label] = dict(deferred=skipped, field_difference=compare_fields(baseline, fields),
+                             history_difference=compare_histories(history, rows))
+    return checks
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--executable', required=True)
@@ -462,6 +595,7 @@ def main():
     del domains['rcr_outlet']['moving_plane_axis']
     for key, tag in [('mesh_constraints', model['tag']), ('solid_constraints', 12)]:
         next(c for c in domains[key] if c['tag'] == tag)['components'] = [0, 1, 2]
+    report['native-blocks'] = native_blocks(run, fixed)
     fixed_observations, report['fixed-port'] = parity(run, fixed, 'fixed', ranks=(2,), threaded=False)
     for fields, rows, name in fixed_observations.values():
         check_rcr_history(run, name, domains['rcr_outlet'], rows)
