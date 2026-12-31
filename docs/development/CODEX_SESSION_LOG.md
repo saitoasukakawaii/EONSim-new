@@ -2,6 +2,8 @@
 
 ## 2026-12-31 | 把 Greville 逆传递移到低阶预条件的两侧
 
+同步主线 f5d134aa 时，两侧均在 solve_blocks 入口新增限制。0cb5422a 保留矩阵自由 PC 包装器和向量 Jacobi 的两项检查。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 通过 `FsiPreconditioner::vector_jacobi` 复用主线 `Storage::vector_jacobi`。求解器在冻结数据更新时把原有场缩放累加到分布式 Vec，沿用原物理行和真实残量约束，不创建预条件 AIJ。场缩放是 P 的对角量，不等于 J 的精确对角。跨进程及脉冲算例要求向量更新次数为正、矩阵装配次数为零，并比较历史与反力。
+
 基于 67806f56。[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 在各轴用半带宽 2 的一维 LU 求解 Greville 插值，保留三维权重和配点分母两个对角因子。[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 把逆转置、原 PETSc Q1 预条件和试函数逆传递串联。高阶 Jv、物理残量和接受条件不变。Q1 仍需装配。默认对角模式保持不变。
 
 上轮显式投影需要存储更宽的图和分解填充。改为分开求逆时有三个容易漏掉的条件。第一，任意 NURBS 权重未必能按方向拆分。第二，试增量必须扣除壁速在网格内部点的贡献，转置端只能回传真实固体载荷。第三，共享面上先平均原变量还是先分配对偶量会改变结果。实现采用配对的计数权重，约束分量在变换前后投影，最后恢复单位行。任意内部约束下只作为近似 P 使用。

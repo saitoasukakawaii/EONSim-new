@@ -2,7 +2,7 @@
 
 ## 2026-12-31 | 分解 Greville 传递
 
-[原理和文献](../../website/drafts/nurbs-matrix-free-fsi.md)补充有理对角缩放、逐轴 LU、界面消元和多块对偶权重。[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 和 [a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 的[算子及内存对照](../development/CODEX_SESSION_LOG.md)区分显式投影图、低阶图与进程峰值。
+[原理和文献](../../website/drafts/nurbs-matrix-free-fsi.md)补充有理对角缩放、逐轴 LU、界面消元和多块对偶权重。[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 和 [a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 的[算子及内存对照](../development/CODEX_SESSION_LOG.md)区分显式投影图、低阶图与进程峰值。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 另提供仅存缩放向量的模式。
 
 ## 2026-12-31 | 高阶系数到低阶节点的有理传递
 

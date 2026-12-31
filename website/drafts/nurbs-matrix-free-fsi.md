@@ -74,6 +74,8 @@ $$
 
 构造时选用 `FsiPreconditioner::tensor`，指定的 PETSc PC 作用于 Q1 矩阵。代码见 [a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a)。三个尺寸的[四步脉冲试算](../../docs/development/CODEX_SESSION_LOG.md)中，分方向施加的迭代次数与显式投影相同。小系统每次变换的代价可能超过减小分解填充的收益，应同时比较建图、刷新、回代、通信和总耗时。
 
+如果存储预算只允许对角缩放，[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 提供 `FsiPreconditioner::vector_jacobi`。该模式仍用精确的 Jv。预条件只把原来的场缩放存入一个分布式向量，使用 PETSc 对角 Jacobi。没有投影图、Q1 图或对角 AIJ，代价是保留原对角缩放的迭代特性。
+
 ## 调用路径与验证
 
 预条件源码 [6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad)，基础版本 [474a9634](https://github.com/saitoasukakawaii/EONSim-new/commit/474a963494c97d10d2b8ebf22d51b6134a17de2d)。先用 `FsiPatch` 构造几何，通过 `rest()` 创建历史。求值使用 `residual()`，牛顿点调用 `linearize()`。后者同时计算残量、冻结点数据及对角场缩放。矩阵向量积调用 `apply(direction)`。全局接受后才用 `advance()` 构建新历史。

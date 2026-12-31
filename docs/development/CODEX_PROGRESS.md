@@ -2,7 +2,7 @@
 
 ## 2026-12-31 | NURBS 预条件的张量逆传递
 
-[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 实现有理 Greville 逐轴求逆，[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 接入分布式 PETSc。构造 FsiSolver 时选用 `FsiPreconditioner::tensor`。三档独立脉冲管试算保留显式投影的迭代次数，完整 P 的 CSR 与逆因子数组少用 73%–80% 存储。[算例、约束边界与峰值内存](CODEX_SESSION_LOG.md)。
+[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 实现有理 Greville 逐轴求逆，[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 接入分布式 PETSc。构造 FsiSolver 时选用 `FsiPreconditioner::tensor`。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 复用 #243 的向量 Jacobi 存储，支持不创建 AIJ 的对角缩放。三档独立脉冲管试算保留显式投影的迭代次数，完整 P 的 CSR 与逆因子数组少用 73%–80% 存储。[算例、约束边界与峰值内存](CODEX_SESSION_LOG.md)。
 
 ## 2026-12-31 | NURBS 单体 FSI 稀疏预条件
 

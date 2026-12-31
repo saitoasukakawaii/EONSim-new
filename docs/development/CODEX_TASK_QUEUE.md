@@ -2,7 +2,7 @@
 
 ## 2026-12-31 | NURBS 体单元与矩阵自由单体 FSI
 
-[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 已完成逐轴逆传递、分布式 Q1 预条件组合及三档独立脉冲管对照。原生验证见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。下一步在多体块曲管上分开测量跨进程传递、Q1 近似求解和精确 Jv 的开销，再评估多层 Q1 求解器。
+[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 已完成逐轴逆传递、分布式 Q1 预条件组合及三档独立脉冲管对照。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 增加向量 Jacobi 的独立入口。原生验证见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。下一步在多体块曲管上分开测量跨进程传递、Q1 近似求解和精确 Jv 的开销，再评估多层 Q1 求解器。
 
 ## 2026-12-28 | 1D 周期到运动壁面
 
