@@ -132,6 +132,10 @@ H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹�
 
 [算法草稿](../../website/drafts/solid-arc-length.md)记录 `9751ec7`、`ed01100`、`87fb821` 的静力增广方程、带指定位移的切线、升降载路径和残量尺度回归。单位切线起步必须给结构方程提供有意义的参考范数。含解析解、实现与小规模验证，未测性能。
 
+## 2026-12-31 | SFVEM 局部折叠与等容验证
+
+[三维 SFVEM 中等容的单元也会局部折叠](../../website/drafts/vem3d-boundary-fan.md)。`63a1123`，四棱锥自交反例、判据的适用范围与[等容构形的随动压力谱](../../benchmarks/vem3d/feasible_trace.md)。
+
 ## 2026-12-31 | SFVEM 几何体积与通信重叠
 
 [闭合面扇体积、压力通量和混合切线](../../website/drafts/vem3d-boundary-volume.md)。`4c17831`，区分投影 J 与几何体积，含非仿射位移谱及[同步与重叠对照](../../benchmarks/vem3d/normal_action.md#同步与重叠通信)。

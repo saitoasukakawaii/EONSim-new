@@ -35,6 +35,7 @@ ctest --preset release -R '^vem3d_.*$' -V
 | `incompressible` | 默认 false。true 时自动启用 `mixed_pressure`，每种材料必须有 ν=0.5。限静力 SFVEM，可与接触和 Matrix-Free 联用。 |
 | `enrich_internal_faces` | 默认 false。仅限 `sfvem_adaptive` 且 `incompressible: true`。`true` 为每个内面增加三个独立位移分量，`normal` 沿参考法向、`follower` 沿随动法向各增加一个标量。后者仅用于有限变形材料。原单元压力和外表面均保留。 |
 | `boundary_volume` | 默认 false。有限变形静力 `incompressible: true` 与 `sfvem_adaptive` 可启用，约束闭合面扇包围的体积。 |
+| `min_fan_jacobian` | 仅限 `boundary_volume: true`。省略时只记录局部有向体积比。设为 [0,1) 内的数时，拒绝比值不高于阈值或数值退化的试步。 |
 | `pressure_pin` | 仅完全不可压缩时可选，指定置零的单元压力，输入原始单元编号，从 0 开始。 |
 | `matrix_free_overlap` | 默认 false。要求独立压力与 `matrix_free: true`。在同步增量时先计算纯本地单元。 |
 | `matrix_free` | 默认 false。两种 SFVEM 的位移系统支持静力和 Newmark 的切线作用，含接触。 |
@@ -213,6 +214,8 @@ printf '\nmatrix_free: true\nmatrix_free_pc: gamg\nmatrix_free_overlap: true\n' 
 mpiexec -n 2 "$exe" results/boundary_mpi.yaml results/boundary_mpi.pvtu -solver_report
 ```
 
+- `J_fan_min` 为单元内所有面扇有向体积比的最小值，CSV 的 `min_J_fan` 取全部进程的最小值。这两个字段仅在 `boundary_volume: true` 时输出。每扇从单元顶点均值连至面均值和相邻两点，富集后的网格也计入面心节点。仿射变形时各比值都等于 det F。
+- 上述算例用 `min_fan_jacobian: 0.0` 要求正向且远离舍入退化，三步全局最小值约为 0.834229、0.630693、0.422542。若省略此项，局部负值仍可写出。强变形可能让均值离开星形核，即使曲面未自交也会触发拒步。此项不检查全局自交或跨单元碰撞。见[折叠反例及回退验证](../../website/drafts/vem3d-boundary-fan.md)和[等容面心加密基准](../../benchmarks/vem3d/feasible_trace.md)。
 - `J_boundary` 只在开启几何约束时写入 VTU 和 PVTU，表示当前与参考几何体积之比。CSV 的 `volume_constraint` 此时为所有单元中最大的 $|J_{boundary}-1|$，仍检查被压力基准替换的单元方程。`J` 和 `J_min` 始终按材料投影积分计算。截锥末态的 `J_boundary` 为 1，投影 `J` 约 1.0000203762。
 - `pressure_pin` 只适用于压力差确定、常压力未定的情况。示例改用另一侧为基准时，位移和压力差不变，支承反力随压力基准改变。自由边界问题应先检查常压力是否确实为零模态。
 - `matrix_free_overlap` 对独立压力系统单独生效，可与两种体积约束和 GAMG 联用。PETSc 前向 ghost 更新期间，仅计算本进程拥有全部角点、面心和压力的单元。远端增量到齐后再计算跨分区单元和接触。通过 `-solver_report` 的 `matrix_free_overlapped_actions` 核对调用次数。`matrix_free_overlap_seconds_rank0` 记录 rank 0 的本地计算时间，不能直接解释为节约时间。

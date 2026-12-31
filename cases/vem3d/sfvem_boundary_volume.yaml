@@ -5,6 +5,7 @@
 formulation: sfvem_adaptive
 incompressible: true
 boundary_volume: true
+min_fan_jacobian: 0.0
 enrich_internal_faces: follower
 pressure_pin: 0
 model: nhk_quad

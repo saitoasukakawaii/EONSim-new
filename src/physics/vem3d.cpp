@@ -218,11 +218,15 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
             const NonlinearResult& result,Step& state) {
     const auto& mesh=problem.mesh;
     double local[2]={},sum[2]={};
-    double min_j=std::numeric_limits<double>::infinity(),constraint=0;
+    const double inf=std::numeric_limits<double>::infinity();
+    double minima[2]={inf,inf},constraint=0;
     collective::local_stage(comm,"VEM3D accepted fields",[&] {
         state.reaction.resize(state.displacement.size());
         state.jacobian.resize(mesh.cells.size());
-        if(problem.options.boundary_volume) state.boundary_jacobian.resize(mesh.cells.size());
+        if(problem.options.boundary_volume) {
+            state.boundary_jacobian.resize(mesh.cells.size());
+            state.min_fan_jacobian.resize(mesh.cells.size());
+        }
         state.min_jacobian.resize(mesh.cells.size());
         state.pressure.resize(mesh.cells.size());
         state.fiber_stretch.resize(mesh.cells.size());
@@ -237,11 +241,14 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
                 :el.response(u,false);
             if(problem.options.incompressible)
                 constraint=std::max(constraint,std::abs(r.force.back())/el.geometry.volume);
-            min_j=std::min(min_j,r.min_jacobian);
+            minima[0]=std::min(minima[0],r.min_jacobian);
             state.min_jacobian[e]=r.min_jacobian;
             state.jacobian[e]=r.jacobian;
-            if(problem.options.boundary_volume)
+            if(problem.options.boundary_volume) {
                 state.boundary_jacobian[e]=1.-r.force.back()/el.geometry.volume;
+                state.min_fan_jacobian[e]=r.min_fan_jacobian;
+                minima[1]=std::min(minima[1],r.min_fan_jacobian);
+            }
             state.pressure[e]=r.pressure;
             state.fiber_stretch[e]=r.fiber_stretch;
             state.sheet_stretch[e]=r.sheet_stretch;
@@ -261,7 +268,9 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
         }
     });
     collective::check(comm,MPI_Allreduce(local,sum,2,MPI_DOUBLE,MPI_SUM,comm));
-    collective::check(comm,MPI_Allreduce(&min_j,&state.min_j,1,MPI_DOUBLE,MPI_MIN,comm));
+    collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,minima,problem.options.boundary_volume?2:1,MPI_DOUBLE,MPI_MIN,comm));
+    state.min_j=minima[0];
+    if(problem.options.boundary_volume) state.min_j_fan=minima[1];
     for(double x:sum) if(!std::isfinite(x)) throw std::runtime_error("Non-finite VEM3D energy or force");
     if(problem.options.incompressible) {
         // A pressure gauge replaces a potentially redundant equation. Never
@@ -765,6 +774,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
     const double dt=o.dt;
     if(o.matrix_free_overlap&&(!o.matrix_free||!o.incompressible))
         throw std::invalid_argument("matrix_free_overlap requires matrix_free and incompressible");
+    if(o.min_fan_jacobian!=-1.&&!(o.boundary_volume&&o.min_fan_jacobian>=0.&&o.min_fan_jacobian<1.))
+        throw std::invalid_argument("min_fan_jacobian requires boundary_volume and a value in [0,1)");
     if(o.boundary_volume&&(!o.incompressible||o.formulation!=Formulation::sfvem_adaptive))
         throw std::invalid_argument("boundary_volume requires incompressible and sfvem_adaptive");
     if(o.follower_enrichment&&(!o.normal_enrichment||!o.incompressible||o.formulation!=Formulation::sfvem_adaptive))
@@ -811,7 +822,8 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
                 for(int c=0;c<3;++c) e.dofs.push_back(layout.local_to_global[3*i+c]);
             }
             try {
-                e.geometry=project(x,cell.faces,o.formulation,o.max_order,o.mixed_pressure,o.boundary_volume);
+                e.geometry=project(x,cell.faces,o.formulation,o.max_order,o.mixed_pressure,
+                                   o.boundary_volume,o.min_fan_jacobian);
             } catch(const std::runtime_error& error) {
                 throw std::runtime_error("VEM3D cell "+std::to_string(cell.id)+": "+error.what());
             }

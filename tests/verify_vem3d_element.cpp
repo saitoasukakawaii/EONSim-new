@@ -840,6 +840,8 @@ void boundary_volume_tangent() {
     const auto mode=Formulation::sfvem_adaptive;
     rejects<std::invalid_argument>([&]{project(prism,rings,mode,6,false,true);});
     const auto g=project(prism,rings,mode,6,true,true);
+    const auto rigid=evaluate_incompressible(g,rotate(Points(prism.size())),0.,E,SolidLaw::nhk_quad,false);
+    near(rigid.min_fan_jacobian,1.,"rotated and translated boundary fan");
     Points u,v,tiny;
     for(const auto& x:prism) {
         u.push_back({.1*x[0]+.6*x[1],.35*x[2],0.});
@@ -860,6 +862,7 @@ void boundary_volume_tangent() {
             near(r.tangent[i*n+j],r.tangent[j*n+i],"boundary volume symmetry");
         const auto affine=evaluate_incompressible(g,u,p,E,law,false,c);
         near(affine.force.back(),-.1*g.volume,"affine enclosed volume");
+        near(affine.min_fan_jacobian,1.1,"affine boundary fan");
         const auto modal=apply_affine_incompressible_tangent(g,h,p,v,.27,E,law,c);
         const auto full=apply_incompressible_tangent(g,u,p,v,.27,E,law,c);
         for(std::size_t i=0;i<n;++i)
@@ -867,6 +870,53 @@ void boundary_volume_tangent() {
     }
     near(evaluate_incompressible(g,tiny,0.,E,SolidLaw::nhk_quad,false).force.back()/1.e-18,
          -g.volume,"sub-ulp boundary volume");
+}
+
+void boundary_fan_guard() {
+    constexpr auto mode=Formulation::sfvem_adaptive;
+    constexpr auto law=SolidLaw::nhk_quad;
+    const auto rejected=[](auto work) {
+        try {work();} catch(const std::domain_error& e) {
+            if(std::string(e.what()).find("boundary fan Jacobian")!=std::string::npos)return;
+            throw;
+        }
+        throw std::runtime_error("Boundary fan threshold ignored");
+    };
+    // Opposite shifts preserve the signed base area while edge 0-1
+    // collapses, then edges 1-2 and 3-0 cross at (0,1/11,0).
+    const Points x{{0,0,0},{.125,0,0},{1,1,0},{0,1,0},{.25,.5,1}};
+    const Faces faces{{0,1,2,3},{0,1,4},{1,2,4},{2,3,4},{3,0,4}};
+    rejects<std::invalid_argument>([&]{project(x,faces,mode,6,true,false,0.);});
+    rejects<std::invalid_argument>([&]{project(x,faces,mode,6,true,true,std::numeric_limits<double>::quiet_NaN());});
+    const auto diagnostic=project(x,faces,mode,6,true,true);
+    const auto guard=project(x,faces,mode,6,true,true,0.);
+    for(double d:{.125,.25}) {
+        Points u(x.size());
+        u[1][0]=-d; u[2][0]=d;
+        const auto r=evaluate_incompressible(diagnostic,u,0.,E,law,false);
+        near(r.force.back(),0.,"folded pyramid volume residual");
+        near(r.min_fan_jacobian,1.-8*d,"folded pyramid fan");
+        if(!(r.min_jacobian>0.))throw std::runtime_error("Expected positive projected J");
+        for(bool tangent:{false,true})
+            rejected([&]{evaluate_incompressible(guard,u,0.,E,law,tangent);});
+        rejected([&]{apply_incompressible_tangent(guard,u,0.,u,1.,E,law);});
+        // A Krylov vector may fold the mesh at unit amplitude. Only the
+        // base point is subject to the guard.
+        apply_incompressible_tangent(guard,Points(x.size()),0.,u,1.,E,law);
+        std::vector<std::array<int,3>> fixed(x.size(),{1,1,1});
+        fixed.back()[2]=0;
+        rejected([&]{pressure_spectrum(x,{faces},fixed,mode,6,u,{law},{},true,0.);});
+    }
+    // z -> z + 3xy warps both horizontal faces but preserves every fan volume.
+    const Points box{{0,0,0},{1,0,0},{1,1,0},{0,1,0},{0,0,1},{1,0,1},{1,1,1},{0,1,1}};
+    const Faces sides{{0,1,2,3},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}};
+    const auto cube=project(box,sides,mode,6,true,true,.5);
+    Points warp(box.size());
+    warp[2][2]=warp[6][2]=3.;
+    const auto r=evaluate_incompressible(cube,warp,1.,E,law,true);
+    near(r.min_fan_jacobian,1.,"warped cube fan");
+    near(r.force.back(),0.,"warped cube volume residual");
+    rejected([&]{apply_affine_incompressible_tangent(cube,{-.5},0.,warp,1.,E,law);});
 }
 
 void nonaffine_pressure_gauge() {
@@ -1034,6 +1084,7 @@ int main() {
         finite_pressure_spectrum();
         small_face_pressure();
         boundary_volume_tangent();
+        boundary_fan_guard();
         nonaffine_pressure_gauge();
         normal_kinematics();
         invalid_geometry();
