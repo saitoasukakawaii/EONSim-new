@@ -365,6 +365,23 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | 自适应混合 SFVEM
+
+基于 `c9ecfab`。`f7f4f1e` 增加固定压力等容 nHK 响应，`a975ce5` 增加自适应梯度、P₀ 压力凝聚和单元切线作用，`a5544eb` 注册 MatShell、Newmark 与字段输出，`0ccea84` 接入严格星形几何。算法推导和失效模式见[草稿](../../website/drafts/vem3d-mixed-adaptive-action.md)。
+
+固定 P₂ 在正八棱柱上秩亏。直接沿用纯位移的秩条件还会高估混合空间中可用的体积模态。改为仅对常数模态保留完整应变，其他模态投影到偏应变空间后再检查秩。高阶缩放试验中，旋转薄棱柱的仿射检查对舍入误差敏感。三阶以上改为先积三角形节点矩，再解正交模态并重新投影仿射补空间。极薄单元仍可能被拒绝。根进程的质量和载荷预处理改用相同的面扇检查，避免先按凸面条件拒绝合法凹单元。
+
+本地 GCC 14.2.0 的复现命令如下。
+
+```bash
+g++ -O2 -DNDEBUG -std=c++17 -Iinclude -Wall -Wextra -Wpedantic tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_sfvem_adaptive
+../verify_sfvem_adaptive
+```
+
+单元回归通过。最大缩放误差分别为数值 9.36654e−14、能量导数 9.76931e−9、切线 1.33072e−8、Jv 与组装乘积 2.06501e−14。覆盖 13 种纯位移本构和两种混合本构，正八棱柱选 P₄，正十二棱柱选 P₆。临时 Open MPI 5.0.7 驱动调用单元核，双立方体 1、2 进程稠密参考解最大位移差 5.93e−15 m，凹棱柱 2 进程压力 40 Pa，正八棱柱 2 进程非线性压缩压力 200 Pa。该局部核对不代替正式 PETSc 求解。
+
+正式回归由本分支 PETSc 3.23.7 Release 选测运行。重跑 `ctest --preset release -R '^vem3d_(element|solid)$' -V`，检查 `matrix_free_actions`、分片输出和空分区。未执行 Debug、旧版本兼容和大型并行性能试验。
+
 ## 2026-12-31 | 三维固体 SFVEM
 
 实现 `c75c896` 已随 [#237](https://github.com/saitoasukakawaii/EONSim-new/pull/237) 合入 `14b8d5b`。两者 Git tree 一致。参考 VEMHub 收录的三维线弹性和超弹性投影。仅删除一阶投影的稳定项会遗漏立方体 xyz 模式，整面一次投影也会消去该模式的混合面矩。选用分片线性三角扇计算二次通量矩，另以应变矩阵的数值秩检验闭合性。正八棱柱虽满足维数上限仍秩亏。此变体的假设、参考论文和推导见[算法草稿](../../website/drafts/vem3d-stabilization-free.md)。

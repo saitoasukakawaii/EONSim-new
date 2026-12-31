@@ -102,7 +102,7 @@ void supports(const Mesh& mesh,const std::vector<int>& parent) {
 
 // Integrate reference loads and mass once before partitioning. Orient the
 // original face rings outwards for VTK and verify conformity at shared faces.
-Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density) {
+Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density,Formulation formulation) {
     Surfaces surfaces;
     std::vector<bool> used(mesh.nodes.size());
     for(std::size_t e=0;e<mesh.cells.size();++e) {
@@ -123,9 +123,9 @@ Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density) {
         auto local=cell;
         for(auto& f:local) for(int& i:f)
             i=static_cast<int>(std::lower_bound(ids.begin(),ids.end(),i)-ids.begin());
-        // Mass, dead loads and contact use the same vertex trace for both
-        // formulations. Build the P2 moments once per cell on its owning rank.
-        auto geom=project(x,local);
+        // Build high-order moments only on the owning rank. The root
+        // needs the same face orientation, masses and load weights.
+        auto geom=cell_geometry(x,local,formulation);
         for(std::size_t i=0;i<ids.size();++i) {
             auto& node=mesh.nodes[ids[i]];
             node.mass+=density*geom.weights[i];
@@ -319,7 +319,7 @@ SolidCoefficients coefficients(const Y& p,SolidLaw law) {
     return c;
 }
 
-Material material(const Y& entry,bool dynamic) {
+Material material(const Y& entry,const Options& options) {
     static const std::map<std::string,SolidLaw> laws{
         {"linear",SolidLaw::linear},{"stvk",SolidLaw::stvk},{"modified_stvk",SolidLaw::modified_stvk},
         {"neo_hookean",SolidLaw::neo_hookean},{"nhk_m94",SolidLaw::nhk_m94},
@@ -334,7 +334,13 @@ Material material(const Y& entry,bool dynamic) {
     m.poisson=number(entry["poisson"]);
     require(m.young>0&&m.poisson>-1&&m.poisson<.5,"Invalid Young modulus or Poisson ratio");
     if(entry["density"]) m.density=number(entry["density"]);
-    require((!dynamic&&!entry["density"])||m.density>0,"Positive density required for dynamics");
+    require((!options.dt&&!entry["density"])||m.density>0,"Positive density required for dynamics");
+    if(options.mixed_pressure) {
+        require(m.law==SolidLaw::linear||m.law==SolidLaw::nhk_quad,
+                "mixed_pressure requires linear or nhk_quad");
+        const double bulk=m.young/(3*(1-2*m.poisson));
+        require(bulk>0&&std::isfinite(bulk),"mixed_pressure requires a finite positive bulk modulus");
+    }
     m.coefficients=coefficients(entry["material_parameters"],m.law);
     return m;
 }
@@ -342,7 +348,7 @@ Material material(const Y& entry,bool dynamic) {
 double read_materials(const Y& y,Options& o,Mesh& mesh) {
     if(!y["materials"]) {
         require(!y["cell_materials"],"cell_materials requires materials");
-        const auto m=material(y,o.dt>0);
+        const auto m=material(y,o);
         o.law=m.law;
         o.young=m.young;
         o.poisson=m.poisson;
@@ -357,7 +363,7 @@ double read_materials(const Y& y,Options& o,Mesh& mesh) {
     for(const auto& row:table) {
         try {
             keys(row,fields);
-            mesh.materials.push_back(material(row,o.dt>0));
+            mesh.materials.push_back(material(row,o));
         } catch(const std::exception& error) {
             throw std::invalid_argument("materials["+std::to_string(mesh.materials.size())+"]: "+error.what());
         }
@@ -372,13 +378,25 @@ double read_materials(const Y& y,Options& o,Mesh& mesh) {
 
 void parse(const Y& y,Options& o,Mesh& mesh) {
     keys(y,{"points","cells","formulation","model","young","poisson","density","material_parameters",
+            "max_order","mixed_pressure","matrix_free",
             "materials","cell_materials","steps","dt","max_iterations",
             "dirichlet","velocity","loads","body","traction","contact","output_interval"});
     if(y["formulation"]) {
         const auto name=y["formulation"].as<std::string>();
-        require(name=="standard"||name=="sfvem","Expected VEM formulation standard or sfvem");
-        o.formulation=name=="sfvem"?Formulation::sfvem:Formulation::standard;
+        if(name=="sfvem_adaptive") o.formulation=Formulation::sfvem_adaptive;
+        else if(name=="sfvem") o.formulation=Formulation::sfvem;
+        else require(name=="standard","Expected VEM formulation standard, sfvem or sfvem_adaptive");
     }
+    if(y["max_order"]) {
+        require(o.formulation==Formulation::sfvem_adaptive,"max_order requires sfvem_adaptive");
+        o.max_order=y["max_order"].as<int>(0);
+        require(o.max_order>=1&&o.max_order<=6,"max_order must be an integer from 1 to 6");
+    }
+    if(y["mixed_pressure"]) o.mixed_pressure=y["mixed_pressure"].as<bool>();
+    if(y["matrix_free"]) o.matrix_free=y["matrix_free"].as<bool>();
+    require(!o.mixed_pressure||o.formulation!=Formulation::standard,"mixed_pressure requires SFVEM");
+    require(!o.matrix_free||o.formulation!=Formulation::standard,"matrix_free requires SFVEM");
+    require(!o.matrix_free||!y["contact"],"matrix_free does not support contact");
     if(y["steps"]) o.steps=y["steps"].as<int>();
     if(y["max_iterations"]) o.max_iterations=y["max_iterations"].as<int>();
     if(y["output_interval"]) o.output_interval=y["output_interval"].as<int>();
@@ -424,7 +442,7 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         auto& load=mesh.nodes[node_id(r)].load;
         for(int c=0;c<3;++c) load[c]+=force[c];
     }
-    const auto surfaces=prepare(mesh,y["body"]?triple(y["body"]):Vec3{},density);
+    const auto surfaces=prepare(mesh,y["body"]?triple(y["body"]):Vec3{},density,o.formulation);
     const auto body_id=components(mesh);
     if(!o.dt) supports(mesh,body_id);
     auto exterior=[&](const Y& face)->const Surface& {

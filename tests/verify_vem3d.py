@@ -39,6 +39,10 @@ def mesh(n):
         ring = [(math.cos(i*math.tau/8), math.sin(i*math.tau/8)) for i in range(8)]
         points = [(x, y, z) for z in (0, 1) for x, y in ring]
         n = 1
+    elif n == "star":
+        ring = [(0, 0), (3, 0), (3, 2), (2, 2), (2, 3), (0, 3)]
+        points = [(x, y, z) for z in (0, 1) for x, y in ring]
+        n = 1
     elif n == "prism":
         ring = [(0, 0), (2, 0), (2, 1), (1, 2), (0, 1)]
         points = [(x, y, z) for z in (0, 2) for x, y in ring]
@@ -65,10 +69,13 @@ def array(piece, section, name, count, width=1, dtype=float):
     return values if width == 1 else list(zip(*[iter(values)]*width))
 
 
-def topology(piece, gids, ids, cells, points):
+def topology(piece, gids, ids, cells, points, star=False):
     """Check VTK_POLYHEDRON face streams in local numbering, including shared faces."""
     def data(name, n):
         return array(piece, "Cells", name, n, dtype=int)
+
+    def mean(indices):
+        return tuple(sum(points[i][d] for i in indices)/len(indices) for d in range(3))
 
     count = len(ids)
     require(data("types", count) == [42]*count, "lost polyhedra")
@@ -94,24 +101,27 @@ def topology(piece, gids, ids, cells, points):
             require(size >= 3 and set(indices) <= set(local), f"cell {cid} invalid face")
             face = [gids[i] for i in indices]
             rings.append(sorted(face))
-            # Every consecutive triangle of these strictly convex faces must
-            # have outward normal (its dot product with the inward arm is negative).
-            inside = next(i for i in vertices if i not in face)
+            # Keep the corner-triangle test for convex fixtures. At a reflex
+            # corner the sign flips, so check each face-center fan triangle
+            # against the cell's star center for the concave fixture.
+            inside = mean(vertices) if star else points[next(i for i in vertices if i not in face)]
+            center = mean(face) if star else None
             for j in range(size):
-                origin = points[face[j-2]]
-                a, b, c = [[p-q for p, q in zip(points[i], origin)] for i in (face[j-1], face[j], inside)]
+                origin = center if star else points[face[j-2]]
+                a, b, c = [[p-q for p, q in zip(x, origin)] for x in (points[face[j-1]], points[face[j]], inside)]
                 det = sum(c[k]*(a[k-2]*b[k-1]-a[k-1]*b[k-2]) for k in range(3))
                 require(det < 0, f"cell {cid} invalid winding {face}")
         require(pos == end and sorted(rings) == sorted(map(sorted, expected)), f"cell {cid} faces")
 
 
-def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_minima=None):
+def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_minima=None,
+           order=0, pressures=None):
     points, cells = shape if isinstance(shape, tuple) else mesh(shape)
     grid = ET.parse(path).find("PUnstructuredGrid")
-    require(grid.find("PCellData/PDataArray[@Name='material_id'][@type='Int32']") is not None,
-            "missing PVTU material_id")
-    require(grid.find("PCellData/PDataArray[@Name='J_min'][@type='Float64']") is not None,
-            "missing PVTU J_min")
+    for name, dtype in (("material_id", "Int32"), ("J_min", "Float64"),
+                        ("projection_order", "Int32"), ("pressure", "Float64")):
+        require(grid.find(f"PCellData/PDataArray[@Name='{name}'][@type='{dtype}']") is not None,
+                f"missing PVTU {name}")
     sources = [p.attrib["Source"] for p in grid.findall("Piece")]
     require(len(sources) == len(set(sources)) == ranks, "PVTU partition count")
     nodes, elements = {}, {}
@@ -124,7 +134,11 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
         require(len(set(ids)) == m and set(ids) <= set(range(len(cells))), f"{src} cell IDs")
         expected = [materials[i] for i in ids] if materials is not None else [0]*m
         require(array(piece, "CellData", "material_id", m, dtype=int) == expected, f"{src} material IDs")
-        topology(piece, gids, ids, cells, points)
+        orders = array(piece, "CellData", "projection_order", m, dtype=int)
+        require(orders == [order]*m, f"{src} unexpected projection order {orders}")
+        expected = [pressures[i] for i in ids] if pressures is not None else [0]*m
+        close(array(piece, "CellData", "pressure", m), expected, f"{src} pressure")
+        topology(piece, gids, ids, cells, points, star=shape == "star")
         xyz = array(piece, "Points", "", n, 3)
         vectors = [array(piece, "PointData", name, n, 3) for name in POINT_FIELDS]
         for i, gid in enumerate(gids):
@@ -151,7 +165,7 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
     return nodes, elements
 
 
-def history(path, steps, dt):
+def history(path, steps, dt, matrix_free=False):
     with path.with_suffix(".csv").open(newline="") as f:
         rows = [{key: float(v) for key, v in r.items()} for r in csv.DictReader(f)]
     require(len(rows) == steps, f"{path} expects {steps} accepted steps")
@@ -159,6 +173,9 @@ def history(path, steps, dt):
         require(all(map(math.isfinite, row.values())), f"nonfinite CSV step {i}")
         close((row["step"], row["time"]), (i, i*dt if dt else i/steps), "step/time", 1e-13)
         require(0 <= row["residual"] < 1e-6 and row["iterations"] >= 0, f"step {i} convergence")
+        actions = row["matrix_free_actions"]
+        require(actions.is_integer() and (actions > 0 if matrix_free else actions == 0),
+                f"{path} step {i} unexpected MatShell action count {actions}")
     return rows
 
 
@@ -216,6 +233,7 @@ def layered(rows, nodes, elements, dt):
         j = i//4
         node_check(nodes, i, (u[j], 0, 0), (v[j], 0, 0), (a[j], 0, 0),
                    reaction=(-1000*e0/4, 0, 0) if j == 0 else ZERO)
+    return (-1000*e0/3, -4000*e1/3)
 
 
 def layered_cases(launch, work):
@@ -227,16 +245,28 @@ def layered_cases(launch, work):
             output = launch(case, ranks)
             rows = history(output, 4, dt)
             frame = fields(output, ranks, 2, materials=(1, 0))
-            layered(rows, *frame, dt)
+            expected = layered(rows, *frame, dt)
             result = rows, {4: frame}
             if ranks == 1:
                 serial = result
+                if dt:
+                    dynamic_reference, pressures = result, expected
             else:
                 compare(serial, result)
             print(f"{case.stem} ranks={ranks} strain={rows[-1]['strain_energy']:.10g}", flush=True)
 
+    # For uniaxial strain with nu=0, p=-sigma_xx/3. Retain the analytic
+    # two-mode Newmark reference while exercising the shifted shell operator.
+    shell = work / "mixed_newmark.yaml"
+    shell.write_text(dynamic.read_text()+"formulation: sfvem\nmixed_pressure: true\nmatrix_free: true\n")
+    output = launch(shell, 2)
+    rows = history(output, 4, .01, matrix_free=True)
+    frame = fields(output, 2, 2, materials=(1, 0), order=2, pressures=pressures)
+    layered(rows, *frame, .01)
+    compare(dynamic_reference, (rows, {4: frame}))
 
-def fiber_layers(launch, case):
+
+def fiber_layers(launch, case, order=0):
     # F=diag(l,1,1). Nominal axial traction equals Cauchy stress. Only
     # family 6 is stretched in layer 1, with the full (not isochoric) I6.
     def reference(load, a6):
@@ -257,7 +287,7 @@ def fiber_layers(launch, case):
         return stretch, pressure-dev, energy
 
     output = launch(case, 2)
-    nodes, elements = fields(output, 2, 2, materials=(0, 1))
+    nodes, elements = fields(output, 2, 2, materials=(0, 1), order=order)
     for row in history(output, 3, 0):
         load = 120*row["time"]
         layers = [reference(load, a6) for a6 in (0, 200)]
@@ -291,7 +321,7 @@ def sfvem_twist(launch, ranks):
         a = 6*torque/mu
         minima = [1+(a*(i+dx))**2 for i in range(2)]
         energies(row, min(minima), .5*torque*(2*a))
-    nodes, elements = fields(output, ranks, 2, expected_minima=minima)
+    nodes, elements = fields(output, ranks, 2, expected_minima=minima, order=2)
     for i in range(2):
         cell_check({i: elements[i]}, 1+a*a*(i*i+i+1/3))
     for i, (x, y, z) in enumerate(mesh(2)[0]):
@@ -316,7 +346,7 @@ def sfvem_shear(launch, ranks):
         a = .1*row["time"]
         # Integral of x^2 + y^2 over [0,2] x [0,1]^2 is 10/3.
         energies(row, 1, mu*a*a*5/3)
-    nodes, elements = fields(output, ranks, 2)
+    nodes, elements = fields(output, ranks, 2, order=2)
     for i, value in elements.items():
         xz, yz = mu*a/2, mu*a*(i+.5)
         zz = mu*a*a*(i*i+i+2/3)
@@ -328,6 +358,122 @@ def sfvem_shear(launch, ranks):
     print(f"sfvem_shear ranks={ranks} strain={rows[-1]['strain_energy']:.10g} "
           f"mean_zz={elements[0][-1]:.10g},{elements[1][-1]:.10g}", flush=True)
     return rows, {2: (nodes, elements)}
+
+
+def sfvem_mixed(launch, work):
+    # u_x=x*(a*Y+b), Y=y-.5. Only the mean b contributes to P0 pressure.
+    # Each cube stores mu*integral(2/3*(a*Y+b)^2 + (a*x)^2/2) + K*b^2/2.
+    mu, bulk, a, b = 300., 1499900., .03, -1.e-5
+    axial = (bulk+4*mu/3)*b
+    lateral = (bulk-2*mu/3)*b
+    energy = mu*(13*a*a/9+4*b*b/3)+bulk*b*b
+    min_strain = b-a*.5*(1-.04550370412564965)
+    points, cells = mesh(2)
+    source = CASES / "sfvem_mixed.yaml"
+    shell = work / "mixed_shell.yaml"
+    shell.write_text(source.read_text()+"\nmatrix_free: true\n")
+    for case, ranks in ((source, 1), (source, 2), (shell, 2)):
+        path = launch(case, ranks)
+        rows = history(path, 2, 0, matrix_free=case == shell)
+        for row in rows:
+            factor = row["time"]
+            energies(row, 1+factor*min_strain, energy*factor**2)
+        nodes, elements = fields(path, ranks, 2, order=2, pressures=[-bulk*b]*2,
+                                 expected_minima=[1+min_strain]*2)
+        for cid, value in elements.items():
+            shear = mu*a*(cid+.5)
+            close(value, (1+b, axial, shear, 0, shear, lateral, 0, 0, 0, lateral), f"mixed cell {cid}")
+        for i, (x, y, z) in enumerate(points):
+            t, w = 2*y-1, 2*z-1
+            # On each unit cube, first moments give int(d_x N)=s/4
+            # and int(Y*d_x N)=s*t/24 for local corner signs s,t.
+            # Integrate the affine stress against these gradients.
+            rx = ry = rz = 0.
+            for cid in range(2):
+                if cid <= x <= cid+1:
+                    s, center = 2*(x-cid)-1, cid+.5
+                    rx += axial*s/4+mu*a*t*(7*s/72+center/4)
+                    ry += lateral*t/4+mu*a*center*s/4
+                    rz += lateral*w/4-mu*a*t*w/36
+            node_check(nodes, i, (x*(a*(y-.5)+b), 0, 0), reaction=(rx if x == 0 else 0, ry, rz))
+        result = rows, {2: (nodes, elements)}
+        if ranks == 1:
+            serial = result
+        else:
+            compare(serial, result)
+        print(f"{case.stem} ranks={ranks} strain={rows[-1]['strain_energy']:.10g} "
+              f"actions={sum(r['matrix_free_actions'] for r in rows):g}", flush=True)
+
+    # Same displacement, pointwise volumetric penalty. Prescribe only
+    # the ends in x. The extra axial forces cancel at the free interface.
+    fixed = [[i, d, u] for i, (x, y, _) in enumerate(points)
+             for d, u in enumerate((x*(a*(y-.5)+b), 0, 0)) if x != 1 or d != 0]
+    loads = [[i, mu*a*(y-.5), 0, 0] for i, (x, y, _) in enumerate(points) if x == 1]
+    pointwise = work / "pointwise.yaml"
+    pointwise.write_text(json.dumps(dict(formulation="sfvem", model="linear", young=899.94,
+                                         poisson=.4999, points=points, cells=cells, dirichlet=fixed, loads=loads)))
+    path = launch(pointwise, 1)
+    row, = history(path, 1, 0)
+    energies(row, 1+min_strain, energy+bulk*a*a/12)
+    nodes, _ = fields(path, 1, 2, order=2, expected_minima=[1+min_strain]*2)
+    for i, (x, y, _) in enumerate(points):
+        node_check(nodes, i, (x*(a*(y-.5)+b), 0, 0), reaction=None)
+
+
+def sfvem_octagon(launch, work):
+    # P2 fails the rank test on this prism. A higher-order projection
+    # recovers the confined Neo-Hookean compression F=diag(1,1,l).
+    points, cells = mesh("octagon")
+    stretch = .99
+    mu, bulk = 1200/(2*1.49), 20000.
+    p = bulk*(1-stretch)
+    dev = mu/3*(stretch**2-1)*stretch**(-5/3)
+    traction = 2*dev-p
+    fixed = [[i, d, 0] for i, (_, _, z) in enumerate(points) for d in range(3) if z == 0 or d < 2]
+    problem = dict(formulation="sfvem_adaptive", max_order=6, mixed_pressure=True,
+                   model="nhk_quad", young=1200, poisson=.49, points=points, cells=cells,
+                   dirichlet=fixed, traction=[dict(face=cells[0][1], value=[0, 0, traction])])
+    area = 2*math.sqrt(2)
+    energy = .5*mu*((2+stretch**2)*stretch**(-2/3)-3)+.5*bulk*(stretch-1)**2
+    # The second rank owns neither cells nor rows but participates in Jv.
+    for ranks, shell in ((1, False), (2, True)):
+        case = work / f"adaptive_octagon_{ranks}.yaml"
+        case.write_text(json.dumps(dict(problem, matrix_free=shell)))
+        path = launch(case, ranks)
+        row, = history(path, 1, 0, matrix_free=shell)
+        energies(row, stretch, area*energy)
+        nodes, elements = fields(path, ranks, "octagon", order=4, pressures=[p])
+        cell_check(elements, stretch, -p-dev, -p-dev, traction)
+        for i, (_, _, z) in enumerate(points):
+            node_check(nodes, i, (0, 0, z*(stretch-1)), reaction=None)
+        close([sum(nodes[i][3][2] for i in range(8))], [-area*traction], "adaptive axial reaction")
+        result = [row], {1: (nodes, elements)}
+        if not shell:
+            serial = result
+        else:
+            compare(serial, result)
+        print(f"adaptive_octagon ranks={ranks} order=4 actions={row['matrix_free_actions']:g}", flush=True)
+
+
+def sfvem_star(launch):
+    # A 3x3 square with the top-right unit square removed. lambda=mu=480,
+    # so the axial modulus in confined compression is 1440 Pa.
+    path = launch(CASES / "sfvem_star.yaml", 2)
+    row, = history(path, 1, 0, matrix_free=True)
+    energies(row, .95, .5*8*72*.05)
+    nodes, elements = fields(path, 2, "star", order=2, pressures=[40])
+    cell_check(elements, .95, -24, -24, -72)
+    points, _ = mesh("star")
+    # The six triangles about (5/3,5/3) have areas 5/2,4/3,1/6,
+    # 1/6,4/3,5/2. Each gives 1/3 to each endpoint and 1/3 to
+    # the center, whose displacement averages all six vertices.
+    bottom = (152, 124, 68, 40, 68, 124)
+    for i, (_, _, z) in enumerate(points):
+        x0, y0, _ = points[(i-1) % 6]
+        x1, y1, _ = points[(i+1) % 6]
+        reaction = (-6*(y1-y0), 6*(x1-x0), bottom[i] if z == 0 else 0)
+        node_check(nodes, i, (0, 0, -.05*z), reaction=reaction)
+    print(f"sfvem_star ranks=2 strain={row['strain_energy']:.10g} actions={row['matrix_free_actions']:g}", flush=True)
 
 
 def sfvem_refinement(launch, work):
@@ -372,7 +518,7 @@ def sfvem_refinement(launch, work):
         path = launch(case, 2)
         row, = history(path, 1, 0)
         minima = {}
-        nodes, elements = fields(path, 2, (points, cells), sampled_minima=minima)
+        nodes, elements = fields(path, 2, (points, cells), sampled_minima=minima, order=2)
         close([min(minima.values())], [row["min_J"]], "global sampled minimum J")
         # Relative Euclidean error on the unconstrained nodes only.
         uerr = math.sqrt(sum(math.dist(nodes[i][0], exact(*points[i]))**2 for i in free) /
@@ -606,6 +752,14 @@ def rejections(launch, work):
                   cells=cells+[[[8, 12, 13], [8, 12, 14], [8, 13, 14], [12, 13, 14]]])
     for label, change, ranks, why in (
         ("singular_sfvem", singular, 2, "SFVEM P2 strain projection"),
+        ("capped_sfvem", dict(singular, formulation="sfvem_adaptive", max_order=2), 2, "insufficient rank"),
+        ("invalid_order", dict(formulation="sfvem_adaptive", max_order=7), 1, "max_order"),
+        ("fixed_order", dict(formulation="sfvem", max_order=3), 1, "max_order"),
+        ("standard_mixed", dict(model="linear", mixed_pressure=True), 1, "mixed_pressure"),
+        ("bad_mixed_law", dict(formulation="sfvem", mixed_pressure=True), 1, "mixed_pressure"),
+        ("standard_shell", dict(matrix_free=True), 1, "matrix_free"),
+        ("contact_shell", dict(formulation="sfvem", matrix_free=True, contact=dict(plane, faces=plane["faces"][:1])),
+         1, "matrix_free"),
         ("bad_formulation", dict(formulation="unknown"), 1, "formulation"),
         ("open_cell", dict(cells=[cells[0][:-1], cells[1]]), 1, "VEM"),
         ("free_rotation", dict(dirichlet=base["dirichlet"][:3]), 1, "rigid mode"),
@@ -686,9 +840,12 @@ def main():
         fiber_layers(launch, fiber)
         projected = work / "sfvem_fiber_layers.yaml"
         projected.write_text(fiber.read_text()+"\nformulation: sfvem\n")
-        fiber_layers(launch, projected)
+        fiber_layers(launch, projected, order=2)
         compare(sfvem_twist(launch, 1), sfvem_twist(launch, 2))
         compare(sfvem_shear(launch, 1), sfvem_shear(launch, 2))
+        sfvem_mixed(launch, work)
+        sfvem_octagon(launch, work)
+        sfvem_star(launch)
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)
