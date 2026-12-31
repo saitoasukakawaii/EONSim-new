@@ -60,6 +60,11 @@
         -nurbs_fluid_gauss 4 -nurbs_volume_tol 0.001)
     eonsim_cycle_test(nurbs_cycles_elastic_mpi2 2 2 16 -nurbs_elastic_branches true
         -nurbs_flow_frequency true -nurbs_fluid_gauss 4)
+    # Unequal thickness meshes with an independently split branch axis.
+    eonsim_cycle_test(nurbs_cycles_layers_mpi2 2 2 4 -nurbs_elastic_branches true
+        -nurbs_flow_frequency true -nurbs_fluid_gauss 4 -nurbs_cycle_dt 0.25
+        -nurbs_trunk_wall_level 1 -nurbs_panel_level 2 -nurbs_branch_axial_level 1
+        -nurbs_solid_sweeps 2)
     eonsim_cycle_test(nurbs_cycles_mpi4 4 2 16)
     # Short pulse on the bisected junctions. Keep dt fixed. Periodicity is
     # checked separately above on the longer T=4 waveform.

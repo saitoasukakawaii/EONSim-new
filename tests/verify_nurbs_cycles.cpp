@@ -309,6 +309,7 @@ void verify(MPI_Comm comm) {
     MPI_Comm_size(comm,&ranks);
     require(ranks==1||ranks==2||ranks==4,"Use 1, 2 or 4 MPI ranks");
     PetscInt cycles=8,steps=16,rule=0,level=0;
+    PetscInt trunk=-1,panel=-1,axial=-1,sweeps=1;
     PetscReal tol=.005,volume_tol=0.;
     PetscBool enabled=PETSC_TRUE,require_periodic=PETSC_FALSE,trace=PETSC_FALSE;
     PetscBool elastic=PETSC_FALSE,flow=PETSC_FALSE;
@@ -327,7 +328,14 @@ void verify(MPI_Comm comm) {
     EONSIM_PETSC(PetscOptionsGetReal(nullptr,nullptr,"-nurbs_volume_tol",&volume_tol,nullptr));
     EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_branch_level",&level,nullptr));
     EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nurbs_phase_trace",&trace,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_trunk_wall_level",&trunk,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_panel_level",&panel,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_branch_axial_level",&axial,nullptr));
+    EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nurbs_solid_sweeps",&sweeps,nullptr));
     require(level==0 || level==1,"Expected branch level zero or one");
+    require(trunk>=-1 && trunk<=3 && panel>=-1 && panel<=3 && axial>=-1 && axial<=2,
+            "Invalid NURBS wall or branch axial refinement");
+    require(elastic || panel==-1,"Panel refinement requires elastic branches");
     require(rule>=0 && rule<=4 && volume_tol>=0. && std::isfinite(volume_tol),
             "Invalid NURBS quadrature or volume tolerance");
     require(cycles>=2 && dt>0. && tol>0. && std::isfinite(dt*steps*cycles) &&
@@ -344,7 +352,8 @@ void verify(MPI_Comm comm) {
     option("-nonlinear_matrix_free_pc_interval","2");
     option("-pc_type","none");
 
-    const aorta::Branched arch(static_cast<int>(rule),static_cast<int>(level),elastic);
+    const aorta::Branched arch(static_cast<int>(rule),static_cast<int>(level),elastic,
+                               static_cast<int>(trunk),static_cast<int>(panel),static_cast<int>(axial));
     Partition part(arch,rank,ranks);
     FsiParameters p;
     p.dt=dt;
@@ -364,13 +373,17 @@ void verify(MPI_Comm comm) {
         option("-nurbs_rcr_pc",pc?"true":"false");
         auto step=solver.solve(p,part.history,config,part.initial,part.constraints,bc,{},part.ports);
         check_pc(step,pc);
+        // Each volume application visits the wall before and after the
+        // pressure block. Count the extra visits for each RCR column too.
+        require(step.solid_corrections==2LL*(sweeps-1)*(step.tensor_pc_applications+step.rcr_pc_responses),
+                "Incorrect Q1 wall correction count");
         return step;
     };
     std::vector<Phase> previous(steps);
     Phase old;
     old.displacement.resize(arch.fields.size());
     for(Index j=0;j<4;++j) old.pc[j]=circuits[j].initial_capacitor_pressure;
-    long long updates=0,applications=0,iterations=0;
+    long long updates=0,applications=0,iterations=0,corrections=0;
     double elapsed=0.;
     const double omega=2.*std::acos(-1.)/steps;
     for(PetscInt c=0;c<cycles;++c) {
@@ -420,6 +433,7 @@ void verify(MPI_Comm comm) {
             if(c) cycle.compare(now,previous[i],part.field);
             previous[i]=now;
             old=std::move(now);
+            corrections+=step.solid_corrections;
             updates+=step.rcr_pc_updates;
             applications+=step.rcr_pc_applications;
             part.initial=std::move(step.nonlinear.values);
@@ -478,6 +492,9 @@ void verify(MPI_Comm comm) {
     MPI_Allreduce(MPI_IN_PLACE,&elapsed,1,MPI_DOUBLE,MPI_MAX,comm);
     if(rank==0) std::cout<<"nurbs_cycles ranks="<<ranks<<" cycles="<<cycles<<" steps="<<steps
         <<" level="<<level<<" dt="<<dt<<" tol="<<tol<<" gauss="<<std::max<PetscInt>(3,rule)
+        <<" trunk_layers="<<arch.trunk_layers<<" panel_layers="<<(elastic?arch.panel_layers:0)
+        <<" branch_spans="<<arch.branch_stations-2<<" solid_sweeps="<<sweeps
+        <<" solid_corrections="<<corrections
         <<" elastic_branches="<<elastic<<" flow_frequency="<<flow
         <<(flow?" next_stabilization_dt=":" stabilization_dt=")<<p.metric_time_step()<<" volume_tol="<<volume_tol<<" iterations="<<iterations<<" rcr_updates="<<updates
         <<" rcr_applies="<<applications<<" solve_s="<<elapsed<<'\n';

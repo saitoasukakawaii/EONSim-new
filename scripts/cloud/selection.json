@@ -9,6 +9,7 @@
     "nurbs_cycles_mpi2": {"targets": ["verify_nurbs_cycles"], "ranks": [2]},
     "nurbs_cycles_joint_mpi2": {"targets": ["verify_nurbs_cycles"], "ranks": [2]},
     "nurbs_cycles_elastic_mpi2": {"targets": ["verify_nurbs_cycles"], "ranks": [2]},
+    "nurbs_cycles_layers_mpi2": {"targets": ["verify_nurbs_cycles"], "ranks": [2]},
     "nurbs_cycles_mpi4": {"targets": ["verify_nurbs_cycles"], "ranks": [4]},
     "nurbs_port": {"targets": ["verify_nurbs_port"], "ranks": [1]},
     "nurbs_aorta_rcr_mpi2": {"targets": ["verify_nurbs_aorta"], "ranks": [2]},
@@ -307,7 +308,7 @@
     "nonmatching_output": {"targets": ["eonsim", "verify_nonmatching_output"], "ranks": [1, 2]}
   },
   "rules": [
-    {"paths":["include/eonsim/nurbs*.hpp","src/fem/nurbs*.cpp","src/physics/nurbs*.cpp","src/physics/nurbs*.hpp","tests/verify_nurbs*.cpp","tests/nurbs_aorta.hpp","tests/nurbs_branched.hpp","src/algebra/rcr_dense.hpp"],"tests":["nurbs","nurbs_orientation","nurbs_fsi","nurbs_low_order","nurbs_transfer","nurbs_pulse","nurbs_fsi_solver_mpi1","nurbs_fsi_solver_mpi2","nurbs_aorta_mpi1","nurbs_aorta_mpi2","nurbs_port","nurbs_aorta_rcr_mpi2","nurbs_aorta_h1_mpi2","nurbs_aorta_h2_mpi2","nurbs_aorta_h3_mpi2","nurbs_aorta_full_h2_mpi2","nurbs_aorta_h2_mpi4","nurbs_branched","nurbs_aorta_joint_mpi2","nurbs_aorta_joint_h2_mpi2","nurbs_cycles_mpi2","nurbs_cycles_joint_mpi2","nurbs_cycles_elastic_mpi2","nurbs_cycles_mpi4"],"python":[]},
+    {"paths":["include/eonsim/nurbs*.hpp","src/fem/nurbs*.cpp","src/physics/nurbs*.cpp","src/physics/nurbs*.hpp","tests/verify_nurbs*.cpp","tests/nurbs_aorta.hpp","tests/nurbs_branched.hpp","src/algebra/rcr_dense.hpp"],"tests":["nurbs","nurbs_orientation","nurbs_fsi","nurbs_low_order","nurbs_transfer","nurbs_pulse","nurbs_fsi_solver_mpi1","nurbs_fsi_solver_mpi2","nurbs_aorta_mpi1","nurbs_aorta_mpi2","nurbs_port","nurbs_aorta_rcr_mpi2","nurbs_aorta_h1_mpi2","nurbs_aorta_h2_mpi2","nurbs_aorta_h3_mpi2","nurbs_aorta_full_h2_mpi2","nurbs_aorta_h2_mpi4","nurbs_branched","nurbs_aorta_joint_mpi2","nurbs_aorta_joint_h2_mpi2","nurbs_cycles_mpi2","nurbs_cycles_joint_mpi2","nurbs_cycles_elastic_mpi2","nurbs_cycles_layers_mpi2","nurbs_cycles_mpi4"],"python":[]},
     {"paths":["research/experiments/cmame_feedback/*","tests/test_cmame_archive.py"],"tests":[],"python":["tests/test_cmame_archive.py"]},
     {"paths": ["tests/verify_pressure_low_order.cpp", "src/algebra/nonlinear_system.cpp", "src/algebra/nonlinear/*", "src/algebra/linear/*", "src/algebra/preconditioner/*", "cmake/EONSimTests.cmake"], "tests": ["pressure_low_order_mpi1", "pressure_low_order_mpi2", "pressure_low_order_mpi4"], "python": []},
     {"paths": ["tests/verify_velocity_block_ilu.cpp", "src/algebra/nonlinear_system.cpp", "src/algebra/nonlinear/*", "src/algebra/linear/*", "src/algebra/preconditioner/*", "cmake/EONSimTests.cmake"], "tests": ["velocity_block_ilu_mpi1", "velocity_block_ilu_mpi2", "velocity_block_ilu_mpi4"], "python": []},

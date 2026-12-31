@@ -24,7 +24,8 @@ double angle(double v) {
 // the interiors of both volumes. Check the assembled mouth momentum by FD.
 void momentum(const Arch& g,Index k,Point normal) {
     const auto& slots=g.rows.at(5+k);
-    const auto off=4*(1+(g.elastic?g.n*g.n:g.n)); // A free basis at the opening.
+    const auto plane=g.n*(g.elastic?g.branch_stations:g.n);
+    const auto off=4*(1+(g.elastic?plane:g.n)); // A free basis at the opening.
     Vector dx(g.fields.size());
     for(int i=0;i<3;++i) dx[slots.at(off+i)]=normal[i];
     const double h=1.e-6;
@@ -41,7 +42,7 @@ void momentum(const Arch& g,Index k,Point normal) {
         }
         const auto y=patch.linearize({},previous,previous.state).apply(dir);
         const auto pos=patch.residual({},previous,plus),neg=patch.residual({},previous,minus);
-        const Index center=b==1?g.n*((g.n-2)*g.stations+g.root(k)+1)+1:g.n*g.n+g.n+1;
+        const Index center=b==1?g.n*((g.n-2)*g.stations+g.root(k)+1)+1:plane+g.n+1;
         double transfer=0.;
         for(int d=0;d<4;++d) transfer+=std::abs(y[4*center+d]);
         check(transfer>1.e-8,"Disconnected branch momentum");
@@ -69,9 +70,9 @@ void seams(const Arch& g,const std::set<Index>& fixed) {
             role[row]|=kind;
             if(b>=5&&kind==mesh) {
                 const auto a=(i-4*nf)/3;
-                bool boundary=false;
-                for(Index j:{a%g.n,a/g.n%g.n,a/(g.n*g.n)})
-                    boundary|=j==0||j+1==g.n;
+                const auto m=g.branch_stations;
+                const Index i0=a%g.n,i1=a/g.n%m,i2=a/(g.n*m);
+                const bool boundary=i0==0||i0+1==g.n||i1==0||i1+1==m||i2==0||i2+1==g.n;
                 check(bool(fixed.count(row))==(!g.elastic||boundary),"Wrong branch ALE constraint");
             }
         }
@@ -99,24 +100,44 @@ void seams(const Arch& g,const std::set<Index>& fixed) {
             const auto& wall=g.rows[u==0?4:2];
             const auto b=n*v+n-1-u;
             check(row==wall[4*(nf-nt+b)+d],"Disconnected lateral wall");
-            for(Index w=0;w<n-2;++w)
+            for(Index w=0;w<g.trunk_layers;++w)
                 check(fixed.count(wall[4*nf+3*(nf-nt+w*nt+b)+d]),"Unclamped lateral wall");
         }
     }
 }
 
-// Independently check the inserted midpoints and all untouched knots,
+// Independently check the inserted fractions and all untouched knots,
 // including the linear through-thickness direction of the solid.
-void knots(const Patch& coarse,const Patch& actual,int level) {
+void knots(const Patch& coarse,const Patch& actual,std::array<Index,3> intervals) {
     check(actual.degree==coarse.degree,"Unexpected polynomial degree change");
     for(int d=0;d<3;++d) {
         const auto& t=coarse.knots[d];
         Vector expected{t.front()};
         for(Index j=1;j<t.size();++j) {
-            if(level&&t[j]>t[j-1]) expected.push_back(.5*(t[j]+t[j-1]));
+            if(t[j]>t[j-1]) for(Index i=1;i<intervals[d];++i) {
+                const double r=double(i)/intervals[d];
+                expected.push_back((1.-r)*t[j-1]+r*t[j]);
+            }
             expected.push_back(t[j]);
         }
         check(expected==actual.knots[d],"Incorrect uniform knot bisection");
+    }
+}
+
+// Equal-thickness layers in homogeneous coordinates. Neither the inner
+// trace nor the outer boundary may shift with the number of layers.
+void depth(const Patch& wall,Index layers) {
+    const auto shape=wall.shape();
+    const Index nt=shape[0]*shape[1];
+    check(shape[2]==layers+1,"Incorrect layer count");
+    for(Index k=0;k<=layers;++k) {
+        const double r=double(k)/layers;
+        near(wall.knots[2][k+1],r);
+        for(Index a=0;a<nt;++a) {
+            near(wall.weights[k*nt+a],wall.weights[a]);
+            for(int d=0;d<3;++d) near(wall.control[k*nt+a][d],
+                (1.-r)*wall.control[a][d]+r*wall.control[layers*nt+a][d]);
+        }
     }
 }
 
@@ -146,40 +167,54 @@ void exterior(const Patch& p,double lo,double hi,bool solid) {
 // A single shared panel velocity drives the adjacent fluid, harmonic
 // extension and outer solid. Check all three against the moving residual.
 void panel(const Arch& g,Index k,const Patch& p,const std::set<Index>& fixed,double lo,double hi) {
-    const auto n=g.n,nt=n*n,nf=n*nt;
+    const auto n=g.n,m=g.branch_stations,nt=n*m,nf=n*nt;
     const auto& patch=g.patches[5+k];
     const auto& map=g.rows[5+k];
     const auto wall=g.branch_wall(p);
-    const auto parent=g.refine(Arch::trunk(1,true));
+    const auto parent=g.trunk_wall(1);
     exterior(wall,lo,hi,true);
+    depth(wall,g.panel_layers);
     const auto old=patch.rest();
-    check(patch.trace_controls()==nt&&old.displacement.size()==nt*(n-1),"Wrong branch wall shape");
+    check(patch.trace_controls()==nt&&old.displacement.size()==nt*(g.panel_layers+1),"Wrong branch wall shape");
     const Index bulk=4*nf+3*(nf-nt);
     for(Index a=0;a<wall.control.size();++a) {
-        const auto i=a%n,j=a/n%n,b=nf-nt+a%nt;
+        const auto i=a%n,j=a/n%m,b=nf-nt+a%nt;
         near(wall.weights[a],p.weights[b]);
         for(Index d=0;d<3;++d) {
-            const double depth=Arch::panel_thickness*(a/nt)/(n-2);
+            const double depth=Arch::panel_thickness*(a/nt)/g.panel_layers;
             if(a<nt) near(wall.control[a][d],p.control[b][d]);
-            if(j+1==n) near(wall.control[a][d],p.control[b][d]+(d==1?depth:0.));
+            if(j+1==m) near(wall.control[a][d],p.control[b][d]+(d==1?depth:0.));
             if(j==0) {
-                const auto inner=n*(g.root(k)+i),outer=inner+n*g.stations*(n-2);
+                const auto inner=n*(g.root(k)+i),outer=inner+n*g.stations*g.trunk_layers;
                 const double s=depth/aorta::thickness;
                 near(wall.control[a][d],(1.-s)*parent.control[inner][d]+s*parent.control[outer][d]);
             }
             const auto row=map[a<nt?4*b+d:bulk+3*(a-nt)+d];
             check(std::string_view(g.fields[row])=="solid"&&
-                  bool(fixed.count(row))==(i==0||j==0||i+1==n||j+1==n),"Unclamped panel rim");
+                  bool(fixed.count(row))==(i==0||j==0||i+1==n||j+1==m),"Unclamped panel rim");
         }
     }
     double sum=0.;
+    Point measured{},expected{};
     for(auto [row,w]:g.branch_weights[k]) {
         const auto it=std::find(map.begin(),map.end(),row);
         const Index slot=it-map.begin();
         check(slot>=4*(nf-nt)&&slot<4*nf&&slot%4==1&&w>0.,"Invalid branch probe");
         sum+=w;
+        for(int d=0;d<3;++d) measured[d]+=w*p.control[slot/4][d];
     }
     near(sum,1.);
+    // Independent Bernstein evaluation at (+y face, 1/2, 1/2) in the
+    // original axes before reorientation and knot insertion.
+    const auto base=Arch::branch(Arch::trunk(0),k);
+    sum=0.;
+    for(Index j=0;j<3;++j) for(Index i=0;i<3;++i) {
+        const Index a=2+3*i+9*j;
+        const double w=base.weights[a]*(i==1?2.:1.)*(j==1?2.:1.);
+        sum+=w;
+        for(int d=0;d<3;++d) expected[d]+=w*base.control[a][d];
+    }
+    for(int d=0;d<3;++d) near(measured[d],expected[d]/sum);
     const Index shared=4*(nf-nt+n+1)+1;
     Vector dx(patch.size()),plus(dx),minus(dx);
     constexpr double h=1.e-6;
@@ -199,20 +234,23 @@ void panel(const Arch& g,Index k,const Patch& p,const std::set<Index>& fixed,dou
     for(double v:transfer) check(v>1.e-8,"Disconnected branch panel action");
 }
 
-void verify(int level,bool elastic) {
-    const Arch g(elastic?4:0,level,elastic);
-    const auto n=g.n;
-    const Index count=elastic?(level?12388:3844):(level?12208:3817);
-    check(g.patches.size()==8&&g.fields.size()==count&&
-          g.constraints.size()==(level?2232:966),"Branched layout");
+void verify(int level,bool elastic,Index count,Index pinned,
+            int trunk=-1,int panel_level=-1,int axial_level=-1) {
+    const Arch g(elastic?4:0,level,elastic,trunk,panel_level,axial_level);
+    const Index n=g.n,m=g.branch_stations,joint=1+level;
+    check(g.patches.size()==8&&g.fields.size()==count&&g.constraints.size()==pinned,"Branched layout");
+    check(g.trunk_layers==Index(1<<(trunk<0?level:trunk))&&
+          g.panel_layers==Index(1<<(panel_level<0?level:panel_level))&&
+          m==2+Index(1<<(axial_level<0?level:axial_level)),"Invalid refinement override");
     const std::set<Index> fixed(g.constraints.begin(),g.constraints.end());
     seams(g,fixed);
     for(int side=-1;side<4;++side) {
         const auto fluid=g.reference(side);
-        knots(Arch::trunk(side),fluid,level);
+        knots(Arch::trunk(side),fluid,{joint,joint,joint});
         if(side>0) {
-            const auto wall=g.refine(Arch::trunk(side,true));
-            knots(Arch::trunk(side,true),wall,level);
+            const auto wall=g.trunk_wall(side);
+            knots(Arch::trunk(side,true),wall,{joint,joint,g.trunk_layers});
+            depth(wall,g.trunk_layers);
             check(g.patches[side+1].rest().displacement.size()==wall.control.size(),
                   "Incorrect solid thickness refinement");
         }
@@ -256,9 +294,11 @@ void verify(int level,bool elastic) {
         // All three reference axes of the coarse branches are quadratic
         // with the same clamped knots. Check the physical axis order below.
         const auto canonical=g.branch_reference(roof,k);
-        knots(Arch::branch(Arch::trunk(0),k),p,level);
-        for(Index a=0;a<n*n*n;++a) {
-            const Index b=elastic?(a/n%n+n*(a/(n*n)+n*(a%n))):a;
+        std::array<Index,3> splits{joint,joint,joint};
+        splits[axial]=m-2;
+        knots(Arch::branch(Arch::trunk(0),k),p,splits);
+        for(Index a=0;a<n*n*m;++a) {
+            const Index b=elastic?(a/n%n+n*(a/(n*n)+m*(a%n))):a;
             check(p.control[b]==canonical.control[a]&&p.weights[b]==canonical.weights[a],
                   "Reorientation changed the branch");
         }
@@ -271,7 +311,7 @@ void verify(int level,bool elastic) {
         for(Index a=0;a<n*n;++a) {
             const auto b=n*((n-1)*g.stations+start+a/n)+a%n;
             const bool rim=a%n==0||a%n==n-1||a/n==0||a/n==n-1;
-            const auto local=elastic?a/n+n*n*(a%n):a;
+            const auto local=elastic?a/n+n*m*(a%n):a;
             check(p.control[local]==roof.control[b]&&p.weights[local]==roof.weights[b],"Gap in branch mouth");
             for(Index d=0;d<4;++d) {
                 const auto row=rows[4*local+d];
@@ -282,7 +322,7 @@ void verify(int level,bool elastic) {
                 const auto mesh=parent[4*n*n*g.stations+3*b+d];
                 check(fixed.count(mesh),"Moving branch opening");
                 if(elastic&&a%n==n-1) continue; // Clamped panel eliminates independent mesh slot.
-                check(rows[4*n*n*n+3*local+d]==mesh,"Disconnected ALE trace");
+                check(rows[4*n*n*m+3*local+d]==mesh,"Disconnected ALE trace");
             }
         }
         exterior(p,lo,hi,false);
@@ -299,8 +339,8 @@ void verify(int level,bool elastic) {
             check(visited.insert(i).second,"Overlapping outlet rows");
             const auto it=std::find(rows.begin(),rows.end(),i);
             const auto j=static_cast<Index>(it-rows.begin());
-            const auto layer=elastic?(j/4)/n%n:(j/4)/(n*n);
-            check(layer==n-1&&j<4*n*n*n&&j%4!=3,"Nonterminal velocity slot");
+            const auto layer=elastic?(j/4)/n%m:(j/4)/(n*n);
+            check(layer==m-1&&j<4*n*n*m&&j%4!=3,"Nonterminal velocity slot");
             top[j%4]+=w;
             if(!fixed.count(i)) free_flux+=w*normal[j%4];
         }
@@ -317,4 +357,22 @@ void verify(int level,bool elastic) {
 }
 } // namespace
 
-int main() { for(bool elastic:{false,true}) for(int level:{0,1}) verify(level,elastic); }
+int main() {
+    verify(0,false,3817,966);
+    verify(1,false,12208,2232);
+    verify(0,true,3844,966);
+    verify(1,true,12388,2232);
+    // Independent thickness refinements, non-cubic branch nets and an
+    // override coarser than the parent in the flow direction.
+    verify(0,true,4243,1110,1);
+    verify(0,true,4087,1182,0,2);
+    verify(0,true,8338,3234,3,3,2);
+    verify(1,true,11068,1728,0,0,0);
+    verify(1,false,11872,1980,1,-1,0);
+    for(int bad:{-2,4}) for(int axis=0;axis<3;++axis) {
+        bool rejected=false;
+        try { Arch g(0,0,true,axis==0?bad:0,axis==1?bad:0,axis==2?std::min(3,bad):0); }
+        catch(const std::invalid_argument&) { rejected=true; }
+        check(rejected,"Invalid refinement level accepted");
+    }
+}
