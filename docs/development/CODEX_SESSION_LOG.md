@@ -1,5 +1,16 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | Q1 分块预条件与五块流体弓
+
+[6237d5fd](https://github.com/saitoasukakawaii/EONSim-new/commit/6237d5fdb7ddc1d2143aa14b822b3ed4ab4c3db0) 与 [7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93)。GCC 14、C++17、-O3 -DNDEBUG，分别链接张量核、几何认证、流固、传递、投影、逆变换、低阶装配和材料对象运行 verify_nurbs_transfer、verify_nurbs_fsi、verify_nurbs_low_order。纯流体 ALE 核心块中心差分 Jv 最大相对差 1.43e-9，共形双体 5.43e-10，仿射 Q1 作用最大归一差 8.20e-16。独立 SciPy GMRES 对同一离散问题以自由行 Q1 直接分解作预条件，两个载荷步各 3 次 Newton，入口中心无量纲压力 0.2002229492、0.2424019713，弓顶内壁 z 位移 −7.897898512e-6、−1.424365375e-5。双进程重放核对共享行和反力。这些数据只作离散回归参考。
+
+PETSc Release 增量复现命令见下。核实四个场的自由残量、约束反力、逐步接受的位移、真实线性残量检查、实际层数以及相对串行张量 LU 的全状态差异。原生执行记录以 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 对应提交的 Core numerical validation 为准。
+
+```sh
+cmake --build build --target verify_nurbs_transfer verify_nurbs_fsi_solver verify_nurbs_aorta
+ctest --test-dir build -R '^nurbs_(transfer|fsi_solver_mpi[12]|aorta_mpi[12])$' --output-on-failure
+```
+
 ## 2026-12-31 | 把 Greville 逆传递移到低阶预条件的两侧
 
 同步主线 f5d134aa 时，两侧均在 solve_blocks 入口新增限制。0cb5422a 保留矩阵自由 PC 包装器和向量 Jacobi 的两项检查。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 通过 `FsiPreconditioner::vector_jacobi` 复用主线 `Storage::vector_jacobi`。求解器在冻结数据更新时把原有场缩放累加到分布式 Vec，沿用原物理行和真实残量约束，不创建预条件 AIJ。场缩放是 P 的对角量，不等于 J 的精确对角。跨进程及脉冲算例要求向量更新次数为正、矩阵装配次数为零，并比较历史与反力。

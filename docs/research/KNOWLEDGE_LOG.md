@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | 低阶多重网格与共享界面的归属
+
+[7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93) 的[实现与文献](../../website/drafts/nurbs-matrix-free-fsi.md)把流固界面速度归到固体动量块，压力近似保留两侧对角逆的贡献。逐场重算 Q1 残量可复用原耦合图，代价是每次预条件额外五次低阶矩阵向量积。仅层数和小算例残量不能说明迭代与网格无关。
+
 ## 2026-12-31 | 分解 Greville 传递
 
 [原理和文献](../../website/drafts/nurbs-matrix-free-fsi.md)补充有理对角缩放、逐轴 LU、界面消元和多块对偶权重。[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 和 [a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 的[算子及内存对照](../development/CODEX_SESSION_LOG.md)区分显式投影图、低阶图与进程峰值。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 另提供仅存缩放向量的模式。

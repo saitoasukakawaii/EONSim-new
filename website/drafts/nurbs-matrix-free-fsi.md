@@ -6,7 +6,7 @@ algorithm: "Conforming NURBS ALE FSI"
 sourceReferences:
   - "EONSim L2_MONOLITHIC_FSI.md"
   - "EONSim src/physics/fsi/mapped_law.hpp"
-eonsimCommit: "a9de8c559d64ef24196a00f84571ae35ac233a9a"
+eonsimCommit: "7ec2870934ea4117637bd03c1778405c467afa93"
 ---
 
 # 三维 NURBS 流固耦合中的矩阵自由切线
@@ -75,6 +75,26 @@ $$
 构造时选用 `FsiPreconditioner::tensor`，指定的 PETSc PC 作用于 Q1 矩阵。代码见 [a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a)。三个尺寸的[四步脉冲试算](../../docs/development/CODEX_SESSION_LOG.md)中，分方向施加的迭代次数与显式投影相同。小系统每次变换的代价可能超过减小分解填充的收益，应同时比较建图、刷新、回代、通信和总耗时。
 
 如果存储预算只允许对角缩放，[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 提供 `FsiPreconditioner::vector_jacobi`。该模式仍用精确的 Jv。预条件只把原来的场缩放存入一个分布式向量，使用 PETSc 对角 Jacobi。没有投影图、Q1 图或对角 AIJ，代价是保留原对角缩放的迭代特性。
+
+## 多体块的 Q1 分块多重网格
+
+[7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93) 将 [Pazner 的低阶辅助空间思路](https://arxiv.org/abs/1908.07071)用于有理 Greville 网格。高阶算子始终施加当前构形的方向导数，低阶矩阵单独装配。这里借鉴 [Jodlbauer、Langer 和 Wick 的单体 FSI 分块求解](https://arxiv.org/abs/1801.05648)，针对本程序的界面消元重新选块。椭圆问题的谱等价结论不能直接推广到这个非对称系统。
+
+令 $f$ 为内部流速，$s$ 为所有壁速度，含已合并的界面动量，$p$ 为流体压力，$m$ 为独立 ALE 位移。按这一顺序，低阶近似冻结流体几何，网格方程仍接收壁速度增量。记 $D_i$ 为压力行的速度列，$G_i$ 为动量行的压力列，$C$ 为压力稳定项。按 [SIMPLE 的对角近似](https://doi.org/10.1016/j.jcp.2007.09.026)构造
+
+$$
+\widehat S=C-\sum_{i\in\{f,s\}} D_i\,\mathrm{diag}(A_{ii})^{-1}G_i .
+$$
+
+保留两个独立耦合块可容纳 SUPG 和 PSPG。每次从零开始，按 $f,s,p,s,f,m$ 依次取当前低阶残量 $b-P_{Q1}z$，限制到对应场，施加一次子预条件并累加校正。原始图用于非对角耦合。约束行列对称消元限于各场私有矩阵。每个全局行按所有生产体块的槽位归类，共享行类别矛盾时集体报错。该划分与用户自定义的残量分组分离。
+
+选用 `FsiPreconditioner::block_mg`、右预条件 FGMRES 和 `-pc_type none`。四场分别接受 `-nurbs_fluid_pc_type`、`-nurbs_solid_pc_type`、`-nurbs_pressure_pc_type`、`-nurbs_mesh_pc_type`。每块超过 32 行时默认 PETSc GAMG，粗层目标 24 行，否则用 Jacobi。层级随低阶 P 更新，实际层数由 FsiStepResult 报告。这是代数多重网格，尚未构建几何嵌套的结点插入层级。[源代码](../../src/physics/nurbs_block_pc.cpp)和[回归命令](../../docs/development/CODEX_SESSION_LOG.md)。
+
+## 合成主动脉弓
+
+[血管 NURBS 扫掠建模](https://pmc.ncbi.nlm.nih.gov/articles/PMC2839408/)启发了[算例几何](../../tests/nurbs_aorta.hpp)。沿两段直管和两段有理四分之一圆扫掠方形流体核心与四个环周流体块，在外侧配四个实体壁块。核心没有结构历史，全部网格位移参与 ALE。截面没有中空孔或坍缩轴。以管腔半径为一，弯曲半径 3、直段各 2、壁厚 0.15，截面积为 $\pi$，管腔体积为 $\pi(4+3\pi)$。流体三向二次，壁厚方向一次。9 个轴向控制层合计 1575 行，249 行固定。
+
+[两步验证](../../tests/verify_nurbs_aorta.cpp)从静止开始，用默认无量纲参数和时间步 0.1。入口峰值 0.03、0.06，出口自然牵引，两端固定壁和网格。入口二次有理插值在 Greville 采样点满足抛物线，独立高阶积分得到单位峰值通量约 1.571813，比解析抛物线高约 0.065%。压力和位移通过有理基在入口中心和弓顶内壁插值。长度可按 12 mm 半径解释，材料和流量未作生理标定。无分支、无患者数据，两个时间步只验证数值实现。
 
 ## 调用路径与验证
 
