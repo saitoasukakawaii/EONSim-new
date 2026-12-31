@@ -33,6 +33,7 @@ ctest --preset release -R '^vem3d_.*$' -V
 | `max_order` | 仅限 `sfvem_adaptive`，整数 1 至 6，默认 6。控制梯度投影的最高次数。 |
 | `mixed_pressure` | 默认 false。两种 SFVEM 均可开启单元 P₀ 压力静态凝聚，支持 `linear`、`nhk_quad`、`nhk_m94`、`nhk_st91` 和下表中全部六种带参数模型。材料表中的每一项都须符合此条件。 |
 | `incompressible` | 默认 false。true 时自动启用 `mixed_pressure`，每种材料必须有 ν=0.5。限静力 SFVEM，可与接触和 Matrix-Free 联用。 |
+| `enrich_internal_faces` | 默认 false。仅限 `sfvem_adaptive` 且 `incompressible: true`。每个内面增加一个共享位移节点，保留原单元压力和外表面。 |
 | `pressure_pin` | 仅完全不可压缩时可选，指定置零的单元压力，输入原始单元编号，从 0 开始。 |
 | `matrix_free` | 默认 false。两种 SFVEM 的位移系统支持静力和 Newmark 的切线作用，含接触。 |
 | `matrix_free_pc` | 仅在 `matrix_free: true` 时设置。`assembled`（默认）组装预条件矩阵，`jacobi` 只归并分布式切线对角，`gamg` 使用位移多重网格，含接触时要求独立压力。独立压力不支持标量 `jacobi`。 |
@@ -143,7 +144,7 @@ FGMRES 对精确混合 MatShell 迭代。方向作用保留压力及其几何切
 ./build/release/eonsim-vem3d cases/vem3d/sfvem_incompressible_voronoi.yaml --pressure-spectrum
 ```
 
-把算例路径换成待检查的 `incompressible: true` 算例。此命令按 YAML 的投影方式、顶点约束分量和原始单元连接计算参考构形压力谱，不启动 Newton，也不写解文件。仅限单进程、最多 128 个单元、8192 个顶点和 1200 个自由位移分量。诊断采用单位剪切模量和未变形线性切线，忽略载荷、接触活动集及 `pressure_pin`，用于检查离散空间。它不能判定加载后材料是否稳定。
+把算例路径换成待检查的 `incompressible: true` 算例。此命令按 YAML 的投影方式、顶点约束分量和富集选项计算参考构形压力谱，不启动 Newton，也不写解文件。仅限单进程、最多 128 个单元、8192 个顶点和 1200 个自由位移分量。诊断采用单位剪切模量和未变形线性切线，忽略载荷、接触活动集及 `pressure_pin`，用于检查离散空间。它不能判定加载后材料是否稳定。
 
 - `constant_modes` 逐个连通体检查常压力是否确为零模态，自由面可能使压力唯一。
 - `extra_null` 为扣除上述基准后的数值零模态数，按质量归一化特征值 ≤10⁻¹⁰ 判定。大于 0 时退出码为 3，`beta=0`。不会自动添加压力稳定项。
@@ -152,6 +153,20 @@ FGMRES 对精确混合 MatShell 迭代。方向作用保留压力及其几何切
 [Voronoi 剪切算例](../../cases/vem3d/sfvem_incompressible_voronoi.yaml)有八个单元，每个单元 8 至 16 个顶点。自适应选取 P₁ 和 P₂，β 约 0.352236。外边界给定 uₓ=0.02 y，解析剪应力 8 Pa、应变能 0.08 J。单元 0 的基准只在求解时使用。
 
 对同一非均匀 27 单元网格，三面对称约束下 β 约 0.434252，全边界固定位移时有一个常压力和 7 个额外零模态。三档全约束边界规则六面体有 4、7、10 个额外零模态，相同单元数的内面分片星形多面体未发现额外零模态。见[离散范数和压力谱](../../website/drafts/vem3d-saddle-contact-spectrum.md)。
+
+### 内面富集与压力秩
+
+[封闭立方体剪切](../../cases/vem3d/sfvem_enriched.yaml)在原 8 个六面体上启用 `enrich_internal_faces: true`。原有单元和节点编号保持不变，按排序后的顶点编号集合字典序追加 12 个共享面心。每个面心有三个独立位移自由度，参考位置取面顶点平均。两侧共用同一个三角扇。外部位移、节点载荷、牵引和接触面仍按原始编号输入。VTU 的 `internal_face_node` 为 1 表示新增点，仅在有新增点时写出。
+
+```bash
+./build/release/eonsim-vem3d cases/vem3d/sfvem_enriched.yaml --pressure-spectrum
+./build/release/eonsim-vem3d cases/vem3d/sfvem_enriched.yaml --pressure-rank
+mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_enriched.yaml results/enriched.pvtu -solver_report
+```
+
+单进程 `--pressure-rank` 用于至少有一个富集内面的算例。它逐单元检查投影和共享面心的成对反向通量，按位移约束检查每个连通体的常压力核，不需要全局稠密矩阵。输出 `components`、`constant_modes` 和压力耦合块的 `rank`。该算例预期秩为 7，保留一个常压力，求解时固定单元 0 的压力。非富集网格和小网格的 β 指标请用 `--pressure-spectrum`。
+
+全约束 8、27、64 单元的规则六面体网格在富集后均无额外压力零模态。该处理保留每个单元的体积约束，也保留材料界面上真实的压力跳跃。新增节点可能提高投影阶次，富集后的几何也须满足星形条件。两种诊断只检查参考状态，不能据此推断大变形全过程的稳定性。详见[内面富集推导](../../website/drafts/vem3d-enriched-face-pressure.md)。
 
 ### GAMG 和接触切线
 
