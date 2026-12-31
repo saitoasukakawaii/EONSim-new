@@ -466,6 +466,17 @@ void mixed_projection() {
     // must modify the displacement block through D(cof F), not this row.
     const auto base=apply_incompressible_tangent(cube,u,0.,u,0.,E,SolidLaw::nhk_quad);
     const auto loaded=apply_incompressible_tangent(cube,u,7.,u,0.,E,SolidLaw::nhk_quad);
+    // Leave just one displacement component free. Its Schur eigenvalue
+    // must agree with the squared, mass-normalized constraint derivative.
+    std::vector<std::array<int,3>> mask(x.size(),{1,1,1});
+    mask[0][0]=0;
+    const auto spectrum=pressure_spectrum(x,{faces},mask,Formulation::sfvem_adaptive,6,u,{SolidLaw::nhk_quad});
+    const auto metric=evaluate_incompressible(cube,Points(x.size()),0.,3.,SolidLaw::linear,true);
+    const auto tangent=evaluate_incompressible(cube,u,0.,E,SolidLaw::nhk_quad,true);
+    const auto m=x.size()*3;
+    const double b0=metric.tangent[m],bt=tangent.tangent[m];
+    near(spectrum.beta,std::abs(bt)/std::sqrt(cube.volume*metric.tangent[0]+b0*b0),
+         "non-affine projected pressure spectrum");
     near(base.back(),-2*cube.volume*a*b/3,"non-affine incompressible constraint derivative");
     near(loaded.back(),base.back(),"pressure-independent constraint derivative");
     double geometric=0;
@@ -648,6 +659,52 @@ void mixed_stability() {
 }
 
 
+void finite_pressure_spectrum() {
+    // Two tetrahedra have all boundary vertices clamped. Their common
+    // face supplies a single increment q along the reference normal.
+    const Points x{{0,0,0},{1,0,0},{0,1,0},{0,0,-1},{0,0,1},{1./3,1./3,0}};
+    std::vector<Faces> cells;
+    for(int a:{3,4}) cells.push_back({{0,1,5},{1,2,5},{2,0,5},{0,1,a},{1,2,a},{2,0,a}});
+    std::vector<std::array<int,3>> fixed(x.size(),{1,1,1});
+    fixed[5]={};
+    const std::vector<NormalFace> normal{{5,{0,1,2},{0,0,1}}};
+    const auto mode=Formulation::sfvem_adaptive;
+    const std::vector<SolidLaw> laws(2,SolidLaw::nhk_quad);
+    const auto ref=pressure_spectrum(x,cells,fixed,mode,6,{},{},normal);
+    if(ref.free_dofs!=1||ref.constant_modes!=1||ref.extra_null||!(ref.beta>0))
+        throw std::runtime_error("Incorrect normal pressure space");
+
+    // At det F=1 a homogeneous stretch diag(4,1,1/4) multiplies
+    // cof(F) n by 4. Keep the denominator in the reference configuration.
+    Points u;
+    for(auto p:x) u.push_back({3*p[0],0.,-.75*p[2]});
+    const auto stretched=pressure_spectrum(x,cells,fixed,mode,6,u,laws,normal);
+    near(stretched.beta,4*ref.beta,"deformed pressure coupling");
+    const std::vector<SolidLaw> linear(2,SolidLaw::linear);
+    near(pressure_spectrum(x,cells,fixed,mode,6,u,linear,normal).beta,ref.beta,"linear coupling");
+    // Unequal rows in the two cells destroy the constant gauge but
+    // leave a nonconstant null vector, which must be reported separately.
+    const auto mixed=pressure_spectrum(x,cells,fixed,mode,6,u,{laws[0],linear[0]},normal);
+    if(mixed.constant_modes||mixed.extra_null!=1||mixed.beta!=0)
+        throw std::runtime_error("Expected a nonconstant pressure kernel");
+
+    // A rigid quarter turn around y maps n to the x direction.
+    // The normal-only column then vanishes, unlike full xyz enrichment.
+    u.clear();
+    for(auto p:x) u.push_back({p[2]-p[0],0.,-p[0]-p[2]});
+    const auto rotated=pressure_spectrum(x,cells,fixed,mode,6,u,laws,normal);
+    const auto vector=pressure_spectrum(x,cells,fixed,mode,6,u,laws);
+    if(rotated.constant_modes!=1||rotated.extra_null!=1||rotated.beta!=0||
+       vector.free_dofs!=3||vector.constant_modes!=1||vector.extra_null||!(vector.beta>0))
+        throw std::runtime_error("Quarter turn must reveal the lost normal coupling");
+    std::cout<<"sfvem_finite_pressure reference="<<ref.beta<<" stretched="<<stretched.beta
+             <<" rotated_normal="<<rotated.beta<<" rotated_vector="<<vector.beta<<'\n';
+    rejects<std::invalid_argument>([&]{pressure_spectrum(x,cells,fixed,mode,6,u);});
+    rejects<std::invalid_argument>([&]{pressure_spectrum(x,cells,fixed,mode,6,u,laws,{normal[0],normal[0]});});
+    u[4][0]=-1.;
+    rejects<std::domain_error>([&]{pressure_spectrum(x,cells,fixed,mode,6,u,laws,normal);});
+}
+
 void invalid_geometry() {
     auto faces=rings;
     faces.pop_back();
@@ -690,6 +747,7 @@ int main() {
         sfvem_rank_defect();
         star_geometry();
         mixed_stability();
+        finite_pressure_spectrum();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
                  <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error
