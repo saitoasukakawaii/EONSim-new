@@ -326,4 +326,34 @@ void Element::advect(const Vector& relative,const Vector& u,Vector& out) const {
     finite(out);
 }
 
+void Element::kinetic_flux(const Vector& u,const Vector& v,Vector& out) const {
+    const auto n=3*nodes.size();
+    require(n>0&&u.size()==n&&v.size()==n&&out.size()==n);
+    require(&out!=&u && &out!=&v);
+    finite(u);
+    finite(v);
+    for(const auto& t:triangles) {
+        const auto normal=cross(nodes[t[1]]-nodes[t[0]],nodes[t[2]]-nodes[t[0]]);
+        Point su{},sv{};
+        double diagonal=0;
+        for(int i:t) for(int d=0;d<3;++d) {
+            su[d]+=u[3*i+d];
+            sv[d]+=v[3*i+d];
+            diagonal+=u[3*i+d]*v[3*i+d];
+        }
+        // Integral of lambda_i lambda_j lambda_k is twice the area / 120
+        // times 1 (distinct), 2 (pair) or 6 (triple). Include the kinetic 1/2.
+        const double base=dot(su,sv)+diagonal;
+        for(int i:t) {
+            double q=base;
+            for(int d=0;d<3;++d) {
+                const auto a=u[3*i+d],b=v[3*i+d];
+                q+=a*sv[d]+b*su[d]+2*a*b;
+            }
+            for(int d=0;d<3;++d) out[3*i+d]+=normal[d]*(q/240);
+        }
+    }
+    finite(out);
+}
+
 } // namespace eonsim::flow3d

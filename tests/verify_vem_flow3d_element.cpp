@@ -25,6 +25,40 @@ double form(const Vector& u,const Vector& a,const Vector& v) {
     for(std::size_t i=0;i<u.size();++i) f+=u[i]*row(a,i,v);
     return f;
 }
+void kinetic_power(const Element& e) {
+    const auto n=e.B.size();
+    Vector u(n),du(n),plus(n),minus(n),q(n),dq(n),qp(n),qm(n);
+    constexpr double h=1./32;
+    for(std::size_t i=0;i<n;++i) {
+        u[i]=std::cos(.27*i);
+        du[i]=std::sin(.91*i);
+        plus[i]=u[i]+h*du[i];
+        minus[i]=u[i]-h*du[i];
+    }
+    e.kinetic_flux(u,u,q);
+    e.kinetic_flux(u,du,dq);
+    e.kinetic_flux(plus,plus,qp);
+    e.kinetic_flux(minus,minus,qm);
+    for(std::size_t i=0;i<n;++i) close((qp[i]-qm[i])/(2*h),2*dq[i],"kinetic tangent");
+
+    // Independent cubic triangle rule for the outward kinetic energy flux.
+    double power=0;
+    for(const auto& t:e.triangles) {
+        const auto a=e.nodes[t[0]],b=e.nodes[t[1]],c=e.nodes[t[2]];
+        for(int k=0;k<4;++k) {
+            Point v{};
+            for(int j=0;j<3;++j) for(int d=0;d<3;++d)
+                v[d]+=(k==3?1./3:(k==j?.6:.2))*u[3*t[j]+d];
+            double flux=0;
+            for(int d=0;d<3;++d) {
+                const int l=(d+1)%3,m=(d+2)%3;
+                flux+=v[d]*((b[l]-a[l])*(c[m]-a[m])-(b[m]-a[m])*(c[l]-a[l]));
+            }
+            power+=(k==3?-27.:25.)/192*flux*std::inner_product(v.begin(),v.end(),v.begin(),0.);
+        }
+    }
+    close(row(q,0,u),power,"outward kinetic power");
+}
 void patch(const Points& points,Faces faces,double volume,Point center) {
     const auto e=element(points,faces);
     close(e.volume,volume,"volume");
@@ -53,6 +87,7 @@ void patch(const Points& points,Faces faces,double volume,Point center) {
         }
     }
     close(G[0][0],volume,"oriented faces");
+    kinetic_power(e);
     std::vector<Vector> affine(12,Vector(n));
     for(int i=0;i<12;++i) {
         const int c=i/4,k=i%4;
@@ -79,6 +114,19 @@ void patch(const Points& points,Faces faces,double volume,Point center) {
         for(auto& z:conv) z-=.125;
         for(int k=0;k<12;++k)
             close(row(conv,0,affine[k]),(i/4+1==j%4&&k/4==j/4)?G[i%4][k%4]:0,"ALE convection");
+        // For q = u.v/2 check the boundary form on every virtual test:
+        // integral(q test.n) = integral(grad q . test + q div test).
+        Vector flux(n,.125);
+        e.kinetic_flux(affine[i],affine[j],flux);
+        for(std::size_t k=0;k<n;++k) {
+            auto moment=[&](int a,int b) {
+                if(!a) return 0.;
+                if(!b) return volume*e.mean[(a-1)*n+k];
+                return e.first_moment[(3*(a-1)+b-1)*n+k];
+            };
+            const double grad=i/4==j/4?moment(i%4,j%4)+moment(j%4,i%4):0.;
+            close(flux[k]-.125,.5*(grad+mass*e.B[k]/volume),"Bernoulli integration by parts");
+        }
     }
     // Opposite face windings leave the local velocity and pressure operators unchanged.
     for(std::size_t j=0;j<faces.size();j+=2) std::reverse(faces[j].begin(),faces[j].end());

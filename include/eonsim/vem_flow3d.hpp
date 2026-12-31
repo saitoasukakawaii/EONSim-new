@@ -35,13 +35,14 @@ struct Problem {
     std::optional<Wall> wall; ///< unit cube top membrane, remaining walls fixed
     std::function<Vector(double)> wall_load; ///< generalized external loads in N
     bool pressure_robust=false; ///< BDM1 load instead of cell-centroid sampling
-    bool rotational=false; ///< fixed-domain NS with BDM1 transport and Bernoulli pressure
+    bool rotational=false; ///< BDM1 rotation, separate mesh transport and Bernoulli pressure
 };
 
 struct CellState {
     int id;
     Point center;
     double volume,pressure,divergence; ///< pressure is Bernoulli pressure if rotational
+    double static_pressure; ///< subtract stabilized mean kinetic density, re-center only with prescribed velocity
     Point mean_velocity;
     std::array<Point,3> velocity_slope; ///< gradient of P1 L2 fit, indexed [component][direction]
     std::vector<int> ids; ///< global vertex IDs followed by shared face-center IDs
@@ -56,6 +57,10 @@ struct Step {
     double viscous_dissipation=0; ///< symmetric-gradient and stabilization power, W
     double be_dissipation=0; ///< backward Euler jump norm in the current mass metric, W
     double convective_power=0; ///< velocity times convection, including ALE transport, W
+    double rotation_power=0; ///< work rate of the BDM1 curl cross product, W
+    double mesh_power=0; ///< transport by -w, W
+    double boundary_power=0; ///< kinetic pressure correction in rotational form, W
+    double mass_change_power=0; ///< rho/(2 dt) u_old^T (M_new-M_old) u_old, W
     double power_defect=0; ///< absolute virtual-work mismatch at the interface, W
 };
 struct Result {
@@ -66,6 +71,7 @@ struct Result {
 /// Collective. Identical mesh, settings and deterministic callbacks on every
 /// rank. No step is committed before momentum, continuity and GCL checks pass.
 /// Steady and prescribed ALE runs use full velocity data and zero-mean pressure.
-/// FSI shares wall velocity unknowns and retains the physical pressure constant.
+/// FSI retains the pressure constant. In rotation form pressure is Bernoulli,
+/// while interface forces include the boundary correction for physical traction.
 Result solve(MPI_Comm comm,const Problem& p,const Solver& linear=distributed_solve);
 } // namespace eonsim::flow3d

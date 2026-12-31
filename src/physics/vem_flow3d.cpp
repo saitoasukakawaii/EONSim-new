@@ -156,8 +156,8 @@ Space prepare(MPI_Comm comm,const Problem& p) {
          && p.dt>=0 && std::isfinite(p.dt*p.steps) && p.steps>0 && (p.dt>0 || p.steps==1)
          && p.max_iterations>0 && p.tolerance>0 && std::isfinite(p.tolerance)
          && p.linear_tolerance>0 && p.linear_tolerance<p.tolerance,"Invalid flow parameters");
-    need(!p.rotational || (p.pressure_robust && p.convection && !p.motion && !p.wall),
-         "Rotational form requires fixed-domain Navier-Stokes with pressure-robust loads");
+    need(!p.rotational || (p.pressure_robust && p.convection),
+         "Rotational form requires Navier-Stokes with pressure-robust loads");
     if(p.wall) {
         s.nw=p.wall->size;
         need(p.dt>0 && !p.motion && !p.boundary && !p.initial && s.nw>0 && s.nw<limit &&
@@ -314,8 +314,10 @@ Space prepare(MPI_Comm comm,const Problem& p) {
 struct Frame {
     Element op;
     Vector u,relative,momentum;
+    std::optional<Reconstruction> moving_lifting; // current trial only
     double pressure=0,flux=0,defect=0;
     double energy=0,power=0,viscous=0,jump=0;
+    double rotation=0,mesh=0,boundary=0,mass_change=0;
 };
 
 // One trial configuration. The symmetric-gradient correction leaves the
@@ -343,7 +345,9 @@ Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
             for(auto t:c.scatter[i]) u+=t.value*x.at(t.row);
             const double w=p.dt?(a.nodes[i/3][d]-c.old.nodes[i/3][d])/p.dt:0;
             f.u[i]=u;
-            f.relative[i]=(p.convection?u:0)-w;
+            // Only physical convection changes to curl(u) x u + grad(|u|^2/2).
+            // The ALE derivative at fixed reference coordinates still needs -w.grad(u).
+            f.relative[i]=((p.convection && !p.rotational)?u:0)-w;
             if(p.wall && c.scatter[i].empty()) need(std::abs(w)<1e-10,"Fixed wall moved");
             if(p.wall && !c.scatter[i].empty() && c.scatter[i].front().row>=s.wall0)
                 need(std::abs(w-u)<1e-9*(1+std::abs(u)),"Inconsistent membrane trace");
@@ -352,21 +356,50 @@ Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
     const auto force=p.pressure_robust?Point{}:field(p.force,a.center,time);
     // Geometry-dependent forcing must be included in the coupled tangent.
     Vector moving_load;
-    if(p.pressure_robust && p.force && !c.lifting)
-        moving_load=reconstruct(a).load([&](Point y){return field(p.force,y,time);});
+    if(!c.lifting && (p.rotational || (p.pressure_robust && p.force))) {
+        f.moving_lifting=reconstruct(a);
+        if(p.force)
+            moving_load=f.moving_lifting->load([&](Point y){return field(p.force,y,time);});
+        if(!p.rotational) f.moving_lifting.reset();
+    }
     const auto& load=c.lifting?c.fixed_load:moving_load;
     const double rate=p.dt?p.density/p.dt:0;
     f.flux=dot(a.B,f.u);
-    if(p.rotational) c.lifting->rotate(f.u,f.u,f.momentum);
-    else a.advect(f.relative,f.u,f.momentum);
+    if(p.rotational) {
+        const auto& lift=c.lifting?*c.lifting:*f.moving_lifting;
+        lift.rotate(f.u,f.u,f.momentum);
+        f.rotation=p.density*dot(f.u,f.momentum);
+        // With p_B=p+rho|u|^2/2, integration by parts leaves this positive
+        // surface term. Interior faces cancel, the membrane sees static traction.
+        Vector surface(n);
+        a.kinetic_flux(f.u,f.u,surface);
+        f.boundary=p.density*dot(f.u,surface);
+        for(int i=0;i<n;++i) f.momentum[i]+=surface[i];
+        if(p.motion || p.wall) {
+            Vector transport(n);
+            a.advect(f.relative,f.u,transport);
+            f.mesh=p.density*dot(f.u,transport);
+            for(int i=0;i<n;++i) f.momentum[i]+=transport[i];
+        }
+    } else {
+        a.advect(f.relative,f.u,f.momentum);
+        if(p.motion || p.wall) {
+            Vector minus_w=f.relative,transport(n);
+            if(p.convection) for(int i=0;i<n;++i) minus_w[i]-=f.u[i];
+            a.advect(minus_w,f.u,transport);
+            f.mesh=p.density*dot(f.u,transport);
+        }
+    }
     f.power=p.density*dot(f.u,f.momentum);
     for(int i=0;i<n;++i) {
         double v=p.density*f.momentum[i]-f.pressure*a.B[i];
         if(!load.empty()) v-=load[i];
         else for(int d=0;d<3;++d) v-=a.volume*force[d]*a.mean[d*n+i];
-        double Mu=0,viscous=0,inertia=0;
+        double Mu=0,viscous=0,inertia=0,change=0;
         for(int j=0;j<n;++j) {
             Mu+=a.mass[i*n+j]*f.u[j];
+            if(p.motion || p.wall)
+                change+=(a.mass[i*n+j]-c.old.mass[i*n+j])*c.old_velocity[j];
             const double stress=p.viscosity*a.stiffness[i*n+j]*f.u[j];
             const double acceleration=rate*a.mass[i*n+j]*(f.u[j]-c.old_velocity[j]);
             viscous+=stress;
@@ -374,6 +407,7 @@ Frame frame(const Cell& c,const Problem& p,const Space& s,const Values& x,
             v+=stress+acceleration;
         }
         f.energy+=.5*p.density*f.u[i]*Mu;
+        f.mass_change+=.5*rate*c.old_velocity[i]*change;
         f.viscous+=f.u[i]*viscous;
         f.jump+=.5*(f.u[i]-c.old_velocity[i])*inertia;
         need(std::isfinite(v),"Nonfinite ALE momentum");
@@ -410,7 +444,13 @@ void linearize(const Cell& c,const Problem& p,const Space& s,const Values& x,
         std::fill(r.begin(),r.end(),0);
         du[j]=1;
         if(p.rotational) {
-            c.lifting->tangent(f.u,du,r);
+            const auto& lift=c.lifting?*c.lifting:*f.moving_lifting;
+            lift.tangent(f.u,du,r);
+            if(p.motion || p.wall) a.advect(f.relative,du,r);
+            // d(|u|^2/2) = u.du. The two arguments are symmetric.
+            Vector surface(n);
+            a.kinetic_flux(f.u,du,surface);
+            for(int i=0;i<n;++i) r[i]+=2*surface[i];
         } else {
             a.advect(f.relative,du,r);
             if(p.convection) a.advect(du,f.u,r);
@@ -453,7 +493,7 @@ Evaluation evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Values& 
     info.wall_displacement=s.displacement;
     info.fluid_on_wall.resize(s.nw);
     // Gauge, div^2, volume, pressure, interface power, energy, transport and dissipations.
-    double sums[9]{};
+    double sums[13]{};
     local_phase(comm,[&] {
         for(int k=0;k<s.nw;++k) {
             const double v=x.at(s.wall0+k);
@@ -471,6 +511,10 @@ Evaluation evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Values& 
             sums[6]+=f.power;
             sums[7]+=f.viscous;
             sums[8]+=f.jump;
+            sums[9]+=f.rotation;
+            sums[10]+=f.mesh;
+            sums[11]+=f.boundary;
+            sums[12]+=f.mass_change;
             info.gcl=std::max(info.gcl,f.defect);
             for(std::size_t i=0;i<c.scatter.size();++i) {
                 for(auto t:c.scatter[i]) {
@@ -497,7 +541,7 @@ Evaluation evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Values& 
             }
         }
     });
-    reduce(comm,sums,9,MPI_SUM);
+    reduce(comm,sums,13,MPI_SUM);
     reduce(comm,&info.gcl,1,MPI_MAX);
     if(s.nw) reduce(comm,info.fluid_on_wall.data(),s.nw,MPI_SUM);
     info.residual=std::hypot(assembled_norm(comm,s.n,out.rhs),sums[0]);
@@ -507,21 +551,29 @@ Evaluation evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Values& 
     info.convective_power=sums[6];
     info.viscous_dissipation=sums[7];
     info.be_dissipation=sums[8];
+    info.rotation_power=sums[9];
+    info.mesh_power=sums[10];
+    info.boundary_power=sums[11];
+    info.mass_change_power=sums[12];
     out.mean_pressure=sums[3]/sums[2];
     info.power_defect=std::abs(sums[4]+dot(info.wall_velocity,info.fluid_on_wall));
     need(std::isfinite(out.merit()) && std::isfinite(out.mean_pressure) &&
          std::isfinite(info.kinetic_energy) && std::isfinite(info.convective_power) &&
          std::isfinite(info.viscous_dissipation) && std::isfinite(info.be_dissipation) &&
+         std::isfinite(info.rotation_power) && std::isfinite(info.mesh_power) &&
+         std::isfinite(info.boundary_power) && std::isfinite(info.mass_change_power) &&
          std::isfinite(info.power_defect),"Nonfinite VEM flow diagnostics");
     return out;
 }
 
-CellState output(const Cell& c,const Frame& f,double shift) {
+CellState output(const Cell& c,const Frame& f,double shift,bool rotational,double mean_kinetic) {
     CellState a{};
     a.id=c.id;
     a.center=f.op.center;
     a.volume=f.op.volume;
     a.pressure=f.pressure-shift;
+    a.static_pressure=a.pressure;
+    if(rotational) a.static_pressure+=mean_kinetic-f.energy/a.volume;
     a.divergence=f.flux/a.volume;
     a.positions=f.op.nodes;
     a.ids=c.ids;
@@ -618,7 +670,9 @@ Result solve(MPI_Comm comm,const Problem& p,const Solver& linear) {
         for(std::size_t i=0;i<s.cells.size();++i) {
             auto& c=s.cells[i];
             auto& f=current.frames[i];
-            if(step+1==p.steps) result.local.push_back(output(c,f,p.wall?0:current.mean_pressure));
+            if(step+1==p.steps)
+                result.local.push_back(output(c,f,p.wall?0:current.mean_pressure,p.rotational,
+                                              p.wall?0:info.kinetic_energy/info.volume));
             c.old=std::move(f.op);
             c.old_velocity=std::move(f.u);
         }

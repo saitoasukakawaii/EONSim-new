@@ -145,9 +145,14 @@ void moving() {
     };
     p.force=[](Point x,double t)->Point{return {(1+t)*x[1],(1+t)*x[0],3*x[2]*x[2]};};
     p.rotational=true;
+    p.pressure_robust=false;
     bool rejected=false;
     try { solve(MPI_COMM_WORLD,p); } catch(const std::runtime_error&) { rejected=true; }
-    check(rejected,"Moving-domain rotational pressure was not rejected");
+    check(rejected,"Unreconstructed rotational transport was not rejected");
+    p.pressure_robust=true;
+    const auto rotation=solve(MPI_COMM_WORLD,p);
+    check(velocity_error(rotation)<1e-9 && rotation.history.back().gcl<1e-12,
+          "Rotational ALE gradient force");
     p.rotational=false;
     const auto ale=solve(MPI_COMM_WORLD,p);
     check(velocity_error(ale)<1e-9 && ale.history.back().gcl<1e-12,"ALE gradient force");

@@ -26,6 +26,10 @@ struct Element {
 
     /// Accumulate the projected (relative . grad)u against velocity tests.
     void advect(const Vector& relative,const Vector& u,Vector& out) const;
+
+    /// Accumulate the outward boundary integral of (u.v)/2 times the
+    /// normal test trace. The caller supplies density and a distinct output.
+    void kinetic_flux(const Vector& u,const Vector& v,Vector& out) const;
 };
 
 /// Closed star-shaped polyhedron. Face loops use local zero-based indices,
