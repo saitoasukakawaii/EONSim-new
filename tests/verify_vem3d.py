@@ -105,7 +105,7 @@ def topology(piece, gids, ids, cells, points):
         require(pos == end and sorted(rings) == sorted(map(sorted, expected)), f"cell {cid} faces")
 
 
-def fields(path, ranks, shape, materials=None, expected_minima=None):
+def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_minima=None):
     points, cells = shape if isinstance(shape, tuple) else mesh(shape)
     grid = ET.parse(path).find("PUnstructuredGrid")
     require(grid.find("PCellData/PDataArray[@Name='material_id'][@type='Int32']") is not None,
@@ -136,9 +136,13 @@ def fields(path, ranks, shape, materials=None, expected_minima=None):
             nodes[gid] = value
         jac = array(piece, "CellData", "J", m)
         minima = array(piece, "CellData", "J_min", m)
-        # Standard VEM and affine SFVEM patches have a constant projected J.
-        expected = jac if expected_minima is None else [expected_minima[i] for i in ids]
-        close(minima, expected, f"{src} minimum quadrature J", 1e-10)
+        if sampled_minima is not None:
+            require(all(0 < v <= j+1.e-12 for v, j in zip(minima, jac)), f"{src} sampled J range")
+            sampled_minima.update(zip(ids, minima))
+        else:
+            # Standard VEM and affine SFVEM patches have a constant projected J.
+            expected = jac if expected_minima is None else [expected_minima[i] for i in ids]
+            close(minima, expected, f"{src} minimum quadrature J", 1e-10)
         stress = array(piece, "CellData", "cauchy", m, 9)
         for cid, j, s in zip(ids, jac, stress):
             require(cid not in elements, f"cell {cid} emitted twice")
@@ -324,6 +328,75 @@ def sfvem_shear(launch, ranks):
     print(f"sfvem_shear ranks={ranks} strain={rows[-1]['strain_energy']:.10g} "
           f"mean_zz={elements[0][-1]:.10g},{elements[1][-1]:.10g}", flush=True)
     return rows, {2: (nodes, elements)}
+
+
+def sfvem_refinement(launch, work):
+    # u=(a*|X|^2,0,0) on the unit cube. lambda=mu=480 Pa, hence
+    # -div(sigma)=-2*a*(lambda+4*mu)*e_x. Dirichlet data on all six sides.
+    a = .01
+
+    def exact(x, y, z):
+        return (a*(x*x+y*y+z*z), 0, 0)
+
+    def stress(x, y, z):
+        return tuple(960*a*t for t in (3*x, y, z, y, x, 0, z, 0, x))
+
+    norm2 = (960*a)**2*(9+2+4)/3  # integral of sigma:sigma
+    previous = None
+    for n in (2, 4, 8):
+        points, fixed, free, cells = [], [], [], []
+        width = n+1
+        # Shift the interior grid lines alternately by 12% of h. Extrude
+        # the same quadrilaterals on every z plane so all faces stay planar.
+        for k in range(width):
+            for j in range(width):
+                for i in range(width):
+                    x, y = i, j
+                    if 0 < i < n and 0 < j < n:
+                        x += .12*(-1)**j
+                        y += .12*(-1)**i
+                    p = (x/n, y/n, k/n)
+                    gid = len(points)
+                    points.append(p)
+                    if min(i, j, k) == 0 or max(i, j, k) == n:
+                        fixed.extend([gid, d, u] for d, u in enumerate(exact(*p)))
+                    else:
+                        free.append(gid)
+                    if max(i, j, k) < n:
+                        lo = [gid, gid+1, gid+width+1, gid+width]
+                        hi = [b+width*width for b in lo]
+                        cells.append([lo, hi]+[[lo[t-1], lo[t], hi[t], hi[t-1]] for t in range(4)])
+        case = work / f"sfvem_refine_{n}.yaml"
+        case.write_text(json.dumps(dict(formulation="sfvem", model="linear", young=1200, poisson=.25,
+                                        body=[-4800*a, 0, 0], points=points, cells=cells, dirichlet=fixed)))
+        path = launch(case, 2)
+        row, = history(path, 1, 0)
+        minima = {}
+        nodes, elements = fields(path, 2, (points, cells), sampled_minima=minima)
+        close([min(minima.values())], [row["min_J"]], "global sampled minimum J")
+        # Relative Euclidean error on the unconstrained nodes only.
+        uerr = math.sqrt(sum(math.dist(nodes[i][0], exact(*points[i]))**2 for i in free) /
+                         sum(exact(*points[i])[0]**2 for i in free))
+        # True L2 error of the reported piecewise constant stress. The
+        # cross term integrates exactly at the prism's volume centroid.
+        error2 = norm2
+        for cid, (lo, *_) in enumerate(cells):
+            area2 = mx = my = 0.
+            for t, b in enumerate(lo):
+                x, y, z = points[b]
+                xx, yy, _ = points[lo[t-1]]
+                cross = xx*y-yy*x
+                area2 += cross
+                mx += (xx+x)*cross
+                my += (yy+y)*cross
+            avg = stress(mx/(3*area2), my/(3*area2), z+.5/n)
+            error2 += area2/(2*n)*sum(s*(s-2*r) for s, r in zip(elements[cid][1:], avg))
+        serr = math.sqrt(error2/norm2)
+        print(f"sfvem_refine n={n} ranks=2 free_u={uerr:.8g} stress_L2={serr:.8g}", flush=True)
+        if previous:
+            require(uerr < .4*previous[0] and serr < .55*previous[1], "SFVEM refinement stalled")
+        previous = (uerr, serr)
+    require(uerr < 5.e-4 and serr < .065, "SFVEM finest mesh accuracy")
 
 
 def contact(rows, nodes, elements):
@@ -616,6 +689,7 @@ def main():
         fiber_layers(launch, projected)
         compare(sfvem_twist(launch, 1), sfvem_twist(launch, 2))
         compare(sfvem_shear(launch, 1), sfvem_shear(launch, 2))
+        sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)
 

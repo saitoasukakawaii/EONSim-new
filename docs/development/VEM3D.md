@@ -106,6 +106,7 @@ contact:
 |---|---|
 | [无稳定项扭转](../../cases/vem3d/sfvem_twist.yaml) | 两个单位立方体的离散扭转补丁，末态力矩 4 N·m、应变能 0.2 J。1、2 进程核对反力、平均 J 和积分点最小 J |
 | [无稳定项剪切](../../cases/vem3d/sfvem_shear.yaml) | Neo-Hookean 非仿射解 u_z = 0.1xy，J = 1。末态应变能 8 J，两个单元的平均 σ_zz 分别为 3.2、12.8 Pa。1、2 进程比较位移、反力及完整应力 |
+| [畸变网格加密](../../tests/verify_vem3d.py) | `sfvem_refinement` 用交错偏移 0.12h 的四边形沿 z 挤出 8、64、512 个六面体。双进程计算二次制造解，检查自由节点相对位移误差、分片常应力的相对 L² 误差和全局最小 J |
 | [双层杆](../../cases/vem3d/layered.yaml) | 静力界面与端部位移 0.04、0.05 m，反力 −40 N。动力学按两个截面自由度的 Newmark 离散解核对 |
 | [纤维层受限拉伸](../../cases/vem3d/fiber_layers.yaml) | NHK-QUAD 与 HGO-MA 串联，按轴向平衡独立反解伸长比，检查横向支反力和应变能 |
 | [四单元拉伸](../../cases/vem3d/tension.yaml) | Neo-Hookean，末态 J = 1.25，支座反力 −225 N |
