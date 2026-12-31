@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
+
+[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 复用张量收缩，[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 在 Q1 固体块内做固定次数的预条件 Richardson 校正，[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 将薄壁离散的厚度与面内方向分开考察。见[推导和适用范围](../../website/drafts/nurbs-matrix-free-fsi.md)。参考 [张量积求和分解](https://doi.org/10.1016/j.cma.2014.12.013)及 [Leonetti 等关于厚度和插值锁定的分析](https://doi.org/10.1016/j.cma.2017.11.025)。当前仍用三维超弹性实体与原有求积，未采用壳体应变修正。
+
 ## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
 
 [b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 参考 [Jia 与 Esmaily，式 10](https://doi.org/10.1038/s41598-023-46316-4)，按当前流体域积分 ALE 加速度与相对速度的模平方，用后向欧拉差商及前一步接受值构造频率。[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 在[三分支试验](../../website/drafts/nurbs-matrix-free-fsi.md)中跟踪三块可动支管壁及四个定截面出口。面板为合成验证几何，未作患者标定。

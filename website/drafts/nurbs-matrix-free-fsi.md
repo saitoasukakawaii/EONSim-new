@@ -6,7 +6,7 @@ algorithm: "Conforming NURBS ALE FSI"
 sourceReferences:
   - "EONSim L2_MONOLITHIC_FSI.md"
   - "EONSim src/physics/fsi/mapped_law.hpp"
-eonsimCommit: "fa38b7e712fd641a6c3c637352ea5111bdeb5651"
+eonsimCommit: "4dbab72cb8ea5a8a3828268f960c40e9c606f6f4"
 ---
 
 # 三维 NURBS 流固耦合中的矩阵自由切线
@@ -166,6 +166,28 @@ $$
 ## 三块可动支管壁
 
 [fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 在 `-nurbs_elastic_branches true` 下循环置换支管参数轴，把正 $y$ 侧映到共形流固界面。厚度 0.075，根部沿主管径向挤出以对合主管壁，末端沿正 $y$ 挤出。四边固定，内部 ALE 由调和延拓确定。其余三侧、开口边缘和出口截面保持固定。粗细网格都使用有理基在面板中心取位移。除原有判据外，逐相位检查每条支管中心的 $y$ 位移和启用时的稳定化频率，计算容积增量时包含全部活动面。
+
+## 后向欧拉切线如何复用插值
+
+[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 沿用[张量积求和分解](https://doi.org/10.1016/j.cma.2014.12.013)。设 $I$ 为当前结点区间的有理插值。对速度方向 $v$、独立网格位移方向 $d$，先在控制点上构造网格速度方向 $w'$。内部取 $d/\Delta t$，共享迹取 $v$。插值后，惯性项的增量为 $\rho I(v)/\Delta t$，相对速度增量为 $I(v)-I(w')$，网格位移的参数梯度和 Hessian 分别为 $\Delta t\,\nabla_\xi I(w')$ 和 $\Delta t\,\nabla_\xi^2 I(w')$。纯界面方向下两组速度插值相同。固体惯性和位移梯度也可以共用一次速度插值。
+
+[切线实现](../../src/physics/nurbs_fsi.cpp)由此将每个流体区间的正向插值从 13 次减为 7 次，每个固体区间从 6 次减为 3 次。计数不含转置、积分点本构和并行通信。非线性残量仍在控制点先减去历史值，纯值通道使用 [Span::evaluate_values](../../src/fem/nurbs.cpp) 跳过导数。
+
+## Q1 壁块残量校正
+
+[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 为[分块预条件](../../src/physics/nurbs_block_pc.cpp)增加 `-nurbs_solid_sweeps`。每次访问固体块，先计算 $z=B_s r_s$，其后按[预条件 Richardson 迭代](https://petsc.org/release/manualpages/KSP/KSPRICHARDSON/)执行 $z\leftarrow z+B_s(r_s-A_{ss}z)$。这里 $A_{ss}$ 是施加齐次约束后的低阶实体子块，包含共享速度。残量 $r_s$ 已扣除其他场及本次访问前的解贡献。默认一次，最多四次。每次额外校正需要一个固体子块乘法和一次子预条件作用，计入 `solid_corrections`，包括四个阻抗响应的构造。单位松弛系数不保证改善所有问题。
+
+## 分开核对厚度与轴向
+
+[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 在原联合细化选项之外增加三个独立等级。省略或取 −1 时继承 `-nurbs_branch_level`。等级 $l$ 将原区间分为 $2^l$ 段。支管轴向插结同时更新相应面板，开口处保持共形。
+
+| 测试参数 | 方向 | 等级 |
+|---|---|---|
+| `-nurbs_trunk_wall_level` | 主管实体壁厚 | 0–3 |
+| `-nurbs_panel_level` | 弹性支管面板厚度 | 0–3 |
+| `-nurbs_branch_axial_level` | 支管从开口到终端的流向 | 0–2 |
+
+[Leonetti 等](https://doi.org/10.1016/j.cma.2017.11.025)分别讨论薄壁的厚度锁定及插值锁定。这里保持三维 Neo-Hookean 本构，未使用该文的壳体修正。固定入口、周期、端口和求积，逐个改变细化方向并比较同位置的中心位移。仅凭两级解之间的差异不能判定锁定类型或空间收敛阶。
 
 ## 调用路径与验证
 

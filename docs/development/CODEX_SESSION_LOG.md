@@ -1,5 +1,32 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
+
+[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 在剪切流中加入共速平移方向，用两个步长核对惯性合力及 ALE 反力。[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 用三行固体块的显式 Jacobi 递推检查两种残量实现、数值重建与进程选项一致性。[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 增加三级厚度二分及两级支管轴向二分。复用历史 0054abe1 的粗、细两级对照作为问题背景。此前两个方向同时改变，单从两级位移之差无法识别壁厚影响。
+
+GCC 14.2，C++17，单进程 Release，复用未改源文件的 PIC 对象。执行方式如下。
+
+```sh
+flags="-Iinclude -std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror"
+g++ $flags tests/verify_nurbs.cpp src/fem/nurbs.cpp -o /tmp/verify_nurbs && /tmp/verify_nurbs
+for name in fsi low_order transfer branched; do
+  g++ $flags tests/verify_nurbs_${name}.cpp src/fem/{nurbs,nurbs_orientation}.cpp \
+    src/physics/{nurbs_fsi,nurbs_low_order,nurbs_projection,nurbs_transfer,nurbs_inverse,nurbs_port,hyperelastic}.cpp \
+    -o /tmp/verify_nurbs_${name} && /tmp/verify_nurbs_${name}
+done
+```
+
+纯值插值、转置及二阶导数测试最大缩放误差 1.14e−13。四种本构的最大 Jv 相对误差 5.43e−10，Q1 仿射作用误差 5.44e−16 以内，逆传递及 Q1 缩放误差低于 9.28e−15。分支测试覆盖四组原始布局及五组额外组合，含两个厚度轴各八层、支管轴向四段的 8338 行网格。以历史 3844 行脉动试验的第八步进行局部 A/B 检查，八个体块共 6552 个未合并槽位，残量逐项相同，Jv 最大绝对差 2.23e−16 以内。共享执行环境计时波动较大，不据此推断整步加速。
+
+下面的并行测试由 PR 的 PETSc 3.23.7 Release 运行，结果见对应 CI 记录。未在本地运行 PETSc，未运行手动 Debug 或 3.19.6。
+
+```sh
+ctest --test-dir build -R '^nurbs_(fsi_solver_mpi[12]|cycles_layers_mpi2)$' --output-on-failure
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_cycles 8 -nurbs_steps_per_cycle 16 \
+  -nurbs_elastic_branches true -nurbs_flow_frequency true -nurbs_fluid_gauss 4 \
+  -nurbs_trunk_wall_level 0 -nurbs_panel_level 1 -nurbs_branch_axial_level 0 -nurbs_phase_trace true
+```
+
 ## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
 
 [b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 新增当前构形体积分及全局归约，检查变步长剪切层精确质量、无体块进程和模式冲突。[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 新增支管面板、端部钳固、体积收支和联合回归。GCC 14.2.0 单进程 C++17 的局部测试命令如下。

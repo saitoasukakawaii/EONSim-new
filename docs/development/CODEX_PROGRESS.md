@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
+
+[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 在后向欧拉矩阵自由切线中复用流速和网格速度的插值，残量纯值通道省去导数。[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 为 Q1 固体子块增加可选的固定次数残量校正。[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 支持分开细化主管壁厚、支管壁厚与支管轴向，保留原有两级联合网格。
+
 ## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
 
 [b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 增加可选的 ALE 全域流动频率。残量、矩阵自由切线和 Q1 使用同一个滞后值。[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 在合成弓的三条支管各接一块实体侧壁，纳入扫掠体积与逐相位检查。默认保留原有稳定化和刚性支管。
