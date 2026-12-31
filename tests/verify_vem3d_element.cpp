@@ -92,6 +92,67 @@ void geometry() {
     for(double r:tet.complement)near(r,0,"P1 tetrahedron complement");
 }
 
+void affine_load() {
+    // b=(1+y,2+z,3+x). On the unit tetrahedron the consistent P1
+    // load is (sum_j b_j + b_i) / 120, including the off-diagonal terms.
+    const Vec3 value{1,2,3};
+    const std::array<Vec3,3> gradient{{{0,1,0},{0,0,1},{1,0,0}}};
+    const Points tet{{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
+    const auto f=affine_body_load(tet,{{0,1,2},{1,2,3},{0,2,3},{1,0,3}},value,gradient);
+    for(std::size_t i=0;i<tet.size();++i)for(int c=0;c<3;++c)
+        near(f.at(i)[c],(5*value[c]+1+tet[i][(c+1)%3])/120,"P1 body force");
+
+    const auto g=cell_geometry(prism,rings,Formulation::standard);
+    const auto constant=affine_body_load(prism,rings,value,{});
+    const auto load=affine_body_load(prism,rings,value,gradient);
+    auto x=prism;
+    const Vec3 shift{1.e12,-1.e12,1.e12};
+    for(auto& p:x)for(int c=0;c<3;++c)p[c]+=shift[c];
+    auto faces=rings;
+    for(auto& face:faces)std::reverse(face.begin(),face.end());
+    const auto remote=affine_body_load(x,faces,value,gradient,shift);
+    // Prism coordinates are (x_base+z/4, y_base-z/8, z), 0 <= z <= 2.
+    const Vec3 mean{4./3+1./4,13./15-1./8,1},mean_zx{4./3+1./3,13./15-1./6,4./3};
+    for(int c=0;c<3;++c) {
+        double total=0.,moment=0.;
+        for(std::size_t i=0;i<prism.size();++i) {
+            near(constant.at(i)[c],value[c]*g.weights[i],"constant body weight");
+            near(remote.at(i)[c],load.at(i)[c],"translated reversed body load");
+            total+=load[i][c];
+            moment+=prism[i][2]*load[i][c];
+        }
+        near(total,10*(value[c]+mean[(c+1)%3]),"affine body resultant");
+        near(moment,10*(value[c]+mean_zx[(c+1)%3]),"affine body work against z");
+    }
+    auto bad=gradient;
+    bad[0][1]=std::numeric_limits<double>::infinity();
+    rejects<std::invalid_argument>([&]{affine_body_load(prism,rings,value,bad);});
+}
+
+void shear_equilibrium() {
+    // Validate the continuous problem used by the pressure refinement test
+    // against the actual constitutive law, independently of mesh quadrature.
+    // A proportional boundary lift and body load require a quadratic term
+    // in load factor t in the pressure, even though J remains one.
+    constexpr double h=.01;
+    for(double t:{.125,.25,.5,.75,1.}) for(double gauge:{0.,-90.,150.})
+        for(double x:{.13,.47,.86}) for(double y:{.03,.29,.52,.81,.96}) {
+            Vec3 body{};
+            // A four-point centered derivative is exact for this cubic P.
+            for(int j=0;j<3;++j) for(int k:{-2,-1,1,2}) {
+                Vec3 X{x,y,.5};
+                X[j]+=k*h;
+                const double p=t*(100*X[0]+(385-25*t)*X[1]*X[1]/3)+gauge;
+                const std::array<double,9> grad{0.,.5*t*X[1]};
+                const auto r=eonsim::mixed_nhk_from_displacement_gradient(grad,800.,0.,p,false);
+                const double weight=(k<0?-1.:1.)*(std::abs(k)==2?-1.:8.)/(12*h);
+                for(int i=0;i<3;++i) body[i]-=weight*r.first_piola[3*i+j];
+            }
+            const Vec3 exact{-100*t,770*t*y/3,0.};
+            for(int i=0;i<3;++i) near(body[i],exact[i],"manufactured -Div P",work_error,1.e-9);
+        }
+}
+
 Points rotate(const Points& u) {
     Points out=prism;
     for(std::size_t a=0;a<u.size();++a) {
@@ -1072,6 +1133,8 @@ void invalid_geometry() {
 int main() {
     try {
         geometry();
+        affine_load();
+        shear_equilibrium();
         stabilization();
         materials(project(prism,rings));
         materials(project(prism,rings,Formulation::sfvem));

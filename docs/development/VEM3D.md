@@ -45,9 +45,38 @@ ctest --preset release -R '^vem3d_.*$' -V
 | `steps`、`max_iterations` | 正整数，默认分别为 1 和 40。静力步 s 的位移和外力乘以 s/steps；罚面固定。SNES 绝对和相对容差均为 10⁻¹⁰，另做物理场验收。 |
 | `dt`、`density`、`velocity` | 省略 dt 表示静力。正 dt 选择固定步长的隐式 Newmark 法，必须给正密度 (kg/m³)。初始位移为零，初速按 `[节点,vx,vy,vz]` 给定，省略为零。动力学外力从初始时刻起保持全值，按节点质量和初值净力计算初加速度。 |
 | `dirichlet` | 每行 `[节点,分量,位移]`。分量 0/1/2 表示 X/Y/Z，不可重复。动力学约束分量位移、初速必须为零。静力每个连通实体须由位移约束消除六个刚体模态，不依赖接触消除奇异性。 |
-| `loads`、`body`、`traction` | 分别为 `[节点,Fx,Fy,Fz]` 行数组 (N)、常体力向量 (N/m³)、`{face: [节点…], value: [tx,ty,tz]}` 数组 (Pa)。体力不会再乘密度。面力方向固定，按参考面积积分，重复加载会叠加。 |
+| `loads`、`body`、`traction` | 分别为 `[节点,Fx,Fy,Fz]` 行数组 (N)、常体力向量或仿射体力映射 (N/m³)、`{face: [节点…], value: [tx,ty,tz]}` 数组 (Pa)。体力不会再乘密度。面力方向固定，按参考面积积分，重复加载会叠加。 |
 | `contact` | 可选单组接触。`type` 为 `plane`（默认）、`deformable` 或 `self`。`penalty` 是每单位参考面积的正刚度 (N/m³)，`faces` 选取若干不重复的从面，用节点集合指定完整外表面。 |
 | `output_interval` | 0 为默认，只输出终态和 CSV。正整数按间隔采样并总是保留最后一步，额外生成 PVD 索引。 |
+
+## 仿射体力与非仿射剪切
+
+`body: [bx, by, bz]` 沿用常体力积分。参考构形中的空间变化体力可按 $b(X)=b_0+G(X-X_0)$ 给定。`value` 为 $b_0$（N/m³），`gradient` 为三行三列的 $G$（N/m⁴），行号是力分量，列号是参考坐标。可选 `origin` 为 $X_0$（m），省略时取零。它是参考体力，不随当前构形旋转。富集面心在分区前参与积分，随后由求解器处理随动法向约束。
+
+```yaml
+body:
+  origin: [0, 0.5, 0]
+  value: [-100, 128.33333333333334, 0]
+  gradient: [[0,0,0], [0,256.6666666666667,0], [0,0,0]]
+```
+
+[完全不可压缩剪切算例](../../cases/vem3d/sfvem_pressure_shear.yaml)在单位立方体上施加边界位移 $u_x=Y^2/4$，其余分量为零。内点和随动面心自由。连续终态的压力为 $100X+120Y^2+C$。有 `pressure_pin` 时，CSV 另存所有单元按参考体积加权的 `pressure_mean`，VTU 和 PVTU 输出 `pressure_zero_mean`。原 `pressure`、应力及支承反力保留求解使用的压力基准。全域去均值适用于单个常数基准。
+
+```bash
+exe=./build/release/eonsim-vem3d
+mpiexec -n 2 "$exe" cases/vem3d/sfvem_pressure_shear.yaml results/shear.pvtu -solver_report
+python3 tests/verify_vem3d.py --executable "$exe" --mpiexec mpiexec --pressure-study results/shear-study
+```
+
+第二条验证命令要求输出目录尚不存在。它保留 8、27、64 单元的均匀和非均匀网格、换基准对照及 10 单元混合棱柱的输入和场数据。见[体力、压力误差和测量结果](../../website/drafts/vem3d-pressure-shear.md)。
+
+`--pressure-study` 会为组装小算例附加以下参数，以独立于分布式 LU 分解的方式核对解和真实残差。单独重跑生成的组装算例时应使用相同参数。它们不改变通用求解器的默认配置，也不适合直接用于大规模问题。换基准的 Matrix-Free 算例仍使用 GAMG 和压力质量块。
+
+```bash
+-ksp_type fgmres -pc_type none -ksp_pc_side right -ksp_norm_type unpreconditioned \
+  -ksp_gmres_restart 320 -ksp_gmres_cgs_refinement_type refine_always \
+  -ksp_rtol 1e-11 -ksp_atol 1e-13 -nonlinear_true_residual true
+```
 
 ## 分层固体与纤维材料
 

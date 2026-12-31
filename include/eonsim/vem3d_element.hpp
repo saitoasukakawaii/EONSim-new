@@ -32,6 +32,17 @@ struct CellGeometry {
 CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                            Formulation formulation);
 
+/**
+ * @brief 参考体力 value + gradient (X-origin) 对应的节点力（N），分量按行排列。
+ * @pre vertices 和 faces 为经 cell_geometry 校验的同一参考单元，可含共享内面心。
+ * @param[in] value 在 origin 处的参考体力（N/m³）。
+ * @param[in] gradient 体力对参考坐标的导数（N/m⁴）。
+ * @param[in] origin 参考坐标（m），默认为原点。
+ * 在与体积权重相同的面扇上采用分片线性试函数，精确再现仿射虚位移的外力功。
+ */
+std::vector<Vec3> affine_body_load(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                                   const Vec3& value,const std::array<Vec3,3>& gradient,const Vec3& origin={});
+
 struct Projection : CellGeometry {
     int order=0;                                    ///< 梯度多项式次数，standard 为 0。
     bool mixed_pressure=false;                      ///< 单元常压力投影。可凝聚或保留独立压力。

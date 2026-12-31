@@ -1330,6 +1330,185 @@ def mixed_multilevel(launch, work, executable):
           f"max_constraint={row['volume_constraint']:.3g}", flush=True)
 
 
+def shear_problem(points, cells, steps):
+    # Fully prescribed boundary of a unit cube. X -> X + Y^2/4,
+    # p=100 X + 120 Y^2 + const. With mu=400, the split NHK law gives
+    # -Div P=(-100, 770 Y/3, 0), including the shear in F^{-T} grad p.
+    fixed = [[i, d, v] for i, p in enumerate(points) if min(p) == 0 or max(p) == 1
+             for d, v in enumerate((.25*p[1]**2, 0, 0))]
+    return dict(formulation="sfvem_adaptive", model="nhk_quad", young=1200, poisson=.5,
+                incompressible=True, boundary_volume=True, min_fan_jacobian=0,
+                enrich_internal_faces="follower", pressure_pin=0, steps=steps,
+                points=points, cells=cells, dirichlet=fixed,
+                body=dict(value=[-100, 0, 0], gradient=[ZERO, (0, 770/3, 0), ZERO]))
+
+
+def pressure_shear(n, shift):
+    grid = [(i+shift*(-1)**i)/n if 0 < i < n else i/n for i in range(n+1)]
+    points = [(x, y, z) for z in grid for y in grid for x in grid]
+    w = n+1
+    cells = []
+    for k in range(n):
+        for j in range(n):
+            for i in range(n):
+                a = i+w*j+w*w*k
+                lo = [a, a+1, a+w+1, a+w]
+                hi = [b+w*w for b in lo]
+                cells.append([lo, hi]+[[lo[t-1], lo[t], hi[t], hi[t-1]] for t in range(4)])
+    # A single full boundary lift can invert projected gradients on fine grids.
+    return shear_problem(points, cells, 2 if n > 2 else 1)
+
+
+def shear_prisms():
+    # Divide an interior vertex into four new vertices. Cutting the
+    # incident corners creates four pentagons and a central diamond.
+    xy = [(0, 0), (.5, 0), (1, 0), (0, .5), (1, .5), (0, 1), (.5, 1), (1, 1),
+          (.5, .375), (.625, .5), (.5, .625), (.375, .5)]
+    rings = [[0, 1, 8, 11, 3], [1, 2, 4, 9, 8], [3, 11, 10, 6, 5], [9, 4, 7, 6, 10], [8, 9, 10, 11]]
+    points = [(x, y, z) for z in (0, .5, 1) for x, y in xy]
+    cells = []
+    for k in range(2):
+        for ring in rings:
+            lo = [a+k*len(xy) for a in ring]
+            hi = [a+len(xy) for a in lo]
+            cells.append([lo, hi]+[[lo[t-1], lo[t], hi[t], hi[t-1]] for t in range(len(lo))])
+    return shear_problem(points, cells, 2)
+
+
+def shear_moments(data):
+    # Integrate the analytical centered pressure on each extruded polygon.
+    # Signed base triangles (origin, i, j) include the exact second Y moment.
+    points = data["points"]
+    mass, means = [], []
+    for lo, hi, *_ in data["cells"]:
+        area = integral = 0.
+        for j, b in enumerate(lo):
+            x, y, _ = points[lo[j-1]]
+            X, Y, _ = points[b]
+            weight = (x*Y-X*y)/2
+            area += weight
+            integral += weight*(100*(x+X)/3+20*(y*y+y*Y+Y*Y)-90)
+        volume = area*(points[hi[0]][2]-points[lo[0]][2])
+        require(volume > 0, "invalid reference prism")
+        mass.append(volume)
+        means.append(integral/area)
+    close([math.fsum(mass), math.fsum(v*p for v, p in zip(mass, means))], [1, 0], "exact moments", 1e-12)
+    return mass, means
+
+
+def shear_errors(path, ranks, data, row, pin):
+    grid = ET.parse(path).find("PUnstructuredGrid")
+    require(grid.find("PCellData/PDataArray[@Name='pressure_zero_mean'][@type='Float64']") is not None,
+            "missing PVTU centered pressure")
+    sources = [p.get("Source") for p in grid.findall("Piece")]
+    require(len(sources) == ranks, "pressure study partition count")
+    pressure, centered, nodes = {}, {}, {}
+    for src in sources:
+        piece = ET.parse(path.parent / src).find("UnstructuredGrid/Piece")
+        m, n = int(piece.get("NumberOfCells")), int(piece.get("NumberOfPoints"))
+        ids = array(piece, "CellData", "GlobalId", m, dtype=int)
+        close(array(piece, "CellData", "J_boundary", m), [1]*m, "constrained volumes", 1e-10)
+        require(len(set(ids)) == m and pressure.keys().isdisjoint(ids), "duplicate pressure cells")
+        for name, field in (("pressure", pressure), ("pressure_zero_mean", centered)):
+            field.update(zip(ids, array(piece, "CellData", name, m)))
+        gids = array(piece, "PointData", "GlobalId", n, dtype=int)
+        for i, u, r in zip(gids, array(piece, "PointData", "displacement", n, 3),
+                           array(piece, "PointData", "reaction", n, 3)):
+            if i in nodes:
+                close(u+r, nodes[i][0]+nodes[i][1], "shared displacement and reaction")
+            nodes[i] = u, r
+    require(pressure.keys() == set(range(len(data["cells"]))), "missing pressure cells")
+    close([pressure[pin]], [0], "pressure datum")
+    # Count every shared support only once. The integrated reference
+    # body force is independent of enrichment and the pressure datum.
+    close([math.fsum(r[d] for _, r in nodes.values()) for d in range(3)], [100, -385/3, 0],
+          "shear reaction", 1e-6)
+    points = data["points"]
+    max_u = max(math.dist(nodes[i][0], (.25*y*y, 0, 0)) for i, (_, y, _) in enumerate(points))
+    mass, means = shear_moments(data)
+    mean = math.fsum(v*pressure[i] for i, v in enumerate(mass))/math.fsum(mass)
+    close([mean, math.fsum(v*centered[i] for i, v in enumerate(mass))], [row["pressure_mean"], 0],
+          "volume-weighted pressure")
+    close([centered[i] for i in range(len(mass))], [pressure[i]-mean for i in range(len(mass))],
+          "pressure shift")
+    avg2 = math.fsum(v*(centered[i]-means[i])**2 for i, v in enumerate(mass))
+    # Pythagoras for the L2 projection onto cell constants. The exact
+    # pressure variance is 100^2/12 + 120^2*(1/5 - 1/9) on the unit cube.
+    floor2 = 6340/3-math.fsum(v*p*p for v, p in zip(mass, means))
+    return math.sqrt(avg2+floor2), math.sqrt(avg2), max_u, centered, nodes
+
+
+def pressure_refinement(launch, work):
+    # Small assembled reference independent of distributed factorization.
+    # At most 288 free unknowns. Reorthogonalize and verify the true residual.
+    options = ("-ksp_type", "fgmres", "-pc_type", "none", "-ksp_pc_side", "right",
+               "-ksp_norm_type", "unpreconditioned", "-ksp_gmres_restart", "320",
+               "-ksp_gmres_cgs_refinement_type", "refine_always",
+               "-ksp_rtol", "1e-11", "-ksp_atol", "1e-13", "-nonlinear_true_residual", "true",
+               "-snes_monitor", "-ksp_converged_reason")
+    # Independent dense Newton reference, with the follower map and its
+    # force-dependent second derivative. Columns are L2 and cell-mean errors.
+    references = {0: [(33.12255869, 22.55594292), (22.00842974, 14.76317129), (15.91895037, 10.12816111)],
+                  .15: [(34.56920298, 22.05920071), (23.38624222, 16.10631627), (17.26233318, 10.92024036)]}
+    for shift, values in references.items():
+        previous = None
+        for n, target in enumerate(values, 2):
+            data = pressure_shear(n, shift)
+            case = work / f"pressure_shear_{shift}_{n}.yaml"
+            case.write_text(json.dumps(data))
+            ranks = 1 if n == 2 else 2
+            stats = []
+            path = launch(case, ranks, options=options, reports=stats)
+            rows = history(path, data["steps"], 0, boundary=True)
+            require(len(stats) == len(rows) and all(int(s["true_residual_checks"]) > 0 for s in stats),
+                    "missing original-system residual checks")
+            require(all(r["volume_constraint"] < 1e-9 and r["min_J_fan"] > 0 and r["min_J"] > 0 and
+                        r["pressure_dofs"] == n**3 for r in rows), "inadmissible shear step")
+            l2, avg, u, p, nodes = shear_errors(path, ranks, data, rows[-1], 0)
+            close([l2, avg], target, "manufactured pressure", 2e-6)
+            if previous:
+                require(all(a < b for a, b in zip((l2, avg, u), previous)), "shear refinement stalled")
+            else:
+                coarse = l2
+            previous = l2, avg, u
+            print(f"sfvem_pressure_shear shift={shift} n={n} ranks={ranks} L2={l2:.10g} "
+                  f"cell_mean={avg:.10g} u_max={u:.8g} constraint={rows[-1]['volume_constraint']:.3g} "
+                  f"newton={sum(r['iterations'] for r in rows):g} ksp={sum(r['linear_iterations'] for r in rows):g}",
+                  flush=True)
+            if shift and n == 2:
+                # Same body field about a new origin, last-cell pin and a different solver.
+                reports = []
+                shell = launch(CASES / "sfvem_pressure_shear.yaml", 2, reports=reports,
+                               options=("-ksp_rtol", "1e-12", "-ksp_gmres_restart", "100"))
+                row, = history(shell, 1, 0, matrix_free=True, boundary=True)
+                require(int(reports[0]["matrix_free_overlapped_actions"]) == row["matrix_free_actions"] > 0
+                        and int(reports[0]["pressure_mass"]) == 1, "missing mixed overlap or mass block")
+                _, _, _, other, remote = shear_errors(shell, 2, data, row, n**3-1)
+                for i in p:
+                    close([other[i]], [p[i]], "pin-independent pressure", 2e-6)
+                for i in nodes:
+                    close(remote[i][0], nodes[i][0], "pin-independent displacement")
+        rate = math.log2(coarse/l2)
+        require(rate > .95, "manufactured pressure convergence")
+        print(f"sfvem_pressure_rate shift={shift} n=2..4 rate={rate:.6g}", flush=True)
+
+    data = shear_prisms()
+    case = work / "pressure_prisms.yaml"
+    case.write_text(json.dumps(data))
+    spectra = []
+    path = launch(case, 1, spectra=spectra, options=options)
+    rows = history(path, data["steps"], 0, boundary=True)
+    l2, avg, _, p, _ = shear_errors(path, 1, data, rows[-1], 0)
+    require(len(spectra) == 2 and all(int(s["constant_modes"]) == 1 and int(s["extra_null"]) == 0
+                                    and int(s["internal_face_nodes"]) == 21 for s in spectra),
+            "pressure kernel of the extruded polygon patch")
+    beta = float(spectra[-1]["beta"])
+    close([l2, avg, beta], [35.69470051, 26.86343345, .4464047854], "prism shear and pressure spectrum", 2e-6)
+    layer = [0., 5.50288006, 34.37161467, 38.05071311, 11.28458203]
+    close([p[i]-p[0] for i in range(10)], layer*2, "prism pressure differences", 2e-6)
+    print(f"sfvem_pressure_prisms cells=10 beta={beta:.9g} L2={l2:.9g} cell_mean={avg:.9g}", flush=True)
+
+
 def sfvem_refinement(launch, work):
     # u=(a*|X|^2,0,0) on the unit cube. lambda=mu=480 Pa, hence
     # -div(sigma)=-2*a*(lambda+4*mu)*e_x. Dirichlet data on all six sides.
@@ -1618,6 +1797,9 @@ def rejections(launch, work):
     hinged = dict(points=points+[(3, 0, 0), (2, -1, 0), (2, 0, -1)],
                   cells=cells+[[[8, 12, 13], [8, 12, 14], [8, 13, 14], [12, 13, 14]]])
     for label, change, ranks, why in (
+        ("body_value", dict(body=dict(gradient=[ZERO]*3)), 2, "Affine body requires value and gradient"),
+        ("body_shape", dict(body=dict(value=ZERO, gradient=[ZERO]*2)), 1, "Wrong number of entries"),
+        ("body_origin", dict(body=dict(value=ZERO, gradient=[ZERO]*3, origin=[0, 1])), 1, "Wrong number of entries"),
         ("singular_sfvem", singular, 2, "SFVEM P2 strain projection"),
         ("capped_sfvem", dict(singular, formulation="sfvem_adaptive", max_order=2), 2, "insufficient rank"),
         ("invalid_order", dict(formulation="sfvem_adaptive", max_order=7), 1, "max_order"),
@@ -1704,9 +1886,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", type=Path, required=True)
     parser.add_argument("--mpiexec", required=True)
+    parser.add_argument("--pressure-study", type=Path, metavar="DIR",
+                        help="only run the manufactured pressure study and retain cases and fields in a new directory")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vem3d-") as tmp:
         work = Path(tmp)
+        if args.pressure_study:
+            work = args.pressure_study.resolve()
+            work.mkdir(parents=True)
 
         def launch(case, ranks, error=None, options=(), reports=None, spectra=None):
             output = work / f"{case.stem}_{ranks}.pvtu"
@@ -1734,6 +1921,10 @@ def main():
                     reports.extend(dict(item.split("=", 1) for item in line.split()[1:] if "=" in item)
                                    for line in result.stdout.splitlines() if line.startswith("solver_report "))
             return output
+
+        pressure_refinement(launch, work)
+        if args.pressure_study:
+            return
 
         for name, shape, steps, dt, verify, extra_ranks in (
             ("tension", 4, 3, 0, tension, (2, 4)),

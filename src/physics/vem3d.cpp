@@ -217,7 +217,8 @@ std::vector<Vec3> gather(const Cell& cell,const std::vector<double>& u) {
 void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& plan,
             const NonlinearResult& result,Step& state) {
     const auto& mesh=problem.mesh;
-    double local[2]={},sum[2]={};
+    const bool pinned=problem.options.pressure_pin>=0;
+    double local[4]={},sum[4]={};
     const double inf=std::numeric_limits<double>::infinity();
     double minima[2]={inf,inf},constraint=0;
     collective::local_stage(comm,"VEM3D accepted fields",[&] {
@@ -250,6 +251,12 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
                 minima[1]=std::min(minima[1],r.min_fan_jacobian);
             }
             state.pressure[e]=r.pressure;
+            if(pinned) {
+                // Each cell occurs on exactly one rank. Include the pinned
+                // cell in the measure, even though its algebraic row is fixed.
+                local[2]+=el.geometry.volume*r.pressure;
+                local[3]+=el.geometry.volume;
+            }
             state.fiber_stretch[e]=r.fiber_stretch;
             state.sheet_stretch[e]=r.sheet_stretch;
             std::copy(r.cauchy.begin(),r.cauchy.end(),state.cauchy.begin()+9*e);
@@ -267,11 +274,16 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
             }
         }
     });
-    collective::check(comm,MPI_Allreduce(local,sum,2,MPI_DOUBLE,MPI_SUM,comm));
+    collective::check(comm,MPI_Allreduce(local,sum,pinned?4:2,MPI_DOUBLE,MPI_SUM,comm));
     collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,minima,problem.options.boundary_volume?2:1,MPI_DOUBLE,MPI_MIN,comm));
     state.min_j=minima[0];
     if(problem.options.boundary_volume) state.min_j_fan=minima[1];
-    for(double x:sum) if(!std::isfinite(x)) throw std::runtime_error("Non-finite VEM3D energy or force");
+    for(double x:sum) if(!std::isfinite(x)) throw std::runtime_error("Non-finite VEM3D field integral");
+    if(pinned) {
+        if(!(sum[3]>0.)) throw std::runtime_error("Invalid VEM3D reference volume");
+        state.pressure_mean=sum[2]/sum[3];
+        if(!std::isfinite(state.pressure_mean)) throw std::runtime_error("Non-finite VEM3D pressure mean");
+    }
     if(problem.options.incompressible) {
         // A pressure gauge replaces a potentially redundant equation. Never
         // accept a step that violates that cell's original constraint.
