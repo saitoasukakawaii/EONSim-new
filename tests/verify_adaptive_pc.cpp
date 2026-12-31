@@ -1,6 +1,7 @@
 #include "eonsim/nonlinear_system.hpp"
 #include "eonsim/time_step.hpp"
 #include "../src/algebra/linear/linear_policy.hpp"
+#include "verify_bipn_history.hpp"
 #include "../src/algebra/preconditioner/adaptive_pc.hpp"
 #include "../src/algebra/linear/outer_fgmres.hpp"
 #include "../src/algebra/linear/arnoldi_panel.hpp"
@@ -115,6 +116,64 @@ void verify_lower_order(MPI_Comm comm) {
     }
 }
 
+#if defined(__AVX2__)
+void verify_coupled_spmv(MPI_Comm comm) {
+    using namespace eonsim;
+    int rank=0,size=1;
+    collective::check(comm,MPI_Comm_rank(comm,&rank));
+    collective::check(comm,MPI_Comm_size(comm,&size));
+    const int active=size==4?3:size;
+    constexpr PetscInt stride=21;
+    const PetscInt n=rank<active?stride:0,N=active*stride;
+    PetscOwner<Mat,MatDestroy> matrix;
+    EONSIM_PETSC(MatCreateAIJ(comm,n,n,N,N,n,nullptr,N-n,nullptr,matrix.put()));
+    Mat a=matrix.get();
+    EONSIM_PETSC(MatSetOption(a,MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
+    PetscOwner<Vec,VecDestroy> x,y,ref;
+    EONSIM_PETSC(MatCreateVecs(a,x.put(),y.put()));
+    EONSIM_PETSC(VecDuplicate(y.get(),ref.put()));
+    nonlinear_detail::OuterSpMV base,tiled;
+    const bool ghosts=!rank&&active>1;
+    for(int pass=0;pass<3;++pass) {
+        // A dense ALE tile, a shifted tile (uniform then nonuniform),
+        // and an almost matching tile whose first ALE column differs.
+        for(PetscInt i=0;i<n;++i) {
+            const int group=i/7,lane=i%7;
+            const int count=lane<4?14+(pass==2&&!group):group==1?2:6;
+            for(int j=0;j<count;++j) {
+                const int c=lane<4?j:group==1?7*j+lane:7*(j/3)+4+j%3-(group==2&&j<3);
+                const PetscInt row=rank*stride+i;
+                const auto row_factor=group==1&&lane>=4&&!pass?4:lane;
+                const double value=.019*(1+pass+row_factor-2*j);
+                EONSIM_PETSC(MatSetValue(a,row,rank*stride+c,value,INSERT_VALUES));
+                if(ghosts) EONSIM_PETSC(MatSetValue(a,row,stride+c,-.375*value,INSERT_VALUES));
+            }
+        }
+        EONSIM_PETSC(MatAssemblyBegin(a,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(a,MAT_FINAL_ASSEMBLY));
+        double* xx=nullptr;
+        EONSIM_PETSC(VecGetArrayWrite(x.get(),&xx));
+        for(PetscInt i=0;i<n;++i) xx[i]=std::sin((rank*stride+i+1)*.71*(pass+1));
+        EONSIM_PETSC(VecRestoreArrayWrite(x.get(),&xx));
+        const auto pin=size>1;
+        const int expected=n?(pass==2?1:2)*(ghosts?2:1):0;
+        if(!base.prepare(a,x.get(),false,true,true,pin)||
+           !tiled.prepare(a,x.get(),false,true,true,pin,true)||tiled.cache_hit()||
+           tiled.tile_count()!=expected||
+           !tiled.prepare(a,x.get(),false,true,true,pin,true)||!tiled.cache_hit())
+            throw std::runtime_error("Coupled SpMV tiled graph or cache mismatch");
+        base.apply(a,x.get(),ref.get());
+        EONSIM_PETSC(VecSet(y.get(),-123.));
+        tiled.apply(a,x.get(),y.get());
+        PetscBool same=PETSC_FALSE;
+        EONSIM_PETSC(VecEqual(y.get(),ref.get(),&same));
+        if(!same) throw std::runtime_error("Coupled SpMV changed streamed AIJ results");
+    }
+    if(!tiled.prepare(a,x.get(),false,true,true,size>1)||tiled.cache_hit()||tiled.tile_count())
+        throw std::runtime_error("Disabling coupled SpMV retained a tiled graph");
+}
+#endif
+
 void verify_outer_spmv(MPI_Comm comm) {
     using namespace eonsim;
     int rank=0,size=1;
@@ -132,6 +191,10 @@ void verify_outer_spmv(MPI_Comm comm) {
     EONSIM_PETSC(VecSetType(x.get(),size>1?VECMPI:VECSEQ));
     EONSIM_PETSC(VecDuplicate(x.get(),y.put()));
     EONSIM_PETSC(VecDuplicate(x.get(),ref.put()));
+#ifdef _OPENMP
+    PetscOwner<Vec,VecDestroy> threaded;
+    EONSIM_PETSC(VecDuplicate(x.get(),threaded.put()));
+#endif
     const auto compare=[&](Mat a,bool skip,bool stream=false,bool pin=false) {
         if(!product.prepare(a,x.get(),skip,true,stream,pin)||product.cache_hit()||product.persistent()!=pin)
             throw std::runtime_error("Packed SpMV reused a changed matrix or packing mode");
@@ -144,6 +207,13 @@ void verify_outer_spmv(MPI_Comm comm) {
             EONSIM_PETSC(VecRestoreArrayWrite(x.get(),&data));
             EONSIM_PETSC(VecSet(y.get(),123.));
             product.apply(a,x.get(),y.get());
+#ifdef _OPENMP
+            EONSIM_PETSC(VecSet(threaded.get(),-456.));
+            product.apply_completed<true>(x.get(),threaded.get(),[](PetscInt,const double*) noexcept {});
+            PetscBool identical=PETSC_FALSE;
+            EONSIM_PETSC(VecEqual(y.get(),threaded.get(),&identical));
+            if(!identical) throw std::runtime_error("Threaded packed SpMV changed a row sum");
+#endif
             EONSIM_PETSC(MatMult(a,x.get(),ref.get()));
             EONSIM_PETSC(VecAXPY(y.get(),-1.,ref.get()));
             double norm=0;
@@ -226,6 +296,37 @@ void verify_outer_spmv(MPI_Comm comm) {
     EONSIM_PETSC(MatCreateShell(comm,n,n,N,N,nullptr,unsupported.put()));
     if(product.prepare(unsupported.get(),x.get()))
         throw std::runtime_error("Packed SpMV accepted a matrix shell");
+#ifdef _OPENMP
+    if(size>1) {
+        // A full remote block exceeds the serial halo cutoff. Its panels
+        // are wider than the local diagonal, so the two cuts are unrelated.
+        constexpr PetscInt m=96;
+        PetscOwner<Mat,MatDestroy> dense;
+        EONSIM_PETSC(MatCreateAIJ(comm,m,m,m*size,m*size,1,nullptr,m,nullptr,dense.put()));
+        PetscInt columns[m];
+        PetscScalar values[m];
+        for(PetscInt j=0;j<m;++j) columns[j]=((rank+1)%size)*m+j;
+        for(PetscInt i=0;i<m;++i) {
+            const PetscInt row=rank*m+i;
+            for(PetscInt j=0;j<m;++j) values[j]=.001*(i-j+1);
+            EONSIM_PETSC(MatSetValue(dense.get(),row,row,1.,INSERT_VALUES));
+            EONSIM_PETSC(MatSetValues(dense.get(),1,&row,m,columns,values,INSERT_VALUES));
+        }
+        EONSIM_PETSC(MatAssemblyBegin(dense.get(),MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(dense.get(),MAT_FINAL_ASSEMBLY));
+        PetscOwner<Vec,VecDestroy> in,out,other;
+        EONSIM_PETSC(MatCreateVecs(dense.get(),in.put(),out.put()));
+        EONSIM_PETSC(VecDuplicate(out.get(),other.put()));
+        EONSIM_PETSC(VecSet(in.get(),.75+rank));
+        if(!product.prepare(dense.get(),in.get(),false,true,true,true))
+            throw std::runtime_error("Failed to pack large MPIAIJ halo");
+        product.apply(dense.get(),in.get(),out.get());
+        product.apply_completed<true>(in.get(),other.get(),[](PetscInt,const double*) noexcept {});
+        PetscBool identical=PETSC_FALSE;
+        EONSIM_PETSC(VecEqual(out.get(),other.get(),&identical));
+        if(!identical) throw std::runtime_error("Threaded halo changed a row sum");
+    }
+#endif
 }
 
 void verify_compact_transfer(MPI_Comm comm) {
@@ -343,6 +444,9 @@ void verify_outer_fgmres(MPI_Comm comm) {
         set("-eon_outer_spmv","true");
         set("-eon_outer_reuse",choice==2?"false":"true");
         set("-eon_outer_stream",choice==4?"true":"false");
+#ifdef _OPENMP
+        set("-eon_outer_spmv_threads",choice==4?"2":"1");
+#endif
         PetscOwner<KSP,KSPDestroy> solver;
         EONSIM_PETSC(KSPCreate(comm,solver.put()));
         KSP k=solver.get();
@@ -410,7 +514,8 @@ void verify_outer_fgmres(MPI_Comm comm) {
             throw std::runtime_error("Dependent Arnoldi panel lost a valid prefix or exceeded its budget");
     }
     for(const auto* name:{"-eon_outer","-eon_outer_batch","-eon_outer_spmv","-eon_outer_single",
-                          "-eon_outer_adaptive","-eon_outer_block_qr","-eon_outer_trim","-eon_outer_reuse","-eon_outer_stream"})
+                          "-eon_outer_adaptive","-eon_outer_block_qr","-eon_outer_trim","-eon_outer_reuse","-eon_outer_stream",
+                          "-eon_outer_spmv_threads"})
         EONSIM_PETSC(PetscOptionsClearValue(nullptr,name));
 #endif
 }
@@ -1183,9 +1288,13 @@ int main(int argc,char** argv) {
     PetscInitialize(&argc,&argv,nullptr,nullptr);
     int result=0;
     try {
+        nonlinear_detail::verify_bipn_history(PETSC_COMM_WORLD);
         verify_arnoldi_panel(PETSC_COMM_WORLD);
         verify_lower_order(PETSC_COMM_WORLD);
         verify_outer_spmv(PETSC_COMM_WORLD);
+#if defined(__AVX2__)
+        verify_coupled_spmv(PETSC_COMM_WORLD);
+#endif
         verify_compact_transfer(PETSC_COMM_WORLD);
         verify_outer_fgmres(PETSC_COMM_WORLD);
         verify(PETSC_COMM_WORLD);

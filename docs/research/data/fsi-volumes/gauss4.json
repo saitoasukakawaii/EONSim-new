@@ -1,0 +1,979 @@
+{
+  "metadata": {
+    "size": "medium",
+    "steps": 4,
+    "ranks": 8,
+    "repeat": 3,
+    "warmup": 1,
+    "backend": "m5",
+    "launch": [
+      "mpiexec",
+      "--bind-to",
+      "core",
+      "-n",
+      "8"
+    ],
+    "mapped_options": [
+      "-fsi_mapped_high_order"
+    ],
+    "options": [
+      "-options_file",
+      "benchmarks/kernels/fsi_server/34.opts",
+      "-options_file",
+      "benchmarks/kernels/fsi_server/native-split.opts",
+      "-fsi_coo",
+      "-fsi_direct_vms",
+      "-eon_fsi_accel",
+      "5120",
+      "-fsi_assembly_report",
+      "-fsi_step_timing",
+      "-linear_report",
+      "-log_format",
+      "kv",
+      "-vtu_format",
+      "binary",
+      "-nonlinear_true_residual",
+      "-ksp_type",
+      "fgmres",
+      "-ksp_gmres_restart",
+      "80",
+      "-ksp_rtol",
+      "1e-9",
+      "-ksp_atol",
+      "1e-13",
+      "-ksp_max_it",
+      "500"
+    ],
+    "files_sha256": {
+      "benchmarks/kernels/fsi_server/34.opts": "ef6fd0313ec0130c0cd59104fae9c7e512363ad0ddbd29da381cfbd2b565c849",
+      "benchmarks/kernels/fsi_server/native-split.opts": "dc25f03d337e00cb821c7a6a8714bbe2762c4ef3f32f24c947ba8a981f88b25f"
+    },
+    "environment": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    },
+    "executables_sha256": {
+      "candidate": "722919b53298e05c0e37dff6454a1b405782c704d02b9b39489c114c0ac704f8"
+    },
+    "source_sha256": "8e5207a413e7cbb7312253814456e33b79a629d56d02496b6a9f69f40872c326",
+    "runner_sha256": "a4922fb2c7862668f2ed5d5daa280913df36fd67224a3611645b41a42c9d9c7f",
+    "generator_sha256": "12530a67521fcd33881930517c17a4e99bdbd76fdf99f689adc3a7907a7a618e",
+    "platform": "6.6.87.1-microsoft-standard-WSL2",
+    "cpu": "12th Gen Intel(R) Core(TM) i9-12900K",
+    "mpiexec": "mpiexec (Open MPI) 5.0.8",
+    "base": "80e77a6d2bc3770876f7caa900aa88450aed1157"
+  },
+  "case": {
+    "mesh": "fluid.msh",
+    "output": "tube.vtu",
+    "fsi": {
+      "body": "elastic",
+      "material": "linear",
+      "domains": {
+        "solid_mesh": "solid.msh",
+        "fluid_region": 10,
+        "solid_region": 20,
+        "fluid_interface": 3,
+        "solid_interface": 13,
+        "pressure_tags": [
+          2
+        ],
+        "fluid_constraints": [],
+        "mesh_constraints": [
+          {
+            "tag": 1,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 2,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ],
+        "solid_constraints": [
+          {
+            "tag": 11,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 12,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "pressure": 0,
+      "density": 1.0,
+      "viscosity": 0.04,
+      "young": 1000.0,
+      "poisson": 0.3,
+      "solid_density": 1.0,
+      "dt": 0.002,
+      "steps": 4,
+      "output_interval": 1,
+      "pressure_face_history": true,
+      "stabilization_model": "svfsi_vms",
+      "inlet": {
+        "tag": 1,
+        "ramp_time": 0.01,
+        "flow_rate": {
+          "profile": "circle",
+          "axis": 0,
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "radius": 1.0,
+          "mean": 0.01,
+          "amplitude": 0.005,
+          "period": 0.04
+        }
+      }
+    },
+    "time": {
+      "scheme": "generalized_alpha",
+      "rho_infinity": 0.5
+    },
+    "solver": {
+      "relative_tolerance": 1e-09,
+      "absolute_tolerance": 1e-12,
+      "maximum_iterations": 20
+    }
+  },
+  "meshes": {
+    "tet": {
+      "kind": "tet",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Tet4": 168960
+        },
+        "faces": {
+          "1": 704,
+          "3": 5120,
+          "2": 704
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Tet4": 30720
+        },
+        "faces": {
+          "11": 128,
+          "13": 5120,
+          "14": 5120,
+          "12": 128
+        }
+      },
+      "cells": 199680,
+      "nodes": 35073,
+      "input_sha256": "72e02ef11cff66674a02988529fb1405fe78dc3ceebd23d0d6cb37fb8990b045",
+      "prepare": {
+        "generate_s": 1.3244980999999996,
+        "partition_s": 2.966332400000013,
+        "rss_bytes": 58183680
+      },
+      "fluid_points": 675840
+    },
+    "hex": {
+      "kind": "hex",
+      "side": 16,
+      "sectors": 64,
+      "radial": 17,
+      "layers": 4,
+      "wall": 4,
+      "axial": 125,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.683973883457035,
+      "fluid_volume": 18.819290943275636,
+      "fluid": {
+        "nodes": 173502,
+        "volumes": {
+          "Hex8": 168000
+        },
+        "faces": {
+          "1": 1344,
+          "3": 8000,
+          "2": 1344
+        }
+      },
+      "solid": {
+        "nodes": 40320,
+        "volumes": {
+          "Hex8": 32000
+        },
+        "faces": {
+          "11": 256,
+          "13": 8000,
+          "14": 8000,
+          "12": 256
+        }
+      },
+      "cells": 200000,
+      "nodes": 205758,
+      "input_sha256": "446ca6b81e3541c5a8be759c021f3caf3d6e7943e7b2700524f1b2019541bb4c",
+      "prepare": {
+        "generate_s": 1.8574906999999996,
+        "partition_s": 5.755201,
+        "rss_bytes": 406376448
+      },
+      "fluid_points": 10752000
+    }
+  },
+  "warmup": {
+    "hex": {
+      "dofs": 1273353,
+      "nnz": 146248534,
+      "setup_s": 1.2595168,
+      "coo_entries": 149749811,
+      "coo_contributions": 348285696,
+      "linear_checks": 2,
+      "max_true_residual_fraction": 0.8192665665383839,
+      "max_residual": 8.192662686621187e-14,
+      "min_fluid_j": 0.9999999999994886,
+      "min_solid_j": 0.9999955329306884,
+      "max_mass_error": 1.4602576960121016e-14,
+      "max_power_error": 7.720705314222948e-19,
+      "max_force_error": 1.4869917498933419e-16,
+      "max_inlet_error": 5.2366964931049864e-17,
+      "step_s": [
+        37.113847439
+      ],
+      "assembly_s": [
+        8.66093
+      ],
+      "linear_s": [
+        19.9516
+      ],
+      "nonlinear_s": [
+        36.467401723
+      ],
+      "commit_s": [
+        0.1363234159999962
+      ],
+      "output_s": [
+        0.5006876329999983
+      ],
+      "matrices": [
+        2
+      ],
+      "newton": [
+        2
+      ],
+      "iterations": [
+        49
+      ],
+      "endpoint_outlet": 2.0724868916282456e-09,
+      "endpoint_inlet": 0.0006686913215710373,
+      "endpoint_position": 2.016220945569352e-09,
+      "stage_interface_power": 3.0879248131373475e-06,
+      "stage_wall_flux": 0.0006686892490987482,
+      "endpoint_mean_pressure": 9.925352415290459e-11,
+      "started_utc": "2026-12-28T04:21:32.586959+00:00",
+      "wall_s": 41.36860516399997,
+      "rss_bytes": 21419585536,
+      "log_sha256": "01cfe0a86d3f27ead417a002241ea36438b98ce1c998b658d739fb7c6a1176a1",
+      "history_sha256": "2aa131ab0ac37814e7934b3353160e4f0382e685302dbe38175153101b867845"
+    },
+    "tet": {
+      "dofs": 213390,
+      "nnz": 13500925,
+      "setup_s": 0.315040592,
+      "coo_entries": 14126566,
+      "coo_contributions": 86832672,
+      "linear_checks": 2,
+      "max_true_residual_fraction": 0.9517453243856878,
+      "max_residual": 9.517453012845948e-14,
+      "min_fluid_j": 0.9999999999987567,
+      "min_solid_j": 0.9999965516898267,
+      "max_mass_error": 6.3245849529769416e-15,
+      "max_power_error": 2.2213439041744026e-18,
+      "max_force_error": 7.513127185004072e-16,
+      "max_inlet_error": 1.3986208025063007e-17,
+      "step_s": [
+        4.648820473999999
+      ],
+      "assembly_s": [
+        0.756608
+      ],
+      "linear_s": [
+        2.37246
+      ],
+      "nonlinear_s": [
+        4.427166682
+      ],
+      "commit_s": [
+        0.026971749999999517
+      ],
+      "output_s": [
+        0.17482919999999957
+      ],
+      "matrices": [
+        2
+      ],
+      "newton": [
+        2
+      ],
+      "iterations": [
+        40
+      ],
+      "endpoint_outlet": 2.16496748078281e-09,
+      "endpoint_inlet": 0.0006686913215709989,
+      "endpoint_position": 2.9707988103852875e-09,
+      "stage_interface_power": 3.419215079006279e-06,
+      "stage_wall_flux": 0.0006686891566098427,
+      "endpoint_mean_pressure": -4.4650646238711355e-11,
+      "started_utc": "2026-12-28T04:22:13.129192+00:00",
+      "wall_s": 7.2897482660000605,
+      "rss_bytes": 3331309568,
+      "log_sha256": "9b52a242362213867802beaae65ac1757a5fb60a3404018b6ba2e5a0af380e3c",
+      "history_sha256": "7a7a609a43e591eb1a9f8356348080925d791afc59dd8358b13e0d83a8e317e3"
+    }
+  },
+  "runs": {
+    "tet": [
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.445121408,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9517453243856878,
+        "max_residual": 9.517453012845948e-14,
+        "min_fluid_j": 0.9999999999507002,
+        "min_solid_j": 0.9999139899631955,
+        "max_mass_error": 6.3245849529769416e-15,
+        "max_power_error": 4.911435841359335e-17,
+        "max_force_error": 8.705167663103364e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          5.048066833,
+          3.5392293080000004,
+          3.556756449,
+          3.2561205089999987
+        ],
+        "assembly_s": [
+          0.70463,
+          0.6738397249999999,
+          0.4592315,
+          0.5558857420000001
+        ],
+        "linear_s": [
+          2.71596,
+          2.2863087,
+          2.669618791,
+          2.337767466
+        ],
+        "nonlinear_s": [
+          4.831464733000001,
+          3.300193975000001,
+          3.3299223740000006,
+          3.067868917
+        ],
+        "commit_s": [
+          0.031003267,
+          0.02982308300000014,
+          0.031121133999999273,
+          0.023380391999999972
+        ],
+        "output_s": [
+          0.16852636600000004,
+          0.19990630800000098,
+          0.18092327500000138,
+          0.1544673000000003
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "endpoint_outlet": 6.349393146282206e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025343455e-07,
+        "stage_interface_power": 0.0010147069824107935,
+        "stage_wall_flux": 0.01246258949364103,
+        "endpoint_mean_pressure": 3.4925376450300206e-09,
+        "started_utc": "2026-12-28T04:22:20.076234+00:00",
+        "wall_s": 18.366240314999914,
+        "rss_bytes": 3455352832,
+        "log_sha256": "73f41f96a43c0a8641e4a747c02e360ea4d02ef7e0145b4fb2c66adcbcce64ca",
+        "history_sha256": "2088fbe8f2d97701c99f848026b9b9124bdc6410774dd3c75ffdc8d6426996a6"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.3130308,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9517453243856878,
+        "max_residual": 9.517453012845948e-14,
+        "min_fluid_j": 0.9999999999507002,
+        "min_solid_j": 0.9999139899631955,
+        "max_mass_error": 6.3245849529769416e-15,
+        "max_power_error": 4.911435841359335e-17,
+        "max_force_error": 8.705167663103364e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          4.682455300000001,
+          3.3831046000000002,
+          4.4326869,
+          4.4115158999999995
+        ],
+        "assembly_s": [
+          0.667988,
+          0.44511270000000003,
+          0.7611323,
+          0.7310227
+        ],
+        "linear_s": [
+          2.06108,
+          1.9814372000000002,
+          3.1065277,
+          3.2735526999999998
+        ],
+        "nonlinear_s": [
+          3.6718129,
+          2.6696797000000005,
+          4.208632699999999,
+          4.233324900000001
+        ],
+        "commit_s": [
+          0.027262099999999734,
+          0.023583099999999746,
+          0.03668450000000156,
+          0.022584500000000673
+        ],
+        "output_s": [
+          0.9692980000000002,
+          0.682366,
+          0.18135030000000008,
+          0.13851000000000013
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "endpoint_outlet": 6.349393146282206e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025343455e-07,
+        "stage_interface_power": 0.0010147069824107935,
+        "stage_wall_flux": 0.01246258949364103,
+        "endpoint_mean_pressure": 3.4925376450300206e-09,
+        "started_utc": "2026-12-28T04:27:26.700691+00:00",
+        "wall_s": 19.469483800000035,
+        "rss_bytes": 3460599808,
+        "log_sha256": "ebebc6ad9ded2a4de561c2a1f8aeb5638d54b949576eb02c40e0140897b86161",
+        "history_sha256": "2088fbe8f2d97701c99f848026b9b9124bdc6410774dd3c75ffdc8d6426996a6"
+      },
+      {
+        "dofs": 213390,
+        "nnz": 13500925,
+        "setup_s": 0.3844347,
+        "coo_entries": 14126566,
+        "coo_contributions": 86832672,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.9517453243856878,
+        "max_residual": 9.517453012845948e-14,
+        "min_fluid_j": 0.9999999999507002,
+        "min_solid_j": 0.9999139899631955,
+        "max_mass_error": 6.3245849529769416e-15,
+        "max_power_error": 4.911435841359335e-17,
+        "max_force_error": 8.705167663103364e-15,
+        "max_inlet_error": 2.740863092043355e-16,
+        "step_s": [
+          4.677930099999999,
+          3.2948274999999994,
+          4.125937,
+          3.202378600000001
+        ],
+        "assembly_s": [
+          1.07734,
+          0.5912786,
+          0.6924677,
+          0.7108832
+        ],
+        "linear_s": [
+          2.36791,
+          2.1877337,
+          2.4005441,
+          2.0055908000000002
+        ],
+        "nonlinear_s": [
+          4.4722724,
+          3.0813982000000006,
+          3.408382699999999,
+          2.9633186999999985
+        ],
+        "commit_s": [
+          0.027979900000000058,
+          0.017167399999999944,
+          0.03352920000000026,
+          0.029400800000001226
+        ],
+        "output_s": [
+          0.1645126999999995,
+          0.1870093999999991,
+          0.6721442,
+          0.19534490000000204
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          40,
+          41,
+          43,
+          41
+        ],
+        "endpoint_outlet": 6.349393146282206e-08,
+        "endpoint_inlet": 0.013900656614356967,
+        "endpoint_position": 1.0112315025343455e-07,
+        "stage_interface_power": 0.0010147069824107935,
+        "stage_wall_flux": 0.01246258949364103,
+        "endpoint_mean_pressure": 3.4925376450300206e-09,
+        "started_utc": "2026-12-28T04:27:46.284550+00:00",
+        "wall_s": 18.14504829999987,
+        "rss_bytes": 3462938624,
+        "log_sha256": "eeac11d4fe8e3298c5b1cd56e2a3a12dadd6ec115235743e4f84946b93bfa063",
+        "history_sha256": "2088fbe8f2d97701c99f848026b9b9124bdc6410774dd3c75ffdc8d6426996a6"
+      }
+    ],
+    "hex": [
+      {
+        "dofs": 1273353,
+        "nnz": 146248534,
+        "setup_s": 2.04343058,
+        "coo_entries": 149749811,
+        "coo_contributions": 348285696,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.989854608015283,
+        "max_residual": 9.898750137324045e-14,
+        "min_fluid_j": 0.9999999999770337,
+        "min_solid_j": 0.9998935977631888,
+        "max_mass_error": 2.882763472378258e-14,
+        "max_power_error": 1.3064636178450328e-17,
+        "max_force_error": 1.1264304918510992e-14,
+        "max_inlet_error": 7.754213937616328e-16,
+        "step_s": [
+          51.397007032000005,
+          43.35830969999999,
+          28.98681640000001,
+          27.64038260000001
+        ],
+        "assembly_s": [
+          9.94718,
+          9.3079267,
+          7.670897100000001,
+          7.0565866999999995
+        ],
+        "linear_s": [
+          28.9226,
+          30.133882800000002,
+          19.5725976,
+          18.563622600000002
+        ],
+        "nonlinear_s": [
+          50.75105616,
+          42.739210099999994,
+          28.579464399999992,
+          27.189115000000015
+        ],
+        "commit_s": [
+          0.12052400000000318,
+          0.17873720000000048,
+          0.13798069999999996,
+          0.15608969999999545
+        ],
+        "output_s": [
+          0.5102989000000022,
+          0.42211829999999395,
+          0.253518200000002,
+          0.2772026000000096
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          49,
+          52,
+          55,
+          53
+        ],
+        "endpoint_outlet": 6.204282140957542e-08,
+        "endpoint_inlet": 0.013900656614357468,
+        "endpoint_position": 6.941163558198776e-08,
+        "stage_interface_power": 0.0010007583590874605,
+        "stage_wall_flux": 0.012462590857842142,
+        "endpoint_mean_pressure": 3.1087385298364557e-09,
+        "started_utc": "2026-12-28T04:22:47.153871+00:00",
+        "wall_s": 156.8394033059999,
+        "rss_bytes": 21563686912,
+        "log_sha256": "92fcbf70769867241ad1c2af5c55335bdf95fd266f129c79dcdc825e46f876ae",
+        "history_sha256": "daae0e916c9addb3586f1a83ba07b51b52cb256013a0076a3019694b41e23e62"
+      },
+      {
+        "dofs": 1273353,
+        "nnz": 146248534,
+        "setup_s": 1.5769186,
+        "coo_entries": 149749811,
+        "coo_contributions": 348285696,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.989854608015283,
+        "max_residual": 9.898750137324045e-14,
+        "min_fluid_j": 0.9999999999770337,
+        "min_solid_j": 0.9998935977631888,
+        "max_mass_error": 2.882763472378258e-14,
+        "max_power_error": 1.3064636178450328e-17,
+        "max_force_error": 1.1264304918510992e-14,
+        "max_inlet_error": 7.754213937616328e-16,
+        "step_s": [
+          34.5494258,
+          26.2288707,
+          34.2235197,
+          33.17599580000001
+        ],
+        "assembly_s": [
+          7.67396,
+          6.754218100000001,
+          7.5604574,
+          7.6229038000000005
+        ],
+        "linear_s": [
+          19.0279,
+          16.9234892,
+          24.7370626,
+          23.4300652
+        ],
+        "nonlinear_s": [
+          34.1803234,
+          25.7333912,
+          33.7369415,
+          32.65309219999999
+        ],
+        "commit_s": [
+          0.10216139999999996,
+          0.1315111999999985,
+          0.1270221000000049,
+          0.1484939000000054
+        ],
+        "output_s": [
+          0.2542147000000057,
+          0.34871290000000243,
+          0.33808709999999564,
+          0.3577227000000107
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          49,
+          52,
+          55,
+          53
+        ],
+        "endpoint_outlet": 6.204282140957542e-08,
+        "endpoint_inlet": 0.013900656614357468,
+        "endpoint_position": 6.941163558198776e-08,
+        "stage_interface_power": 0.0010007583590874605,
+        "stage_wall_flux": 0.012462590857842142,
+        "endpoint_mean_pressure": 3.1087385298364557e-09,
+        "started_utc": "2026-12-28T04:25:13.766896+00:00",
+        "wall_s": 132.8373870999999,
+        "rss_bytes": 21554536448,
+        "log_sha256": "9bb5011a5fedd2b39a825ea5e6a63eb88f8f8c4e2c564153d93bfdffff69c0c8",
+        "history_sha256": "daae0e916c9addb3586f1a83ba07b51b52cb256013a0076a3019694b41e23e62"
+      },
+      {
+        "dofs": 1273353,
+        "nnz": 146248534,
+        "setup_s": 2.1939157,
+        "coo_entries": 149749811,
+        "coo_contributions": 348285696,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.989854608015283,
+        "max_residual": 9.898750137324045e-14,
+        "min_fluid_j": 0.9999999999770337,
+        "min_solid_j": 0.9998935977631888,
+        "max_mass_error": 2.882763472378258e-14,
+        "max_power_error": 1.3064636178450328e-17,
+        "max_force_error": 1.1264304918510992e-14,
+        "max_inlet_error": 7.754213937616328e-16,
+        "step_s": [
+          53.764647040999996,
+          45.158526396,
+          44.226488368000005,
+          49.056288475
+        ],
+        "assembly_s": [
+          10.2977,
+          9.821990965,
+          9.924947684000001,
+          10.268689998
+        ],
+        "linear_s": [
+          30.2353,
+          31.298593513,
+          31.616774878,
+          34.774816593
+        ],
+        "nonlinear_s": [
+          53.068012799,
+          44.581282953999995,
+          43.65508083500001,
+          47.96047889100001
+        ],
+        "commit_s": [
+          0.1387678500000007,
+          0.15389985000000195,
+          0.13969470000000683,
+          0.26343694199999845
+        ],
+        "output_s": [
+          0.5401585580000017,
+          0.3907647249999968,
+          0.40422620000001075,
+          0.8065269340000043
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          49,
+          52,
+          55,
+          53
+        ],
+        "endpoint_outlet": 6.204282140957542e-08,
+        "endpoint_inlet": 0.013900656614357468,
+        "endpoint_position": 6.941163558198776e-08,
+        "stage_interface_power": 0.0010007583590874605,
+        "stage_wall_flux": 0.012462590857842142,
+        "endpoint_mean_pressure": 3.1087385298364557e-09,
+        "started_utc": "2026-12-28T04:28:04.502716+00:00",
+        "wall_s": 200.04795889600018,
+        "rss_bytes": 21553360896,
+        "log_sha256": "bf89d39498db032811250c780e4495e1845cd2f9e518635716c3ff44681a6ac8",
+        "history_sha256": "daae0e916c9addb3586f1a83ba07b51b52cb256013a0076a3019694b41e23e62"
+      }
+    ]
+  },
+  "order": [
+    [
+      1,
+      "tet"
+    ],
+    [
+      1,
+      "hex"
+    ],
+    [
+      2,
+      "hex"
+    ],
+    [
+      2,
+      "tet"
+    ],
+    [
+      3,
+      "tet"
+    ],
+    [
+      3,
+      "hex"
+    ]
+  ],
+  "summary": {
+    "tet": {
+      "cells": 199680,
+      "nodes": 35073,
+      "dofs": 213390,
+      "nnz": 13500925,
+      "coo_entries": 14126566,
+      "coo_contributions": 86832672,
+      "samples": 3,
+      "wall_s": 18.366240314999914,
+      "setup_s": 0.3844347,
+      "rss_gib": 3.2251129150390625,
+      "step_s": 3.85004327475,
+      "steady_step_s": 3.5410477000000005,
+      "assembly_s": 0.651313925,
+      "linear_s": 2.50241373925,
+      "nonlinear_s": 3.6323624997500006,
+      "commit_s": 0.02752855000000043,
+      "output_s": 0.30475280000000016,
+      "step_min_s": 3.8252683000000003,
+      "step_max_s": 4.227440675,
+      "assembly_min_s": 0.59839674175,
+      "assembly_max_s": 0.767992375,
+      "newton": 8,
+      "iterations": 165,
+      "matrices": 8,
+      "per_million_dofs_s": 3.052223276629645,
+      "per_million_nnz_s": 0.04824217044387699,
+      "per_million_fluid_points_s": 0.963710234670928,
+      "max_mass_error": 6.3245849529769416e-15,
+      "max_force_error": 8.705167663103364e-15,
+      "max_power_error": 4.911435841359335e-17,
+      "max_inlet_error": 2.740863092043355e-16,
+      "max_residual": 9.517453012845948e-14,
+      "max_true_residual_fraction": 0.9517453243856878,
+      "min_fluid_j": 0.9999999999507002,
+      "min_solid_j": 0.9999139899631955,
+      "endpoint_outlet": 6.349393146282206e-08,
+      "endpoint_inlet": 0.013900656614356967,
+      "endpoint_position": 1.0112315025343455e-07,
+      "stage_interface_power": 0.0010147069824107935,
+      "stage_wall_flux": 0.01246258949364103,
+      "endpoint_mean_pressure": 3.4925376450300206e-09,
+      "wall_s_vs_tet": 1.0,
+      "step_s_vs_tet": 1.0,
+      "assembly_s_vs_tet": 1.0,
+      "linear_s_vs_tet": 1.0,
+      "per_million_dofs_s_vs_tet": 1.0
+    },
+    "hex": {
+      "cells": 200000,
+      "nodes": 205758,
+      "dofs": 1273353,
+      "nnz": 146248534,
+      "coo_entries": 149749811,
+      "coo_contributions": 348285696,
+      "samples": 3,
+      "wall_s": 156.8394033059999,
+      "setup_s": 2.04343058,
+      "rss_gib": 20.082748413085938,
+      "step_s": 37.845628933,
+      "steady_step_s": 33.328502900000004,
+      "assembly_s": 8.495647625,
+      "linear_s": 24.298175750000002,
+      "nonlinear_s": 37.314711415,
+      "commit_s": 0.14833289999999977,
+      "output_s": 0.36578450000000196,
+      "step_min_s": 32.044453000000004,
+      "step_max_s": 48.05148757,
+      "assembly_min_s": 7.402884825,
+      "assembly_max_s": 10.07833216175,
+      "newton": 8,
+      "iterations": 209,
+      "matrices": 8,
+      "per_million_dofs_s": 6.671871527376934,
+      "per_million_nnz_s": 0.058090480585603683,
+      "per_million_fluid_points_s": 0.7901457984561012,
+      "max_mass_error": 2.882763472378258e-14,
+      "max_force_error": 1.1264304918510992e-14,
+      "max_power_error": 1.3064636178450328e-17,
+      "max_inlet_error": 7.754213937616328e-16,
+      "max_residual": 9.898750137324045e-14,
+      "max_true_residual_fraction": 0.989854608015283,
+      "min_fluid_j": 0.9999999999770337,
+      "min_solid_j": 0.9998935977631888,
+      "endpoint_outlet": 6.204282140957542e-08,
+      "endpoint_inlet": 0.013900656614357468,
+      "endpoint_position": 6.941163558198776e-08,
+      "stage_interface_power": 0.0010007583590874605,
+      "stage_wall_flux": 0.012462590857842142,
+      "endpoint_mean_pressure": 3.1087385298364557e-09,
+      "wall_s_vs_tet": 8.539548683674111,
+      "step_s_vs_tet": 9.829922998841482,
+      "assembly_s_vs_tet": 13.043859955857693,
+      "linear_s_vs_tet": 9.709895437707445,
+      "per_million_dofs_s_vs_tet": 2.185905460607132
+    }
+  }
+}

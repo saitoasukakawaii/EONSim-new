@@ -1,4 +1,5 @@
 #include "assembly_plan.hpp"
+#include "eonsim/volume_view.hpp"
 #include "rcr_coupling.hpp"
 #include <algorithm>
 #include <limits>
@@ -19,20 +20,22 @@ FsiAssemblyPlan::FsiAssemblyPlan(const MeshPartition& mesh,const ReducedLayout& 
     constexpr std::size_t max_dofs=FsiCellComponents::max_dofs;
     static_assert(max_dofs*max_dofs-1<=std::numeric_limits<std::uint16_t>::max(),
                   "The largest local tangent index must fit the COO slot type");
-    if(mesh.general3d || mesh.topological_dimension!=3)
-        throw std::runtime_error("Monolithic FSI assembly requires a native Tet4 partition");
+    if(mesh.topological_dimension!=3)
+        throw std::runtime_error("Monolithic FSI assembly requires a volume mesh");
     const int nc=reduced.components;
     weighted=mesh.reference_projection;
     std::size_t slots=0;
-    for(const auto& cell:mesh.cells) {
+    const auto count=volume_size(mesh);
+    for(std::size_t e=0;e<count;++e) {
+        const auto cell=volume_cell(mesh,e);
         const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
         if(slots>std::numeric_limits<std::size_t>::max()-active.dofs())
             throw std::overflow_error("Too many local FSI assembly slots");
         slots+=active.dofs();
     }
-    cells.reserve(mesh.cells.size()); rows.reserve(slots); columns.reserve(slots); mesh_trace.reserve(slots);
-    for(std::size_t e=0;e<mesh.cells.size();++e) {
-        const auto& cell=mesh.cells[e];
+    cells.reserve(count); rows.reserve(slots); columns.reserve(slots); mesh_trace.reserve(slots);
+    for(std::size_t e=0;e<count;++e) {
+        const auto cell=volume_cell(mesh,e);
         const auto active=fsi_cell_components(nc,domains,cell.physical_tag,cell.nodes.size());
         const auto offset=rows.size();
         FsiCellAssembly entry{active,offset,0,0};
@@ -226,14 +229,14 @@ void FsiAssemblyPlan::prepare_runs(const MeshPartition& mesh,const ReducedLayout
     // rows, columns, order, sources and targets for every cell. During setup
     // target is the first global column, then the first local COO value slot.
     constexpr int fields=ElasticComponents::components;
-    constexpr int max_dofs=Tet4Topology::nodes*fields;
+    constexpr int max_dofs=FsiCellComponents::max_dofs;
     static_assert(max_dofs<=std::numeric_limits<std::uint8_t>::max());
     bool allowed[fields][fields]{};
     for(int i=0;i<fields;++i)for(int j=0;j<fields;++j) allowed[i][j]=fsi_cell_coupling(i,j,blocks);
     const auto visit=[&](const FsiCellAssembly& cell,const auto& emit) {
         const auto active=cell.active;
         const int nd=active.dofs();
-        // The four test nodes share the same trial map per component.
+        // All test nodes share the same trial map per component.
         std::array<std::array<Run,max_dofs>,fields> segments;
         std::array<int,fields> counts;
         counts.fill(-1);

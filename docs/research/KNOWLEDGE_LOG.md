@@ -1,5 +1,53 @@
 # EONSim Knowledge Log
 
+## 2026-12-28 | Womersley 与界面运动
+
+[运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。
+
+## 2026-12-28 | 周期检查点与 WK3 修正
+
+[算法草稿](../../website/drafts/fsi-wk3-cycle-update.md)说明起点与末端修正的区别、1D 响应矩阵、恢复时的压力同步和抵消风险。代码 a965223，证据见[会话记录](../development/CODEX_SESSION_LOG.md)。尚需评估其他网络下的耦合近似和跨周期误差，未发布。
+
+## 2026-12-28 | 原生 Tet4 + Prism6 薄层
+
+[技术草稿](../../website/drafts/fsi-prism6-layers.md)说明 Prism6 几何二阶导数、行向量化、自然序速度块和三列 ALE 代入。实现基于 `80e77a6` 加工作树，正式对照源码摘要 `96ec5b95`。[使用说明](../development/FSI_VOLUME_ELEMENTS.md)和[计时与精度证据](data/fsi-prism6/README.md)覆盖合成弓形及两种层厚的同节点圆管。待审核速度块收益的可重复性、弓形算例进入带分支真实几何的适用性和长周期表现。草稿未发布。
+
+## 2026-12-28 | 圆管 FSI 的全矩阵访存和耦合通信
+
+[技术草稿](../../website/drafts/fsi-compact-spmv.md)记录行块索引压缩条件、系数复用、耦合交换和剩余差距的估算。实现基于 `80e77a6` 加工作树 `341c38da`。参见[使用说明](../development/FSI_VOLUME_ELEMENTS.md)和[单机双精度算例、误差及计时](data/fsi-spmv/README.md)。审核重点是启动段零块的代表性、通信合并在多机的收益以及逻辑读量与硬件计数器的区别。草稿未发布。
+
+## 2026-12-28 | 首步矩阵自检与 Hex8 求解成本
+
+[圆管分块计算草稿](../../website/drafts/fsi-hex8-block-costs.md)解释首步矩阵乘法验证、节点块 ILU、标量 ALE 因子与 PETSc 只读数组寿命。[操作说明](../development/FSI_VOLUME_ELEMENTS.md)和[分项证据](data/fsi-hex8-blocks/README.md)对应 `80e77a6` 加工作树，主测与最终构建摘要前缀为 `fd02bfbb`、`06c69044`。单机约 21 万未知量结果仅覆盖启动段。审核需关注对照基线、网格加速度检查线和计时波动。草稿未发布。
+
+## 2026-12-28 | 等自由度下的单体 FSI 成本
+
+[等自由度圆管草稿](../../website/drafts/fsi-hex8-equal-dofs.md)说明邻接宽度、压力常量作用保持、Q1 混合导数和几何半粗化。实现基于 `80e77a6` 及本地改动。参见[求解选项](../development/FSI_VOLUME_ELEMENTS.md)与[原始计时及精度核验](data/fsi-hex8/README.md)。方向作用和压力层次通过验证，Hex8 尚未稳定追平 Tet4。待审问题为压力参数对其他工况的适用性、网格加速度的误差要求和完整周期负载代表性。未发布。
+
+## 2026-12-28 | 共形单体 FSI 的混合体积分与性能
+
+[混合网格圆管基准草稿](../../website/drafts/conforming-fsi-volume-benchmark.md)从映射 Hessian、ALE 几何导数和界面功率推导可核验量。实现基于 `80e77a6` 加本地工作树，[开发说明](../development/FSI_VOLUME_ELEMENTS.md)与[测量数据](data/fsi-volumes/README.md)区分单元、场、整步及归一化成本。审核时需区分积分敏感性与空间误差，评估目标管壁分辨率及长时间窗代表性。单机结果，待审，未发布。
+
+## 2026-12-19 | FSI 一维初场映射
+
+[初始化算法草稿](../../website/drafts/fsi-one-dimensional-initial-fields.md) 记录双路径网络的环流自由度、几何切面与有限元弱通量之间的区别。见 [模块和验证边界](../development/FSI_INITIALIZATION_1D.md)。基线 00a6d87 加本地预处理模块，未发布。
+
+## 2026-12-26 | FSI Schur P0
+
+[固定稀疏图上的 FSI 速度逆修正](../../website/drafts/fsi-schur-adaptive-velocity.md) 记录公式、行和启发式、内核边界与选测。大规模成本仍待核验。
+
+## 2026-12-26 | CUDA-01
+
+[在 CPU 端复核 CUDA 有限元求解](../../website/drafts/cuda-krylov-fsi-hex.md)为待审草稿。基于 `00a6d87` 的本地工作树。记录 AIJ 远列加法的最小复现、FGMRES 监视器候选解、Hex 收缩及 ALE 方向导数，区分了代数推导、实际代码、独立验证与硬件计时。构建和复现入口见 [CUDA 计算说明](../development/CUDA_COMPUTE.md)。单卡实测，多卡和生产窗口未验证，未发布。
+
+## 2026-12-26 | FSI-PackSolo
+
+[速度逆、结构三角求解与 ALE 层次](../../website/drafts/fsi-packsolo-schur-ale.md)记录保图缺陷修正的两跳工作区、节点因子预消元、层次副本和线程划分。显式删零可能没有实际压缩，行和集总也可能被完全截断，需报告命中率。仅保留文章草稿。 两种大网格结论待单次 Slurm 批次 fsi-pack-00a6d87-1226 的最终归档。
+
+## 2026-12-25 | FSI-BIPN
+
+[算法说明草稿](../../website/drafts/fsi-bipn-flexible-arnoldi.md)记录整列优先、独立配权、归约批量化及退化回退。算子像必须用当前切线重算。计时需同时记录实际保留列数和预条件器调用次数。 大网格结论待单次 Slurm 批次 fsi-bipn-00a6d87-1225 汇总。
+
 ## 2026-12-26 | 跨算例求解器配置与回归
 
 [如何确认一次 Krylov 优化真的生效](../../website/drafts/portable-solver-reuse.md)为待审草稿。记录物理角色映射、当前算子投影、Woodbury 保护和按同轮成本调参。小算例计时存在波动。候选即使排名第一，也需同时核验真实残差及实际复用证据。
@@ -1368,3 +1416,13 @@ M5 单向量乘通过在建图时交换物理排列消除每次全向量重排�
 ## 2026-12-23 | FSI-MP | 原生 MatNest 与 N9 的配对试验
 
 M5 的融合执行图只保留跨场面板和数值映射。每次重新发布精确切线都重新取数。R5 在装配之后用同一组远端载荷同时计算当前和差值作用，合并本地与远端行贡献后再平方。诊断残差要求当前矩阵版本、解与右端一致。详见[开关及配对协议](../../website/drafts/fsi-matnest-m5.md)。
+
+## 2026-12-30 | W1 多步结构响应与自适应结构粗空间的判据
+
+W1 的载荷只在界面上，单步只能看到界面到界面的作用。沿结构内部返回界面的路径至少需要两步。W2/W4 在施加界面阻抗增益前计算整块传播，增益只使用一次。比较 Ŝq 时固定当前切线、压力方向和保留的阻抗，分开记录线上已复用矩阵和重新构造的 PackSolo。诊断用全非压力块参考作用，报告只采用原方程相对残差不超过 1e−8 的历史压力输出。
+
+结构求解另用实际局部 ASM-ICC 的 (I−BK)Z 选秩，探测得到的 BKZ 可复用。候选空间限制了可识别的误差，覆盖率不能代表完整结构谱。压力近似改善、结构迭代节约与总时间节约是三项独立判断。详见 [设计与验收](../../benchmarks/kernels/fsi_server/W1.md)。
+
+## 2026-12-30 | P1 压力局部更新和收敛诊断
+
+[算法草稿](../../website/drafts/fsi-p1-local-refresh.md) 记录固定界面项时的漂移判据、同方向参考作用及独立复用边界。漂移衡量两个近似的差异，真实 Schur 作用误差依赖额外参考求解。两者都不能单独预测 FGMRES 或总时间。证据包括代数推导、工作树实现及小网格对照。双网格性能待核实。复审时关注不同轨迹的采样差异以及局部更新的摊销成本。

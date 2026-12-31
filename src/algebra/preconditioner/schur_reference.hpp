@@ -1,10 +1,12 @@
 #pragma once
 #include "full_schur_reference.hpp"
+#include "joint_schur_audit.hpp"
 // Diagnostic for the frozen block elimination. No coupling between the
 // interiors of the structure and velocity blocks is eliminated here. The
 // independent velocity solve replaces H_v only. No change to production P.
 struct SchurReference {
     FullSchurReference coupled;
+    JointSchurAudit joint;
     using Vector=TraceResponse::Vector;
     PetscOwner<KSP,KSPDestroy> solver;
     PetscOwner<Mat,MatDestroy> velocity;
@@ -13,8 +15,11 @@ struct SchurReference {
     void update(Mat root,NodalSchur& fresh) {
         coupled.begin(fresh.comm,root);
         const bool first=!velocity.get();
+        if(coupled.audits==1) joint.read(fresh,coupled);
+        if(joint.enabled()&&(!coupled.current||joint.lumped())) return;
         auto rows=fresh.first_block.get();
         EONSIM_PETSC(MatCreateSubMatrix(root,rows,rows,first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,velocity.put()));
+        if(joint.enabled()) return;
         if(first) {
             EONSIM_PETSC(MatCreateVecs(velocity.get(),x.put(),rhs.put()));
             EONSIM_PETSC(VecDuplicate(x.get(),r.put()));

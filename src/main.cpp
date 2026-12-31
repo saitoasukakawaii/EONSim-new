@@ -1,4 +1,5 @@
 #include "eonsim/config.hpp"
+#include "core/gpu_device.hpp"
 #include "core/collective_stage.hpp"
 #include "core/solve_log.hpp"
 #include "eonsim/solve_progress.hpp"
@@ -425,6 +426,10 @@ int main(int argc, char* argv[])
                          "       [-log_phases] [-log_convergence] [-log_heartbeat seconds] [-log_file new.log] (fluid/FSI)\n"
                          "       [-log_physics] (FSI)\n"
                          "       [-diagnostics basic|full] [-block_pc] [-solver_report] [-fluid_coo|-fsi_coo]\n"
+                         "       [-eon_gpu] [-fsi_gpu_assembly] [-eon_gpu_device N] [-eon_gpu_report] (CUDA)\n"
+                         "       [-eon_gpu_schur [-eon_gpu_schur_check]] (with -eon_gpu -schur_pc [-schur_local_ilu])\n"
+                         "       [-eon_gpu_sell [-eon_gpu_sell_c 32] [-eon_gpu_sell_sigma 256]\n"
+                         "                      [-eon_gpu_sell_share_columns true|false]] (assembled AIJ)\n"
                          "       [-eon_threads_assembly N] [-eon_threads_write N] [-eon_threads_icc N]\n"
                          "       [-eon_threads_spmv N] [-eon_threads_halo N] [-eon_threads_arnoldi N] [-eon_cost_report]\n"
                          "       [-fluid_threads N] [-fluid_matrix_cache_mb N] [-fluid_aij_slots] [-fluid_element_report]\n"
@@ -452,6 +457,19 @@ int main(int argc, char* argv[])
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-inspect",&inspect,nullptr));
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-dry_run",&dry_run,nullptr));
             config.inspect=inspect||dry_run;
+            const auto gpu=eonsim::gpu::options(PETSC_COMM_WORLD);
+            if((gpu.enabled||gpu.fsi_assembly)&&(config.inspect||prepare))
+                throw std::runtime_error("GPU execution is incompatible with inspect or prepare");
+            if(gpu.fsi_assembly&&(!config.is(PhysicsModel::fsi)||config.fixed_interface))
+                throw std::runtime_error("-fsi_gpu_assembly requires monolithic FSI");
+            if(gpu.schur&&!config.is(PhysicsModel::fluid)&&(!config.is(PhysicsModel::fsi)||config.fixed_interface))
+                throw std::runtime_error("-eon_gpu_schur requires monolithic fluid or FSI");
+            if(gpu.enabled) {
+                if(config.is(PhysicsModel::motion)&&config.motion.mode==eonsim::MotionConfig::Mode::rigid)
+                    throw std::runtime_error("-eon_gpu requires an assembled linear system");
+                if(config.is(PhysicsModel::fluid)&&config.fluid.coupling!=eonsim::FluidConfig::Coupling::monolithic)
+                    throw std::runtime_error("-eon_gpu requires monolithic fluid coupling");
+            }
             if(config.inspect&&prepare)throw std::runtime_error("inspect/dry_run does not create partitions; run -prepare separately");
             if(config.inspect&&(config.is(PhysicsModel::solid)||config.is(PhysicsModel::motion)))
                 throw std::runtime_error("Native inspect currently supports Poisson, fluid, scalar2d, stokes2d, scalar3d, fixed_interface and FSI");
@@ -560,14 +578,16 @@ int main(int argc, char* argv[])
             if (diagnostics != "basic" && diagnostics != "full") throw std::runtime_error("diagnostics must be basic or full");
             const bool volume_problem=!config.fixed_interface &&
                 (config.is(PhysicsModel::poisson)||config.is(PhysicsModel::fluid)||config.is(PhysicsModel::solid)||
-                 config.is(PhysicsModel::motion));
+                 config.is(PhysicsModel::motion)||config.is(PhysicsModel::fsi));
             const bool tagged_fluid=config.is(PhysicsModel::fluid)&&!config.fluid.boundaries.empty();
             const auto read_mesh=[&] {
                 if(config.dimension()==2)return eonsim::read_gmsh2d(config.mesh);
                 if(config.is(PhysicsModel::scalar3d))return eonsim::read_gmsh3d(config.mesh);
                 if(config.fixed_interface)return eonsim::read_fsi_domains(config.mesh,config.fixed_interface->domains);
+                if(config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty())
+                    return eonsim::read_fsi_domains(config.mesh,config.fsi.domains);
                 if(volume_problem)return eonsim::read_mechanics_mesh(config.mesh,tagged_fluid,config.is(PhysicsModel::fluid));
-                return config.is(PhysicsModel::fsi)&&!config.fsi.domains.solid_mesh.empty()?eonsim::read_fsi_domains(config.mesh,config.fsi.domains):eonsim::read_gmsh22(config.mesh);
+                return eonsim::read_gmsh22(config.mesh);
             };
             if (prepare) {
                 PetscInt parts = 1;
@@ -614,7 +634,7 @@ int main(int argc, char* argv[])
                 if(mesh.topological_dimension!=config.dimension() ||
                    (!volume_problem && mesh.general3d!=config.is(PhysicsModel::scalar3d)))
                     throw std::runtime_error("Partition topology does not match selected physics");
-                if(volume_problem && mesh.general3d && vtu_options.hdf5)
+                if(volume_problem && mesh.general3d && vtu_options.hdf5 && !config.is(PhysicsModel::fsi))
                     throw std::runtime_error("General 3D volume fields require ASCII or binary VTU output");
                 if(mesh.general3d&&mesh.reference_projection)
                     throw std::runtime_error("Nonmatching interfaces currently require Tet4 domains");

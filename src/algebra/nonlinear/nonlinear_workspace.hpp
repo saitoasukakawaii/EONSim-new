@@ -7,6 +7,7 @@
 #include "snes_callbacks.hpp"
 #include "../linear/linear_callbacks.hpp"
 #include "../linear/linear_policy.hpp"
+#include "../linear/gpu_solver.hpp"
 #include "../preconditioner/adaptive_pc.hpp"
 #include <cstdint>
 
@@ -35,6 +36,7 @@ struct NonlinearSystem::Workspace {
     nonlinear_detail::LinearDiagnostics diagnostics;
     nonlinear_detail::AdaptivePcState adaptive_pc;
     nonlinear_detail::LinearPolicy linear_policy;
+    gpu::Options gpu_options;
     PcBlock plan;
     nonlinear_detail::FsiNest nest;
     PcSchurUpdates pc_updates; // Must outlive the SNES/KSP/PC holding its USER matrices.

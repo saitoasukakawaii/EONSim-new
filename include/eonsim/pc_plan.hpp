@@ -89,6 +89,8 @@ struct PcBlock {
     // Stored on the fluid Schur node. Rows index the root, groups index the compact trace.
     std::vector<PetscInt> trace_rows;
     std::vector<std::vector<PetscInt>> trace_groups;
+    // Optional full solid block numbering for the wall response polynomial.
+    std::vector<std::vector<PetscInt>> wall_groups;
     // Optional owned metadata for geometric interface probes. Pressure rows
     // use the pressure child order; a boundary pressure has no spatial point.
     std::vector<unsigned char> trace_components,trace_pressure_vertex;

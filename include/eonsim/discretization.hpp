@@ -52,6 +52,9 @@ template<int Dimension,bool Elastic> struct CoupledComponents {
     static constexpr int structure_offset=mesh_offset+dimension;
     static constexpr int components=structure_offset+(Elastic?dimension:0);
     static constexpr bool elastic=Elastic;
+    template<class Index> static constexpr auto dof(Index node,int component=0) {
+        return node*components+component;
+    }
     static constexpr bool is_mesh(int c) { return c>=mesh_offset && c<structure_offset; }
 };
 template<class Element,bool Elastic> struct CoupledLayout

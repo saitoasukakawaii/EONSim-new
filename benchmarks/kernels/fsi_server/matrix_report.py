@@ -1,5 +1,6 @@
 """Offline report even if a predecessor never created its trial directory."""
 import csv
+import gzip
 import html
 import json
 import os
@@ -28,23 +29,28 @@ def timing(detail,folder,record):
     label=record['trial']
     ranks=record['ranks']
     times=defaultdict(lambda:defaultdict(float))
+    calls=defaultdict(lambda:defaultdict(int))
     for rank in range(ranks):
         path=folder/('rank.%d.log'%rank)
-        if path.exists():
+        archive=path.with_name(path.name+'.gz')
+        if path.is_file():
             lines=path.read_text(errors='replace').splitlines()
-        elif Path(str(path)+'.gz').exists():
-            import gzip
-            with gzip.open(str(path)+'.gz','rt',errors='replace') as stream:
+        elif archive.is_file():
+            with gzip.open(str(archive),'rt',errors='replace') as stream:
                 lines=stream.read().splitlines()
         else:
             continue
         for d in rows(lines,'outer_trace'):
             for name in ('spmv','dot','update','norm','scale','reduce'):
                 times['outer_'+name][rank]+=float(d[name])
+                if name+'_calls' in d:
+                    calls['outer_'+name][rank]+=int(d[name+'_calls'])
         for d in rows(lines,'block_trace'):
             key=d['prefix']+'.'+d['role']
             times[key][rank]+=float(d['inclusive'])
             times[key+'.self'][rank]+=float(d['self'])
+            if 'calls' in d:
+                calls[key][rank]+=int(d['calls'])
         for d in rows(lines,'icc_cost'):
             for key in ('factor_s','triangular_s'):
                 times[d['prefix']+'.'+key][rank]+=float(d[key])
@@ -54,8 +60,11 @@ def timing(detail,folder,record):
                 times[key][rank]+=float(d[name])
     for key,samples in sorted(times.items()):
         avg=st.mean(samples.values())
+        counts=calls.get(key,{})
         detail['krylov' if key.startswith('outer_') else 'blocks'].append(
             dict(trial=label,scope=record['stage'],metric=key,sampled_ranks=len(samples),
+                 min_calls=min(counts.values()) if len(counts)==ranks else None,
+                 max_calls=max(counts.values()) if len(counts)==ranks else None,
                  max_s=max(samples.values()),mean_s=avg,imbalance=max(samples.values())/avg if avg else None))
     if record['stage']=='diagnostic' and not any('.level' in k for k in times):
         detail['coverage'].append(dict(trial=label,item=record.get('mg_field','AMG'),reason='no level profiler evidence'))

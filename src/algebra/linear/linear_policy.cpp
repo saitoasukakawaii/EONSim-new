@@ -19,15 +19,20 @@ using DotValues=std::array<PetscScalar,max_recycle>;
 
 bool LinearPolicy::active() const { return inexact||capacity>0||deflation_capacity>0||predict_newton>0||krylov_predict; }
 
-void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible) {
+void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible,
+                              const AlgebraLayout* layout) {
     PetscBool requested=PETSC_FALSE,predict=PETSC_FALSE,depth_set=PETSC_FALSE;
     PetscBool batched=PETSC_FALSE,ordinals_set=PETSC_FALSE,spmm=PETSC_FALSE,gram=PETSC_FALSE;
+    PetscInt bipn_mode=0;
     KSPType type=nullptr;
     collective::local_stage(comm,"Krylov policy options",[&] {
         EONSIM_PETSC(KSPGetType(ksp,&type));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_predict",&predict,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_history",&prediction_depth,&depth_set));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_bipn_history",&bipn_history,nullptr));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_bipn_mode",&bipn_mode,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_forcing_strategy",&strategy,nullptr));
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-nonlinear_krylov_strict_history",&strict_depth,nullptr));
         if(!depth_set) prediction_depth=2;
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_batched",&batched,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-nonlinear_krylov_spmm",&spmm,nullptr));
@@ -73,6 +78,7 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
                            double(predict),double(prediction_depth),double(depth_set),
                            double(batched),double(prediction_ordinals),double(ordinals_set),double(spmm),
                            double(type&&std::strcmp(type,KSPPIPEFGMRES)==0),double(gram),double(guarded),double(staged),double(strategy),double(accel),
+                           double(bipn_history),double(bipn_mode),double(strict_depth),
                            double(early),early_low,early_high,stagnation,terminal_ratio,stage_close,stage_slow,
                            stage_target,stage_cap,history_good,history_poor,history_reject,safeguard_floor,
                            budget_min,budget_max,budget_fraction,history_tighten,loose_budget,
@@ -81,10 +87,13 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
     double low[n]{},high[n]{};
     collective::check(comm,MPI_Allreduce(values,low,n,MPI_DOUBLE,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(values,high,n,MPI_DOUBLE,MPI_MAX,comm));
-    if(!std::equal(low+22,low+n,high+22)||
+    // BIPN and strict history use slots 22..24. Only the real thresholds
+    // following the EW switch are restricted to (0, 1].
+    constexpr int ew_switch=25;
+    if(!std::equal(low+ew_switch,low+n,high+ew_switch)||
        !(budget_min<=loose_budget&&loose_budget<=budget_max&&budget_max<1&&
          budget_low>0&&budget_low<budget_high&&std::isfinite(budget_high))||
-       !std::all_of(values+23,values+n-3,[](double v){return std::isfinite(v)&&v>0&&v<=1;})||
+       !std::all_of(values+ew_switch+1,values+n-3,[](double v){return std::isfinite(v)&&v>0&&v<=1;})||
        early_low>=early_high||stage_close>=stage_slow||history_good>=history_poor||history_poor>=history_reject)
         throw std::runtime_error("Invalid or rank-inconsistent EW / history thresholds");
     if(low[21]!=high[21]||low[21]<0||high[21]>65535) throw std::runtime_error("Inconsistent -eon_fsi_accel [0,65535]");
@@ -98,6 +107,35 @@ void LinearPolicy::initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,
         throw std::runtime_error("-nonlinear_krylov_spmm requires consistent batched Krylov prediction");
     if(low[17]!=high[17]||(high[17]&&!low[12]))
         throw std::runtime_error("-nonlinear_krylov_gram requires consistent batched Krylov prediction");
+    if(low[22]!=high[22]||low[22]<0||high[22]>4||(high[22]&&(!low[12]||low[10]!=4)))
+        throw std::runtime_error("-eon_bipn_history requires a consistent mode 0..4 and batched H4 prediction when enabled");
+    if(low[24]!=high[24]||low[24]<0||high[24]>max_history||
+       (high[24]&&(!low[0]||!low[9]||!low[12]||!low[18]||high[20]||high[22]||high[23])))
+        throw std::runtime_error("Strict history needs guarded batched EW-II without BIPN, depth 1..6 or 0 (off)");
+    if(low[23]!=high[23]) throw std::runtime_error("Inconsistent -eon_bipn_mode");
+    if(bipn_history||bipn_mode) collective::local_stage(comm,"BIPN physical layout",[&] {
+        PetscInt first=0,end=0;
+        EONSIM_PETSC(VecGetOwnershipRange(prototype,&first,&end));
+        if(!layout||!eligible||!prediction_eligible||layout->begin!=first||layout->owned!=end-first)
+            throw std::runtime_error("BIPN requires an unpermuted assembled FSI operator and true residual checks");
+        bipn_fields.assign(layout->owned,4);
+        constexpr const char* names[]={"velocity","pressure","structure","mesh"};
+        for(unsigned char f=0;f<4;++f) {
+            const auto field=layout->fields.find(names[f]);
+            if(field==layout->fields.end()) throw std::runtime_error("BIPN needs all four FSI field labels");
+            for(const auto id:field->second) {
+                if(id<first||id>=end||bipn_fields[id-first]!=4)
+                    throw std::runtime_error("BIPN fields overlap or contain non-owned rows");
+                bipn_fields[id-first]=f;
+            }
+        }
+        split_offsets.clear();
+        for(PetscInt i=0;i<layout->owned;++i) {
+            const auto field=bipn_fields[i];
+            if(field==4) throw std::runtime_error("BIPN fields do not cover all owned rows");
+            if(bipn_history&&(bipn_history==4?field>=2:field==1)) split_offsets.push_back(i);
+        }
+    });
     PetscBool scaled=PETSC_FALSE,nonzero=PETSC_FALSE,knoll=PETSC_FALSE;
     EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
     EONSIM_PETSC(KSPGetInitialGuessNonzero(ksp,&nonzero)); EONSIM_PETSC(KSPGetInitialGuessKnoll(ksp,&knoll));
@@ -145,6 +183,7 @@ void LinearPolicy::reset_forcing(KSP ksp) {
 
 void LinearPolicy::begin_solve(KSP ksp) {
     forcing_solves=projections=dot_batches=dot_products=vector_creations=0; seconds=0;
+    bipn_extensions=bipn_columns=0;
     history_calls.fill(0);
     gram_batches=gram_fallbacks=spmm_calls=spmm_fallbacks=0;
     if(krylov_predict) for(auto& slot:recent) {
@@ -313,19 +352,19 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
         if(krylov_predict) {
             if(ordinal<0||ordinal>=prediction_ordinals) return;
             auto& slot=recent[ordinal];
-            depth_used=slot.count;
+            depth_used=std::min<PetscInt>(slot.count,active_depth());
             if(strategy==9) {
                 if(pc_changed) depth_target[ordinal]=std::min(2,depth_target[ordinal]);
                 if(!depth_target[ordinal]) { depth_target[ordinal]=2; return; }
                 depth_used=std::min<int>(slot.count,depth_target[ordinal]);
             }
-            if(batched_prediction&&(depth_used>1||((accel&1)&&depth_used==1&&spmm_prediction))) {
+            if(batched_prediction&&(depth_used>1||(depth_used==1&&(bipn_history||((accel&1)&&spmm_prediction))))) {
                 const auto start=std::chrono::steady_clock::now();
                 project_batched(ksp,b,x,slot);
                 seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
                 return;
             }
-            if(slot.count>2) {
+            if(depth_used>2) {
                 // Older time steps may be almost dependent. Use the same
                 // reorthogonalization as recycling, with a stricter rank cut.
                 const auto start=std::chrono::steady_clock::now();
@@ -333,12 +372,12 @@ void LinearPolicy::before(KSP ksp,Vec b,Vec x) {
                 EONSIM_PETSC(VecNorm(b,NORM_2,&rhs));
                 EONSIM_PETSC(VecSet(x,0.));
                 if(std::isfinite(rhs)&&rhs>0)
-                    project(ksp,b,x,rhs,slot.corrections.data(),slot.count,std::sqrt(PETSC_MACHINE_EPSILON));
+                    project(ksp,b,x,rhs,slot.corrections.data(),depth_used,std::sqrt(PETSC_MACHINE_EPSILON));
                 seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
                 return;
             }
-            if(slot.count) first=slot.corrections[0].get();
-            if(slot.count==2) second=slot.corrections[1].get();
+            if(depth_used) first=slot.corrections[0].get();
+            if(depth_used==2) second=slot.corrections[1].get();
             // The very first time step has no prior second correction.
             // Try its first verified update under the new Newton Jacobian.
             if(!first&&ordinal==1&&recent[0].updated) first=recent[0].corrections[0].get();
@@ -431,37 +470,63 @@ void LinearPolicy::project_batched(KSP ksp,Vec b,Vec x,const Recent& slot) {
     Mat a=nullptr;
     EONSIM_PETSC(KSPGetOperators(ksp,&a,nullptr));
     EONSIM_PETSC(VecSet(x,0.));
-    Vec q[max_history]{},d[max_history]{},ad[max_history]{};
-    PetscScalar r[max_history][max_history]{},weights[max_history]{};
+    Vec q[max_columns]{},d[max_columns]{},ad[max_columns]{};
+    PetscScalar r[max_columns][max_columns]{},weights[max_columns]{};
     PetscInt used=0;
     PetscReal rhs=0;
-    for(PetscInt i=0;i<depth_used;++i) {
+    // The current H4 span is retained. Adding Pi_f*d gives independent
+    // coefficients for f and its complement, since d = Pi_f*d + (I-Pi_f)*d.
+    // Do not alter depth_used: it counts real history samples for forcing.
+    constexpr PetscInt extras[]={0,1,2,4,2};
+    const PetscInt extra=std::min(depth_used,extras[bipn_history]);
+    const PetscInt columns=depth_used+extra;
+    for(PetscInt i=0;i<depth_used;++i) d[i]=slot.corrections[i].get();
+    if(extra) {
+        ++bipn_extensions;
+        bipn_columns+=extra;
+        for(PetscInt i=0;i<extra;++i) {
+            auto& direction=split_directions[i];
+            if(!direction.get()) {
+                EONSIM_PETSC(VecDuplicate(x,direction.put()));
+                ++vector_creations;
+            }
+            d[depth_used+i]=direction.get();
+            const PetscScalar* src=nullptr;
+            PetscScalar* dst=nullptr;
+            EONSIM_PETSC(VecGetArrayRead(d[i],&src));
+            EONSIM_PETSC(VecGetArrayWrite(direction.get(),&dst));
+            std::fill_n(dst,bipn_fields.size(),PetscScalar(0));
+            for(auto row:split_offsets) dst[row]=src[row];
+            EONSIM_PETSC(VecRestoreArrayWrite(direction.get(),&dst));
+            EONSIM_PETSC(VecRestoreArrayRead(d[i],&src));
+        }
+    }
+    for(PetscInt i=0;i<columns;++i) {
         if(static_cast<std::size_t>(i)==images.size()) {
             images.emplace_back();
             EONSIM_PETSC(VecDuplicate(x,images.back().put()));
             ++vector_creations;
         }
-        d[i]=slot.corrections[i].get();
         ad[i]=images[i].get();
     }
-    const bool fused=spmm_prediction&&(depth_used==HistoryProduct::width||((accel&1)&&depth_used<=6));
-    if(fused&&spmm_prediction->apply(a,d,ad,depth_used)) {
+    const bool fused=spmm_prediction&&(columns==HistoryProduct::width||(accel&1)||extra);
+    if(fused&&spmm_prediction->apply(a,d,ad,columns)) {
         ++spmm_calls;
-        ++history_calls[depth_used-1];
+        ++history_calls[columns-1];
     } else {
         if(fused) ++spmm_fallbacks;
-        for(PetscInt i=0;i<depth_used;++i) EONSIM_PETSC(MatMult(a,d[i],ad[i]));
+        for(PetscInt i=0;i<columns;++i) EONSIM_PETSC(MatMult(a,d[i],ad[i]));
     }
     if(gram_prediction) {
-        if(history_gram(*this,ksp,a,b,x,depth_used,d,ad)) return;
+        if(history_gram(*this,ksp,a,b,x,columns,d,ad)) return;
         ++gram_fallbacks;
     }
-    for(PetscInt i=0;i<depth_used;++i) {
+    for(PetscInt i=0;i<columns;++i) {
         Vec v=ad[i];
         // Batch the original column norm with its first projection, or with
         // the RHS norm on startup. Finish all operations before any rank drop.
         PetscReal original=0;
-        PetscScalar part[max_history]{};
+        PetscScalar part[max_columns]{};
         EONSIM_PETSC(VecNormBegin(v,NORM_2,&original));
         if(!i) EONSIM_PETSC(VecNormBegin(b,NORM_2,&rhs));
         if(used) EONSIM_PETSC(VecMDotBegin(v,used,q,part));
@@ -488,7 +553,7 @@ void LinearPolicy::project_batched(KSP ksp,Vec b,Vec x,const Recent& slot) {
                length<=std::sqrt(PETSC_MACHINE_EPSILON)*original) continue;
         }
         EONSIM_PETSC(VecScale(v,1./length));
-        q[used]=v; d[used]=slot.corrections[i].get();
+        q[used]=v; d[used]=d[i];
         r[used][used]=length;
         ++used;
     }
@@ -526,7 +591,7 @@ void LinearPolicy::after(KSP ksp,Vec b,Vec x) {
             // this correction against max(atol, rtol*||b||). Avoid another SpMV.
             const auto start=std::chrono::steady_clock::now();
             auto& slot=recent[ordinal];
-            if(slot.push(x,prediction_depth)) ++vector_creations;
+            if(slot.push(x,std::max(prediction_depth,strict_depth))) ++vector_creations;
             seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             return;
         }

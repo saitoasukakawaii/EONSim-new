@@ -154,20 +154,34 @@ struct FsiNest {
         top.publish(false);
         ++updates;
         auto* product=NestProduct::find(root());
-        product->current=false;
+        product->invalidate();
         if(product->after_publish) product->after_publish(*product);
         if(check||updates==1) {
-            Vector x[6],y[6],ref;
+            const double validation_start=MPI_Wtime();
+            Vector x[6],y[6],ref[6];
+            PetscReal scales[6]{};
             Vec in[6],out[6];
             const bool all=product->accel&1;
             if(updates==1) EONSIM_PETSC(PetscPrintf(PetscObjectComm((PetscObject)root()),
                 "nest_kernels flags=%d local_simd=%d remote_simd=%d history_max=%d persistent=%d\n",
                 int(product->accel),int(product->streams[0].active),int(product->streams[1].active),
                 all?6:4,int(bool(product->accel&8))));
-            EONSIM_PETSC(MatCreateVecs(root(),ref.put(),nullptr));
+            if(updates==1&&product->block_requested) {
+                for(int side=0;side<2;++side) {
+                    const auto& b=product->blocks[side];
+                    EONSIM_PETSC(PetscPrintf(PetscObjectComm((PetscObject)root()),
+                        "nest_block_spmv rank=0 side=%s active=%d nnz=%llu shared_nnz=%llu groups4=%llu groups3=%llu shifted=%llu triples=%llu\n",
+                        side?"remote":"local",int(b.active()),static_cast<unsigned long long>(b.nnz),
+                        static_cast<unsigned long long>(b.shared_nnz),static_cast<unsigned long long>(b.groups4),
+                        static_cast<unsigned long long>(b.groups3),static_cast<unsigned long long>(b.shifted),
+                        static_cast<unsigned long long>(b.triples)));
+                }
+            }
+            // The same inputs occur in several widths. Form each independent
+            // MatNest reference once for this exact matrix generation.
             for(int w=0;w<(all?6:4);++w) {
-                EONSIM_PETSC(VecDuplicate(ref.get(),x[w].put()));
-                EONSIM_PETSC(VecDuplicate(ref.get(),y[w].put()));
+                EONSIM_PETSC(MatCreateVecs(root(),x[w].put(),ref[w].put()));
+                EONSIM_PETSC(VecDuplicate(ref[w].get(),y[w].put()));
                 in[w]=x[w].get(); out[w]=y[w].get();
                 PetscInt lo,hi;
                 PetscScalar* v;
@@ -175,20 +189,22 @@ struct FsiNest {
                 EONSIM_PETSC(VecGetArrayWrite(in[w],&v));
                 for(auto i=lo;i<hi;++i) v[i-lo]=std::sin((w+1.)*(i+1.31));
                 EONSIM_PETSC(VecRestoreArrayWrite(in[w],&v));
+                EONSIM_PETSC(MatMult(root(),in[w],ref[w].get()));
+                EONSIM_PETSC(VecNorm(ref[w].get(),NORM_2,&scales[w]));
             }
             double worst=0;
             auto compare=[&](int w) {
-                EONSIM_PETSC(MatMult(root(),in[w],ref.get()));
-                PetscReal scale,diff;
-                EONSIM_PETSC(VecNorm(ref.get(),NORM_2,&scale));
-                EONSIM_PETSC(VecAXPY(ref.get(),-1.,out[w]));
-                EONSIM_PETSC(VecNorm(ref.get(),NORM_2,&diff));
+                const auto scale=scales[w];
+                PetscReal diff;
+                EONSIM_PETSC(VecAYPX(out[w],-1.,ref[w].get()));
+                EONSIM_PETSC(VecNorm(out[w],NORM_2,&diff));
                 if(!std::isfinite(diff)||!std::isfinite(scale)||diff>std::max(1e-13,1e-11*scale))
                     throw std::runtime_error("M5 fused product differs from MatNest");
                 worst=std::max(worst,diff/std::max(.01,double(scale)));
             };
             const auto old_single=product->single_seconds,old_batch=product->batch_seconds;
             const auto old_wait=product->wait_seconds;
+            const auto old_traffic=product->traffic;
             const auto old_packets=product->simd_packets,old_pairs=product->h4_pairs;
             product->apply<1>(in,out);
             compare(0);
@@ -208,11 +224,20 @@ struct FsiNest {
             product->single_seconds=old_single;
             product->batch_seconds=old_batch;
             product->wait_seconds=old_wait;
+            product->traffic=old_traffic;
             product->simd_packets=old_packets;
             product->h4_pairs=old_pairs;
             --product->single;
             --product->batch;
             product->exchanges-=2;
+            if(report) {
+                double elapsed=MPI_Wtime()-validation_start;
+                collective::check(PetscObjectComm((PetscObject)root()),MPI_Allreduce(MPI_IN_PLACE,&elapsed,1,
+                    MPI_DOUBLE,MPI_MAX,PetscObjectComm((PetscObject)root())));
+                EONSIM_PETSC(PetscPrintf(PetscObjectComm((PetscObject)root()),
+                    "nest_validation update=%d references=%d comparisons=%d seconds_max=%.12g\n",
+                    updates,all?6:4,all?22:5,elapsed));
+            }
             EONSIM_PETSC(PetscPrintf(PetscObjectComm((PetscObject)root()),
                 "nest_update mode=5 update=%d graph=%d check=%.12g conversion=0 direct=1 leaves=16 spmv_error=%.12g spmm_error=%.12g graph_seconds=%.12g\n",
                 updates,int(updates==1),std::max(single_error,worst),single_error,worst,updates==1?native->graph_seconds:0.));

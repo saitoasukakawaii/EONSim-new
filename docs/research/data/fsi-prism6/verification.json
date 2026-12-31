@@ -1,0 +1,329 @@
+{
+  "case": {
+    "mesh": "fluid.msh",
+    "output": "arch.vtu",
+    "fsi": {
+      "body": "elastic",
+      "material": "linear",
+      "domains": {
+        "solid_mesh": "solid.msh",
+        "fluid_region": 10,
+        "solid_region": 20,
+        "fluid_interface": 3,
+        "solid_interface": 13,
+        "pressure_tags": [
+          2
+        ],
+        "fluid_constraints": [],
+        "mesh_constraints": [
+          {
+            "tag": 1,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 2,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ],
+        "solid_constraints": [
+          {
+            "tag": 11,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 12,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "pressure": 0.0,
+      "density": 1.0,
+      "viscosity": 0.04,
+      "young": 1000.0,
+      "poisson": 0.3,
+      "solid_density": 1.0,
+      "dt": 0.002,
+      "steps": 2,
+      "output_interval": 1,
+      "pressure_face_history": true,
+      "stabilization_model": "svfsi_vms",
+      "inlet": {
+        "tag": 1,
+        "ramp_time": 0.01,
+        "flow_rate": {
+          "profile": "circle",
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "center": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "radius": 1.0,
+          "mean": 0.01,
+          "amplitude": 0.005,
+          "period": 0.04
+        }
+      }
+    },
+    "time": {
+      "scheme": "generalized_alpha",
+      "rho_infinity": 0.5
+    },
+    "solver": {
+      "relative_tolerance": 1e-09,
+      "absolute_tolerance": 1e-12,
+      "maximum_iterations": 20
+    }
+  },
+  "geometry": {
+    "kind": "synthetic-unstructured-arch",
+    "seed": 17,
+    "sectors": 10,
+    "axial": 22,
+    "turn_degrees": 165.0,
+    "first_height": 0.004,
+    "length": 13.679276430267254,
+    "trace_nodes": 230,
+    "interface_triangles": 440,
+    "interface_area": 77.66604142131162,
+    "fluid_volume": 34.11512954904152,
+    "fluid": {
+      "nodes": 798,
+      "volumes": {
+        "Tet4": 1254,
+        "Prism6": 880
+      },
+      "faces": {
+        "1": 40,
+        "2": 40,
+        "3": 440
+      }
+    },
+    "solid_volume": 11.790494757947284,
+    "solid": {
+      "nodes": 460,
+      "volumes": {
+        "Prism6": 440
+      },
+      "faces": {
+        "13": 440,
+        "14": 440,
+        "11": 10,
+        "12": 10
+      }
+    },
+    "cells": 2574,
+    "nodes": 1028
+  },
+  "runs": {
+    "serial": {
+      "sha256": "dc177d9de25e2190ec77471e6f7f4fd04d5db31986d70479bd713ee6237ab3dc",
+      "counts": [
+        {
+          "Tet4": "1254",
+          "Prism6": "1320"
+        }
+      ],
+      "timesteps": 2
+    },
+    "parallel": {
+      "sha256": "d69d5c7f9ed121827cda6ef17a6404b16a06be15fd1dff2504964998b0744d48",
+      "counts": [
+        {
+          "Tet4": "1254",
+          "Prism6": "1320"
+        }
+      ],
+      "timesteps": 2
+    },
+    "m5": {
+      "sha256": "2ed59037210dcfe057294ba153e8218b1174da38e1bc9a5f2e4fd857b6ea9177",
+      "counts": [
+        {
+          "Tet4": "1254",
+          "Prism6": "1320"
+        }
+      ],
+      "timesteps": 2,
+      "velocity_fused_ilu": [
+        {
+          "active": "2",
+          "owners": "2",
+          "native": "0"
+        },
+        {
+          "active": "2",
+          "owners": "2",
+          "native": "0"
+        }
+      ],
+      "ale_fused_rhs": [
+        {
+          "active": "2",
+          "owners": "2",
+          "native": "0",
+          "rank0_probe_relative": "0"
+        }
+      ],
+      "nest_validation": [
+        {
+          "update": "1",
+          "references": "6",
+          "comparisons": "22",
+          "seconds_max": "0.008119497"
+        },
+        {
+          "update": "2",
+          "references": "6",
+          "comparisons": "22",
+          "seconds_max": "0.003107398"
+        },
+        {
+          "update": "3",
+          "references": "6",
+          "comparisons": "22",
+          "seconds_max": "0.003569899"
+        },
+        {
+          "update": "4",
+          "references": "6",
+          "comparisons": "22",
+          "seconds_max": "0.002726699"
+        }
+      ],
+      "nest_coupling_halo": [
+        {
+          "enabled": "1",
+          "pairs": "2",
+          "products": "4",
+          "verified": "4"
+        }
+      ]
+    }
+  },
+  "inputs": {
+    "case.json": "0159c807089385582088ad214c52380924d5b861854a5b166385938bb5f3c717",
+    "geometry.json": "6f180c4528a1a1e59d637870c3024e8d30ee6cf39f68855fc29a620126558e07",
+    "fluid.msh": "a806be7ccc21149b59ed596f4acbc361a66044d4927391b5e1d91ee5fe6fbdc5",
+    "solid.msh": "0f88625b9437b4a01d512fb4f354309b5d2a4871558f01968d771c51035f9c37"
+  },
+  "sources": {
+    "tests/verify_fsi_arch.py": "9a8ad770f745b7527016ccf6e220953bce1d0f748a5ea4729cebc1a9e4ed1126",
+    "tests/verify_fsi_volumes.py": "ae24a7e4cd149f3d1ab2eee2fbd32852e02abae3f93b672096d2a210a333a5ef",
+    "cases/fsi/generate_unstructured_arch.py": "87f65ab355b588c69e6394cdbedef1454df5b69cb52b93ad5ee340a5c03fe801",
+    "cases/fsi/generate_mixed_tube.py": "96559b540c0e491fc18b58bac0742641d00a0d551195db60c34102ddec781fd2",
+    "tests/verify_ale_components.cpp": "94abb2080a069244085c81e75983f937e66ab59cd42aa90840769b9bb0a3939f",
+    "tests/verify_velocity_block_ilu.cpp": "862f7970f8a6baa86121a2fcced0f7f6737e16690567a93ebf286200e0b42b3c",
+    "tests/verify_fsi_mapped.cpp": "0475c68a7cc4f8131104a1b945297a294cc0dcc6057eb2ff95c8d9d1c950f4f9"
+  },
+  "regression": [
+    "core_interior=96 tet_prism_faces=440 near_wall_aspect=174..290.9",
+    "fluid={'Tet4': 1254, 'Prism6': 880} min_det=0.00068008138",
+    "solid={'Prism6': 440} min_det=0.027277819",
+    "arch=serial steps=2 parity=0 surface=2.203e-13",
+    "arch=parallel steps=2 parity=3.886e-16 surface=4.974e-14",
+    "arch=m5 steps=2 parity=6.781e-13 surface=4.974e-14",
+    "kind=tet-prism cells=552 parity=6.23501e-13",
+    "kind=hybrid cells=612 parity=4.46336e-12"
+  ],
+  "factor_tests": [
+    "1/6 Test #161: velocity_block_ilu_mpi1 ..........   Passed    1.44 sec",
+    "2/6 Test #162: velocity_block_ilu_mpi2 ..........   Passed    1.34 sec",
+    "3/6 Test #163: velocity_block_ilu_mpi4 ..........   Passed    1.44 sec",
+    "4/6 Test #164: ale_components_mpi1 ..............   Passed    1.32 sec",
+    "5/6 Test #165: ale_components_mpi2 ..............   Passed    1.36 sec",
+    "6/6 Test #166: ale_components_mpi4 ..............   Passed    1.46 sec"
+  ],
+  "final_velocity": [
+    "1/3 Test #161: velocity_block_ilu_mpi1 ..........   Passed    1.31 sec",
+    "2/3 Test #162: velocity_block_ilu_mpi2 ..........   Passed    1.35 sec",
+    "3/3 Test #163: velocity_block_ilu_mpi4 ..........   Passed    1.39 sec"
+  ],
+  "prism6": {
+    "packed_assembly": 0.0,
+    "all_columns": 6.40716e-10,
+    "action": 2.15686e-15,
+    "fixed_geometry": 5.48751e-16
+  },
+  "assembly": {
+    "source_old": "6b3e28de3e623a9c14dade0d8ef4ca6131d83899347165f1b5007a97b9ec6676",
+    "source_new": "4551d30ada9ce29f440e2f06f0f9db7446f78dfe3c489474a3fdef822e925d7e",
+    "benchmark": "63a174d766fbacbe6b454edb6a0c01ce3fe86192cbd93599f9d459e5f1b5ace9",
+    "results": {
+      "warped": {
+        "ns": {
+          "old": [
+            4835.29,
+            4676.12,
+            5521.1,
+            5832.6
+          ],
+          "new": [
+            4492.84,
+            4890.5,
+            4842.85,
+            4587.06
+          ]
+        },
+        "median_ns": {
+          "old": 5178.195,
+          "new": 4714.955
+        },
+        "ratios": [
+          0.9291769469876678,
+          1.04584570113684,
+          0.877153103548206,
+          0.7864520111099681
+        ],
+        "paired_median": 0.9031650252679368
+      },
+      "thin": {
+        "ns": {
+          "old": [
+            5794.69,
+            5643.47,
+            5652.17,
+            5714.93
+          ],
+          "new": [
+            4879.0,
+            4756.63,
+            5185.45,
+            4793.99
+          ]
+        },
+        "median_ns": {
+          "old": 5683.55,
+          "new": 4836.495
+        },
+        "ratios": [
+          0.8419777416911001,
+          0.8428555480936374,
+          0.9174264043721261,
+          0.8388536692487921
+        ],
+        "paired_median": 0.8424166448923687
+      }
+    }
+  }
+}

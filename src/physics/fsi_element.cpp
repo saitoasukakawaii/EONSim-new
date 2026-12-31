@@ -1,4 +1,8 @@
 #include "eonsim/fsi_element.hpp"
+#include "fsi/volume_laws.hpp"
+#ifdef EONSIM_HAVE_CUDA
+#include "fsi/gpu_volume.hpp"
+#endif
 #include "eonsim/boundary_geometry.hpp"
 #include "eonsim/fluid_residual.hpp"
 #include "eonsim/dual.hpp"
@@ -84,136 +88,8 @@ struct PressureColumnData {
     double tau=0;
     Point mean_transport{}; // Cell mean of rho (u-w), zero when convection is disabled.
 };
-// svFSI GETGNN(TET4) takes vertex four as origin. CHECKIEN may exchange
-// the first two vertices; this leaves the three gradient dyads unchanged.
-// div(u) and the test gradient are constant on Tet4, so the original
-// four quadrature contributions use the mean of tauC(q) in fluid_residual.
-template<class S>
-S svfsi_grad_div(const SimplexGeometry<Tet4Topology,S>& geometry,
-    const Tet4Topology::Nodal<Space3::Vector<S>>& relative,double h,double density,double viscosity)
-{
-    S trace{},square{};
-    for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
-        S gij{};
-        for(int a=0;a<3;++a) add_product(gij,geometry.gradients[a][i],geometry.gradients[a][j]);
-        if(i==j) trace+=gij;
-        add_product(square,gij,gij);
-    }
-    const double nu=viscosity/density;
-    const S base=4./(h*h)+36.*nu*nu*square;
-    using std::sqrt;
-    S mean{};
-    for(const auto& point:FluidQuadrature::points) {
-        Space3::Vector<S> transport{};
-        for(int a=0;a<4;++a) for(int i=0;i<3;++i) transport[i]+=point.shape[a]*relative[a][i];
-        S advection{};
-        for(int a=0;a<3;++a) {
-            S projection{};
-            for(int i=0;i<3;++i) add_product(projection,geometry.gradients[a][i],transport[i]);
-            add_product(advection,projection,projection);
-        }
-        mean+=point.weight*density*sqrt(base+advection)/trace;
-    }
-    return mean;
-}
-// Integral mean of the quadratic relative transport speed on an affine P1 cell.
-// The four barycentric gradient dyads give the same metric under any vertex order.
-// Both coefficients remain functions of the current fluid and ALE Newton unknowns.
-template<class S> struct RegularMetric {
-    S inverse_tau,trace;
-};
-
-template<class S,class RelativeVelocity>
-RegularMetric<S> regular_metric(const FsiElementData& data,const SimplexGeometry<Tet4Topology,S>& geometry,
-    const RelativeVelocity& relative,const S* sum,double* cached_metric=nullptr) {
-    static const double scale=std::cbrt(.25);
-    S trace{},square{},advection{};
-    for(int i=0;i<Space3::dimension;++i) for(int j=i;j<Space3::dimension;++j) {
-        S metric{};
-        S transport=sum[i]*sum[j];
-        for(int a=0;a<Tet4Topology::nodes;++a) {
-            add_product(metric,geometry.gradients[a][i],geometry.gradients[a][j]);
-            add_product(transport,relative(a,i),relative(a,j));
-        }
-        metric=scale*metric;
-        if(cached_metric) cached_metric[3*i+j]=cached_metric[3*j+i]=primal(metric);
-        const double multiplicity=i==j?1.:2.;
-        if(i==j) trace+=metric;
-        square+=multiplicity*metric*metric;
-        advection+=multiplicity*metric*transport/20.;
-    }
-    const double frequency=2/data.regular_metric_dt;
-    const double nu=data.fluid.viscosity/data.fluid.density;
-    using std::sqrt;
-    return {data.fluid.density*sqrt(frequency*frequency+advection+36*nu*nu*square),trace};
-}
-
-// P1 ALE: the viscous divergence vanishes inside each affine element.
-// Use the first three reference coordinates (the fourth node is the origin).
-// tau_M, tau_C, tau_B and the subgrid velocity are differentiated at each point.
-template<class S,class OldState>
-auto residual_vms(const FsiElementData& data,const SimplexGeometry<Tet4Topology,S>& geometry,
-                           const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
-                           const OldState& old) {
-    using std::sqrt;
-    const auto& G=geometry.gradients;
-    const auto& p=data.fluid;
-    const double rho=p.density,nu=p.viscosity/rho,freq=2./data.regular_metric_dt;
-    const auto [grad,dp]=fluid_detail::affine_gradients(geometry,fluid);
-    S K[3][3]{},div{},trace{},square{};
-    for(int i=0;i<3;++i) {
-        for(int j=0;j<3;++j){
-            for(int a=0;a<3;++a) K[i][j]+=G[a][i]*G[a][j];
-            square+=K[i][j]*K[i][j];
-        }
-        div+=grad[i][i];trace+=K[i][i];
-    }
-    Tet4Flow::State<S> r{};
-    for(int q=0;q<4;++q) {
-        double N[4]; S u[3]{},m[3]{},pressure{},advection{},up[3]{},tauB2{};
-        for(int a=0;a<4;++a) {
-            N[a]=(5.+(a==q?3.:-1.)*sqrt(5.))/20.;
-            pressure+=N[a]*fluid[Tet4Flow::dof(a,3)];
-            for(int i=0;i<3;++i){
-                const int row=Tet4Flow::dof(a,i);
-                u[i]+=N[a]*(fluid[row]-mesh_velocity[a][i]);
-                m[i]+=(N[a]*rho/p.dt)*(fluid[row]-old[row]);
-            }
-        }
-        for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
-            advection+=u[i]*K[i][j]*u[j];
-            m[i]+=rho*u[j]*grad[i][j];
-        }
-        const S inv=rho*sqrt(freq*freq+advection+36.*nu*nu*square);
-        const S tc=inv/trace;
-        for(int i=0;i<3;++i)up[i]=-(m[i]+dp[i])/inv;
-        for(int i=0;i<3;++i) for(int j=0;j<3;++j) tauB2+=up[i]*K[i][j]*up[j];
-        const S tb=primal(tauB2)>1.e-24?rho/sqrt(tauB2):S{};
-        S stress[3][3]{};
-        for(int i=0;i<3;++i) {
-            S du{};
-            for(int j=0;j<3;++j) du+=grad[i][j]*up[j];
-            m[i]+=rho*du;
-            for(int j=0;j<3;++j){
-                stress[i][j]=p.viscosity*(grad[i][j]+grad[j][i])-rho*up[i]*u[j];
-                stress[i][j]+=(tb*du-rho*up[i])*up[j];
-                if(i==j) stress[i][j]+=tc*div-pressure;
-            }
-        }
-        const S w=geometry.volume*.25;
-        for(int a=0;a<4;++a){
-            S cont=N[a]*div;
-            for(int i=0;i<3;++i) {
-                S force=N[a]*m[i];
-                for(int j=0;j<3;++j)force+=G[a][j]*stress[i][j];
-                r[Tet4Flow::dof(a,i)]+=w*force;
-                cont-=G[a][i]*up[i];
-            }
-            r[Tet4Flow::dof(a,3)]+=w*cont;
-        }
-    }
-    return r;
-}
+using fsi_detail::regular_metric;
+using fsi_detail::residual_vms;
 
 #ifdef EONSIM_USE_VMS_PACK4
 // Only the assembled Jacobian has 28 active columns and passive history.
@@ -243,19 +119,7 @@ auto metric_fluid_residual(const FsiElementData& data,const SimplexGeometry<Tet4
                            const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
                            double* evaluated_tau,const OldState& old) {
     if(data.residual_vms) return residual_vms(data,geometry,fluid,mesh_velocity,old);
-    Tet4Topology::Nodal<Space3::Vector<S>> relative{};
-    Space3::Vector<S> sum{};
-    if(data.fluid.convection) for(int a=0;a<Tet4Topology::nodes;++a) for(int i=0;i<Space3::dimension;++i) {
-        relative[a][i]=fluid[Tet4Flow::dof(a,i)]-mesh_velocity[a][i];
-        sum[i]+=relative[a][i];
-    }
-    const auto value=regular_metric(data,geometry,[&](int a,int i)->const S& {return relative[a][i];},sum.data());
-    const S tau=1/value.inverse_tau;
-    const S grad_div=data.svfsi_grad_div_dt>0?
-        svfsi_grad_div(geometry,relative,data.svfsi_grad_div_dt,data.fluid.density,data.fluid.viscosity):
-        value.inverse_tau/value.trace;
-    if(evaluated_tau) *evaluated_tau=primal(tau);
-    return fluid_residual(geometry,data.fluid,fluid,old,mesh_velocity,tau,grad_div);
+    return fsi_detail::regular_residual(data,geometry,fluid,mesh_velocity,evaluated_tau,old);
 }
 
 template<class S>
@@ -447,6 +311,63 @@ Tet4Geometry current_geometry(const FsiElementData& data,const Tet4Topology::Nod
     return coordinates==data.reference?data.reference_geometry:tet4_geometry(coordinates);
 }
 }
+#ifdef EONSIM_HAVE_CUDA
+void fsi_detail::pack_volume(const FsiElementData& data,const Tet4Ale::State<double>& x,VolumeInput& out) {
+    out.geometry=current_geometry(data,current_coordinates(data,x));
+    validate_fluid_coefficients(data.fluid,data.fluid.tau,data.fluid.grad_div_viscosity);
+    out.fluid=data.fluid;
+    out.regular_metric_dt=data.regular_metric_dt;
+    out.svfsi_grad_div_dt=data.svfsi_grad_div_dt;
+    out.residual_vms=data.residual_vms;
+    out.old=data.previous_fluid;
+    for(int a=0;a<4;++a) {
+        out.mesh_dt[a]=data.mesh_velocity_dt(a);
+        for(int i=0;i<4;++i) out.state[Tet4Flow::dof(a,i)]=x[Tet4Ale::dof(a,i)];
+        for(int i=0;i<3;++i) out.velocity[a][i]=data.fluid.convection?
+            (x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)]-data.previous_mesh[a][i])/out.mesh_dt[a]:0.;
+    }
+}
+
+void fsi_detail::finish_volume(const FsiElementData& data,const Tet4Ale::State<double>& x,const VolumeResult& volume,
+                               Tet4Ale::State<double>& residual,Tet4Ale::Matrix<double>* tangent) {
+    if(!volume.residual||(tangent&&!volume.tangent)) throw std::logic_error("Incomplete CUDA FSI volume result");
+    residual.fill(0.);
+    if(tangent) tangent->fill(0.);
+    for(int i=0;i<Tet4Flow::dofs;++i) {
+        const int row=Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i));
+        residual[row]=(*volume.residual)[i];
+        if(tangent) std::copy_n((*volume.tangent)[i].data(),Tet4Ale::dofs,tangent->data()+Tet4Ale::matrix(row,0));
+    }
+    // Boundary faces and the mesh law stay on the host. The face derivative
+    // includes motion of the normal and the relative normal velocity.
+    if(data.backflow_stabilization>0&&(!data.inlet_faces.empty()||!data.rcr_backflow_faces.empty())) {
+        using D=Dual<Tet4Ale::dofs>;
+        Tet4Ale::State<D> trial{};
+        Tet4Flow::State<D> fluid{},correction{};
+        Tet4Topology::Nodal<Space3::Vector<D>> velocity{};
+        for(int i=0;i<Tet4Ale::dofs;++i) {
+            trial[i].value=x[i];
+            if(tangent) trial[i].derivative[i]=1.;
+        }
+        for(int a=0;a<4;++a) {
+            for(int i=0;i<4;++i) fluid[Tet4Flow::dof(a,i)]=trial[Tet4Ale::dof(a,i)];
+            for(int i=0;i<3;++i) velocity[a][i]=
+                (trial[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)]-data.previous_mesh[a][i])/data.mesh_velocity_dt(a);
+        }
+        add_pressure_face_backflow(data,trial,fluid,velocity,correction);
+        for(int i=0;i<Tet4Flow::dofs;++i) {
+            const int row=Tet4Ale::dof(Tet4Flow::node(i),Tet4Flow::component(i));
+            residual[row]+=correction[i].value;
+            if(tangent) for(int j=0;j<Tet4Ale::dofs;++j)
+                (*tangent)[Tet4Ale::matrix(row,j)]+=correction[i].derivative[j];
+        }
+    }
+    auto* jac=tangent?tangent->data():nullptr;
+    add_mesh(data,x,residual,jac);
+    if(!data.inlet_faces.empty()) add_inlet_pressure(data,current_coordinates(data,x),residual,jac);
+}
+#endif
+
 Tet4Ale::State<double> fsi_element_residual(const FsiElementData& data,const Tet4Ale::State<double>& x) {
     const auto coordinates=current_coordinates(data,x);
     const auto fluid=fluid_ale_residual(data,x,current_geometry(data,coordinates));
@@ -721,6 +642,40 @@ Tet4Ale::State<double> fsi_element_into(const FsiElementData& data,const Tet4Ale
 FsiElementResult fsi_element(const FsiElementData& data,const Tet4Ale::State<double>& x)
 {
     return assemble_element<true>(data,x);
+}
+bool fsi_direct_vms_available() noexcept {
+#ifdef EONSIM_USE_VMS_PACK4
+    return true;
+#else
+    return false;
+#endif
+}
+FsiElementResult fsi_element_direct_vms(const FsiElementData& data,const Tet4Ale::State<double>& x) {
+#ifdef EONSIM_USE_VMS_PACK4
+    // Face terms require derivatives of the area and activation branch.
+    if(data.residual_vms&&data.regular_metric_dt>0&&data.inlet_faces.empty()&&data.rcr_backflow_faces.empty()) {
+        const auto g=current_geometry(data,current_coordinates(data,x));
+        Tet4Flow::State<double> fluid{};
+        Tet4Topology::Nodal<Point> velocity{};
+        for(int a=0;a<4;++a) {
+            for(int i=0;i<4;++i) fluid[Tet4Flow::dof(a,i)]=x[Tet4Ale::dof(a,i)];
+            if(data.fluid.convection||data.backflow_stabilization>0)
+                for(int i=0;i<3;++i)
+                    velocity[a][i]=(x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+i)]-data.previous_mesh[a][i])/data.mesh_velocity_dt(a);
+        }
+        const auto flow=vms_pack4::evaluate(data,g,fluid,velocity,data.previous_fluid);
+        FsiElementResult result;
+        for(int a=0;a<4;++a) for(int i=0;i<4;++i) {
+            const auto row=Tet4Ale::dof(a,i);
+            const auto& value=flow[Tet4Flow::dof(a,i)];
+            result.residual[row]=value.value;
+            std::copy_n(value.derivative.data(),Tet4Ale::dofs,&result.tangent[Tet4Ale::matrix(row,0)]);
+        }
+        add_mesh(data,x,result.residual,result.tangent.data());
+        return result;
+    }
+#endif
+    return fsi_element(data,x);
 }
 Tet4Ale::Matrix<double> fsi_element_tangent(const FsiElementData& data,const Tet4Ale::State<double>& x)
 {

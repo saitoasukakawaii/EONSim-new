@@ -173,6 +173,7 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
     const BlockIteration& iteration)
 {
     if(split_only_) throw std::runtime_error("M5 requires the monolithic FSI Newton solve");
+    if(gpu::options(communicator_).enabled) throw std::runtime_error("-eon_gpu requires a monolithic Newton solve");
     if(solving_) throw std::runtime_error("NonlinearSystem is not reentrant");
     solving_=true; solve_started_=true;
     struct Scope { bool& active; ~Scope() { active=false; } } scope{solving_};
@@ -601,7 +602,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(!workspace.outer_configured&&(!(schur||semantic)||workspace.pc_configured)) {
         configure_outer_fgmres(ksp,workspace.verify_true_residual&&!workspace.matrix_free&&
             !diagnostics.postsolve_gate&&!workspace.linear_policy.deflation_capacity,
-            workspace.linear_policy.base_rtol);
+            workspace.linear_policy.bipn_fields,workspace.linear_policy.base_rtol);
+        gpu::configure(ksp,workspace.gpu_options);
         workspace.outer_configured=true;
     }
     if(workspace.matrix_free||(workspace.verify_true_residual&&!diagnostics.postsolve_gate)) {
@@ -702,9 +704,9 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(!diagnostics.policy_error.empty()&&context.error.empty()) {
         context.error=diagnostics.policy_error; context.recoverable=false;
     }
-    if((error||!context.action_error.empty())&&!context.error.empty()) {
+    if((error||!context.action_error.empty())&&(!context.error.empty()||workspace.gpu_options.enabled)) {
         // SNESComputeJacobian/Function can return from a failing callback before
-        // VecLockReadPop (PETSc 3.23.7). A MatShell error additionally returns
+        // VecLockReadPop (PETSc 3.23.7). A MatShell or CUDA error can return
         // from KSPSolve_Private before it pops the read lock on its RHS, which
         // is our persistent residual. Retire both affected Vecs rather than
         // editing PETSc's lock stack. Normally the deferred action error above
@@ -714,12 +716,14 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
         // updates ghosts and prepares the replacement residual's COO plan.
         PetscOwner<Vec,VecDestroy> fresh_trial,fresh_residual;
         EONSIM_PETSC(VecDuplicate(x.get(),fresh_trial.put()));
-        const bool retire_rhs=context.matrix_free||!diagnostics.policy_error.empty();
+        const bool retire_rhs=context.matrix_free||workspace.gpu_options.enabled||!diagnostics.policy_error.empty();
         if(retire_rhs) EONSIM_PETSC(VecDuplicate(r.get(),fresh_residual.put()));
         std::swap(*x.put(),*fresh_trial.put());
         if(retire_rhs) std::swap(*r.put(),*fresh_residual.put());
-        if(context.recoverable) throw StepRejected(context.error);
-        throw std::runtime_error(context.error);
+        if(!context.error.empty()) {
+            if(context.recoverable) throw StepRejected(context.error);
+            throw std::runtime_error(context.error);
+        }
     }
     SNESConvergedReason reason; EONSIM_PETSC(SNESGetConvergedReason(snes.get(),&reason));
     KSPConvergedReason linear_reason; EONSIM_PETSC(KSPGetConvergedReason(ksp,&linear_reason));
@@ -778,8 +782,23 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(workspace.pc_updates.split_statistics) {
         workspace.pc_updates.split_statistics();
         auto* op=NestProduct::find(workspace.nest.a());
-        double t[]={op->single_seconds,op->batch_seconds,op->refresh_seconds,op->wait_seconds,double(op->refreshes)};
-        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,t,5,MPI_DOUBLE,MPI_MAX,comm));
+        auto& traffic=op->traffic;
+        double t[]={op->single_seconds,op->batch_seconds,op->refresh_seconds,op->wait_seconds,double(op->refreshes),
+                    traffic.local,traffic.remote,traffic.wait};
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,t,8,MPI_DOUBLE,MPI_MAX,comm));
+        unsigned long long bytes[]={traffic.skipped*sizeof(PetscScalar),traffic.shared*sizeof(PetscScalar),0,0,0,0};
+        for(const auto& p:op->panels) bytes[5]+=p.col.size()*sizeof(PetscInt);
+        for(auto& block:op->blocks) {
+            bytes[2]+=block.compact_bytes();
+            bytes[3]+=block.nnz*sizeof(PetscInt);
+            if(block.compact_index_bits()==16) ++bytes[4];
+        }
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,bytes,6,MPI_UNSIGNED_LONG_LONG,MPI_SUM,comm));
+        EONSIM_PETSC(PetscPrintf(comm,
+            "nest_traffic compact=%d calls=%llu local_max=%.12g remote_max=%.12g wait_max=%.12g skipped_bytes=%llu shared_bytes=%llu compact_index_bytes=%llu scalar_index_bytes=%llu narrow_sides=%llu retained_index_bytes=%llu\n",
+            int(op->compact),static_cast<unsigned long long>(traffic.calls),t[5],t[6],t[7],
+            bytes[0],bytes[1],bytes[2],bytes[3],bytes[4],bytes[5]));
+        traffic={};
         EONSIM_PETSC(PetscPrintf(comm,
             "nest_cost aggregation=max_rank spmv=%.12g spmm=%.12g cache=%.12g wait=%.12g refreshes=%.0f single=%llu batch=%llu halos=%llu\n",
             t[0],t[1],t[2],t[3],t[4],static_cast<unsigned long long>(op->single),
@@ -875,6 +894,12 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             effective<<" fsi_accel="<<workspace.linear_policy.accel;
             for(int w=0;w<6;++w) effective<<" fused_h"<<w+1<<"="<<workspace.linear_policy.history_calls[w];
         }
+        if(workspace.linear_policy.bipn_history)
+            effective<<" bipn_history="<<workspace.linear_policy.bipn_history
+                     <<" bipn_extensions="<<workspace.linear_policy.bipn_extensions
+                     <<" bipn_columns="<<workspace.linear_policy.bipn_columns
+                     <<" fused_h7="<<workspace.linear_policy.history_calls[6]
+                     <<" fused_h8="<<workspace.linear_policy.history_calls[7];
         if(workspace.linear_policy.gram_prediction)
             effective<<" krylov_gram_batches="<<workspace.linear_policy.gram_batches
                      <<" krylov_gram_fallbacks="<<workspace.linear_policy.gram_fallbacks;

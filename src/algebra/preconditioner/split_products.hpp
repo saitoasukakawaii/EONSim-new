@@ -5,9 +5,11 @@ struct LowerRow {
     using Product=nonlinear_detail::NestProduct;
     nonlinear_detail::FixedExchange exchange;
     Product::Panel panels[6];
+    bool borrow=false;
     int row=0;
     void build(MPI_Comm comm,int i,Product& graph,Mat* retained) {
         row=i;
+        borrow=graph.borrow;
         const PetscSFNode* ghosts=nullptr;
         PetscInt n;
         EONSIM_PETSC(PetscSFGetGraph(graph.halo.get(),nullptr,&n,nullptr,&ghosts));
@@ -44,13 +46,19 @@ struct LowerRow {
         }
     }
     PetscErrorCode subtract(const PetscScalar* x,PetscScalar* y,const std::vector<PetscInt>& ids,Vec rhs) {
+        // Bind the retained P leaves, not the live tangent. Finish the same
+        // exchange on every rank even if one local read failed.
+        Product::ReadViews views;
+        const auto read_error=borrow?views.acquire<6>(panels):PETSC_SUCCESS;
         try {
             exchange.start(x);
             for(auto i:ids) y[i]=0.;
-            for(int j=0;j<row;++j) panels[j].add<1>(x,y);
+            if(!read_error) for(int j=0;j<row;++j) views.add(panels,j,x,y);
             exchange.finish();
-            for(int j=0;j<row;++j) panels[j+3].add<1>(exchange.recv.data(),y);
         } catch(...) { return PETSC_ERR_MPI; }
+        PetscCall(read_error);
+        for(int j=0;j<row;++j) views.add(panels,j+3,exchange.recv.data(),y);
+        if(borrow) PetscCall(views.release());
         PetscScalar* v;
         PetscCall(VecGetArray(rhs,&v));
         for(std::size_t j=0;j<ids.size();++j) v[j]-=y[ids[j]];

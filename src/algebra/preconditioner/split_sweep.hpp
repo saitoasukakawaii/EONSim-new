@@ -2,6 +2,9 @@
 // Included after NodalSchur inside eonsim::pc_detail. M5 owns the physical
 // sweep instead of asking multiplicative FieldSplit for complete block rows.
 #include "split_products.hpp"
+#include "split_coupling_halo.hpp"
+#include "pressure_gmg.hpp"
+#include "ale_components.hpp"
 struct SplitSweep {
     using Matrix=PetscOwner<Mat,MatDestroy>;
     using Vector=PetscOwner<Vec,VecDestroy>;
@@ -20,8 +23,13 @@ struct SplitSweep {
     MPI_Comm comm;
     Mat a[16]{},p[16]{},pre=nullptr;
     Matrix inverse_source;
+    VelocityBlockIlu velocity_ilu;
+    AleComponentsPC ale;
     PetscInt accel=0;
     LowerRow coupled[2];
+    bool pair_halos=false;
+    CouplingHalo pressure_rhs,pressure_columns;
+    Vector trace_action,solid_pressure;
     SplitProbes probes;
     std::vector<PetscScalar> coupling_buffer;
     nonlinear_detail::FineJacobi smoother[4];
@@ -165,6 +173,8 @@ struct SplitSweep {
         const auto start=MPI_Wtime();
         auto child=solve[field].get();
         Mat op=field==1?schur->p.get():p[5*field];
+        if(field==0) velocity_ilu.rebuild();
+        if(field==3) ale.rebuild();
         EONSIM_PETSC(KSPSetReusePreconditioner(child,PETSC_FALSE));
         EONSIM_PETSC(KSPSetOperators(child,op,op));
         EONSIM_PETSC(KSPSetUp(child));
@@ -240,6 +250,7 @@ struct SplitSweep {
                 EONSIM_PETSC(MatCopy(a[0],inverse_source.get(),SAME_NONZERO_PATTERN));
                 schur->update_inverse(a[0]);
             } else EONSIM_PETSC(MatCopy(a[k],p[k],SAME_NONZERO_PATTERN));
+            if(k==15) ale.updated();
         }
         // MatCopy completes each affected leaf. Reassembling the parent walks
         // all sixteen leaves and spuriously invalidates retained child factors.
@@ -276,9 +287,15 @@ struct SplitSweep {
                 dirty=0;
             }
         }
+        if(pair_halos) {
+            if(changed&((1u<<pressure)|(1u<<4))) pressure_rhs.refresh(comm,schur->trace->ch.get(),p[4]);
+            if(changed&((1u<<1)|(1u<<9))) pressure_columns.refresh(comm,p[1],p[9]);
+        }
         for(int field=0;field<4;++field) {
             const bool change=changed&(1u<<(field==1?pressure:5*field));
-            if((change||held[field])&&(full||growth||++held[field]>lag[field])) {
+            // With startup tangent reuse disabled the first published matrix
+            // can equal the snapshot even though no factor has been built.
+            if(step==1||((change||held[field])&&(full||growth||++held[field]>lag[field]))) {
                 rebuild(field);
                 rebuilt|=1u<<field;
             }
@@ -331,6 +348,8 @@ struct SplitSweep {
         collective::check(comm,MPI_Allreduce(&bits,&nonempty,1,MPI_UNSIGNED,MPI_BOR,comm));
         EONSIM_PETSC(MatDuplicate(a[0],MAT_COPY_VALUES,inverse_source.put()));
         schur=std::make_unique<NodalSchur>(comm,fluid,response);
+        // The native sweep applies H and B separately and only snapshots H for drift.
+        common_check(comm,!schur->velocity.defect,"velocity defect requires the assembled HB path");
         schur->native=[this](PcSchurUpdates::Leaf leaf) {
             constexpr int location[]={0,1,4,5,10,15};
             return p[location[static_cast<int>(leaf)]];
@@ -363,10 +382,39 @@ struct SplitSweep {
             }
             EONSIM_PETSC(KSPCreate(comm,solve[i].put()));
             EONSIM_PETSC(KSPSetOptionsPrefix(solve[i].get(),prefix[i]));
+            if(i==3&&ale.configure(comm,solve[i].get(),p[15],report)) {
+                check_child_options(prefix[i],true);
+                continue;
+            }
             Mat op=i==1?schur->p.get():p[5*i];
             EONSIM_PETSC(KSPSetOperators(solve[i].get(),op,op));
-            configure(solve[i].get(),*fields[i]);
+            if(i==0&&velocity_ilu.configure(comm,solve[i].get(),op,report)) {
+                check_child_options(prefix[i],false);
+                continue;
+            }
+            if(i!=1||!pressure_gmg::configure(comm,solve[i].get(),a[5],fluid,report))
+                configure(solve[i].get(),*fields[i]);
             if(i==1) TraceResponse::bind(solve[i].get(),response);
+        }
+        PetscBool paired=PETSC_FALSE;
+        const auto err=PetscOptionsGetBool(nullptr,nullptr,"-eon_coupling_halo",&paired,nullptr);
+        int vote=err?4:(paired?2:1);
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&vote,1,MPI_INT,MPI_BOR,comm));
+        if(vote!=1&&vote!=2) throw std::runtime_error("-eon_coupling_halo must be a collective boolean");
+        if(paired) {
+            if(accel&16) throw std::runtime_error("-eon_coupling_halo conflicts with -eon_fsi_accel bit 16");
+            int size;
+            collective::check(comm,MPI_Comm_size(comm,&size));
+            pair_halos=size>1;
+            if(pair_halos) {
+                EONSIM_PETSC(VecDuplicate(rhs[1].get(),trace_action.put()));
+                EONSIM_PETSC(VecDuplicate(rhs[2].get(),solid_pressure.put()));
+                pressure_rhs.build(comm,schur->trace->ch.get(),p[4],false);
+                pressure_columns.build(comm,p[1],p[9],true);
+                pressure_rhs.verify();
+                pressure_columns.verify();
+                EONSIM_PETSC(PetscPrintf(comm,"nest_coupling_halo enabled=1 pairs=2 products=4 verified=4\n"));
+            } else EONSIM_PETSC(PetscPrintf(comm,"nest_coupling_halo enabled=0 reason=single_rank\n"));
         }
         if(accel&16) {
             coupling_buffer.resize(graph->order.size());
@@ -378,6 +426,32 @@ struct SplitSweep {
             probes.action.resize(probes.load.size());
         }
         if(sweeps==2) EONSIM_PETSC(MatCreateVecs(pre,previous.put(),work.put()));
+    }
+
+    // A specialized solver replaces the generic child. Diagnose conflicting
+    // settings instead of silently ignoring an explicit factor or ordering.
+    void check_child_options(const char* prefix,bool mesh) const {
+        collective::local_stage(comm,"M5 block options",[&] {
+            auto require=[&](const char* key,const char* expected) {
+                char value[64]{};
+                PetscBool found=PETSC_FALSE;
+                EONSIM_PETSC(PetscOptionsGetString(nullptr,prefix,key,value,sizeof(value),&found));
+                if(found&&std::string(value)!=expected)
+                    throw std::runtime_error(std::string(mesh?"-eon_ale_components":"-eon_velocity_block_ilu")+
+                        " requires -"+prefix+(key+1)+" "+expected);
+            };
+            require("-ksp_type","preonly");
+            require("-pc_type",mesh?"asm":"bjacobi");
+            require("-sub_ksp_type","preonly");
+            require("-sub_pc_type",mesh?"icc":"ilu");
+            require("-sub_pc_factor_levels",mesh?"1":"0");
+            require("-sub_pc_factor_mat_ordering_type",mesh?"rcm":"natural");
+            require("-sub_pc_factor_mat_solver_type","petsc");
+            if(mesh) {
+                require("-pc_asm_overlap","1");
+                require("-pc_asm_type","restrict");
+            }
+        });
     }
 
     static PetscErrorCode gather(const PetscScalar* src,const std::vector<PetscInt>& ids,Vec v) {
@@ -396,8 +470,10 @@ struct SplitSweep {
         for(int i=0;i<4;++i) PetscCall(gather(src,rows[i],rhs[i].get()));
         PetscCall(gather(src,wall_offsets,wall.get()));
         PetscCall(VecRestoreArrayRead(b,&src));
-        PetscCall(MatMult(schur->trace->ch.get(),wall.get(),tmp[1].get()));
-        PetscCall(VecAXPY(rhs[1].get(),-1.,tmp[1].get()));
+        if(!pair_halos) {
+            PetscCall(MatMult(schur->trace->ch.get(),wall.get(),tmp[1].get()));
+            PetscCall(VecAXPY(rhs[1].get(),-1.,tmp[1].get()));
+        }
         if(response&&response->model&&response->model->wood.dim)
             PetscCall(response->model->wood.force(wall.get()));
         if(response&&response->active)
@@ -405,7 +481,13 @@ struct SplitSweep {
         PetscScalar* dst=nullptr;
         PetscCall(VecGetArrayWrite(y,&dst));
         for(int i=0;i<4;++i) {
-            if((accel&16)&&i>=2) {
+            if(pair_halos&&i==1) {
+                // The preliminary velocity is independent of the pressure
+                // load. Keep the two original subtractions in their order.
+                PetscCall(pressure_rhs.apply(wall.get(),x[0].get(),trace_action.get(),tmp[1].get()));
+                PetscCall(VecAXPY(rhs[1].get(),-1.,trace_action.get()));
+                if(nonempty&(1u<<4)) PetscCall(VecAXPY(rhs[1].get(),-1.,tmp[1].get()));
+            } else if((accel&16)&&i>=2) {
                 ++fused_calls;
                 // The pressure solve has now also corrected the velocity.
                 for(int j=i==2?0:2;j<i;++j) {
@@ -416,8 +498,11 @@ struct SplitSweep {
                 PetscCall(coupled[i-2].subtract(dst,coupling_buffer.data(),rows[i],rhs[i].get()));
             } else for(int j=0;j<i;++j) {
                 if(!(nonempty&(1u<<(4*i+j)))) continue;
-                PetscCall(MatMult(p[4*i+j],x[j].get(),tmp[i].get()));
-                PetscCall(VecAXPY(rhs[i].get(),-1.,tmp[i].get()));
+                if(pair_halos&&i==2&&j==1) PetscCall(VecAXPY(rhs[2].get(),-1.,solid_pressure.get()));
+                else {
+                    PetscCall(MatMult(p[4*i+j],x[j].get(),tmp[i].get()));
+                    PetscCall(VecAXPY(rhs[i].get(),-1.,tmp[i].get()));
+                }
             }
             if(report) { const double now=MPI_Wtime(); coupling_time+=now-last; last=now; }
             PetscCall(KSPSolve(solve[i].get(),rhs[i].get(),x[i].get()));
@@ -430,7 +515,8 @@ struct SplitSweep {
             if(i==1) {
                 // H and B use their own generations even if the pressure
                 // factor still holds the previous D-C*H*B approximation.
-                PetscCall(MatMult(p[1],x[1].get(),rhs[0].get()));
+                if(pair_halos) PetscCall(pressure_columns.apply(x[1].get(),x[1].get(),rhs[0].get(),solid_pressure.get()));
+                else PetscCall(MatMult(p[1],x[1].get(),rhs[0].get()));
                 PetscCall(MatMult(schur->h.get(),rhs[0].get(),tmp[0].get()));
                 PetscCall(VecAXPY(x[0].get(),-1.,tmp[0].get()));
             }

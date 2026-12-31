@@ -8,6 +8,8 @@
 namespace eonsim::nonlinear_detail {
 struct LinearPolicy : KrylovSpace {
     PetscInt accel=0;
+    static constexpr PetscInt max_columns=8;
+    std::array<PetscInt,max_columns> history_calls{};
     // Dimensionless residual ratios, independent of mesh and physical units.
     PetscBool early=PETSC_FALSE;
     double early_low=.075,early_high=.35,stagnation=.9,terminal_ratio=.02;
@@ -15,7 +17,6 @@ struct LinearPolicy : KrylovSpace {
     double history_good=.35,history_poor=.8,history_reject=.97,safeguard_floor=.1;
     double budget_min=1.e-4,budget_max=1.e-2,budget_fraction=.25,history_tighten=.25;
     double budget_low=8,budget_high=12;
-    std::array<PetscInt,6> history_calls{};
     bool inexact=false;
     PetscBool guarded=PETSC_FALSE,staged=PETSC_FALSE;
     bool strict=false,used_guess=false;
@@ -47,7 +48,16 @@ struct LinearPolicy : KrylovSpace {
     // Only algebraic starting directions. Recompute images under the current
     // Jacobian and never mix Newton ordinals on later steps.
     static constexpr PetscInt max_history=6,max_ordinals=4;
-    PetscInt prediction_depth=2,prediction_ordinals=2;
+    PetscInt prediction_depth=2,prediction_ordinals=2,strict_depth=0;
+    PetscInt active_depth() const {
+        return strict_depth&&requested_rtol<=base_rtol?strict_depth:prediction_depth;
+    }
+    // Owned rows in unpermuted PETSc order. 0=u, 1=p (including RCR),
+    // 2=solid (including the common interface), 3=ALE interior.
+    std::vector<unsigned char> bipn_fields;
+    PetscInt bipn_history=0,bipn_extensions=0,bipn_columns=0;
+    std::vector<PetscInt> split_offsets;
+    std::array<PetscOwner<Vec,VecDestroy>,4> split_directions;
     bool batched_prediction=false,gram_prediction=false;
     PetscInt gram_batches=0,gram_fallbacks=0,spmm_calls=0,spmm_fallbacks=0;
     std::unique_ptr<HistoryProduct> spmm_prediction;
@@ -64,7 +74,8 @@ struct LinearPolicy : KrylovSpace {
     void invalidate_prediction();
     void accept_guess(KSP ksp,Mat a,Vec b,Vec x,PetscReal rhs,bool have_direction);
     bool active() const;
-    void initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible);
+    void initialize(MPI_Comm comm,KSP ksp,Vec prototype,bool eligible,bool prediction_eligible,
+                    const AlgebraLayout* layout=nullptr);
     void reset_forcing(KSP ksp);
     void begin_solve(KSP ksp);
     void before(KSP ksp,Vec b,Vec x);

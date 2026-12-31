@@ -1,4 +1,5 @@
 #include "eonsim/fsi_diagnostics.hpp"
+#include "eonsim/volume_view.hpp"
 #include "eonsim/boundary_geometry.hpp"
 #include "../core/collective_stage.hpp"
 #include <algorithm>
@@ -10,22 +11,35 @@ namespace eonsim {
 std::vector<Tri3Topology::Nodal<LocalId>> fsi_interface_faces(MPI_Comm comm,
     const MeshPartition& mesh,const std::vector<bool>& trace,int fluid_region,int projected_fluid_tag)
 {
-    using Face=Tri3Topology::Nodal<LocalId>;
+    if(mesh.general3d)throw std::invalid_argument("Use fsi_interface_surfaces for general volume partitions");
+    std::vector<Tri3Topology::Nodal<LocalId>> triangles;
+    for(const auto& f:fsi_interface_surfaces(comm,mesh,trace,fluid_region,projected_fluid_tag))
+        triangles.push_back({f.nodes[0],f.nodes[1],f.nodes[2]});
+    return triangles;
+}
+std::vector<BoundaryFace3D> fsi_interface_surfaces(MPI_Comm comm,
+    const MeshPartition& mesh,const std::vector<bool>& trace,int fluid_region,int projected_fluid_tag)
+{
+    using Face=BoundaryFace3D;
     if(mesh.reference_projection) {
         if(projected_fluid_tag<=0)throw std::runtime_error("Projected FSI observations require the fluid trace tag");
         std::vector<Face> faces;
-        for(const auto& face:mesh.boundary)if(face.physical_tag==projected_fluid_tag)faces.push_back(face.nodes);
+        for(const auto& f:mesh.boundary)if(f.physical_tag==projected_fluid_tag)
+            faces.push_back({f.global_id,{f.nodes[0],f.nodes[1],f.nodes[2]},f.physical_tag,3});
         return faces;
     }
-    using Key=Tri3Topology::Nodal<GlobalId>;
+    using Key=std::array<GlobalId,4>;
     std::vector<Face> candidates;
     std::vector<std::vector<GlobalId>> buckets(mesh.ranks);
-    for(const auto& cell:mesh.cells)
-        for(int skip=0;skip<4;++skip) {
-            Face face{}; int k=0; bool shared=true;
-            for(int a=0;a<4;++a) if(a!=skip) {face[k++]=cell.nodes[a];shared=shared&&trace[cell.nodes[a]];}
-            if(!shared) continue;
-            Key key; for(int a=0;a<3;++a) key[a]=mesh.nodes[face[a]].global_id;
+    for(std::size_t e=0;e<volume_size(mesh);++e) {
+        const auto cell=volume_cell(mesh,e);
+        if(std::count_if(cell.nodes.begin(),cell.nodes.end(),[&](auto n){return trace[n];})<3)continue;
+        const auto& top=cell_topology3d(cell.nodes.size());
+        for(int f=0;f<top.faces;++f) {
+            auto face=volume_face(cell,f);
+            if(!std::all_of(face.nodes.begin(),face.nodes.begin()+face.vertices,[&](auto n){return trace[n];}))continue;
+            Key key{{-1,-1,-1,-1}};
+            for(int a=0;a<face.vertices;++a)key[a]=mesh.nodes[face.nodes[a]].global_id;
             std::sort(key.begin(),key.end());
             // Stable routing; local cell ownership guarantees each incident cell sends once.
             std::uint64_t hash=1469598103934665603ULL;
@@ -34,6 +48,7 @@ std::vector<Tri3Topology::Nodal<LocalId>> fsi_interface_faces(MPI_Comm comm,
             bucket.insert(bucket.end(),key.begin(),key.end());bucket.push_back(candidates.size());bucket.push_back(fluid_region==0||cell.physical_tag==fluid_region?0:1);
             candidates.push_back(face);
         }
+    }
     std::vector<int> send_count(mesh.ranks),recv_count(mesh.ranks),send_offset(mesh.ranks),recv_offset(mesh.ranks);
     for(int r=0;r<mesh.ranks;++r) send_count[r]=buckets[r].size();
     collective::check(comm,MPI_Alltoall(send_count.data(),1,MPI_INT,recv_count.data(),1,MPI_INT,comm));
@@ -43,16 +58,17 @@ std::vector<Tri3Topology::Nodal<LocalId>> fsi_interface_faces(MPI_Comm comm,
     collective::check(comm,MPI_Alltoallv(sent.data(),send_count.data(),send_offset.data(),MPI_INT64_T,
         received.data(),recv_count.data(),recv_offset.data(),MPI_INT64_T,comm));
     std::map<Key,std::array<int,2>> incidence;
-    for(std::size_t i=0;i<received.size();i+=5) ++incidence[{received[i],received[i+1],received[i+2]}][received[i+4]];
-    for(std::size_t i=0;i<received.size();i+=5) {
-        const auto count=incidence.at({received[i],received[i+1],received[i+2]});
-        received[i]=received[i+4]==0&&count[0]==1&&(fluid_region==0||count[1]==1)?1:0;
+    const auto face_key=[&](std::size_t i) {return Key{received[i],received[i+1],received[i+2],received[i+3]};};
+    for(std::size_t i=0;i<received.size();i+=6)++incidence[face_key(i)][received[i+5]];
+    for(std::size_t i=0;i<received.size();i+=6) {
+        const auto count=incidence.at(face_key(i));
+        received[i]=received[i+5]==0&&count[0]==1&&(fluid_region==0||count[1]==1)?1:0;
     }
     std::vector<GlobalId> reply(sent.size());
     collective::check(comm,MPI_Alltoallv(received.data(),recv_count.data(),recv_offset.data(),MPI_INT64_T,
         reply.data(),send_count.data(),send_offset.data(),MPI_INT64_T,comm));
     std::vector<Face> result;
-    for(std::size_t i=0;i<reply.size();i+=5) if(reply[i]) result.push_back(candidates.at(reply[i+3]));
+    for(std::size_t i=0;i<reply.size();i+=6) if(reply[i]) result.push_back(candidates.at(reply[i+4]));
     return result;
 }
 std::array<double,6> fsi_tet_mass_observation(const Tet4Topology::Nodal<Point>& current,

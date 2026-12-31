@@ -2,6 +2,7 @@
 #include "pc_internal.hpp"
 #include "roundtrip.hpp"
 #include "frozen_space.hpp"
+#include "ale_compact.hpp"
 #include "../linear/outer_spmv.hpp"
 #include "trace_response.hpp"
 #include "solid_coarse.hpp"
@@ -545,6 +546,7 @@ inline void bind(MPI_Comm comm,KSP solver,Mat matrix,const PcBlock& root,Mat loa
     common_check(comm,count==3&&fluid.nodal_correction,"trace reduction requires a leading LOWER fluid split");
     EONSIM_PETSC(order_fields(comm,children.values,count,physics_roles));
     frozen_space::bind(comm,solver,children.values,compact);
+    ale_compact::bind(comm,children.values[2],compact);
     if(compact) {
         state->compact=std::make_unique<CompactSweep>();
         state->compact->prepare(comm,root,children.values);
