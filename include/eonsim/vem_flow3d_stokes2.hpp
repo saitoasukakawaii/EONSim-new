@@ -27,4 +27,9 @@ struct QuadraticResult : Result {
 /// zero-mean P1 pressure and matrix-free GMRES. Step kinetic energy measures
 /// the P2 projection. No transient, ALE, wall or reconstruction switches.
 QuadraticResult solve_quadratic_stokes(MPI_Comm comm,const Problem& p);
+
+/// Fixed, steady incompressible Navier-Stokes with convection=true.
+/// The H1-projected advective form and projected load use degree-five
+/// integration. Newton and its backtracking use the condensed saddle system.
+QuadraticResult solve_quadratic_navier_stokes(MPI_Comm comm,const Problem& p);
 } // namespace eonsim::flow3d

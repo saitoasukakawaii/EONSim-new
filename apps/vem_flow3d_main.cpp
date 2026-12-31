@@ -15,9 +15,9 @@
 namespace {
 using namespace eonsim::flow3d;
 constexpr const char* usage =
-    "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex|quadratic|vessel}"
+    "Usage: eonsim-vem-flow3d {shear|ale|ale-rotation|membrane|membrane-balanced|centroid|gradient|vortex|quadratic|quadratic-ns|vessel}"
     " output_prefix [n] [steps] [--matrix-free]\n"
-    "  n >= 3 (default 3, vessel uses 8 sectors). Quadratic Stokes always uses matrix-free GMRES.\n";
+    "  n >= 3 (default 3, vessel uses 8 sectors). Quadratic flow always uses matrix-free GMRES.\n";
 
 int positive(std::string_view arg) {
     int n=0;
@@ -51,16 +51,20 @@ Problem example(std::string_view name,int n,int steps) {
     Problem p;
     p.viscosity=.1;
     p.steps=steps;
-    if(name=="quadratic") {
-        if(steps!=1) throw std::runtime_error("Quadratic Stokes takes one steady step");
+    if(name=="quadratic" || name=="quadratic-ns") {
+        if(steps!=1) throw std::runtime_error("Quadratic flow takes one steady step");
         p.viscosity=.2;
-        p.density=1.25;
-        p.convection=false;
+        p.convection=name=="quadratic-ns";
+        p.density=p.convection?.5:1.25;
         p.boundary=[](Point x,double)->Point {
             const auto [a,b,c]=x;
             return {a*a,-2*a*b+c*c,b*b};
         };
-        p.force=[](Point,double)->Point {return {.8,-1.1,1.9};};
+        p.force=[rho=p.convection?p.density:0](Point x,double)->Point {
+            const auto [a,b,c]=x;
+            return {.8+rho*2*a*a*a,-1.1+rho*(2*a*a*b-2*a*c*c+2*b*b*c),
+                    1.9+rho*(-4*a*b*b+2*b*c*c)};
+        };
     } else if(name=="shear") {
         if(steps!=1) throw std::runtime_error("Steady shear takes one step");
         p.boundary=[](Point x,double) -> Point { return {x[1],0,0}; };
@@ -190,12 +194,14 @@ int main(int argc,char** argv) {
         const std::string_view name=argv[1];
         const auto prefix=std::filesystem::path(argv[2]).filename();
         if(prefix.empty()||prefix=="."||prefix=="..") throw std::runtime_error("Invalid output prefix");
-        const bool steady=name=="quadratic" || name=="shear" || name=="centroid" || name=="gradient";
+        const bool second_order=name=="quadratic" || name=="quadratic-ns";
+        const bool steady=second_order || name=="shear" || name=="centroid" || name=="gradient";
         const auto p=example(name,argc>3?positive(argv[3]):(name=="vessel"?8:3),
                              argc>4?positive(argv[4]):(steady?1:2));
         std::vector<QuadraticProjection> fields;
-        if(name=="quadratic") {
-            auto solved=solve_quadratic_stokes(MPI_COMM_WORLD,p);
+        if(second_order) {
+            auto solved=p.convection?solve_quadratic_navier_stokes(MPI_COMM_WORLD,p):
+                                      solve_quadratic_stokes(MPI_COMM_WORLD,p);
             fields=std::move(solved.projections);
             result=std::move(static_cast<Result&>(solved));
         } else result=matrix_free?solve_matrix_free(MPI_COMM_WORLD,p):solve(MPI_COMM_WORLD,p);
@@ -205,7 +211,7 @@ int main(int argc,char** argv) {
             if(step.wall_displacement.size()!=step.wall_velocity.size()||
                step.wall_displacement.size()!=step.fluid_on_wall.size())
                 throw std::runtime_error("Incomplete wall response");
-        write_owned(argv[2],rank,result,p.rotational,fields,name=="quadratic");
+        write_owned(argv[2],rank,result,p.rotational,fields,second_order);
     } catch(const std::exception& error) {
         std::cerr<<"eonsim-vem-flow3d rank "<<rank<<": "<<error.what()<<'\n';
         local=1;

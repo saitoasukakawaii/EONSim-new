@@ -572,6 +572,8 @@ class SelectionTests(unittest.TestCase):
     def test_vem_flow3d(self):
         for path in ('src/fem/vem_flow3d_reconstruction.cpp', 'tests/verify_vem_flow3d_robust.cpp',
                      'tests/verify_vem_flow3d_rotation_ale.cpp',
+                     'tests/verify_vem_flow3d_ns2.cpp',
+                     'tests/verify_vem_flow3d_transport2.cpp', 'src/fem/vem_flow3d_transport2.cpp',
                      'tests/verify_vem_flow3d_stokes2.cpp',
                      'tests/verify_vem_flow3d_vessel_fsi.cpp',
                      'tests/verify_vem_flow3d_vessel.cpp',
@@ -586,6 +588,8 @@ class SelectionTests(unittest.TestCase):
                              'vem_flow3d_mpi1', 'vem_flow3d_mpi2', 'vem_flow3d_mpi4',
                              'vem_flow3d_reconstruction', 'vem_flow3d_robust_mpi2',
                              'vem_flow3d_rotation_ale_mpi2',
+                             'vem_flow3d_ns2_mpi2',
+                             'vem_flow3d_transport2',
                              'vem_flow3d_stokes2_mpi2',
                              'vem_flow3d_vessel_fsi_mpi2',
                              'vem_flow3d_vessel',

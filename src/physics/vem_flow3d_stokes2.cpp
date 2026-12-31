@@ -1,5 +1,5 @@
 #include "eonsim/vem_flow3d_stokes2.hpp"
-#include "eonsim/vem_flow3d_quadratic.hpp"
+#include "eonsim/vem_flow3d_transport2.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -122,6 +122,7 @@ Topology topology(const Mesh& mesh) {
 struct Cell {
     int id=0,pressure=-1;
     Quadratic q;
+    std::optional<Transport2> transport;
     Face ids,slot;
     Vector lifting,load;
     Point apex;
@@ -135,9 +136,9 @@ struct System {
 };
 
 System prepare(const Problem& p,int rank,int size) {
-    need(!p.convection&&p.steps==1&&p.dt==0&&!p.motion&&!p.initial&&!p.wall&&!p.wall_load&&
+    need(p.steps==1&&p.dt==0&&!p.motion&&!p.initial&&!p.wall&&!p.wall_load&&
          !p.vessel&&!p.pressure_robust&&!p.rotational&&!p.energy_balanced_ale,
-         "Quadratic Stokes requires fixed steady flow without convection or reconstruction");
+         "Quadratic VEM requires fixed steady flow without ALE or reconstruction");
     need(p.viscosity>0&&std::isfinite(p.viscosity)&&p.density>0&&std::isfinite(p.density)&&
          p.linear_tolerance>0&&p.linear_tolerance<p.tolerance&&std::isfinite(p.tolerance),
          "Invalid quadratic Stokes material or tolerance");
@@ -184,15 +185,20 @@ System prepare(const Problem& p,int rank,int size) {
             }
             offset+=f.size();
         }
+        if(p.convection) c.transport=transport2(a);
         c.apex=a.kernel_point;
         c.triangles=std::move(a.triangles);
         for(auto [i,j]:q.edges) c.ids.push_back(t.midpoints.at(std::minmax(c.ids[i],c.ids[j])));
-        const auto force=field(p.force,q.center);
         c.lifting.resize(q.nv);
         c.load.resize(q.nv);
         c.slot.resize(q.nv,-1);
-        for(std::size_t i=0;i<q.nv;++i) for(int d=0;d<3;++d)
-            c.load[i]+=q.volume*q.mean[d*q.nv+i]*force[d];
+        if(p.force && c.transport) {
+            c.load=c.transport->load(q,[&](Point x){return field(p.force,x);});
+        } else if(p.force) {
+            const auto force=field(p.force,q.center);
+            for(std::size_t i=0;i<q.nv;++i) for(int d=0;d<3;++d)
+                c.load[i]+=q.volume*q.mean[d*q.nv+i]*force[d];
+        }
         for(std::size_t k=0;k<c.ids.size();++k) if(t.base[c.ids[k]]<0) {
             const auto u=field(p.boundary,q.nodes[k]);
             for(int d=0;d<3;++d) c.lifting[3*k+d]=u[d];
@@ -223,14 +229,23 @@ Vector trace(const Cell& c,const Vector& x,bool boundary) {
     return u;
 }
 
-std::vector<Term> action(const System& s,double viscosity,const Vector& x) {
+std::vector<Term> action(const System& s,const Problem& p,const Vector& x,
+                         const Vector* linearization=nullptr) {
     std::vector<Term> y;
     y.reserve(x.size());
     for(const auto& c:s.cells) {
-        const auto u=trace(c,x,false),k=c.q.apply(u);
+        const auto u=trace(c,x,false);
+        auto k=c.q.apply(u);
+        for(double& a:k) a*=p.viscosity;
+        if(linearization) {
+            const auto base=trace(c,*linearization,true);
+            const auto a=c.transport->advect(c.q,base,u);
+            const auto b=c.transport->advect(c.q,u,base);
+            for(std::size_t i=0;i<k.size();++i) k[i]+=p.density*(a[i]+b[i]);
+        }
         const double pressure=c.pressure<0?0:x[c.pressure];
         for(std::size_t i=0;i<u.size();++i) if(c.slot[i]>=0)
-            y.push_back({s.requested[c.slot[i]],viscosity*k[i]-c.q.B[i]*pressure});
+            y.push_back({s.requested[c.slot[i]],k[i]-c.q.B[i]*pressure});
         if(c.pressure>=0) y.push_back({s.requested[c.pressure],-row(c.q.B,0,u)});
     }
     return y;
@@ -296,18 +311,23 @@ QuadraticResult recover(MPI_Comm comm,const Problem& problem,const System& syste
     sum(comm,sums);
     const double shift=sums[1]/sums[0];
     std::vector<Term> free_rows;
-    double data[7]{}; // squared local residual, div^2, kinetic, viscous, load, boundary, pressure
+    double data[8]{}; // local residual^2, div^2, kinetic, viscous, load, boundary, pressure, transport
     local_phase(comm,[&] {
         for(const auto& c:system.cells) {
             const auto& q=c.q;
             const auto u=trace(c,x,true),k=q.apply(u);
+            Vector convection(q.nv);
+            if(c.transport) {
+                convection=c.transport->advect(q,u,u);
+                for(double& value:convection) value*=problem.density;
+            }
             QuadraticProjection p;
             p.center=q.center;
             p.h=q.h;
             p.pressure[0]=(c.pressure<0?0:x[c.pressure])-shift;
             for(int d=0;d<3;++d) {
                 const auto j=q.nv-3+d;
-                p.pressure[1+d]=(problem.viscosity*k[j]-c.load[j])*q.h/q.volume;
+                p.pressure[1+d]=(problem.viscosity*k[j]+convection[j]-c.load[j])*q.h/q.volume;
             }
             for(int i=0;i<30;++i) p.velocity[i]=row(q.projection,i,u);
             // All three nonconstant moments are identically zero by local
@@ -324,13 +344,14 @@ QuadraticResult recover(MPI_Comm comm,const Problem& problem,const System& syste
             // Re-evaluate every unconstrained momentum row, including the
             // three eliminated interior rows, with the recovered pressure.
             for(std::size_t i=0;i<q.nv;++i) {
-                double r=problem.viscosity*k[i]-c.load[i];
+                double r=problem.viscosity*k[i]+convection[i]-c.load[i];
                 for(int j=0;j<4;++j) r-=p.pressure[j]*q.B[j*q.nv+i];
                 if(c.slot[i]>=0) free_rows.push_back({system.requested[c.slot[i]],r});
                 else if(i>=q.nv-3) data[0]+=r*r;
                 else data[5]+=u[i]*r;
                 data[3]+=problem.viscosity*k[i]*u[i];
                 data[4]+=c.load[i]*u[i];
+                data[7]+=convection[i]*u[i];
             }
             CellState a{};
             a.id=c.id;
@@ -355,7 +376,7 @@ QuadraticResult recover(MPI_Comm comm,const Problem& problem,const System& syste
     step.residual=std::hypot(assembled_norm(comm,system.n,free_rows),std::sqrt(data[0]));
     step.divergence_l2=std::sqrt(data[1]);
     need(step.residual<=problem.tolerance&&step.divergence_l2<=problem.tolerance,
-         "Quadratic Stokes full residual or continuity exceeded tolerance");
+         "Quadratic VEM full residual or continuity exceeded tolerance");
     step.iterations=update.iterations?1:0;
     step.krylov_iterations=update.iterations;
     step.jacobian_actions=actions;
@@ -364,18 +385,22 @@ QuadraticResult recover(MPI_Comm comm,const Problem& problem,const System& syste
     step.body_power=data[4];
     step.prescribed_power=data[5];
     step.pressure_power=data[6];
-    step.energy_residual=data[3]+data[6]-data[4]-data[5];
+    step.convective_power=data[7];
+    step.energy_residual=data[3]+data[6]+data[7]-data[4]-data[5];
     result.history.push_back(step);
     return result;
 }
-} // namespace
 
-QuadraticResult solve_quadratic_stokes(MPI_Comm comm,const Problem& p) {
+System setup(MPI_Comm comm,const Problem& p,bool nonlinear) {
     int rank=0,size=1;
     need(MPI_Comm_rank(comm,&rank)==MPI_SUCCESS&&MPI_Comm_size(comm,&size)==MPI_SUCCESS,
          "Invalid Stokes communicator");
     System s;
-    local_phase(comm,[&] { s=prepare(p,rank,size); });
+    local_phase(comm,[&] {
+        need(p.convection==nonlinear && (!nonlinear || p.max_iterations>0),
+             "Incompatible quadratic solver and convection or iteration settings");
+        s=prepare(p,rank,size);
+    });
     need(MPI_Allreduce(MPI_IN_PLACE,s.sign.data(),int(s.sign.size()),MPI_INT,MPI_SUM,comm)==MPI_SUCCESS,
          "Quadratic face orientation exchange failed");
     need(std::all_of(s.sign.begin(),s.sign.end(),[](int i){return i==0;}),
@@ -384,9 +409,79 @@ QuadraticResult solve_quadratic_stokes(MPI_Comm comm,const Problem& p) {
     for(const auto& c:s.cells) net[0]+=row(c.q.B,0,c.lifting);
     sum(comm,net);
     need(std::abs(net[0])<=p.tolerance,"Incompatible prescribed boundary flux");
+    return s;
+}
+
+struct Defect {
+    std::vector<Term> rhs;
+    double residual=0,divergence=0;
+    double norm() const {return std::hypot(residual,divergence);}
+};
+
+Defect defect(MPI_Comm comm,const System& s,const Problem& p,const Vector& x) {
+    Defect d;
+    double flux[2]{}; // dropped constraint, integrated squared divergence
+    local_phase(comm,[&] {
+        d.rhs=s.rhs;
+        // s.rhs includes the known viscous and continuity lifting. The
+        // full trace, including prescribed values, enters convection.
+        for(const auto& a:action(s,p,x)) d.rhs.push_back({a.row,-a.value});
+        for(const auto& c:s.cells) {
+            const auto u=trace(c,x,true);
+            const auto transport=c.transport->advect(c.q,u,u);
+            for(std::size_t i=0;i<u.size();++i) if(c.slot[i]>=0)
+                d.rhs.push_back({s.requested[c.slot[i]],-p.density*transport[i]});
+            const auto b=row(c.q.B,0,u);
+            if(c.pressure<0) flux[0]=b;
+            flux[1]+=b*b/c.q.volume;
+        }
+    });
+    sum(comm,flux);
+    d.residual=std::hypot(assembled_norm(comm,s.n,d.rhs),flux[0]);
+    d.divergence=std::sqrt(flux[1]);
+    need(std::isfinite(d.norm()),"Nonfinite quadratic Navier-Stokes residual");
+    return d;
+}
+} // namespace
+
+QuadraticResult solve_quadratic_stokes(MPI_Comm comm,const Problem& p) {
+    const auto s=setup(comm,p,false);
     int actions=0;
-    const Action apply=[&](const Vector& x) { ++actions; return action(s,p.viscosity,x); };
+    const Action apply=[&](const Vector& x) { ++actions; return action(s,p,x); };
     const auto update=matrix_free_solve(comm,s.n,apply,s.rhs,s.requested,s.scale,p.linear_tolerance);
     return recover(comm,p,s,update,actions);
+}
+
+QuadraticResult solve_quadratic_navier_stokes(MPI_Comm comm,const Problem& p) {
+    const auto s=setup(comm,p,true);
+    Update update{};
+    update.values.resize(s.requested.size());
+    auto current=defect(comm,s,p,update.values);
+    int actions=0,iterations=0;
+    const Action apply=[&](const Vector& v) {
+        ++actions;
+        return action(s,p,v,&update.values);
+    };
+    while(current.residual>p.tolerance || current.divergence>p.tolerance) {
+        need(iterations<p.max_iterations && s.n>0,"Quadratic Navier-Stokes Newton limit");
+        const auto dx=matrix_free_solve(comm,s.n,apply,current.rhs,s.requested,s.scale,p.linear_tolerance);
+        update.iterations+=dx.iterations;
+        bool accepted=false;
+        for(double alpha=1;alpha>=1./1024;alpha*=.5) {
+            Vector trial=update.values;
+            for(std::size_t j=0;j<trial.size();++j) trial[j]+=alpha*dx.values[j];
+            auto next=defect(comm,s,p,trial);
+            if(next.norm()>=current.norm()) continue;
+            current=std::move(next);
+            update.values.swap(trial);
+            accepted=true;
+            break;
+        }
+        need(accepted,"Quadratic Navier-Stokes line search failed");
+        ++iterations;
+    }
+    auto result=recover(comm,p,s,update,actions);
+    result.history.front().iterations=iterations;
+    return result;
 }
 } // namespace eonsim::flow3d

@@ -52,7 +52,7 @@ def history(case, stdout):
         else:
             require(controls and data["control"] == len(controls[-1]), "control ordering")
             controls[-1].append(data)
-    steady = case in ("shear", "centroid", "gradient", "quadratic")
+    steady = case in ("shear", "centroid", "gradient", "quadratic", "quadratic-ns")
     dt = 0 if steady else (.025 if case == "vortex" else .05)
     if case == "vessel":
         dt = .04
@@ -73,7 +73,7 @@ def history(case, stdout):
             require(step["prescribed_power"] > 0., "missing end-section work")
         else:
             near(step["volume"], height, 1e-9, "total volume")
-        if case in ("quadratic", "vessel"):
+        if case in ("quadratic", "quadratic-ns", "vessel"):
             require(step["actions"] > step["krylov"] > 0, "missing matrix-free evaluations")
         near(step["energy_residual"], 0., 1e-8, "algebraic energy residual")
         near(step["grid_power_defect"], step["mesh_power"]+step["mesh_boundary_power"]
@@ -82,6 +82,10 @@ def history(case, stdout):
             near(step["rotation_power"], 0., 1e-12, "work of the curl cross product")
             near(step["convective_power"], step["mesh_power"]+step["boundary_power"],
                  1e-12, "rotational transport power")
+        if case == "quadratic-ns":
+            require(step["newton"] >= 2, "missing nonlinear iterations")
+            near(step["convective_power"], -11/120, 1e-8, "quadratic advection")
+            near(step["body_power"], 13/12-11/120, 1e-8, "cubic body force work")
         if case == "ale-rotation":
             shear_power(step, dt)
         require(len(wall) == nwall, "wrong number of controls")
@@ -184,7 +188,7 @@ def fields(case, prefix, ranks, step, wall):
                     near(c["bernoulli_pressure"], pb, 1e-8, f"cell {key} Bernoulli pressure")
                     for axis, component in zip("xyz", (y, b, 0.)):
                         near(c["mean_u"+axis], component, 1e-9, f"cell {key} shear u{axis}")
-                if case == "quadratic":
+                if case in ("quadratic", "quadratic-ns"):
                     x, y, z, h = c["x"], c["y"], c["z"], c["h"]
                     near(c["pressure"], 1.2*(x-.5)-.7*(y-.5)+2.3*(z-.5), 1e-8, "P1 mean")
                     for axis, value in zip("XYZ", (1.2, -.7, 2.3)):
@@ -260,7 +264,7 @@ def main():
     if min(args.ranks) < 1:
         parser.error("ranks must be positive")
     for case in ("shear", "ale", "membrane", "centroid", "gradient", "vortex",
-                 "ale-rotation", "membrane-balanced", "quadratic", "vessel"):
+                 "ale-rotation", "membrane-balanced", "quadratic", "quadratic-ns", "vessel"):
         baseline = run(args, case, args.ranks[0])
         for ranks in args.ranks[1:]:
             actual = run(args, case, ranks)

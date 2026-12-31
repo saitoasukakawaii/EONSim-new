@@ -229,6 +229,7 @@ eonsim_module(meshopt SOURCES
 eonsim_module(flow3d_kernels SOURCES
     src/fem/vem_flow3d_element.cpp
     src/fem/vem_flow3d_quadratic.cpp
+    src/fem/vem_flow3d_transport2.cpp
     src/fem/vem_flow3d_reconstruction.cpp
     src/physics/vem_flow3d_vessel.cpp
     src/physics/vem_flow3d_wall.cpp)
