@@ -18,7 +18,7 @@ const Points prism{{0,0,0},{3,0,0},{3,1,0},{1,2,0},{0,2,0},
                    {.5,-.25,2},{3.5,-.25,2},{3.5,.75,2},{1.5,1.75,2},{.5,1.75,2}};
 const Faces rings{{0,1,2,3,4},{8,7,6,5,9},{0,5,6,1},{1,2,7,6},{2,3,8,7},{4,9,8,3},{4,0,5,9}};
 constexpr double E=28,nu=.25;
-double value_error=0,work_error=0,tangent_error=0;
+double value_error=0,work_error=0,tangent_error=0,action_error=0;
 
 void near(double actual,double expected,const char* label,double& worst=value_error,double tol=2e-11) {
     const double error=std::abs(actual-expected)/std::max(1.0,std::abs(expected));
@@ -153,6 +153,16 @@ void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
             near(q.force[a+2],r.force[a+2],"rotated force z");
         }
     }
+    if(g.quadratic) {
+        Points v(u.size());
+        for(std::size_t j=0;j<m;++j) v[j/3][j%3]=std::sin(1.3*j+.17);
+        const auto action=apply_tangent(g,u,v,E,nu,law,p);
+        for(std::size_t i=0;i<m;++i) {
+            double kv=0;
+            for(std::size_t j=0;j<m;++j) kv+=r.tangent[i*m+j]*v[j/3][j%3];
+            near(action.at(i),kv,"SFVEM action vs assembled",action_error,1.e-10);
+        }
+    }
     // Differentiate every energy and force component at a non-affine state.
     constexpr double step=2e-6;
     for(std::size_t j=0;j<m;++j) {
@@ -171,8 +181,7 @@ void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
     rejects<std::domain_error>([&]{sample(u);});
 }
 
-void materials() {
-    const auto g=project(prism,rings);
+void materials(const Projection& g) {
     for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,
                   SolidLaw::nhk_quad,SolidLaw::stvk,SolidLaw::modified_stvk})response(g,law);
     SolidCoefficients mr;
@@ -185,7 +194,6 @@ void materials() {
     hgo.a4=2; hgo.b4=1.4; hgo.a6=3; hgo.b6=1.2; hgo.kappa=.12;
     response(g,SolidLaw::hgo,hgo);
     response(g,SolidLaw::hgo_ma,hgo);
-    response(project(prism,rings,Formulation::sfvem),SolidLaw::hgo_ma,hgo);
 
     SolidCoefficients cardiac;
     cardiac.volume=eonsim::VolumeLaw::m94;
@@ -221,6 +229,9 @@ void sfvem_tetrahedron() {
     const auto g=project({{0,0,0},{1,0,0},{0,1,0},{0,0,1}},
                          {{0,1,2},{1,2,3},{0,2,3},{1,0,3}},Formulation::sfvem);
     const Points u{{0,0,0},{.1,0,0},{.2,-.05,0},{0,-.1,.2}};
+    const auto tet=project({{0,0,0},{1,0,0},{0,1,0},{0,0,1}},
+                      {{0,1,2},{1,2,3},{0,2,3},{1,0,3}},Formulation::sfvem_adaptive);
+    if(tet.order!=1) throw std::runtime_error("Expected tetrahedron P1 gradient");
     const auto r=evaluate(g,u,E,nu,SolidLaw::neo_hookean,true);
     const auto ref=eonsim::neo_hookean({1.1,.2,0,0,.95,-.1,0,0,1.2},E,nu);
     const Points grad{{-1,-1,-1},{1,0,0},{0,1,0},{0,0,1}};
@@ -317,7 +328,50 @@ void sfvem_rank_defect() {
         }
         near(project(vertices,faces).volume,.5*n*std::sin(2*std::acos(-1.)/n),"regular prism volume");
         rejects([&]{project(vertices,faces,Formulation::sfvem);});
+        rejects([&]{project(vertices,faces,Formulation::sfvem_adaptive,n/2-1,true);});
+        const auto a=project(vertices,faces,Formulation::sfvem_adaptive,6,true);
+        if(a.order!=n/2) throw std::runtime_error("Unexpected regular prism order");
+        Points twist;
+        for(const auto& x:vertices) twist.push_back({0.,0.,.01*x[0]});
+        const auto r=evaluate(a,twist,E,nu,SolidLaw::linear,true);
+        near(r.energy,.5*a.volume*E/(2*(1+nu))*1.e-4,"adaptive prism shear");
+        near(r.jacobian,1.,"adaptive prism shear J");
+        near(r.pressure,0.,"adaptive prism shear pressure");
+        const auto kv=apply_tangent(a,twist,twist,E,nu,SolidLaw::linear);
+        for(std::size_t i=0;i<kv.size();++i) near(kv[i],r.force[i],"linear adaptive action");
     }
+}
+
+void mixed_projection() {
+    const auto g=project(prism,rings,Formulation::sfvem_adaptive,6,true);
+    response(g,SolidLaw::linear);
+    response(g,SolidLaw::nhk_quad);
+    rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,SolidLaw::nhk_m94,false);});
+    rejects<std::invalid_argument>([&]{apply_tangent(g,prism,Points(3),E,nu,SolidLaw::linear);});
+    rejects<std::invalid_argument>([&]{project(prism,rings,Formulation::standard,6,true);});
+    rejects<std::invalid_argument>([&]{project(prism,rings,Formulation::sfvem_adaptive,0);});
+    // The pressure equation must use mean(J-1), not det(mean F)-1.
+    // On [-1,1]^3, u=(a*x*z,b*y*z,0) yields J=(1+a*z)(1+b*z).
+    const Points x{{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},
+                   {-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
+    const Faces faces{{0,1,2,3},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}};
+    const auto cube=project(x,faces,Formulation::sfvem_adaptive,6,true);
+    if(cube.order!=2) throw std::runtime_error("Unexpected adaptive cube order");
+    sfvem_rigid_modes(x,cube);
+    constexpr double a=.2,b=-.1,bulk=E/(3*(1-2*nu));
+    Points u;
+    for(const auto& v:x) u.push_back({a*v[0]*v[2],b*v[1]*v[2],0.});
+    const auto r=evaluate(cube,u,E,nu,SolidLaw::nhk_quad,true);
+    near(r.jacobian,1+a*b/3,"mean J of non-affine compression");
+    near(r.pressure,-bulk*a*b/3,"P0 pressure from mean volume change");
+    const auto pointwise=project(x,faces,Formulation::sfvem);
+    const auto ref=evaluate(pointwise,u,E,nu,SolidLaw::nhk_quad,false);
+    const double variance=(a+b)*(a+b)/3+4*a*a*b*b/45;
+    near(ref.energy-r.energy,.5*bulk*cube.volume*variance,"condensed volume energy");
+    // Tiny changes survive even when 1+H rounds to the identity.
+    for(std::size_t i=0;i<u.size();++i) u[i]={1.e-18*x[i][0],0,0};
+    const auto tiny=evaluate(cube,u,E,.49999,SolidLaw::nhk_quad,false);
+    near(tiny.pressure/1.e-18,-E/(3*(1-2*.49999)),"sub-ulp pressure");
 }
 
 void invalid_geometry() {
@@ -353,13 +407,15 @@ int main() {
     try {
         geometry();
         stabilization();
-        materials();
+        materials(project(prism,rings));
+        materials(project(prism,rings,Formulation::sfvem));
+        mixed_projection();
         sfvem_tetrahedron();
         sfvem_cube();
         sfvem_rank_defect();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
-                 <<" tangent="<<tangent_error<<'\n';
+                 <<" tangent="<<tangent_error<<" action="<<action_error<<'\n';
         return 0;
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';
