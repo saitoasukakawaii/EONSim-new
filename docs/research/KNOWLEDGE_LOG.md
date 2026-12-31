@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | 分离稳定化时间尺度
+
+[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 参考 [Jia 与 Esmaily](https://doi.org/10.1038/s41598-023-46316-4) 关于时间细化同时改变流体稳定化项的分析，提供固定尺度对照。当前由调用方指定，尚未从速度及加速度全域范数动态计算。详见[离散定义](../../website/drafts/nurbs-matrix-free-fsi.md)。
+
 ## 2026-12-31 | 有理体积分与离散体积平衡
 
 [c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 在不改变控制网的条件下增加求积点。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 在开口两侧共享相同的二分迹，用独立面通量和扫掠体积作核对。三点积分下连续方程常数检验函数的总残量接近零，但在同一离散解上用每轴九点积分复算，散度积分为流入体积的 −0.7164%。[矩形张量实现和参考文献](../../website/drafts/nurbs-matrix-free-fsi.md)与[两种时间步的复核](../development/CODEX_SESSION_LOG.md)。

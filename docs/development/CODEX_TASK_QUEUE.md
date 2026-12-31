@@ -2,7 +2,7 @@
 
 ## 2026-12-31 | 三分支 NURBS 弓
 
-[c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 已接通三处开口及四个独立 RCR 终端，另在无分支弓做三向细化。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 已把三方向二分延伸到分支并启用四点流体积分。后续要在同一周期和步长下对两级分支网格继续做长时对比，分开检查压力稳定化、近壁分辨率及时间步对分流的影响。分支全弹性壁和开口周围连续实体壁仍待实现。
+[c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 已接通三处开口及四个独立 RCR 终端，另在无分支弓做三向细化。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 已把三方向二分延伸到分支并启用四点流体积分。[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 提供独立设置稳定化时间尺度的对照。后续还要检验随解更新的全域频率估计、近壁分辨率和分流误差。分支全弹性壁和开口周围连续实体壁仍待实现。
 
 ## 2026-12-31 | NURBS 弓形与出口
 

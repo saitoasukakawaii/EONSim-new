@@ -1,5 +1,15 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | 分离稳定化时间尺度
+
+[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 在三分支试验中比较时间步影响。对每个步数分别省略和启用 `-nurbs_stabilization_dt 0.25`，维持无量纲周期 4。参数 0.25 取自 16 步基准，目的是固定稳定化项做受控试验，并未标定其物理最优值。原生 C++17 四种本构方向导数最大相对误差低于 5.43e-10，Q1 仿射作用最大缩放误差低于 5.44e-16。检查零值回退、非有限或负值拒绝、同一速度下壁位移积分不变。
+
+```sh
+for steps in 16 32 64; do
+  mpiexec -n 2 build/verify_nurbs_cycles -nurbs_cycles 8 -nurbs_steps_per_cycle "$steps" -nurbs_fluid_gauss 4 -nurbs_stabilization_dt 0.25 -nurbs_require_periodic true
+done
+```
+
 ## 2026-12-31 | 三分支弓的联合细化与求积对照
 
 [c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 扩展矩形张量积，[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 同步二分三分支弓和实体壁。两级共 3817 和 12208 行，分别约束 966 和 2232 行。入口单位峰值流量 1.57181298452，三支管端面面积 0.409656、0.215046、0.275456。开口控制网从 3×3 变为 4×4。两级均检查主管、支管和实体厚度插结，接缝、口面和双侧方向导数。控制量到物理位置的变换使弓顶位移输出始终对应 (0,0,2)，与原始单个控制量的读数有区别。

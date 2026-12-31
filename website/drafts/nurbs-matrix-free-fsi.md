@@ -6,7 +6,7 @@ algorithm: "Conforming NURBS ALE FSI"
 sourceReferences:
   - "EONSim L2_MONOLITHIC_FSI.md"
   - "EONSim src/physics/fsi/mapped_law.hpp"
-eonsimCommit: "346aced22756f2f3ecfdda3ab55f7f83715833f1"
+eonsimCommit: "78ebd2a620d08702b038acf547c848612c4a764e"
 ---
 
 # 三维 NURBS 流固耦合中的矩阵自由切线
@@ -142,6 +142,12 @@ $$
 [c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 允许 `make_spans(patch, minimum_rule)` 与 `FsiPatch(fluid, solid, minimum_rule)` 指定每轴点数下限。各方向按 $m_d=\max(p_d+1, m_{\min})$ 求值，最高为 4 点。一个二次体单元可从 27 个控制量得到 64 个点值和导数，转置再收回 27 项。先收缩的维度用点数作步幅，尚未收缩的维度仍按控制量分组。Q1 的 Greville 间隔保持不变，近邻查找和冻结数据偏移按实际求积点数计算。固体积分、固定面通量和稳定化中的结点区间长度保持原定义。
 
 第 8 周期同一组三点离散解上，用独立的 B 样条导数和每轴九点求积计算 $\int_T\int_{\Omega(t)} \nabla\cdot u\,dV\,dt$，结果占流入体积的 −0.7164%。在求解时改成四点后，重算得到 +0.0360%。后向欧拉使用步末构形，而容积核对使用端点间扫掠体积，两项存在时间离散差异。更高阶积分减小了这个算例的体积差，分支流量随步长变化仍明显。可设 `-nurbs_phase_trace true` 逐相位输出四个端口的流量、压力和电容压力，以及内弯三向位移。
+
+## 时间细化中的稳定化项
+
+[Jia 与 Esmaily](https://doi.org/10.1038/s41598-023-46316-4)讨论了时间步缩小时，传统稳定化参数随之变化的问题。[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 通过 `FsiParameters::stabilization_dt` 对这个因素单独做对照。记该值为 $h_s$，零值回退到实际时间步。在稳定化的逆时间尺度平方中使用 $4/h_s^2$，同步更新 SUPG、PSPG、grad-div 和低阶近似。一次牛顿求解内保持 $h_s$ 不变。动量加速度、ALE 网格速度、实体步进和 RCR 电容仍使用实际时间步。
+
+命令行选项 `-nurbs_stabilization_dt` 作用于三分支测试。固定尺度可以隔离参数变化引起的分流差异，不能据此选定真实血管模型的最佳尺度。文献中的全域加速度与速度范数比需要另行估计，本实现尚未自动估计这一频率。
 
 ## 调用路径与验证
 

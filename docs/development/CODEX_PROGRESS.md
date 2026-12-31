@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | 分离稳定化时间尺度
+
+[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 增加可选的稳定化时间尺度，在高阶残量、方向作用与 Q1 系数中一致使用。默认仍取当前时间步。
+
 ## 2026-12-31 | 弓部分支联合细化与体积平衡
 
 [c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 支持高阶流体及 ALE 的矩形张量求积，Q1 辅助空间同步定位冻结点。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 对三支管、主管和实体壁同步二分，新增 12208 行脉动试验，弓顶改用固定位置的有理插值。八周期回归独立检查周期性和相对体积差，详见[试验记录](CODEX_SESSION_LOG.md)。
