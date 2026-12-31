@@ -21,6 +21,7 @@ struct Options {
     int steps=1,max_iterations=40,output_interval=0;
     double search_distance=0;       ///< 正值启用可变形主面，给出两侧总运动上限 (m)。
     SolidCoefficients coefficients{};
+    Formulation formulation=Formulation::standard; ///< 全网格采用同一梯度投影。
 };
 
 struct Problem {
@@ -38,7 +39,8 @@ struct Step {
     double friction_force=0,friction_dissipation=0; ///< 从节点切向力模之和 (N)，本步耗散 (J)。
     // 分区局部顺序（含 ghost），节点场按 XYZ 排列，约束以外的反力为零。
     std::vector<double> displacement,velocity,acceleration,reaction,contact;
-    std::vector<double> jacobian,cauchy; ///< 单元 J 及行主序的 3×3 应力 (Pa)。
+    std::vector<double> jacobian,cauchy; ///< 参考体积平均 J 及行主序的 3×3 应力 (Pa)。
+    std::vector<double> min_jacobian;    ///< 各单元参考积分点上的最小 J。
 };
 
 /// 集体调用。仅 rank 0 解析和校验 YAML，返回各进程自己的单元、节点和代数布局。

@@ -40,6 +40,7 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s) {
     writer.array<int>("Int32","GlobalId",1,nc,[&](auto emit){for(const auto& e:m.cells) emit(e.id);});
     writer.array<int>("Int32","material_id",1,nc,[&](auto emit){for(const auto& e:m.cells) emit(e.material_id);});
     field("J",1,s.jacobian,nc);
+    field("J_min",1,s.min_jacobian,nc);
     field("cauchy",9,s.cauchy,9*nc);
     writer.markup("</CellData><Points>\n");
     writer.array<double>("Float64","Points",3,3*np,[&](auto emit){
@@ -93,6 +94,7 @@ void index(const fs::path& path,int ranks) {
     out<<"</PPointData><PCellData>\n<PDataArray type=\"Int32\" Name=\"GlobalId\"/>\n"
         <<"<PDataArray type=\"Int32\" Name=\"material_id\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J\"/>\n"
+        <<"<PDataArray type=\"Float64\" Name=\"J_min\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"cauchy\" NumberOfComponents=\"9\"/>\n"
         <<"</PCellData><PPoints><PDataArray type=\"Float64\" NumberOfComponents=\"3\"/></PPoints>\n";
     for(int r=0;r<ranks;++r) out<<"<Piece Source=\""<<xml_escape(piece(path,r).filename().string())<<"\"/>\n";

@@ -99,8 +99,7 @@ Points rotate(const Points& u) {
     return out;
 }
 
-void response(SolidLaw law,const SolidCoefficients& p={}) {
-    const auto g=project(prism,rings);
+void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
     Points u(prism.size());
     const auto sample=[&](const Points& displacement,bool tangent=false) {
         return evaluate(g,displacement,E,nu,law,tangent,p);
@@ -173,30 +172,31 @@ void response(SolidLaw law,const SolidCoefficients& p={}) {
 }
 
 void materials() {
+    const auto g=project(prism,rings);
     for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,
-                  SolidLaw::nhk_quad,SolidLaw::stvk,SolidLaw::modified_stvk})response(law);
+                  SolidLaw::nhk_quad,SolidLaw::stvk,SolidLaw::modified_stvk})response(g,law);
     SolidCoefficients mr;
     mr.c1=3; mr.c2=1.5;
-    response(SolidLaw::mooney_rivlin,mr);
+    response(g,SolidLaw::mooney_rivlin,mr);
 
     SolidCoefficients hgo;
     hgo.volume=eonsim::VolumeLaw::quad;
     hgo.fiber={.8,.6,0}; hgo.sheet={.8,-.6,0};
     hgo.a4=2; hgo.b4=1.4; hgo.a6=3; hgo.b6=1.2; hgo.kappa=.12;
-    response(SolidLaw::hgo,hgo);
-    response(SolidLaw::hgo_ma,hgo);
+    response(g,SolidLaw::hgo,hgo);
+    response(g,SolidLaw::hgo_ma,hgo);
+    response(project(prism,rings,Formulation::sfvem),SolidLaw::hgo_ma,hgo);
 
     SolidCoefficients cardiac;
     cardiac.volume=eonsim::VolumeLaw::m94;
     cardiac.fiber={.8,.6,0}; cardiac.sheet={-.6,.8,0};
     cardiac.c=1.2; cardiac.bf=2.3; cardiac.bs=1.4; cardiac.bfs=1.5;
-    response(SolidLaw::guccione,cardiac);
+    response(g,SolidLaw::guccione,cardiac);
     cardiac.a=2; cardiac.b=1.5; cardiac.afs=.6; cardiac.k=8;
     cardiac.a4f=3; cardiac.b4f=1.2; cardiac.a4s=1.7; cardiac.b4s=1.3;
-    response(SolidLaw::ho,cardiac);
-    response(SolidLaw::ho_ma,cardiac);
+    response(g,SolidLaw::ho,cardiac);
+    response(g,SolidLaw::ho_ma,cardiac);
 
-    const auto g=project(prism,rings);
     cardiac.sheet=cardiac.fiber;
     rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,SolidLaw::ho,false,cardiac);});
     hgo.kappa=.4;
@@ -215,6 +215,109 @@ void stabilization() {
     const double alpha=2*E/(1+nu);
     near(r.energy,.5*alpha*.08,"checkerboard energy");
     for(int i=0;i<8;++i)near(r.force[3*i],alpha*u[i][0],"checkerboard restoring force");
+}
+
+void sfvem_tetrahedron() {
+    const auto g=project({{0,0,0},{1,0,0},{0,1,0},{0,0,1}},
+                         {{0,1,2},{1,2,3},{0,2,3},{1,0,3}},Formulation::sfvem);
+    const Points u{{0,0,0},{.1,0,0},{.2,-.05,0},{0,-.1,.2}};
+    const auto r=evaluate(g,u,E,nu,SolidLaw::neo_hookean,true);
+    const auto ref=eonsim::neo_hookean({1.1,.2,0,0,.95,-.1,0,0,1.2},E,nu);
+    const Points grad{{-1,-1,-1},{1,0,0},{0,1,0},{0,0,1}};
+    near(r.energy,ref.energy/6,"SFVEM P1 energy");
+    near(r.min_jacobian,ref.jacobian,"SFVEM P1 minimum J");
+    for(int a=0;a<12;++a) {
+        double force=0;
+        for(int j=0;j<3;++j)force+=grad[a/3][j]*ref.first_piola[3*(a%3)+j]/6;
+        near(r.force[a],force,"SFVEM P1 force");
+        for(int b=0;b<12;++b) {
+            double k=0;
+            for(int j=0;j<3;++j)for(int l=0;l<3;++l)
+                k+=grad[a/3][j]*ref.tangent[9*(3*(a%3)+j)+3*(b%3)+l]*grad[b/3][l]/6;
+            near(r.tangent[12*a+b],k,"SFVEM P1 stiffness");
+        }
+    }
+}
+
+void sfvem_rigid_modes(const Points& x,const Projection& g) {
+    auto k=evaluate(g,Points(8),E,nu,SolidLaw::linear,true).tangent;
+    // Every row must annihilate the three translations and three rotations.
+    for(int row=0;row<24;++row)for(int i=0;i<3;++i) {
+        const int j=(i+1)%3,l=(i+2)%3;
+        double translation=0,rotation=0;
+        for(int a=0;a<8;++a) {
+            const auto* entry=&k[24*row+3*a];
+            translation+=entry[i];
+            rotation+=entry[l]*x[a][j]-entry[j]*x[a][l];
+        }
+        near(translation,0,"SFVEM rigid translation");
+        near(rotation,0,"SFVEM rigid rotation");
+    }
+    // Pin 0:xyz, 1:yz and 3:z. Any seventh null mode would also give
+    // a zero pivot after these six independent rank-one updates.
+    for(int d:{0,1,2,4,5,11})k[24*d+d]+=E;
+    for(int i=0;i<24;++i)for(int j=0;j<=i;++j) {
+        double& pivot=k[24*i+j];
+        for(int l=0;l<j;++l)pivot-=k[24*i+l]*k[24*j+l];
+        if(i==j) {
+            if(!(pivot>1.e-10*E))throw std::runtime_error("SFVEM spurious cube mode");
+            pivot=std::sqrt(pivot);
+        } else pivot/=k[24*j+j];
+    }
+}
+
+void sfvem_cube() {
+    const Points x{{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},
+                   {-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
+    const auto g=project(x,{{0,1,2,3},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}},
+                         Formulation::sfvem);
+    sfvem_rigid_modes(x,g);
+    constexpr double a=.1,mu=E/(2*(1+nu)),lambda=2*mu*nu/(1-2*nu);
+    Points u(8);
+    // The xyz mode is invisible to both constant and linear gradient
+    // projection. On x=1 the fan trace is sign(yz)*min(|y|,|z|).
+    // Its yz moment is 8/15, so the projected x derivative is (6/5)yz.
+    for(int i=0;i<8;++i)u[i]={a*x[i][0]*x[i][1]*x[i][2],0,0};
+    const auto hourglass=evaluate(g,u,E,nu,SolidLaw::linear,false);
+    near(hourglass.energy,16./25*a*a*(lambda+4*mu),"SFVEM xyz energy");
+    // Pairwise products have exact projected gradients on this cube.
+    for(int i=0;i<8;++i)u[i]={-a*x[i][1]*x[i][2],a*x[i][0]*x[i][2],0};
+    const auto twist=evaluate(g,u,E,nu,SolidLaw::linear,false);
+    near(twist.energy,8./3*mu*a*a,"SFVEM torsion energy");
+    near(twist.jacobian,1+a*a/3,"SFVEM mean J");
+    for(int i=0;i<8;++i)u[i]={0,0,a*x[i][0]*x[i][1]};
+    const auto shear=evaluate(g,u,E,nu,SolidLaw::neo_hookean,false);
+    near(shear.cauchy[8],2*mu*a*a/3,"SFVEM mean Cauchy stress");
+    // J=1+c*y has unit mean for any c. A local inversion must still
+    // reject the entire trial, including a residual-only evaluation.
+    for(int i=0;i<8;++i)u[i]={a*x[i][0]*x[i][1],0,0};
+    const auto bend=evaluate(g,u,E,nu,SolidLaw::neo_hookean,false);
+    near(bend.jacobian,1,"SFVEM bending mean J");
+    if(!(bend.min_jacobian<.99&&bend.min_jacobian>=.9-1.e-12))
+        throw std::runtime_error("SFVEM minimum J not resolved");
+    for(int i=0;i<8;++i)u[i][0]=4*x[i][0]*x[i][1];
+    rejects<std::domain_error>([&]{evaluate(g,u,E,nu,SolidLaw::neo_hookean,false);});
+}
+
+void sfvem_rank_defect() {
+    // The octagonal prism admits an alternating mode orthogonal to the
+    // quadratic flux moments. For 24 vertices even 60 strain moments
+    // cannot span 3*n-6 modes. Both geometries are valid convex prisms.
+    for(int n:{8,12}) {
+        Points vertices;
+        Faces faces(2);
+        for(int layer=0;layer<2;++layer)for(int i=0;i<n;++i) {
+            const double t=2*std::acos(-1.)*i/n;
+            vertices.push_back({std::cos(t),std::sin(t),double(layer)});
+            faces[layer].push_back(layer*n+i);
+        }
+        for(int i=0;i<n;++i) {
+            const int j=(i+1)%n;
+            faces.push_back({i,j,n+j,n+i});
+        }
+        near(project(vertices,faces).volume,.5*n*std::sin(2*std::acos(-1.)/n),"regular prism volume");
+        rejects([&]{project(vertices,faces,Formulation::sfvem);});
+    }
 }
 
 void invalid_geometry() {
@@ -251,6 +354,9 @@ int main() {
         geometry();
         stabilization();
         materials();
+        sfvem_tetrahedron();
+        sfvem_cube();
+        sfvem_rank_defect();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
                  <<" tangent="<<tangent_error<<'\n';

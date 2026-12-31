@@ -123,6 +123,8 @@ Surfaces prepare(Mesh& mesh,const Vec3& body,double uniform_density) {
         auto local=cell;
         for(auto& f:local) for(int& i:f)
             i=static_cast<int>(std::lower_bound(ids.begin(),ids.end(),i)-ids.begin());
+        // Mass, dead loads and contact use the same vertex trace for both
+        // formulations. Build the P2 moments once per cell on its owning rank.
         auto geom=project(x,local);
         for(std::size_t i=0;i<ids.size();++i) {
             auto& node=mesh.nodes[ids[i]];
@@ -369,9 +371,14 @@ double read_materials(const Y& y,Options& o,Mesh& mesh) {
 }
 
 void parse(const Y& y,Options& o,Mesh& mesh) {
-    keys(y,{"points","cells","model","young","poisson","density","material_parameters",
+    keys(y,{"points","cells","formulation","model","young","poisson","density","material_parameters",
             "materials","cell_materials","steps","dt","max_iterations",
             "dirichlet","velocity","loads","body","traction","contact","output_interval"});
+    if(y["formulation"]) {
+        const auto name=y["formulation"].as<std::string>();
+        require(name=="standard"||name=="sfvem","Expected VEM formulation standard or sfvem");
+        o.formulation=name=="sfvem"?Formulation::sfvem:Formulation::standard;
+    }
     if(y["steps"]) o.steps=y["steps"].as<int>();
     if(y["max_iterations"]) o.max_iterations=y["max_iterations"].as<int>();
     if(y["output_interval"]) o.output_interval=y["output_interval"].as<int>();

@@ -36,10 +36,12 @@ void report(MPI_Comm comm,const Problem& problem,const std::vector<Element>& pla
     collective::local_stage(comm,"VEM3D accepted fields",[&] {
         state.reaction.resize(state.displacement.size());
         state.jacobian.resize(mesh.cells.size());
+        state.min_jacobian.resize(mesh.cells.size());
         state.cauchy.resize(mesh.cells.size()*9);
         for(std::size_t e=0;e<mesh.cells.size();++e) {
             auto r=plan[e].response(gather(mesh.cells[e],state.displacement),false);
-            min_j=std::min(min_j,r.jacobian);
+            min_j=std::min(min_j,r.min_jacobian);
+            state.min_jacobian[e]=r.min_jacobian;
             state.jacobian[e]=r.jacobian;
             std::copy(r.cauchy.begin(),r.cauchy.end(),state.cauchy.begin()+9*e);
             local[0]+=r.energy;
@@ -100,7 +102,11 @@ Step solve(MPI_Comm comm,const Problem& problem,const std::function<void(const S
                 x.push_back(mesh.nodes[i].x);
                 for(int c=0;c<3;++c) e.dofs.push_back(layout.local_to_global[3*i+c]);
             }
-            e.geometry=project(x,cell.faces);
+            try {
+                e.geometry=project(x,cell.faces,o.formulation);
+            } catch(const std::runtime_error& error) {
+                throw std::runtime_error("VEM3D cell "+std::to_string(cell.id)+": "+error.what());
+            }
             plan.push_back(std::move(e));
         }
     });
