@@ -1,5 +1,29 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | 三分支弓的联合细化与求积对照
+
+[c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 扩展矩形张量积，[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 同步二分三分支弓和实体壁。两级共 3817 和 12208 行，分别约束 966 和 2232 行。入口单位峰值流量 1.57181298452，三支管端面面积 0.409656、0.215046、0.275456。开口控制网从 3×3 变为 4×4。两级均检查主管、支管和实体厚度插结，接缝、口面和双侧方向导数。控制量到物理位置的变换使弓顶位移输出始终对应 (0,0,2)，与原始单个控制量的读数有区别。
+
+独立复核使用相同的 C++ 高阶残量及方向作用、自由行 Q1 SuperLU、四列阻抗修正和 SciPy 右预条件 GMRES。下表取粗网格第 8 周期。体积差指净流入减去管腔容积增量，再除以流入体积，有正负号。两种时间步均维持周期 4。
+
+| 流体每轴点数 | 步/周期 | 相对体积差 | 降主动脉平均流量 | 分支 1 | 分支 2 | 分支 3 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 16 | +0.71915% | 0.01758955 | 0.00304327 | 0.00129013 | 0.00147508 |
+| 4 | 16 | −0.03327% | 0.01752160 | 0.00316733 | 0.00134891 | 0.00153773 |
+| 3 | 32 | +0.52919% | 0.01844337 | 0.00263535 | 0.00109843 | 0.00126321 |
+| 4 | 32 | −0.02933% | 0.01826079 | 0.00279713 | 0.00117064 | 0.00134415 |
+
+四点积分两档时间步均在第 7 周期首次满足 0.5% 周期判据。第 8 周期端口最大变化 0.09733% 和 0.11141%，固定流量重放压力误差 0.02455% 和 0.03312%，最大自由行残量均不超过 2.29e-12。步长减半仍会改变分支平均流量，不能判定时间步无关。下列命令运行 PETSc 分块多重网格版，独立数据仅供交叉检查。
+
+```sh
+cmake --build build --target verify_nurbs verify_nurbs_fsi verify_nurbs_low_order verify_nurbs_branched verify_nurbs_cycles
+ctest --test-dir build -R '^nurbs_(branched|cycles)' --output-on-failure
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_fluid_gauss 4 -nurbs_cycles 8 -nurbs_steps_per_cycle 32 -nurbs_volume_tol 0.001 -nurbs_require_periodic true
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_fluid_gauss 4 -nurbs_branch_level 1 -nurbs_cycles 2 -nurbs_steps_per_cycle 16 -nurbs_phase_trace true
+```
+
+未设时间步时取 4 除以每周期步数。显式 `-nurbs_cycle_dt` 覆盖该规则。双进程八周期测试使用四点积分和 0.1% 的末周期体积差限值。四进程保留默认积分。联合细化的 CI 短测用每周期 4 步、步长 0.25 验证耦合，周期为 1，不参与上表的时间收敛对照。
+
 ## 2026-12-31 | 三方向细化、阻抗修正与八周期验证
 
 [b76585bd](https://github.com/saitoasukakawaii/EONSim-new/commit/b76585bd5e5a53f53307e6cc886bc7483182306e) 和 [c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f)。本地 C++17 Release 的 verify_nurbs_branched 检查分支方向、几何和导数，3817 行中固定 966 行。12 种无分支细化组合的入口有向面积绝对值为 π，单位峰值流量 1.57181298452。相同 C++ 高阶物理核、自由行 Q1 SuperLU、SciPy 右预条件 GMRES 独立求解，自然出口两个时间步，1575、5200、23772 行的第二步入口中心压力分别为 0.24240197、0.21114270、0.20003194，弓顶内壁位移分别为 −1.42437e-5、−2.29369e-6、−9.82345e-8。最大自由残量二范数低于 9.82e-14。尚未得到壁响应的网格无关解。

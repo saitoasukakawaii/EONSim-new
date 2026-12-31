@@ -6,7 +6,7 @@ algorithm: "Conforming NURBS ALE FSI"
 sourceReferences:
   - "EONSim L2_MONOLITHIC_FSI.md"
   - "EONSim src/physics/fsi/mapped_law.hpp"
-eonsimCommit: "c716e00d74503ef34f775f46a1a0b5a974c6a73f"
+eonsimCommit: "346aced22756f2f3ecfdda3ab55f7f83715833f1"
 ---
 
 # 三维 NURBS 流固耦合中的矩阵自由切线
@@ -127,13 +127,21 @@ $$
 
 [无分支弓](../../tests/nurbs_aorta.hpp)沿三个参数方向插结，实体壁同步细化厚度。入口给定速度按有理基精确延拓。轴向和截面分别取 0、1、2 级时，同级组合为 1575、5200、23772 行。用固定物理位置插值压力及位移。
 
-[三分支模型](../../tests/nurbs_branched.hpp)参考[血管多块扫掠方法](https://pmc.ncbi.nlm.nih.gov/articles/PMC2839408/)。主弓五个流体块，外弯侧通过重复结点分出三个互不重叠的开口，每处九个控制点与一条收缩支管共享速度、压力和网格系数。分支截面为合成四边形，支管和开口所在外弯壁面固定，两个刚柔交界边夹紧，其他三侧配可变形壁。该模型独立于前述细化序列，不能用无分支结果代替分支的网格验证。
+[三分支模型](../../tests/nurbs_branched.hpp)参考[血管多块扫掠方法](https://pmc.ncbi.nlm.nih.gov/articles/PMC2839408/)。主弓五个流体块，外弯侧通过重复结点分出三个互不重叠的开口，每处九个控制点与一条收缩支管共享速度、压力和网格系数。分支截面为合成四边形，支管和开口所在外弯壁面固定，两个刚柔交界边夹紧，其他三侧配可变形壁。在 [346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 中，`-nurbs_branch_level 1` 二分所有非空结点区间，主管、实体厚度和三条支管一起细化。支管根部保留主管对应面的齐次控制点。内弯位移以同一物理位置的有理基插值计算。
 
 [脉动回归](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f)中，时间步为 0.25，每周期 16 步，入口峰值系数 $0.015[1-0.5\cos(2\pi t/4)]$，固体杨氏模量为 200。降主动脉和沿血流依次排列的支管采用 $(R_p,R_d,C)$ 为 $(0.5,1.5,0.3)$、$(2,6,0.09)$、$(2.5,7.5,0.08)$、$(3,9,0.07)$ 的四个无量纲端口。起始与远端压力为零。
 
 依据 [Pfaller 等的周期性分析](https://pmc.ncbi.nlm.nih.gov/articles/PMC9831274/)，逐相位核对所有出口流量、端压、电容压力及流体、结构、压力、网格和壁位移五组控制量。各组取相邻周期相对二范数。用该周期流量单独重放各个电容，若一期映射为 $c\mapsto a^N c+b$，则从 $b/(1-a^N)$ 出发求周期解，$a=1/(1+\Delta t/(R_d C))$。压力最大偏差以重放压力峰值归一化。各项均在 0.5% 以内为这一试验的周期判据。
 
 另外计算一周期流入体积减去四个出口流出体积与管腔容积增量的差，除以流入体积。端点控制网线性插值时，面矢量随插值参数呈二次变化，用两点 Gauss 积分求壁面扫过的体积。周期判据并不保证这个差为零。[命令和独立复核](../../docs/development/CODEX_SESSION_LOG.md)。
+
+## 控制点与积分点分开计数
+
+[Hughes、Reali 和 Sangalli](https://doi.org/10.1016/j.cma.2008.12.004)讨论了 NURBS 求积效率与光滑性的关系。这里用提高 Gauss 点数的办法检验体积平衡对求积的敏感性。四点是本算例的对照选择，不是一般有理映射的精确积分规则。
+
+[c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 允许 `make_spans(patch, minimum_rule)` 与 `FsiPatch(fluid, solid, minimum_rule)` 指定每轴点数下限。各方向按 $m_d=\max(p_d+1, m_{\min})$ 求值，最高为 4 点。一个二次体单元可从 27 个控制量得到 64 个点值和导数，转置再收回 27 项。先收缩的维度用点数作步幅，尚未收缩的维度仍按控制量分组。Q1 的 Greville 间隔保持不变，近邻查找和冻结数据偏移按实际求积点数计算。固体积分、固定面通量和稳定化中的结点区间长度保持原定义。
+
+第 8 周期同一组三点离散解上，用独立的 B 样条导数和每轴九点求积计算 $\int_T\int_{\Omega(t)} \nabla\cdot u\,dV\,dt$，结果占流入体积的 −0.7164%。在求解时改成四点后，重算得到 +0.0360%。后向欧拉使用步末构形，而容积核对使用端点间扫掠体积，两项存在时间离散差异。更高阶积分减小了这个算例的体积差，分支流量随步长变化仍明显。可设 `-nurbs_phase_trace true` 逐相位输出四个端口的流量、压力和电容压力，以及内弯三向位移。
 
 ## 调用路径与验证
 

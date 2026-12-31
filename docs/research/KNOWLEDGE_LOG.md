@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | 有理体积分与离散体积平衡
+
+[c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 在不改变控制网的条件下增加求积点。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 在开口两侧共享相同的二分迹，用独立面通量和扫掠体积作核对。三点积分下连续方程常数检验函数的总残量接近零，但在同一离散解上用每轴九点积分复算，散度积分为流入体积的 −0.7164%。[矩形张量实现和参考文献](../../website/drafts/nurbs-matrix-free-fsi.md)与[两种时间步的复核](../development/CODEX_SESSION_LOG.md)。
+
 ## 2026-12-31 | 多出口低秩修正与周期验证
 
 [文献与推导](../../website/drafts/nurbs-matrix-free-fsi.md)记录 [b76585bd](https://github.com/saitoasukakawaii/EONSim-new/commit/b76585bd5e5a53f53307e6cc886bc7483182306e) 的端口矩阵和 [c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 的几何、周期重放及流量核对。端口阻抗各自独立，体内的逆作用使响应相互耦合。相邻周期变化、给定流量下的电容压力周期解和流体体积平衡分别报告。

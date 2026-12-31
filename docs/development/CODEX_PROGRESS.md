@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | 弓部分支联合细化与体积平衡
+
+[c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 支持高阶流体及 ALE 的矩形张量求积，Q1 辅助空间同步定位冻结点。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 对三支管、主管和实体壁同步二分，新增 12208 行脉动试验，弓顶改用固定位置的有理插值。八周期回归独立检查周期性和相对体积差，详见[试验记录](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-31 | NURBS 三方向细化和四出口脉动
 
 [b76585bd](https://github.com/saitoasukakawaii/EONSim-new/commit/b76585bd5e5a53f53307e6cc886bc7483182306e) 在张量和分块 Q1 预条件外侧加入多端口 Woodbury 修正。[c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 新增保形的周向、轴向和径向联合细化，三分支弓及含容积核对的[八周期试验](../../tests/verify_nurbs_cycles.cpp)。分支和外弯开口所在壁面固定，其余三侧管壁变形。
