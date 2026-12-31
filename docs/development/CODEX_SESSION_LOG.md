@@ -1,5 +1,16 @@
 # EONSim Codex Session Log
 
+## 2026-12-31 | 主动脉弓的细化敏感性和固定端口
+
+[d58fc682](https://github.com/saitoasukakawaii/EONSim-new/commit/d58fc6828c85d11ef7dfff6381a1d7b528f80890) 与 [36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b)。GCC 14、C++17、-O3 -DNDEBUG，verify_nurbs 的张量、转置、几何和延拓最大归一误差 9.15e-14 以内。verify_nurbs_port 的仿射体、圆柱与五面端口检查最大绝对误差 1.43e-14 以内。独立 SciPy GMRES 以同一物理核、自由行 Q1 LU 和相对容差 1e-9 求解。自然出口第二步入口压力在 1575、2275、3675、6475 行上分别为 0.242402、0.206227、0.189948、0.195533，弓顶位移接近零且变号。粗层固定 RCR 两步流量为 −1.20857e-5 和 −1.23121e-5。以这些离散状态作 1/2/4 进程重放，四档网格和两种出口的 24 组检查最大自由残量低于 2.44e-14。重放只复核分片与残量，PETSc 执行结果见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。
+
+```sh
+cmake --build build --target verify_nurbs verify_nurbs_port verify_nurbs_aorta verify_nurbs_fsi_solver
+ctest --test-dir build -R '^nurbs($|_port|_aorta_|_fsi_solver_)' --output-on-failure
+```
+
+同一内存预算下的基线可在 `verify_nurbs_aorta` 设 `-nurbs_aorta_level 2 -nurbs_q1_full_residual true`。默认缓存四个行块，比较计数、最大进程耗时和全状态。固定 RCR 用 `-nurbs_aorta_rcr true`。无量纲脉冲只有两步，不用于临床或网格无关性推断。
+
 ## 2026-12-31 | Q1 分块预条件与五块流体弓
 
 [6237d5fd](https://github.com/saitoasukakawaii/EONSim-new/commit/6237d5fdb7ddc1d2143aa14b822b3ed4ab4c3db0) 与 [7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93)。GCC 14、C++17、-O3 -DNDEBUG，分别链接张量核、几何认证、流固、传递、投影、逆变换、低阶装配和材料对象运行 verify_nurbs_transfer、verify_nurbs_fsi、verify_nurbs_low_order。纯流体 ALE 核心块中心差分 Jv 最大相对差 1.43e-9，共形双体 5.43e-10，仿射 Q1 作用最大归一差 8.20e-16。独立 SciPy GMRES 对同一离散问题以自由行 Q1 直接分解作预条件，两个载荷步各 3 次 Newton，入口中心无量纲压力 0.2002229492、0.2424019713，弓顶内壁 z 位移 −7.897898512e-6、−1.424365375e-5。双进程重放核对共享行和反力。这些数据只作离散回归参考。

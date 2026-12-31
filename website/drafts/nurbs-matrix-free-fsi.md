@@ -6,7 +6,7 @@ algorithm: "Conforming NURBS ALE FSI"
 sourceReferences:
   - "EONSim L2_MONOLITHIC_FSI.md"
   - "EONSim src/physics/fsi/mapped_law.hpp"
-eonsimCommit: "7ec2870934ea4117637bd03c1778405c467afa93"
+eonsimCommit: "36d964f6eb86ec8f860bfc0b804b2de3276cd11b"
 ---
 
 # 三维 NURBS 流固耦合中的矩阵自由切线
@@ -95,6 +95,23 @@ $$
 [血管 NURBS 扫掠建模](https://pmc.ncbi.nlm.nih.gov/articles/PMC2839408/)启发了[算例几何](../../tests/nurbs_aorta.hpp)。沿两段直管和两段有理四分之一圆扫掠方形流体核心与四个环周流体块，在外侧配四个实体壁块。核心没有结构历史，全部网格位移参与 ALE。截面没有中空孔或坍缩轴。以管腔半径为一，弯曲半径 3、直段各 2、壁厚 0.15，截面积为 $\pi$，管腔体积为 $\pi(4+3\pi)$。流体三向二次，壁厚方向一次。9 个轴向控制层合计 1575 行，249 行固定。
 
 [两步验证](../../tests/verify_nurbs_aorta.cpp)从静止开始，用默认无量纲参数和时间步 0.1。入口峰值 0.03、0.06，出口自然牵引，两端固定壁和网格。入口二次有理插值在 Greville 采样点满足抛物线，独立高阶积分得到单位峰值通量约 1.571813，比解析抛物线高约 0.065%。压力和位移通过有理基在入口中心和弓顶内壁插值。长度可按 12 mm 半径解释，材料和流量未作生理标定。无分支、无患者数据，两个时间步只验证数值实现。
+
+## 插结、按场计算残量和固定端 RCR
+
+[Hughes、Cottrell 与 Bazilevs](https://doi.org/10.1016/j.cma.2004.10.008)提出在几何表示不变的条件下细化等几何空间。[插结实现](../../src/fem/nurbs.cpp)沿每条张量积控制线处理排序后的内部结点。对相邻点以 $a=(1-\alpha)w_{i-1}$、$b=\alpha w_i$ 作[齐次插值](https://pages.mtu.edu/~shene/COURSES/cs3621/NOTES/spline/NURBS/NURBS-knot-insert.html)，新权重为 $a+b$，新坐标为 $aP_{i-1}/(a+b)+bP_i/(a+b)$。标量控制量按相同系数延拓。调用 `insert_knots(patch,axis,knots,&field)`，返回新体块，成功后替换标量场。相邻体块需同步细化迹空间。[四档轴向样例](https://github.com/saitoasukakawaii/EONSim-new/commit/d58fc6828c85d11ef7dfff6381a1d7b528f80890)保持入口、弓顶和出口位置，未改变横截面分辨率。
+
+设 $R_i$ 提取场 $i$。利用 $R_i(b-Pz)=R_i b-(R_iP)z$，[分块路径](../../src/physics/nurbs_block_pc.cpp)只在当前场重算残量。四个行块保留完整列并占用约一份额外的低阶稀疏值与索引。若矩阵标识和非零图均未变，[复用子矩阵](https://petsc.org/release/manualpages/Mat/MatCreateSubMatrix/)并更新数值。设置 `-nurbs_q1_full_residual true` 回到整矩阵乘法。两者每次四场预条件分别做五次行块或五次整矩阵乘法，通信和耗时需实测。该修正只作用于预条件。
+
+固定出口耦合参考 [Liu 等关于血流出口和分块求解的研究](https://pmc.ncbi.nlm.nih.gov/articles/PMC7365595/)。在静止截面令 $g_{ai}=\int_\Gamma R_a n_i\,dA$，以流出为正，$Q=g^Tu$。用[面通量积分](../../src/physics/nurbs_port.cpp)获得局部权重，映射到同一端口进程上的本地槽并相加。后向欧拉消去电容压力后得到
+
+$$
+P_c=\frac{C P_c^n+\Delta t(Q+P_d/R_d)}{C+\Delta t/R_d},\qquad
+P_b=P_c+R_pQ,\qquad Z=R_p+\frac{\Delta t}{C+\Delta t/R_d}.
+$$
+
+[端口实现](../../src/physics/nurbs_rcr.cpp)复用 RcrStage，往动量残量加 $g P_b$，往精确方向作用加 $g Z(g^T\delta u)$。相同的积分权重保证压力功为 $P_bQ$。每个端口标签只分配给一个进程，需预先把支持集加入其幽灵行。端口进程可不拥有相应代数行。该实现不组装端口稠密矩阵，低阶预条件尚未加入阻抗修正。初步工况取 $R_p=0.5,R_d=1.5,C=0.3$，下游压力和初始电容压力均为零。接受一步后将 `next_ports` 的电容压力用于下一步。仅适用固定端面。沿用有向流量，起步阶段的小幅负值未截断。
+
+[代码](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b)及[四档网格和双进程 RCR 验证记录](../../docs/development/CODEX_SESSION_LOG.md)。观察非单调的入口压力和变号的弓顶位移时，应同时检查完整壁面响应和波传播时间。这里没有获得空间收敛阶。
 
 ## 调用路径与验证
 

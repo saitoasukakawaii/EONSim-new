@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2026-12-31 | 弓部轴向细化、Q1 行块和固定 RCR 出口
+
+[d58fc682](https://github.com/saitoasukakawaii/EONSim-new/commit/d58fc6828c85d11ef7dfff6381a1d7b528f80890) 在有理体块内按轴插结，同步延拓标量控制量。[36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b) 实现 Q1 分场行乘、固定 NURBS 面的定向通量积分和隐式 RCR 阻抗作用。新增 4 档弓部轴向网格和 1/2/4 进程入口。[复现与限制](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-31 | Q1 分块多重网格与完整管腔
 
 [6237d5fd](https://github.com/saitoasukakawaii/EONSim-new/commit/6237d5fdb7ddc1d2143aa14b822b3ed4ab4c3db0) 支持无固体配对的流体 ALE 体块。[7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93) 在张量逆传递之间加入流体、含共享速度的固体、压力 Schur 和网格四块校正，保留原始 MatShell。新增五个流体体块、四个壁体块的[合成弓算例](../../tests/verify_nurbs_aorta.cpp)。[复现与证据范围](CODEX_SESSION_LOG.md)。

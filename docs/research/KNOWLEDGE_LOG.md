@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2026-12-31 | NURBS 保形细化、行限制和 RCR 功率
+
+[推导、文献和调用](../../website/drafts/nurbs-matrix-free-fsi.md)对应 [36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b)。限制残量时只减少行，保留所有列。固定出口使用同一个通量向量求流量并分配牵引。应先跨面汇总再求阻抗响应，否则会遗漏不同端面之间的导数。早期近零弓顶信号不能代表整段壁面的运动。
+
 ## 2026-12-31 | 低阶多重网格与共享界面的归属
 
 [7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93) 的[实现与文献](../../website/drafts/nurbs-matrix-free-fsi.md)把流固界面速度归到固体动量块，压力近似保留两侧对角逆的贡献。逐场重算 Q1 残量可复用原耦合图，代价是每次预条件额外五次低阶矩阵向量积。仅层数和小算例残量不能说明迭代与网格无关。
