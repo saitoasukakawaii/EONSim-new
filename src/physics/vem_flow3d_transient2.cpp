@@ -223,7 +223,7 @@ struct Trial {
     double merit() const {return std::hypot(info.residual,info.divergence_l2);}
 };
 enum Budget { missing,div2,volume,integral,kinetic,viscous,jump,advection,mesh_work,swept_work,
-              mass_change,body,prescribed,pressure,exchange,solid,strain,loss,external,count };
+              mass_change,body,prescribed,pressure,exchange,solid,strain,loss,external,net_flux,count };
 
 // Rebuild all geometry-dependent terms at the same trial coordinates.
 // A shape probe holds the material trace and the pressure mean fixed.
@@ -285,6 +285,7 @@ Frame frame(const Cell& c,const Problem& p,const Vector& x,double time,
         // rows; the corresponding divergence moments are zero by construction.
         for(int j=1;j<4;++j) need(product(q.B,u,j)==0,"Nonzero internal divergence moment");
         if(c.pressure<0) budget[missing]+=f.flux;
+        budget[net_flux]+=f.flux;
         budget[div2]+=f.flux*f.flux/q.volume;
         budget[volume]+=q.volume;
         budget[integral]+=f.p*q.volume;
@@ -350,6 +351,8 @@ Trial evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Vector& x,dou
     reduce(comm,&h.gcl,1,MPI_MAX);
     if(s.nw) reduce(comm,h.fluid_on_wall.data(),s.nw);
     h.volume=b[volume];
+    if(!p.vessel)
+        need(std::abs(b[net_flux])<=p.tolerance*std::sqrt(h.volume),"Incompatible P2 boundary flux");
     out.shift=p.vessel?0:b[integral]/h.volume;
     h.residual=std::hypot(assembled_norm(comm,s.n,out.rhs),b[missing]);
     h.divergence_l2=std::sqrt(b[div2]);
@@ -529,11 +532,17 @@ void save(QuadraticResult& result,const Cell& c,const Frame& f,double shift) {
 QuadraticResult solve_quadratic_transient(MPI_Comm comm,const Problem& p,const BlockSolver2& linear) {
     Space s;
     prepare(comm,p,s);
-    double energy=0;
+    double initial[2]{};
     local(comm,[&] {
-        for(const auto& c:s.cells) energy+=.5*p.density*dot(c.u0,c.q0.mass(c.u0));
+        for(const auto& c:s.cells) {
+            initial[0]+=.5*p.density*dot(c.u0,c.q0.mass(c.u0));
+            const double flux=product(c.q0.B,c.u0,0);
+            initial[1]+=flux*flux/c.q0.volume;
+        }
     });
-    reduce(comm,&energy,1);
+    reduce(comm,initial,2);
+    need(std::sqrt(initial[1])<=p.tolerance,"Initial P2 trace is not discretely solenoidal");
+    double energy=initial[0];
     QuadraticResult result;
     for(int step=0;step<p.steps;++step) {
         const double time=p.dt*(step+1);

@@ -3,6 +3,8 @@
 #include <cmath>
 #include <iostream>
 #include <numeric>
+#include <map>
+#include "eonsim/vem_flow3d_quadratic.hpp"
 #include <stdexcept>
 
 namespace {
@@ -105,14 +107,51 @@ void verify(int rank,bool sectors) {
     for(std::size_t i=0;i<r.local.size();++i) {
         const auto& c=r.local[i];
         for(int j=1;j<4;++j) pressure=std::max(pressure,std::abs(r.projections[i].pressure[j]));
-        for(std::size_t j=0;j<c.ids.size();++j) {
-            if(std::size_t(c.ids[j])>=p.mesh.vertices.size()) continue;
-            const auto a=p.mesh.vertices[c.ids[j]];
-            if(std::hypot(a[0],a[1])<.99) continue;
-            for(int k=0;k<3;++k) {
-                const auto weights=w.trace(a,k);
-                trace=std::max({trace,std::abs(c.positions[j][k]-a[k]-dot(weights,d)),
-                                std::abs(c.velocity[j][k]-dot(weights,v))});
+        // Reconstruct the reference fan and check every constrained P2
+        // sample, including center-to-corner and perimeter midpoints.
+        std::vector<Point> ref;
+        std::map<int,int> vertex;
+        for(int id:c.ids) {
+            if(std::size_t(id)>=p.mesh.vertices.size()) break;
+            vertex[id]=int(ref.size());
+            ref.push_back(p.mesh.vertices[id]);
+        }
+        auto faces=p.mesh.cells[c.id];
+        for(auto& face:faces) for(int& j:face) j=vertex.at(j);
+        const auto q=quadratic(element(ref,faces));
+        std::map<std::pair<int,int>,int> mid;
+        int index=int(q.nodes.size()-q.edges.size());
+        for(auto [j,k]:q.edges) mid[{j,k}]=index++;
+        auto test=[&](int node,int axis,double velocity,double delta) {
+            trace=std::max({trace,std::abs(c.velocity.at(node)[axis]-velocity),
+                            std::abs(c.positions.at(node)[axis]-q.nodes[node][axis]-delta)});
+        };
+        for(std::size_t j=0;j<faces.size();++j) {
+            const auto& face=faces[j];
+            if(std::any_of(face.begin(),face.end(),[&](int k) {
+                return std::hypot(ref[k][0],ref[k][1])<.99;
+            })) continue;
+            // The unsplit prism also has a cross-section with all its
+            // vertices on the lumen. Only lateral faces change height.
+            if(std::all_of(face.begin(),face.end(),[&](int k) {
+                return ref[k][2]==ref[face[0]][2];
+            })) continue;
+            const int center=int(ref.size()+j);
+            for(int axis=0;axis<3;++axis) {
+                Vector mean(w.size);
+                for(int k:face) {
+                    const auto a=w.trace(ref[k],axis);
+                    for(int z=0;z<w.size;++z) mean[z]+=a[z]/face.size();
+                }
+                test(center,axis,dot(mean,v),dot(mean,d));
+                int prev=face.back();
+                for(int k:face) {
+                    const auto a=w.trace(ref[k],axis),b=w.trace(ref[prev],axis);
+                    test(k,axis,dot(a,v),dot(a,d));
+                    test(mid.at(std::minmax(prev,k)),axis,.5*(dot(a,v)+dot(b,v)),.5*(dot(a,d)+dot(b,d)));
+                    test(mid.at({k,center}),axis,.5*(dot(a,v)+dot(mean,v)),.5*(dot(a,d)+dot(mean,d)));
+                    prev=k;
+                }
             }
         }
     }

@@ -11,7 +11,8 @@ using BlockSolver2=std::function<Update(MPI_Comm,int,int,const Action&,
 
 /// P2/P1 backward Euler with a prescribed ALE map or a clamped solid vessel.
 /// Uses symmetric strain, direct projected advection and balanced mesh flux.
-/// Initial data interpolate divergence-free traces with zero internal moments.
+/// Initial data must have discretely solenoidal interpolated traces. Both
+/// initial and accepted states use zero internal divergence moments.
 /// For a vessel start from rest, prescribe only the open caps (clamped rims
 /// take precedence), and retain the pressure constant. The fluid boundary is
 /// piecewise planar. The default backend is distributed matrix-free GMRES.
