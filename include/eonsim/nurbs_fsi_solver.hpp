@@ -21,13 +21,17 @@ enum class FsiPreconditioner {
     low_order,  ///< Auxiliary trilinear operator P_Q1.
     greville,   ///< Explicit C_0^T P_Q1 C_dt.
     tensor,     ///< Q1 PC between inverse Greville maps. No projected graph.
-    vector_jacobi ///< Same positive field scaling as diagonal, stored as a Vec without AIJ.
+    vector_jacobi, ///< Same positive field scaling as diagonal, stored as a Vec without AIJ.
+    block_mg    ///< Tensor transfers, Q1 velocity/pressure/mesh sweeps and GAMG.
 };
 
 struct FsiStepResult {
     NonlinearResult nonlinear;       ///< Synchronized solution and raw reactions.
     std::vector<FsiHistory> next;    ///< Candidate histories, in local patch order.
     PetscInt tensor_pc_applications=0; ///< Successful factorized PC applications during this solve.
+    /// Last Q1 PC setup used in this solve. One for single-level, zero if unused.
+    PetscInt fluid_levels=0,solid_levels=0,pressure_levels=0,mesh_levels=0;
+    PetscInt velocity_levels=0; ///< Maximum of fluid and solid levels.
 };
 
 /** Collective on a borrowed communicator. Layout and connectivity are fixed
@@ -38,6 +42,10 @@ struct FsiStepResult {
  * In tensor mode -pc_type acts on the Q1 matrix. Shared values are averaged,
  * and the transpose distributes a dual load by the same multiplicities. For
  * arbitrary point constraints the masked inverse is an approximation.
+ * block_mg takes the same transfers and derives its split from patch slots,
+ * independently of physical convergence labels. Use -pc_type none and set
+ * -nurbs_{fluid,solid,pressure,mesh}_pc_type for individual Q1 inverses.
+ * The wall momentum block owns the common fluid-solid velocity.
  * Destroy before PetscFinalize. A rank may own no patches.
  */
 class FsiSolver {

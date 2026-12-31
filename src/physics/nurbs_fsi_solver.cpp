@@ -27,7 +27,8 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
     // Sparse modes use different collective COO graphs. Agree on the
     // operator before registration, even on ranks with no patch pairs.
     const bool transformed=preconditioner==FsiPreconditioner::greville;
-    const bool tensor=preconditioner==FsiPreconditioner::tensor;
+    const bool blocks=preconditioner==FsiPreconditioner::block_mg;
+    const bool tensor=blocks||preconditioner==FsiPreconditioner::tensor;
     const bool sparse=transformed||tensor||preconditioner==FsiPreconditioner::low_order;
     vector_jacobi_=preconditioner==FsiPreconditioner::vector_jacobi;
     int mode=0;
@@ -37,11 +38,12 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
         case FsiPreconditioner::greville: mode=4; break;
         case FsiPreconditioner::tensor: mode=8; break;
         case FsiPreconditioner::vector_jacobi: mode=16; break;
-        default: mode=32;
+        case FsiPreconditioner::block_mg: mode=32; break;
+        default: mode=64;
     }
     int modes=0;
     collective::check(comm,MPI_Allreduce(&mode,&modes,1,MPI_INT,MPI_BOR,comm));
-    if(modes>=32 || (modes & (modes-1)))
+    if(modes>=64 || (modes & (modes-1)))
         throw std::runtime_error("NURBS FSI preconditioner must be valid and identical on every rank");
     std::vector<PetscInt> coo_rows,coo_columns;
 
@@ -117,7 +119,7 @@ FsiSolver::FsiSolver(MPI_Comm comm,AlgebraLayout layout,std::vector<LocalFsiPatc
         vector_jacobi_?Storage::vector_jacobi:Storage::assembled);
     if(sparse) system_->set_jacobian_coo(coo_rows,coo_columns);
     if(tensor) {
-        tensor_=std::make_shared<detail::TensorPc>(comm,layout,patches_,rows_);
+        tensor_=std::make_shared<detail::TensorPc>(comm,layout,patches_,rows_,blocks);
         system_->set_matrix_free_pc_wrapper([state=tensor_](KSP solver){state->install(solver);});
     }
 }
@@ -203,7 +205,7 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
     };
     FsiStepResult result;
     result.nonlinear=system_->solve(config,initial,constraints,prescribed,assemble,phases);
-    if(tensor_) result.tensor_pc_applications=tensor_->applications();
+    if(tensor_) tensor_->report(result);
     collective::trial_stage<StepRejected>(comm_,"NURBS FSI accepted state",[&] {
         result.next.reserve(patches_.size());
         for(std::size_t k=0;k<patches_.size();++k) {

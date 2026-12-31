@@ -111,7 +111,7 @@ void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config,Fs
         p.dt=dt;
         if(rank==0) prescribed.front()=drive;
         auto step=solver.solve(p,accepted,config,initial,constraints,prescribed);
-        require((step.tensor_pc_applications>0)==(mode==FsiPreconditioner::tensor),
+        require((step.tensor_pc_applications>0)==(mode==FsiPreconditioner::tensor||mode==FsiPreconditioner::block_mg),
                 "Incorrect tensor PC use on a variable time step");
         const auto& x=step.nonlinear.values;
         if(rank==0) {
@@ -133,7 +133,7 @@ void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config,Fs
     }
     if(rank==0) {
         require(peak>.01,"No flow-driven cover response");
-        std::cout<<"nurbs_fsi_driven ranks="<<ranks<<" p="<<(mode==FsiPreconditioner::tensor?"tensor":"greville")
+        std::cout<<"nurbs_fsi_driven ranks="<<ranks<<" p="<<(mode==FsiPreconditioner::tensor?"tensor":mode==FsiPreconditioner::block_mg?"block_mg":"greville")
                  <<" peak_wall_velocity="<<peak<<'\n';
     }
 }
@@ -199,7 +199,7 @@ void verify(MPI_Comm comm) {
     config.relative_tolerance=1e-10;
     const std::vector<double> initial(layout.local_to_global.size(),0.);
     if(ranks==2) for(auto different:{FsiPreconditioner::diagonal,FsiPreconditioner::greville,
-                                     FsiPreconditioner::tensor,FsiPreconditioner::vector_jacobi}) {
+                                     FsiPreconditioner::tensor,FsiPreconditioner::vector_jacobi,FsiPreconditioner::block_mg}) {
         bool rejected=false;
         try {
             FsiSolver invalid(comm,layout,pairs,rank==0?different:FsiPreconditioner::low_order);
@@ -289,6 +289,19 @@ void verify(MPI_Comm comm) {
     }
     driven_cover(comm,rank,ranks,config,FsiPreconditioner::greville);
     driven_cover(comm,rank,ranks,config,FsiPreconditioner::tensor);
+    option("-pc_type","none");
+    option("-ksp_gmres_cgs_refinement_type","refine_always");
+    {
+        auto bad=pairs;
+        if(rank==0) bad.front().local[3]=bad.front().local[0];
+        bool rejected=false;
+        try { FsiSolver invalid(comm,layout,std::move(bad),FsiPreconditioner::block_mg); }
+        catch(const std::runtime_error&) { rejected=true; }
+        require(rejected,"Q1 PC accepted aliased pressure and momentum");
+    }
+    FsiSolver blocks(comm,layout,pairs,FsiPreconditioner::block_mg);
+    run(blocks,"block_mg",true);
+    driven_cover(comm,rank,ranks,config,FsiPreconditioner::block_mg);
 }
 }
 

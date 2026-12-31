@@ -22,7 +22,7 @@ struct Write {
 
 TensorPc::TensorPc(MPI_Comm comm,const AlgebraLayout& layout,
                    const std::vector<LocalFsiPatch>& pairs,
-                   const std::vector<std::vector<PetscInt>>& rows)
+                   const std::vector<std::vector<PetscInt>>& rows,bool blocks)
     :comm_(comm),begin_(layout.begin),owned_(layout.owned)
 {
     std::vector<PetscInt> indices;
@@ -53,8 +53,48 @@ TensorPc::TensorPc(MPI_Comm comm,const AlgebraLayout& layout,
     // Count incidences on the owner, including ranks that integrate no pairs.
     EONSIM_PETSC(VecSet(local_.get(),1.));
     assemble(work_.get());
-    const Read counts(work_.get());
-    for(PetscInt i=0;i<owned_;++i) multiplicity_[i]=counts.data[i];
+    {
+        const Read counts(work_.get());
+        for(PetscInt i=0;i<owned_;++i) multiplicity_[i]=counts.data[i];
+    }
+    if(!blocks) return;
+
+    // Classify by patch topology, never by the user's convergence labels.
+    // An owner can have zero producing patches. Sum each field's incidences
+    // there and reject any common coefficient with inconsistent semantics.
+    Q1BlockPc::Rows fields;
+    for(int f=0;f<Q1BlockPc::count;++f) {
+        {
+            Write tags(local_.get());
+            auto* slot=tags.data;
+            for(const auto& pair:pairs) {
+                const auto nf=pair.patch.fluid_controls();
+                const auto inner=nf-pair.patch.trace_controls();
+                for(std::size_t i=0;i<pair.patch.size();++i) {
+                    const auto field=i<4*nf?
+                        (i%4==3?Q1BlockPc::pressure:i<4*inner?Q1BlockPc::fluid:Q1BlockPc::solid):
+                        (i<4*nf+3*inner?Q1BlockPc::mesh:Q1BlockPc::solid);
+                    *slot++=field==f?1.:0.;
+                }
+            }
+        }
+        assemble(work_.get());
+        collective::local_stage(comm_,"Classify Q1 field rows",[&] {
+            const Read tags(work_.get());
+            for(PetscInt i=0;i<owned_;++i) {
+                if(tags.data[i]==0.) continue;
+                if(tags.data[i]!=multiplicity_[i])
+                    throw std::invalid_argument("Incompatible NURBS field identification");
+                fields[f].push_back(begin_+i);
+            }
+        });
+    }
+    blocks_=std::make_unique<Q1BlockPc>(comm_,work_.get(),fields);
+}
+
+void TensorPc::report(FsiStepResult& result) const {
+    result.tensor_pc_applications=calls_;
+    if(calls_ && blocks_) blocks_->report(result);
 }
 
 void TensorPc::begin_step(double dt,const std::vector<PetscInt>& constraints) {
@@ -127,6 +167,11 @@ struct TensorPc::Shell {
         Mat p=nullptr;
         PetscCall(PCShellGetContext(pc,&ctx));
         PetscCall(PCGetOperators(pc,nullptr,&p));
+        if(ctx->state->blocks_) {
+            const auto err=ctx->state->blocks_->setup(p,ctx->state->constrained_);
+            if(err) PetscCall(PCSetFailedReason(pc,PC_SUBPC_ERROR));
+            return err;
+        }
         PetscCall(PCSetOperators(ctx->inner.get(),p,p));
         const auto error=PCSetUp(ctx->inner.get());
         PCFailedReason reason=PC_NOERROR;
@@ -149,12 +194,19 @@ PetscErrorCode TensorPc::apply(PC pc,Vec in,Vec out) {
     PetscCall(PCSetFailedReason(pc,PC_NOERROR));
     try {
         op.transfer(in,op.rhs_.get(),true);
-        const auto err=PCApply(inner,op.rhs_.get(),op.solution_.get());
-        PCFailedReason reason=PC_NOERROR;
-        const auto query=PCGetFailedReason(inner,&reason);
-        // A rank-local ILU failure must stop every rank before the next scatter.
-        int failed=err||query||reason!=PC_NOERROR;
-        PetscCallMPI(MPI_Allreduce(MPI_IN_PLACE,&failed,1,MPI_INT,MPI_MAX,op.comm_));
+        int failed=0;
+        if(op.blocks_) {
+            Mat p=nullptr;
+            PetscCall(PCGetOperators(pc,nullptr,&p));
+            failed=op.blocks_->apply(p,op.rhs_.get(),op.solution_.get())!=PETSC_SUCCESS;
+        } else {
+            const auto err=PCApply(inner,op.rhs_.get(),op.solution_.get());
+            PCFailedReason reason=PC_NOERROR;
+            const auto query=PCGetFailedReason(inner,&reason);
+            // A rank-local ILU failure must stop every rank before the next scatter.
+            failed=err||query||reason!=PC_NOERROR;
+            PetscCallMPI(MPI_Allreduce(MPI_IN_PLACE,&failed,1,MPI_INT,MPI_MAX,op.comm_));
+        }
         if(failed) {
             PetscCall(PCSetFailedReason(pc,PC_SUBPC_ERROR));
             PetscCall(VecSet(out,PETSC_INFINITY));
@@ -190,7 +242,7 @@ void TensorPc::install(KSP solver) {
     EONSIM_PETSC(PCShellSetContext(shell,ctx.get()));
     EONSIM_PETSC(PCShellSetDestroy(shell,Shell::destroy));
     ctx.release();
-    EONSIM_PETSC(PCShellSetName(shell,"NURBS tensor Greville / Q1"));
+    EONSIM_PETSC(PCShellSetName(shell,blocks_?"NURBS tensor / Q1 block MG":"NURBS tensor Greville / Q1"));
     EONSIM_PETSC(PCShellSetSetUp(shell,Shell::setup));
     EONSIM_PETSC(PCShellSetApply(shell,apply));
     EONSIM_PETSC(KSPSetPC(solver,shell));
