@@ -169,7 +169,7 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
     return nodes, elements
 
 
-def history(path, steps, dt, matrix_free=False, jacobi=False):
+def history(path, steps, dt, matrix_free=False, jacobi=False, allow_idle=False):
     with path.with_suffix(".csv").open(newline="") as f:
         rows = [{key: float(v) for key, v in r.items()} for r in csv.DictReader(f)]
     require(len(rows) == steps, f"{path} expects {steps} accepted steps")
@@ -177,11 +177,12 @@ def history(path, steps, dt, matrix_free=False, jacobi=False):
         require(all(map(math.isfinite, row.values())), f"nonfinite CSV step {i}")
         close((row["step"], row["time"]), (i, i*dt if dt else i/steps), "step/time", 1e-13)
         require(0 <= row["residual"] < 1e-6 and row["iterations"] >= 0, f"step {i} convergence")
+        active = not allow_idle or row["iterations"] > 0
         actions = row["matrix_free_actions"]
-        require(actions.is_integer() and (actions > 0 if matrix_free else actions == 0),
+        require(actions.is_integer() and (actions > 0 if matrix_free and active else actions == 0),
                 f"{path} step {i} unexpected MatShell action count {actions}")
         updates = row["diagonal_updates"]
-        require(updates.is_integer() and (updates > 0 if jacobi else updates == 0),
+        require(updates.is_integer() and (updates > 0 if jacobi and active else updates == 0),
                 f"{path} step {i} unexpected diagonal update count {updates}")
     return rows
 
@@ -577,6 +578,74 @@ def sfvem_star(launch):
     print(f"sfvem_star ranks=2 strain={row['strain_energy']:.10g} actions={row['matrix_free_actions']:g}", flush=True)
 
 
+def incompressible(launch, work):
+    # The two free lateral faces determine the hydrostatic datum.
+    source = CASES / "sfvem_incompressible.yaml"
+    small = work / "incompressible_linear.yaml"
+    small.write_text(source.read_text().replace("nhk_quad", "linear"))
+    for case in (source, small):
+        for ranks in (1, 2):
+            path = launch(case, ranks)
+            rows = history(path, 3, 0)
+            frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
+            require(len(frames) == 3, "missing incompressible frame")
+            snapshots = {}
+            for step, (row, frame) in enumerate(zip(rows, frames), 1):
+                load = 60*step
+                require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10,
+                        "missing independent pressure or volume conservation")
+                if case == small:
+                    axial, lateral = load/1200, -load/2400
+                    sigma, energy = load, load*axial
+                else:
+                    lo, hi = 1., 2.
+                    for _ in range(60):
+                        stretch = .5*(lo+hi)
+                        if 400*(stretch-stretch**-2) < load:
+                            lo = stretch
+                        else:
+                            hi = stretch
+                    axial, lateral = stretch-1, stretch**(-.5)-1
+                    sigma = stretch*load
+                    energy = 400*(stretch**2+2/stretch-3)
+                j = (1+axial)*(1+lateral)**2
+                energies(row, j, energy)
+                nodes, elements = fields(path.parent/frame.get("file"), ranks, 2, order=2,
+                                         pressures=[-sigma/3]*2)
+                cell_check(elements, j, xx=sigma)
+                for i, (x, y, z) in enumerate(mesh(2)[0]):
+                    node_check(nodes, i, (axial*x, lateral*y, lateral*z),
+                               reaction=(-load/4 if x == 0 else 0, 0, 0))
+                snapshots[step] = nodes, elements
+            if ranks == 1:
+                ref = rows, snapshots
+            else:
+                compare(ref, (rows, snapshots))
+            print(f"{case.stem} ranks={ranks} p={-sigma/3:.9g} energy={row['strain_energy']:.9g} "
+                  f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
+
+    # Closed ends: internal pressure difference supported by a mid-plane
+    # load. The right cell fixes the arbitrary constant. Reject a boundary
+    # motion violating the equation removed by this gauge.
+    points, cells = mesh(2)
+    fixed = [[i, d, 0] for i, (x, _, _) in enumerate(points) for d in range(3) if x != 1 or d]
+    problem = dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5, model="linear",
+                   formulation="sfvem", incompressible=True, pressure_pin=1,
+                   loads=[[i, 5, 0, 0] for i in range(4, 8)])
+    gauge = work / "pressure_gauge.yaml"
+    gauge.write_text(json.dumps(problem))
+    path = launch(gauge, 2)
+    row, = history(path, 1, 0)
+    energies(row, 1, 0)
+    fields(path, 2, 2, order=2, pressures=[-20, 0])
+    for bc in fixed:
+        if bc[0] >= 8 and bc[1] == 0:
+            bc[2] = .01
+    bad = work / "pressure_incompatible.yaml"
+    bad.write_text(json.dumps(problem))
+    launch(bad, 2, "volume constraint")
+
+
 def sfvem_refinement(launch, work):
     # u=(a*|X|^2,0,0) on the unit cube. lambda=mu=480 Pa, hence
     # -div(sigma)=-2*a*(lambda+4*mu)*e_x. Dirichlet data on all six sides.
@@ -621,6 +690,19 @@ def sfvem_refinement(launch, work):
         minima = {}
         nodes, elements = fields(path, 2, (points, cells), sampled_minima=minima, order=2)
         close([min(minima.values())], [row["min_J"]], "global sampled minimum J")
+        if n == 8:
+            shell = work / "sfvem_gamg.yaml"
+            shell.write_text(json.dumps(dict(json.loads(case.read_text()), matrix_free=True, matrix_free_pc="gamg")))
+            reports = []
+            target = launch(shell, 2, reports=reports)
+            mg, = history(target, 1, 0, matrix_free=True)
+            mg_frame = fields(target, 2, (points, cells), sampled_minima={}, order=2)
+            compare(([row], {1: (nodes, elements)}), ([mg], {1: mg_frame}))
+            stats, = reports
+            require(int(stats["gamg_levels"]) > 1 and int(stats["gamg_modes"]) == 6 and
+                    int(stats["gamg_block_size"]) == 3, "missing multigrid hierarchy or elastic modes")
+            print(f"sfvem_gamg ranks=2 levels={stats['gamg_levels']} modes={stats['gamg_modes']} "
+                  f"iterations={mg['linear_iterations']:g} actions={mg['matrix_free_actions']:g}", flush=True)
         # Relative Euclidean error on the unconstrained nodes only.
         uerr = math.sqrt(sum(math.dist(nodes[i][0], exact(*points[i]))**2 for i in free) /
                          sum(exact(*points[i])[0]**2 for i in free))
@@ -858,11 +940,13 @@ def rejections(launch, work):
         ("fixed_order", dict(formulation="sfvem", max_order=3), 1, "max_order"),
         ("standard_mixed", dict(model="linear", mixed_pressure=True), 1, "mixed_pressure"),
         ("bad_mixed_law", dict(formulation="sfvem", mixed_pressure=True), 1, "mixed_pressure"),
+        ("bad_incompressible", dict(formulation="sfvem", incompressible=True), 1, "poisson"),
+        ("unsupported_pin", dict(pressure_pin=1), 1, "pressure_pin"),
+        ("contact_gamg", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="gamg",
+                              contact=dict(plane, faces=plane["faces"][:1])), 1, "gamg"),
         ("standard_shell", dict(matrix_free=True), 1, "matrix_free"),
         ("pc_without_shell", dict(formulation="sfvem", matrix_free_pc="jacobi"), 1, "matrix_free_pc"),
         ("bad_shell_pc", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="lu"), 1, "matrix_free_pc"),
-        ("contact_shell", dict(formulation="sfvem", matrix_free=True, contact=dict(plane, faces=plane["faces"][:1])),
-         1, "matrix_free"),
         ("bad_formulation", dict(formulation="unknown"), 1, "formulation"),
         ("open_cell", dict(cells=[cells[0][:-1], cells[1]]), 1, "VEM"),
         ("free_rotation", dict(dirichlet=base["dirichlet"][:3]), 1, "rigid mode"),
@@ -958,6 +1042,7 @@ def main():
         sfvem_mixed(launch, work)
         sfvem_octagon(launch, work)
         sfvem_star(launch)
+        incompressible(launch, work)
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

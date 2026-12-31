@@ -120,6 +120,10 @@ H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹�
 
 [算法草稿](../../website/drafts/solid-arc-length.md)记录 `9751ec7`、`ed01100`、`87fb821` 的静力增广方程、带指定位移的切线、升降载路径和残量尺度回归。单位切线起步必须给结构方程提供有意义的参考范数。含解析解、实现与小规模验证，未测性能。
 
+## 2026-12-31 | SFVEM 独立压力与接触
+
+[独立压力、刚体近零空间与接触方向作用](../../website/drafts/vem3d-pressure-gamg-contact.md)。`ab90c93` 说明压力基准复核、约束列处理和虚拟面心交叉项。[验证记录](../development/CODEX_SESSION_LOG.md#2026-12-31--sfvem-独立压力与接触)。
+
 ## 2026-12-31 | SFVEM 向量 Jacobi
 
 [SFVEM 直接对角和双 MatShell](../../website/drafts/vem3d-vector-jacobi.md)。`2a85883` 解释单元收缩、压力项先平均再平方、分布式质量和约束处理。[验证记录](../development/CODEX_SESSION_LOG.md#2026-12-31--sfvem-向量-jacobi)。

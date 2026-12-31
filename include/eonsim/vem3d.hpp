@@ -23,8 +23,11 @@ struct Options {
     SolidCoefficients coefficients{};
     Formulation formulation=Formulation::standard; ///< 全网格采用同一梯度投影。
     int max_order=6;               ///< sfvem_adaptive 的逐单元投影阶数上限，范围 1 至 6。
-    bool mixed_pressure=false;     ///< SFVEM 内部静力凝聚单元常压力，要求有限体积模量。
-    bool matrix_free=false;        ///< 无接触 SFVEM 使用精确 Jacobian 作用。
+    bool mixed_pressure=false;     ///< SFVEM 单元常压力，默认对有限体积模量局部凝聚。
+    bool incompressible=false;    ///< 静力混合 SFVEM，保留每个单元的独立拉格朗日乘子。
+    int pressure_pin=-1;          ///< 仅压力常数不定时指定置零的原始单元编号，-1 不指定。
+    bool matrix_free=false;        ///< SFVEM 使用精确 Jacobian 作用，含当前接触分支。
+    bool gamg=false;               ///< 无接触 Matrix-Free，采用组装 P 的平滑聚合多重网格。
     bool jacobi=false;             ///< 仅限 matrix_free。true 只计算并归约切线对角，默认保留组装 P。
 };
 
@@ -46,7 +49,9 @@ struct Step {
     std::vector<double> jacobian,cauchy; ///< 参考体积平均 J 及行主序的 3×3 应力 (Pa)。
     std::vector<double> min_jacobian;    ///< 各单元参考积分点上的最小 J。
     std::vector<int> projection_order;   ///< 各单元的实际梯度投影阶数。
-    std::vector<double> pressure;        ///< 凝聚压力（Pa），受压为正，未启用时为零。
+    std::vector<double> pressure;        ///< 单元压力（Pa），受压为正，未启用时为零。
+    PetscInt pressure_dofs=0;           ///< 全局独立压力未知量个数，凝聚时为零。
+    double volume_constraint=0;        ///< 独立压力时全局最大单元平均体积约束绝对值。
     PetscInt matrix_free_actions=0;       ///< 本步实际调用的矩阵自由 Jacobian 作用次数。
     PetscInt diagonal_updates=0;         ///< 本步成功刷新分布式 Jacobi 对角的次数。
     /// 各单元按参考体积平均的物理伸长 |F f₀| 和 |F s₀|，无纤维时为零。

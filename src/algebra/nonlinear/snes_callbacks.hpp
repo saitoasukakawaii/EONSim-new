@@ -47,6 +47,7 @@ struct Context {
     Mat blocked_action=nullptr; // Separate exact operator. Physical assembly always targets AIJ P.
     Vec direction_ghost=nullptr;
     Vec pc_diagonal=nullptr;
+    bool symmetric_pc_constraints=false;
     PetscInt diagonal_updates=0;
     PetscInt assembled_pc_interval=1,matrix_free_actions=0,assembled_pc_reuses=0;
     PetscInt matrix_free_preparations=0,matrix_free_overlapped_actions=0;
