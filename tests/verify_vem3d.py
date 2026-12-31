@@ -1439,9 +1439,11 @@ def shear_errors(path, ranks, data, row, pin):
 
 
 def pressure_refinement(launch, work):
-    # Use SuperLU_DIST as a right preconditioner on the assembled saddle
-    # point system. Check each Newton correction against the actual operator.
-    options = ("-ksp_type", "fgmres", "-ksp_pc_side", "right", "-ksp_norm_type", "unpreconditioned",
+    # Small assembled reference independent of distributed factorization.
+    # At most 288 free unknowns. Reorthogonalize and verify the true residual.
+    options = ("-ksp_type", "fgmres", "-pc_type", "none", "-ksp_pc_side", "right",
+               "-ksp_norm_type", "unpreconditioned", "-ksp_gmres_restart", "320",
+               "-ksp_gmres_cgs_refinement_type", "refine_always",
                "-ksp_rtol", "1e-11", "-ksp_atol", "1e-13", "-nonlinear_true_residual", "true",
                "-snes_monitor", "-ksp_converged_reason")
     # Independent dense Newton reference, with the follower map and its

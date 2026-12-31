@@ -79,4 +79,4 @@ python3 tests/verify_vem3d.py --executable build/release/eonsim-vem3d \
   --mpiexec mpiexec --pressure-study results/pressure-shear
 ```
 
-组装算例使用右预条件 FGMRES 和 SuperLU_DIST，按当前矩阵复核线性残差。换基准算例使用 MatShell 和 GAMG。程序保留生成的 YAML、分区 VTU、PVTU 和 CSV。可比较 `pressure_shear_0.15_2` 与 `sfvem_pressure_shear` 的终态。前者以首单元为基准，后者以末单元为基准并采用 Matrix-Free 和 GAMG。检查场值时按 `GlobalId` 对齐，位移与去均值压力应相同，支承反力允许随压力常数改变。进一步的验证可以保持体力和外边界不变，逐级加密混合柱体，分别研究两项压力误差。
+组装对照使用无预条件 FGMRES，重启长度 320 覆盖最多 288 个自由未知量。每轮做两遍正交化，并按当前矩阵复核线性残差。这一配置仅用于小规模对照。换基准算例使用 MatShell 和 GAMG。程序保留生成的 YAML、分区 VTU、PVTU 和 CSV。可比较 `pressure_shear_0.15_2` 与 `sfvem_pressure_shear` 的终态。前者以首单元为基准，后者以末单元为基准并采用 Matrix-Free 和 GAMG。检查场值时按 `GlobalId` 对齐，位移与去均值压力应相同，支承反力允许随压力常数改变。进一步的验证可以保持体力和外边界不变，逐级加密混合柱体，分别研究两项压力误差。

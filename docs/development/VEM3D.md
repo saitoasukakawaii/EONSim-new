@@ -70,6 +70,14 @@ python3 tests/verify_vem3d.py --executable "$exe" --mpiexec mpiexec --pressure-s
 
 第二条验证命令要求输出目录尚不存在。它保留 8、27、64 单元的均匀和非均匀网格、换基准对照及 10 单元混合棱柱的输入和场数据。见[体力、压力误差和测量结果](../../website/drafts/vem3d-pressure-shear.md)。
 
+`--pressure-study` 会为组装小算例附加以下参数，以独立于分布式 LU 分解的方式核对解和真实残差。单独重跑生成的组装算例时应使用相同参数。它们不改变通用求解器的默认配置，也不适合直接用于大规模问题。换基准的 Matrix-Free 算例仍使用 GAMG 和压力质量块。
+
+```bash
+-ksp_type fgmres -pc_type none -ksp_pc_side right -ksp_norm_type unpreconditioned \
+  -ksp_gmres_restart 320 -ksp_gmres_cgs_refinement_type refine_always \
+  -ksp_rtol 1e-11 -ksp_atol 1e-13 -nonlinear_true_residual true
+```
+
 ## 分层固体与纤维材料
 
 [双层杆](../../cases/vem3d/layered.yaml)从左到右为软层和硬层。编号顺序可与单元顺序不同。两层共享界面节点，界面位移连续。把 `dt: 0.01` 加到算例顶层可改为阶跃加载，动力学要求每条材料均有正密度。异质接触双体仍须按接触类型分别定义主、从面。

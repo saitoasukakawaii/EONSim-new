@@ -402,6 +402,7 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 - 本地 g++ 14.2 Release，`g++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude tests/verify_vem3d_element.cpp src/physics/vem3d_element.cpp src/physics/hyperelastic.cpp -o unit && ./unit`（实际分对象编译链接）。单元测试、`python3 -m py_compile tests/verify_vem3d.py` 和 `git diff --check` 通过。临时 MPI 驱动用 Open MPI 5.0.7 在 1/2/4 进程对六档网格和换基准算例读取真实分区，按 owned 节点检查合力和一次矩，误差在 1e−10 内。混合柱体另在 2 进程核验载荷。未绑核，无计时结论。
 - 单进程独立稠密 Newton 驱动使用实际单元、随动映射和 LAPACK。均匀 N=3、4 从零内点一次施加全部边界值会在第一次更新前出现非正投影 J，改为两步和四步均收敛。六档两步加载最大相对体积误差低于 1.45e−14，压力观测阶 1.057 与 1.002。10 单元混合柱体参考与末态 β 分别为 0.457669、0.446405，均为一个常压零模，无额外零模。与本次 PR 的 PETSc 3.23.7 Release 选测分开记录。未运行 Debug、GPU 和多节点验证。
 - [首次 PETSc 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52960395694)中 8 单元串行通过，27 单元双进程默认 PREONLY/LU 路径报 `DIVERGED_LINE_SEARCH`。同一双进程分区和实际生产 COO 回调搭配临时 LAPACK 解算后，两步各 4 次更新，终态残量 7.98e−14、压力 L² 误差 22.00843。未从原日志确认直接解失效的具体原因。制造解组装路径改为右预条件 FGMRES，以原 LU 为预条件器并开启真实残差检查，原有网格、步数、误差限制和通用求解器默认配置不变。
+- [第二次 PETSc 选测](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52961208830)通过均匀三级加密、非均匀前两级和换基准对照。非均匀 64 单元第一步首次线性求解用了 1827 次迭代，第二步达到 10000 次上限。组装小算例改用无预条件 FGMRES，两遍正交化，重启长度 320。保留原方程残差检查和独立的 MatShell、GAMG、通信重叠对照。分布式 LU 路径有待单独排查。临时驱动对该网格用真实双进程分区及生产装配配合独立的无预条件 GMRES 验证，两步各 4 次 Newton 更新，每次线性求解至多 144 次迭代，最大相对残差 9.81e−13，终态压力 L² 误差 17.26233318 Pa。
 
 ## 2026-12-31 | SFVEM 局部折叠与等容验证
 
