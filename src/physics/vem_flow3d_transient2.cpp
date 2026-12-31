@@ -1,0 +1,598 @@
+#include "eonsim/vem_flow3d_transient2.hpp"
+#include "eonsim/vem_flow3d_detail.hpp"
+#include "eonsim/vem_flow3d_ale2.hpp"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <numeric>
+#include <stdexcept>
+
+namespace eonsim::flow3d {
+namespace {
+void need(bool ok,const char* message) { if(!ok) throw std::runtime_error(message); }
+void reduce(MPI_Comm comm,double* a,int n,MPI_Op op=MPI_SUM) {
+    need(MPI_Allreduce(MPI_IN_PLACE,a,n,MPI_DOUBLE,op,comm)==MPI_SUCCESS,"P2 ALE reduction failed");
+    for(int i=0;i<n;++i) need(std::isfinite(a[i]),"Nonfinite P2 ALE diagnostic");
+}
+template<class F> void local(MPI_Comm comm,F f) {
+    std::string message;
+    double failed=0;
+    try { f(); }
+    catch(const std::exception& e) { message=e.what(); failed=1; }
+    catch(...) { failed=1; }
+    reduce(comm,&failed,1,MPI_MAX);
+    if(failed) throw std::runtime_error(message.empty()?"P2 ALE failure on peer":message);
+}
+Point sample(const Field& f,Point x,double time) {
+    Point v=f?f(x,time):Point{};
+    for(double d:v) need(std::isfinite(d),"Nonfinite field in P2 ALE");
+    return v;
+}
+double dot(const Vector& a,const Vector& b) {
+    return std::inner_product(a.begin(),a.end(),b.begin(),0.);
+}
+double product(const Vector& a,const Vector& u,int row) {
+    return std::inner_product(u.begin(),u.end(),a.begin()+row*u.size(),0.);
+}
+void add(Vector& a,double alpha,const Vector& b) {
+    for(std::size_t i=0;i<a.size();++i) a[i]+=alpha*b[i];
+}
+using Row=std::vector<Term>; // indices in rank-local requested slots
+double apply_row(const Row& row,const Vector& x) {
+    double value=0;
+    for(auto t:row) value+=t.value*x[t.row];
+    return value;
+}
+void scatter(Vector& y,const Row& row,double value) {
+    for(auto t:row) y[t.row]+=value*t.value;
+}
+struct Cell {
+    int id=0,pressure=-1;
+    Face ids;
+    std::vector<Point> ref;
+    std::vector<Face> faces;
+    std::vector<Row> extension,trace;
+    std::vector<bool> on_wall;
+    Element old;
+    Quadratic q0;
+    Vector u0;
+};
+struct Space {
+    int rank=0,wall0=0,nw=0,primal=0,n=0;
+    Face requested;
+    std::vector<Cell> cells;
+    Vector x,d0,v0;
+    int request(int global,double initial=0) {
+        need(requested.size()<std::size_t(std::numeric_limits<int>::max()),"Too many P2 ALE slots");
+        requested.push_back(global);
+        x.push_back(initial);
+        return int(x.size())-1;
+    }
+};
+Row average(const std::vector<Row>& map,const Face& ids,int component) {
+    std::map<int,double> combined;
+    for(int id:ids) for(auto t:map[3*id+component]) combined[t.row]+=t.value/ids.size();
+    Row out;
+    for(auto [i,x]:combined) if(x!=0) out.push_back({i,x});
+    return out;
+}
+
+// Geometry and interface kinematics share one map. Only vertices are
+// independently moved. Fan centers and P2 edge nodes follow their parents.
+std::vector<bool> interface(const Mesh& m,const detail::Topology& t,const Vessel& w) {
+    std::vector<bool> flags(t.base.size());
+    bool movable=false;
+    for(const auto& x:m.vertices)
+        need(x[2]>=0 && x[2]<=w.length && std::hypot(x[0],x[1])<=w.radius*(1+1e-11),
+             "P2 vessel vertex outside reference lumen");
+    for(const auto& item:t.sides) {
+        const auto& s=item.second;
+        auto cap=[&](double z) {return std::all_of(s.loop.begin(),s.loop.end(),
+            [&](int i){return m.vertices[i][2]==z;});};
+        if(s.shared||cap(0)||cap(w.length)) continue;
+        flags[s.id]=true;
+        int prev=s.loop.back();
+        for(int i:s.loop) {
+            const auto x=m.vertices[i];
+            need(std::abs(std::hypot(x[0],x[1])-w.radius)<1e-11*w.radius,
+                 "P2 vessel side is not on the reference circle");
+            movable=movable||(x[2]>0 && x[2]<w.length);
+            flags[i]=flags[t.midpoints.at(std::minmax(i,prev))]=
+                flags[t.midpoints.at(std::minmax(i,s.id))]=true;
+            prev=i;
+        }
+    }
+    need(movable,"P2 vessel requires at least one free interface ring");
+    return flags;
+}
+std::vector<Point> positions(const Cell& c,const Problem& p,const Vector& d,double t) {
+    auto vertices=c.ref;
+    for(std::size_t i=0;i<vertices.size();++i) {
+        if(p.motion) vertices[i]=sample(p.motion,vertices[i],t);
+        if(p.vessel) for(int j=0;j<3;++j) vertices[i][j]+=apply_row(c.extension[3*i+j],d);
+    }
+    return vertices;
+}
+void prepare(MPI_Comm comm,const Problem& p,Space& s) {
+    int ranks=1;
+    need(MPI_Comm_rank(comm,&s.rank)==MPI_SUCCESS&&MPI_Comm_size(comm,&ranks)==MPI_SUCCESS,
+         "Invalid P2 ALE communicator");
+    Face signs;
+    local(comm,[&] {
+        need(p.steps>0&&p.max_iterations>0&&p.dt>0&&std::isfinite(p.dt*p.steps)&&
+             p.density>0&&p.viscosity>0&&std::isfinite(p.density)&&std::isfinite(p.viscosity)&&
+             p.linear_tolerance>0&&p.linear_tolerance<p.tolerance&&std::isfinite(p.tolerance),
+             "Invalid quadratic transient parameters");
+        need(!p.wall&&!p.rotational&&!p.pressure_robust&&(!p.wall_load||p.vessel),
+             "P2 transient flow uses direct advection and an optional solid vessel");
+        if(p.vessel) need(!p.initial&&!p.motion&&p.vessel->size==48&&p.vessel->radius>0&&
+             p.vessel->length>0,"Invalid vessel or conflicting initial/ALE data");
+        const auto& m=p.mesh;
+        const auto t=detail::topology(m);
+        signs.resize(t.sides.size());
+        const auto flags=p.vessel?interface(m,t,*p.vessel):std::vector<bool>(t.base.size());
+        s.nw=p.vessel?p.vessel->size:0;
+        s.wall0=t.pressures;
+        s.primal=s.wall0+s.nw;
+        s.n=s.primal+int(m.cells.size())-(p.vessel?0:1);
+        s.v0.resize(s.nw);
+        s.d0.resize(s.nw);
+        // The small solid state is replicated, its force is added once.
+        for(int j=0;j<s.nw;++j) s.request(s.wall0+j);
+        for(int e=s.rank;e<int(m.cells.size());e+=ranks) {
+            Cell c;
+            c.id=e;
+            std::map<int,int> index;
+            for(const auto& loop:m.cells[e]) {
+                Face f;
+                for(int i:loop) {
+                    auto [it,fresh]=index.emplace(i,int(index.size()));
+                    if(fresh) {
+                        c.ids.push_back(i);
+                        const auto a=m.vertices[i];
+                        c.ref.push_back(a);
+                        if(p.vessel) for(int j=0;j<3;++j) {
+                            Row r;
+                            const double b=std::hypot(a[0],a[1])/p.vessel->radius;
+                            if(b>0) {
+                                auto v=p.vessel->trace({a[0]/b,a[1]/b,a[2]},j);
+                                for(int k=0;k<s.nw;++k) if(v[k]!=0) r.push_back({k,b*v[k]});
+                            }
+                            c.extension.push_back(std::move(r));
+                        }
+                    }
+                    f.push_back(it->second);
+                }
+                c.faces.push_back(std::move(f));
+            }
+            c.old=element(positions(c,p,s.d0,0),c.faces);
+            c.q0=quadratic(c.old);
+            std::size_t offset=0;
+            auto map=c.extension;
+            for(std::size_t i=0;i<c.faces.size();++i) {
+                const auto& side=t.sides.at(detail::key(m.cells[e][i]));
+                c.ids.push_back(side.id);
+                if(p.vessel) for(int j=0;j<3;++j) map.push_back(average(map,c.faces[i],j));
+                if(side.shared) for(std::size_t j=0;j<c.faces[i].size();++j) {
+                    const auto tri=c.old.triangles[offset+j];
+                    const int a=c.ids[tri[0]],b=c.ids[tri[1]];
+                    auto& sign=signs[side.id-m.vertices.size()];
+                    if(a==side.loop[0]&&b==side.loop[1]) ++sign;
+                    if(b==side.loop[0]&&a==side.loop[1]) --sign;
+                }
+                offset+=c.faces[i].size();
+            }
+            for(auto [i,j]:c.q0.edges) {
+                c.ids.push_back(t.midpoints.at(std::minmax(c.ids[i],c.ids[j])));
+                if(p.vessel) for(int d=0;d<3;++d) map.push_back(average(map,{i,j},d));
+            }
+            c.u0.resize(c.q0.nv);
+            c.trace.resize(c.q0.nv);
+            for(std::size_t i=0;i<c.ids.size();++i) {
+                const auto u=sample(p.initial,c.q0.nodes[i],0);
+                const int id=c.ids[i],base=t.base[id];
+                c.on_wall.push_back(flags[id]);
+                for(int j=0;j<3;++j) {
+                    c.u0[3*i+j]=u[j];
+                    if(base>=0) c.trace[3*i+j]={{s.request(base+j,u[j]),1}};
+                    else if(flags[id]) c.trace[3*i+j]=map[3*i+j];
+                }
+            }
+            if(e>0||p.vessel) c.pressure=s.request(s.primal+e-(p.vessel?0:1));
+            s.cells.push_back(std::move(c));
+        }
+    });
+    need(MPI_Allreduce(MPI_IN_PLACE,signs.data(),int(signs.size()),MPI_INT,MPI_SUM,comm)==MPI_SUCCESS&&
+         std::all_of(signs.begin(),signs.end(),[](int i){return i==0;}),
+         "Inconsistent quadratic ALE shared faces");
+}
+
+struct Frame {
+    Element element1;
+    Quadratic q;
+    Transport2 adv;
+    std::optional<MeshTransport2> mesh;
+    Vector u,r;
+    double p=0,flux=0,gcl=0;
+};
+struct Trial {
+    Step info;
+    std::vector<Frame> frames;
+    std::vector<Term> rhs;
+    double shift=0;
+    double merit() const {return std::hypot(info.residual,info.divergence_l2);}
+};
+enum Budget { missing,div2,volume,integral,kinetic,viscous,jump,advection,mesh_work,swept_work,
+              mass_change,body,prescribed,pressure,exchange,solid,strain,loss,external,count };
+
+// Rebuild all geometry-dependent terms at the same trial coordinates.
+// A shape probe holds the material trace and the pressure mean fixed.
+Frame frame(const Cell& c,const Problem& p,const Vector& x,double time,
+            const std::vector<Point>& vertices,double* budget) {
+    Frame f;
+    f.element1=element(vertices,c.faces);
+    const auto& a=f.element1;
+    const auto swept=detail::swept(c.old,a);
+    f.gcl=std::abs((a.volume-c.old.volume)-swept)/std::max(a.volume,c.old.volume);
+    need(f.gcl<1e-10,"P2 swept-volume conservation failure");
+    f.q=quadratic(a);
+    const auto& q=f.q;
+    f.adv=transport2(a);
+    if(p.vessel||p.motion) f.mesh=mesh_transport2(c.old,a,c.q0,q,f.adv,p.dt);
+    f.p=c.pressure<0?0:x[c.pressure];
+    auto& u=f.u;
+    u.resize(q.nv);
+    for(std::size_t i=0;i<c.ids.size();++i) {
+        if(!c.on_wall[i]&&c.trace[3*i].empty()) {
+            const auto v=sample(p.boundary,q.nodes[i],time);
+            for(int d=0;d<3;++d) u[3*i+d]=v[d];
+        } else {
+            if(c.on_wall[i]&&i<c.ref.size()&&c.trace[3*i].empty()) {
+                const auto v=sample(p.boundary,q.nodes[i],time);
+                need(std::hypot(v[0],v[1],v[2])<1e-10,"Nonzero velocity on clamped P2 rim");
+            }
+            for(int d=0;d<3;++d) u[3*i+d]=apply_row(c.trace[3*i+d],x);
+        }
+    }
+    f.flux=product(q.B,u,0);
+    Vector du=u;
+    add(du,-1,c.u0);
+    const auto impulse=c.q0.mass(du);
+    const auto stress=q.strain(u);
+    f.r.resize(q.nv);
+    for(std::size_t i=0;i<q.nv;++i)
+        f.r[i]=p.density*impulse[i]/p.dt+p.viscosity*stress[i]-q.B[i]*f.p;
+    if(p.convection) {
+        const auto y=f.adv.advect(q,u,u);
+        add(f.r,p.density,y);
+        if(budget) budget[advection]+=p.density*dot(y,u);
+    }
+    if(f.mesh) {
+        const auto y=f.mesh->apply(c.q0,q,f.adv,u);
+        add(f.r,p.density,y);
+        if(budget) {
+            budget[mesh_work]+=p.density*dot(y,u);
+            budget[swept_work]+=.5*p.density*f.mesh->boundary(u);
+        }
+    }
+    if(p.force) {
+        const auto y=f.adv.load(q,[&](Point z){return sample(p.force,z,time);});
+        add(f.r,-1,y);
+        if(budget) budget[body]+=dot(y,u);
+    }
+    if(budget) {
+        // Linear pressure multipliers balance the three eliminated momentum
+        // rows; the corresponding divergence moments are zero by construction.
+        for(int j=1;j<4;++j) need(product(q.B,u,j)==0,"Nonzero internal divergence moment");
+        if(c.pressure<0) budget[missing]+=f.flux;
+        budget[div2]+=f.flux*f.flux/q.volume;
+        budget[volume]+=q.volume;
+        budget[integral]+=f.p*q.volume;
+        const double ke=.5*p.density*dot(u,q.mass(u));
+        budget[kinetic]+=ke;
+        budget[mass_change]+=(ke-.5*p.density*dot(u,c.q0.mass(u)))/p.dt;
+        budget[viscous]+=p.viscosity*dot(u,stress);
+        budget[jump]+=.5*p.density*dot(du,impulse)/p.dt;
+        budget[pressure]-=f.p*f.flux;
+        for(std::size_t i=0;i<c.ids.size();++i) for(int d=0;d<3;++d) {
+            const auto j=3*i+d;
+            if(c.on_wall[i]) budget[exchange]+=u[j]*f.r[j];
+            else if(c.trace[j].empty()) budget[prescribed]+=u[j]*f.r[j];
+        }
+    }
+    return f;
+}
+
+std::vector<Term> rows(const Space& s,const Vector& y) {
+    std::vector<Term> terms;
+    terms.reserve(y.size());
+    for(std::size_t i=0;i<y.size();++i) terms.push_back({s.requested[i],y[i]});
+    return terms;
+}
+
+Trial evaluate(MPI_Comm comm,const Space& s,const Problem& p,const Vector& x,double time) {
+    Trial out;
+    auto& h=out.info;
+    h.time=time;
+    h.wall_velocity.assign(x.begin(),x.begin()+s.nw);
+    h.wall_displacement=s.d0;
+    add(h.wall_displacement,p.dt,h.wall_velocity);
+    h.fluid_on_wall.resize(s.nw);
+    double b[count]{};
+    local(comm,[&] {
+        Vector rhs(x.size());
+        for(const auto& c:s.cells) {
+            out.frames.push_back(frame(c,p,x,time,positions(c,p,h.wall_displacement,time),b));
+            const auto& f=out.frames.back();
+            h.gcl=std::max(h.gcl,f.gcl);
+            for(std::size_t j=0;j<f.r.size();++j) scatter(rhs,c.trace[j],-f.r[j]);
+            if(c.pressure>=0) rhs[c.pressure]=f.flux;
+        }
+        std::copy_n(rhs.begin(),s.nw,h.fluid_on_wall.begin());
+        if(s.rank==0&&p.vessel) {
+            const auto& w=*p.vessel;
+            const auto& d=h.wall_displacement;
+            const auto& v=h.wall_velocity;
+            const auto load=p.wall_load?p.wall_load(time):Vector(s.nw);
+            need(int(load.size())==s.nw,"Wrong P2 vessel load size");
+            Vector dv=v;
+            add(dv,-1,s.v0);
+            const auto mv=w.mass(dv),force=w.force(d);
+            for(int j=0;j<s.nw;++j) rhs[j]+=load[j]-mv[j]/p.dt-force[j];
+            b[strain]=w.energy(d);
+            b[solid]=b[strain]+.5*dot(v,w.mass(v));
+            b[loss]=.5*dot(dv,mv)/p.dt+dot(v,force)-(b[strain]-w.energy(s.d0))/p.dt;
+            b[external]=dot(load,v);
+        }
+        out.rhs=rows(s,rhs);
+    });
+    reduce(comm,b,count);
+    reduce(comm,&h.gcl,1,MPI_MAX);
+    if(s.nw) reduce(comm,h.fluid_on_wall.data(),s.nw);
+    h.volume=b[volume];
+    out.shift=p.vessel?0:b[integral]/h.volume;
+    h.residual=std::hypot(assembled_norm(comm,s.n,out.rhs),b[missing]);
+    h.divergence_l2=std::sqrt(b[div2]);
+    h.kinetic_energy=b[kinetic];
+    h.viscous_dissipation=b[viscous];
+    h.be_dissipation=b[jump];
+    h.mesh_power=b[mesh_work];
+    h.convective_power=b[advection]+h.mesh_power;
+    h.mass_change_power=b[mass_change];
+    h.mesh_boundary_power=b[swept_work];
+    h.grid_power_defect=h.mesh_power+h.mesh_boundary_power-h.mass_change_power;
+    h.body_power=b[body];
+    h.prescribed_power=b[prescribed];
+    h.pressure_power=b[pressure];
+    h.wall_energy=b[solid];
+    h.wall_strain_energy=b[strain];
+    h.wall_be_dissipation=b[loss];
+    h.wall_load_power=b[external];
+    h.power_defect=std::abs(b[exchange]+dot(h.wall_velocity,h.fluid_on_wall));
+    need(std::isfinite(out.merit())&&std::isfinite(h.power_defect),"Invalid P2 ALE residual");
+    return out;
+}
+
+// Position derivatives are local to a moving vertex, shared by all
+// directions of the rational controls. Cache once per Newton state.
+struct ShapeColumn { int index; Vector momentum; double flux; };
+struct Tangent {
+    std::vector<std::vector<ShapeColumn>> shape;
+    std::vector<Entry> pc;
+    Row scale;
+};
+Vector primal(const Cell& c,const Frame& f,const Problem& p,const Vector& v) {
+    auto r=c.q0.mass(v);
+    for(double& a:r) a*=p.density/p.dt;
+    add(r,p.viscosity,f.q.strain(v));
+    return r;
+}
+
+Vector solid_action(const Problem& p,const Step& h,const Vector& v) {
+    auto r=p.vessel->mass(v);
+    for(auto& a:r) a/=p.dt;
+    add(r,p.dt,p.vessel->tangent(h.wall_displacement,v));
+    return r;
+}
+
+// Preconditioner omits advection and shape derivatives. Condense it with
+// exactly the same trace map as the Jacobian. Never form a global Jacobian.
+void block(const Cell& c,const Frame& f,const Space& s,const Problem& p,Tangent& t) {
+    std::map<int,Row> cols;
+    for(std::size_t j=0;j<c.trace.size();++j) for(auto a:c.trace[j])
+        cols[s.requested[a.row]].push_back({int(j),a.value});
+    Vector basis(f.q.nv);
+    for(const auto& [col,w]:cols) {
+        scatter(basis,w,1);
+        const auto r=primal(c,f,p,basis);
+        for(const auto& [row,z]:cols) t.pc.push_back({row,col,apply_row(z,r)});
+        if(c.pressure>=0) {
+            const int k=s.requested[c.pressure];
+            const double b=-product(f.q.B,basis,0);
+            t.pc.push_back({k,col,b});
+            t.pc.push_back({col,k,b});
+        }
+        scatter(basis,w,-1);
+    }
+}
+Tangent linearize(const Space& s,const Trial& trial,const Problem& p,bool blocks) {
+    Tangent t;
+    const auto& h=trial.info;
+    for(std::size_t k=0;k<s.cells.size();++k) {
+        const auto& c=s.cells[k];
+        const auto& f=trial.frames[k];
+        t.shape.emplace_back();
+        if(p.vessel) {
+            auto a=positions(c,p,h.wall_displacement,h.time);
+            const double delta=std::cbrt(std::numeric_limits<double>::epsilon())*f.q.h;
+            for(int j=0;j<int(c.extension.size());++j) if(!c.extension[j].empty()) {
+                double& z=a[j/3][j%3];
+                const double center=z;
+                z=center+delta;
+                auto plus=frame(c,p,s.x,h.time,a,nullptr);
+                z=center-delta;
+                const auto minus=frame(c,p,s.x,h.time,a,nullptr);
+                z=center;
+                const double factor=.5*p.dt/delta;
+                add(plus.r,-1,minus.r);
+                for(auto& value:plus.r) value*=factor;
+                t.shape.back().push_back({j,std::move(plus.r),factor*(plus.flux-minus.flux)});
+            }
+        }
+        if(blocks) block(c,f,s,p,t);
+        else {
+            const double d=p.viscosity*f.q.h+p.density*c.q0.volume/(p.dt*c.q0.nodes.size());
+            double schur=0;
+            for(std::size_t i=0;i<c.trace.size();++i) for(auto a:c.trace[i]) {
+                t.scale.push_back({s.requested[a.row],d*a.value*a.value});
+                schur+=std::pow(f.q.B[i]*a.value,2)/d;
+            }
+            if(c.pressure>=0) t.scale.push_back({s.requested[c.pressure],schur});
+        }
+    }
+    if(s.rank==0&&p.vessel) {
+        if(blocks) {
+            Vector unit(s.nw);
+            for(int j=0;j<s.nw;++j) {
+                unit[j]=1;
+                const auto y=solid_action(p,h,unit);
+                unit[j]=0;
+                for(int i=0;i<s.nw;++i) t.pc.push_back({s.wall0+i,s.wall0+j,y[i]});
+            }
+        } else {
+            const auto diag=p.vessel->diagonal(h.wall_displacement,p.dt);
+            for(int i=0;i<s.nw;++i) t.scale.push_back({s.wall0+i,diag[i]});
+        }
+    }
+    return t;
+}
+Row action(const Space& s,const Problem& p,const Trial& state,const Tangent& t,const Vector& v) {
+    need(v.size()==s.requested.size(),"Wrong P2 ALE action layout");
+    Vector out(v.size());
+    for(std::size_t k=0;k<s.cells.size();++k) {
+        const auto& c=s.cells[k];
+        const auto& f=state.frames[k];
+        Vector u(f.q.nv);
+        for(std::size_t i=0;i<u.size();++i) u[i]=apply_row(c.trace[i],v);
+        auto r=primal(c,f,p,u);
+        if(p.convection) {
+            add(r,p.density,f.adv.advect(f.q,u,f.u));
+            add(r,p.density,f.adv.advect(f.q,f.u,u));
+        }
+        if(f.mesh) add(r,p.density,f.mesh->apply(c.q0,f.q,f.adv,u));
+        if(c.pressure>=0)
+            for(std::size_t i=0;i<r.size();++i) r[i]-=f.q.B[i]*v[c.pressure];
+        double flux=product(f.q.B,u,0);
+        for(const auto& col:t.shape[k]) {
+            const double a=apply_row(c.extension[col.index],v);
+            add(r,a,col.momentum);
+            flux+=a*col.flux;
+        }
+        for(std::size_t i=0;i<r.size();++i) scatter(out,c.trace[i],r[i]);
+        if(c.pressure>=0) out[c.pressure]=-flux;
+    }
+    if(s.rank==0&&p.vessel) {
+        const auto y=solid_action(p,state.info,Vector(v.begin(),v.begin()+s.nw));
+        for(int i=0;i<s.nw;++i) out[i]+=y[i];
+    }
+    return rows(s,out);
+}
+
+void save(QuadraticResult& result,const Cell& c,const Frame& f,double shift) {
+    const auto& q=f.q;
+    QuadraticProjection a;
+    a.center=q.center;
+    a.h=q.h;
+    for(int i=0;i<30;++i) a.velocity[i]=product(q.projection,f.u,i);
+    a.pressure[0]=f.p-shift;
+    a.divergence[0]=f.flux/q.volume;
+    for(int d=0;d<3;++d) a.pressure[1+d]=f.r[q.nv-3+d]*q.h/q.volume;
+    CellState y{};
+    y.id=c.id;
+    y.center=q.center;
+    y.volume=q.volume;
+    y.pressure=y.static_pressure=a.pressure[0];
+    y.divergence=a.divergence[0];
+    y.ids=c.ids;
+    y.positions=q.nodes;
+    for(int d=0;d<3;++d) {
+        y.mean_velocity[d]=product(q.mean,f.u,d);
+        for(int j=0;j<3;++j) y.velocity_slope[d][j]=a.velocity[10*d+1+j]/q.h;
+    }
+    for(std::size_t i=0;i<q.nodes.size();++i)
+        y.velocity.push_back({f.u[3*i],f.u[3*i+1],f.u[3*i+2]});
+    result.projections.push_back(a);
+    result.local.push_back(std::move(y));
+}
+} // namespace
+
+QuadraticResult solve_quadratic_transient(MPI_Comm comm,const Problem& p,const BlockSolver2& linear) {
+    Space s;
+    prepare(comm,p,s);
+    double energy=0;
+    local(comm,[&] {
+        for(const auto& c:s.cells) energy+=.5*p.density*dot(c.u0,c.q0.mass(c.u0));
+    });
+    reduce(comm,&energy,1);
+    QuadraticResult result;
+    for(int step=0;step<p.steps;++step) {
+        const double time=p.dt*(step+1);
+        int iterations=0,krylov=0,actions=0;
+        auto current=evaluate(comm,s,p,s.x,time);
+        while(current.info.residual>p.tolerance||current.info.divergence_l2>p.tolerance) {
+            need(s.n>0&&iterations<p.max_iterations,"P2 ALE Newton limit or incompatible flux");
+            Tangent t;
+            local(comm,[&]{t=linearize(s,current,p,bool(linear));});
+            const Action op=[&](const Vector& v){++actions;return action(s,p,current,t,v);};
+            const auto update=linear?
+                linear(comm,s.n,s.primal,op,t.pc,current.rhs,s.requested,p.linear_tolerance):
+                matrix_free_solve(comm,s.n,op,current.rhs,s.requested,t.scale,p.linear_tolerance);
+            local(comm,[&] {
+                need(update.values.size()==s.x.size()&&update.residual>=0&&
+                     update.residual<=p.linear_tolerance,"Invalid P2 ALE Newton correction");
+            });
+            krylov+=update.iterations;
+            bool accepted=false;
+            for(double alpha=1;alpha>=1./1024;alpha*=.5) {
+                Vector x=s.x;
+                add(x,alpha,update.values);
+                Trial trial;
+                try {trial=evaluate(comm,s,p,x,time);}
+                catch(const std::runtime_error&) {
+                    if(alpha<=1./1024) throw;
+                    continue;
+                }
+                if(trial.merit()>=current.merit()) continue;
+                s.x.swap(x);
+                current=std::move(trial);
+                accepted=true;
+                break;
+            }
+            need(accepted,"P2 ALE line search failed or incompatible flux");
+            ++iterations;
+        }
+        auto& h=current.info;
+        h.iterations=iterations;
+        h.krylov_iterations=krylov;
+        h.jacobian_actions=actions;
+        const double next=h.kinetic_energy+h.wall_energy;
+        h.energy_residual=(next-energy)/p.dt+h.be_dissipation+h.wall_be_dissipation+
+            h.viscous_dissipation+h.convective_power-h.mass_change_power+h.pressure_power-
+            h.prescribed_power-h.body_power-h.wall_load_power;
+        need(std::isfinite(h.energy_residual),"Invalid P2 ALE work balance");
+        energy=next;
+        for(std::size_t i=0;i<s.cells.size();++i) {
+            auto& c=s.cells[i];
+            auto& f=current.frames[i];
+            if(step+1==p.steps) save(result,c,f,current.shift);
+            c.old=std::move(f.element1);
+            c.q0=std::move(f.q);
+            c.u0=std::move(f.u);
+        }
+        s.d0=h.wall_displacement;
+        s.v0=h.wall_velocity;
+        result.history.push_back(std::move(h));
+    }
+    return result;
+}
+} // namespace eonsim::flow3d

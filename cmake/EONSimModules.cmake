@@ -238,6 +238,7 @@ eonsim_module(flow3d SOURCES
     src/algebra/vem_flow3d_mpi.cpp
     src/physics/vem_flow3d.cpp
     src/physics/vem_flow3d_stokes2.cpp
+    src/physics/vem_flow3d_transient2.cpp
     PUBLIC_DEPS eonsim_flow3d_kernels MPI::MPI_CXX)
 eonsim_module(flow3d_petsc SOURCES
     src/algebra/vem_flow3d_petsc.cpp

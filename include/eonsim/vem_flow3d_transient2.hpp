@@ -1,0 +1,20 @@
+#pragma once
+#include "eonsim/vem_flow3d_stokes2.hpp"
+
+namespace eonsim::flow3d {
+/// Collective backend. The operator acts on requested slots. The assembled
+/// preconditioner contains inertia, viscous/elastic terms and the symmetric
+/// divergence coupling. Rows [0,primal) are fluid and wall velocities.
+/// Pressure means occupy [primal,n). Never retain the action after return.
+using BlockSolver2=std::function<Update(MPI_Comm,int,int,const Action&,
+    const std::vector<Entry>&,const std::vector<Term>&,const Face&,double)>;
+
+/// P2/P1 backward Euler with a prescribed ALE map or a clamped solid vessel.
+/// Uses symmetric strain, direct projected advection and balanced mesh flux.
+/// Initial data interpolate divergence-free traces with zero internal moments.
+/// For a vessel start from rest, prescribe only the open caps (clamped rims
+/// take precedence), and retain the pressure constant. The fluid boundary is
+/// piecewise planar. The default backend is distributed matrix-free GMRES.
+QuadraticResult solve_quadratic_transient(MPI_Comm comm,const Problem& problem,
+                                          const BlockSolver2& linear={});
+} // namespace eonsim::flow3d
