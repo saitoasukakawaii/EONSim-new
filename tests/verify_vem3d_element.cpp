@@ -19,7 +19,7 @@ const Points prism{{0,0,0},{3,0,0},{3,1,0},{1,2,0},{0,2,0},
                    {.5,-.25,2},{3.5,-.25,2},{3.5,.75,2},{1.5,1.75,2},{.5,1.75,2}};
 const Faces rings{{0,1,2,3,4},{8,7,6,5,9},{0,5,6,1},{1,2,7,6},{2,3,8,7},{4,9,8,3},{4,0,5,9}};
 constexpr double E=28,nu=.25;
-double value_error=0,work_error=0,tangent_error=0,action_error=0,diagonal_error=0;
+double value_error=0,work_error=0,tangent_error=0,action_error=0,diagonal_error=0,saddle_error=0;
 
 void near(double actual,double expected,const char* label,double& worst=value_error,double tol=2e-11) {
     const double error=std::abs(actual-expected)/std::max(1.0,std::abs(expected));
@@ -107,6 +107,46 @@ void check_diagonal(const Response& r,const std::vector<double>& diagonal) {
         near(diagonal[i],r.tangent[i*m+i],"SFVEM diagonal vs assembled",diagonal_error);
 }
 
+void check_saddle(const Projection& g,const Points& u,SolidLaw law,const SolidCoefficients& c,
+                  const Response& condensed) {
+    const auto m=3*u.size(),n=m+1;
+    // Match mu only. Setting the multiplier to the condensed pressure must
+    // reproduce the finite-bulk forces but omit the rank-one Schur update.
+    constexpr double mu=E/(2*(1+nu)),bulk=E/(3*(1-2*nu));
+    const double p=condensed.pressure;
+    const auto r=evaluate_incompressible(g,u,p,3*mu,law,true,c);
+    if(r.force.size()!=n||r.tangent.size()!=n*n||r.tangent.back()!=0.)
+        throw std::runtime_error("Expected saddle tangent with zero pp block");
+    const double dv=-r.force[m]/g.volume;
+    const auto volume=law==SolidLaw::linear?eonsim::CondensedVolume{.5*bulk*dv*dv,-bulk*dv,bulk}:
+        eonsim::condensed_volume(dv,bulk,law,c);
+    near(p,volume.pressure,"saddle constraint");
+    near(r.energy+g.volume*volume.energy,condensed.energy,"saddle energy");
+    for(int i=0;i<9;++i) near(r.cauchy[i],condensed.cauchy[i],"saddle Cauchy");
+    for(std::size_t i=0;i<m;++i) {
+        near(r.force[i],condensed.force[i],"saddle force");
+        near(r.tangent[m*n+i],r.tangent[i*n+m],"pressure transpose");
+        for(std::size_t j=0;j<m;++j)
+            near(r.tangent[i*n+j]+volume.curvature/g.volume*r.tangent[i*n+m]*r.tangent[m*n+j],
+                 condensed.tangent[i*m+j],"reconstructed condensed tangent");
+    }
+    // Joint perturbation differentiates both coupling blocks and -p d(cof F).
+    std::vector<double> v(n);
+    for(std::size_t j=0;j<n;++j) v[j]=std::sin(.43*j+.27);
+    const auto sample=[&](double t) {
+        Points x=u;
+        for(std::size_t j=0;j<m;++j) x[j/3][j%3]+=t*v[j];
+        return evaluate_incompressible(g,x,p+t*v[m],3*mu,law,false,c);
+    };
+    constexpr double h=2.e-6;
+    const auto hi=sample(h),lo=sample(-h);
+    for(std::size_t i=0;i<n;++i) {
+        double y=0.;
+        for(std::size_t j=0;j<n;++j) y+=r.tangent[i*n+j]*v[j];
+        near((hi.force[i]-lo.force[i])/(2*h),y,"saddle derivative",saddle_error,5.e-8);
+    }
+}
+
 void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
     Points u(prism.size());
     const auto sample=[&](const Points& displacement,bool tangent=false) {
@@ -150,6 +190,7 @@ void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
     u[2][1]+=.09;
     u[5][2]-=.04;
     const auto r=sample(u,true);
+    if(g.mixed_pressure) check_saddle(g,u,law,p,r);
     const auto m=3*u.size();
     if(r.tangent.size()!=m*m||r.force.size()!=m)throw std::runtime_error("VEM response dimensions");
     if(law!=SolidLaw::linear) {
@@ -410,6 +451,14 @@ void mixed_projection() {
     near(r.pressure,-bulk*a*b/3,"P0 pressure from mean volume change");
     const auto pointwise=project(x,faces,Formulation::sfvem);
     const auto ref=evaluate(pointwise,u,E,nu,SolidLaw::nhk_quad,false);
+    const auto free=evaluate_incompressible(cube,u,0.,E,SolidLaw::nhk_quad,false);
+    near(free.force.back(),-cube.volume*a*b/3,"non-affine incompressible constraint");
+    near(evaluate_incompressible(cube,u,1.e12,E,SolidLaw::nhk_quad,false).energy,
+         free.energy,"physical energy independent of multiplier");
+    near(evaluate_incompressible(cube,u,2.,E,SolidLaw::linear,false).force.back(),0.,"mean divergence");
+    rejects<std::invalid_argument>([&]{evaluate_incompressible(pointwise,u,0.,E,SolidLaw::linear,false);});
+    rejects<std::invalid_argument>([&]{evaluate_incompressible(cube,u,0.,E,SolidLaw::stvk,false);});
+    rejects<std::domain_error>([&]{evaluate_incompressible(cube,u,std::nan(""),E,SolidLaw::linear,false);});
     const double variance=(a+b)*(a+b)/3+4*a*a*b*b/45;
     near(ref.energy-r.energy,.5*bulk*cube.volume*variance,"condensed volume energy");
     // Switching U at fixed displacement changes only V*U(mean J). The
@@ -448,9 +497,20 @@ void mixed_projection() {
     constexpr double a2=a*a,lower=1+a2/6-a2*a2/40,upper=lower+a2*a2*a2/80;
     for(double length:{shear.fiber_stretch,shear.sheet_stretch})
         if(!(length>lower&&length<upper)) throw std::runtime_error("Expected mean physical stretch");
+    // Affine shear preserves volume. The independent pressure acts as -pI.
+    for(std::size_t i=0;i<u.size();++i) u[i]={a*x[i][1],0.,0.};
+    for(auto law:{SolidLaw::linear,SolidLaw::nhk_st91}) {
+        const auto iso=evaluate_incompressible(cube,u,2.,E,law,true);
+        near(iso.force.back(),0.,"isochoric saddle residual");
+        near(iso.cauchy[1],E*a/3,"incompressible shear modulus");
+        near(iso.cauchy[0]+iso.cauchy[4]+iso.cauchy[8],-6.,"hydrostatic multiplier");
+        near(iso.energy,cube.volume*E*a*a/6,"incompressible simple shear");
+    }
     // Tiny changes survive even when 1+H rounds to the identity.
     for(std::size_t i=0;i<u.size();++i) u[i]={1.e-18*x[i][0],0,0};
     for(auto law:{SolidLaw::nhk_quad,SolidLaw::nhk_m94,SolidLaw::nhk_st91}) {
+        near(evaluate_incompressible(cube,u,0.,E,law,false).force.back()/1.e-18,
+             -cube.volume,"sub-ulp multiplier residual");
         const auto tiny=evaluate(cube,u,E,.49999,law,false);
         near(tiny.pressure/1.e-18,-E/(3*(1-2*.49999)),"sub-ulp pressure");
     }
@@ -535,7 +595,7 @@ int main() {
         star_geometry();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
-                 <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error<<'\n';
+                 <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error<<" saddle="<<saddle_error<<'\n';
         return 0;
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';

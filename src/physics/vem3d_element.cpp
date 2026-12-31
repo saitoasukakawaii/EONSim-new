@@ -533,7 +533,7 @@ enum class TangentStorage { none, full, diagonal };
 
 void accumulate(Response& out,const HyperelasticResponse& r,const std::vector<Vec3>& grad,
                 double weight,TangentStorage storage) {
-    const auto n=grad.size(),m=3*n;
+    const auto n=grad.size(),m=out.force.size();
     out.energy+=weight*r.energy;
     for(std::size_t a=0;a<n;++a) for(int i=0;i<3;++i) {
         for(int j=0;j<3;++j) out.force[3*a+i]+=weight*r.first_piola[3*i+j]*grad[a][j];
@@ -611,12 +611,20 @@ void samples(const QuadraticProjection& q,const Modes& H,Visit visit) {
 }
 
 // d(det F)/dF, applied to the shape gradients without an inverse.
-Tensor cofactor(Tensor f) {
+Tensor cofactor(Tensor f,double pressure=0,HyperelasticResponse* tangent=nullptr) {
     for(int i=0;i<3;++i) f[4*i]+=1;
     Tensor cof{};
     for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
         const int a=(i+1)%3,b=(i+2)%3,c=(j+1)%3,d=(j+2)%3;
         cof[3*i+j]=f[3*a+c]*f[3*b+d]-f[3*a+d]*f[3*b+c];
+        // Fixed multiplier contribution to the uu block: -p d(cof F)/dF.
+        if(tangent) {
+            auto* row=tangent->tangent.data()+9*(3*i+j);
+            row[3*a+c]-=pressure*f[3*b+d];
+            row[3*b+d]-=pressure*f[3*a+c];
+            row[3*a+d]+=pressure*f[3*b+c];
+            row[3*b+c]+=pressure*f[3*a+d];
+        }
     }
     return cof;
 }
@@ -956,6 +964,83 @@ Response evaluate(const Projection& g,const std::vector<Vec3>& displacement,doub
     }
     check_response(result);
     return result;
+}
+
+Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,double pressure,
+                                 double young,SolidLaw law,bool tangent,const SolidCoefficients& coeff) {
+    // The split kernels at zero pressure use only mu=E/(2(1+nu)).
+    // Supply (2mu,0) with mu=E/3 exactly, without evaluating K at nu=1/2.
+    const double twice_mu=2*(young/3);
+    validate_state(g,u,twice_mu,0.);
+    const bool linear=law==SolidLaw::linear;
+    if(!g.quadratic||!g.mixed_pressure||(!linear&&!has_split_volume(law)))
+        throw std::invalid_argument("Incompressibility requires a mixed SFVEM projection and linear or split material");
+    if(!std::isfinite(pressure)) throw std::domain_error("Nonfinite SFVEM pressure");
+    const auto& q=*g.quadratic;
+    const auto n=u.size(),m=3*n,size=m+1;
+    if(q.mode.empty()||q.mode.front().size()!=n||size>std::vector<double>().max_size()/size)
+        throw std::invalid_argument("Inconsistent incompressible SFVEM projection");
+    Response out;
+    out.force.resize(size);
+    if(tangent) out.tangent.resize(size*size);
+    out.pressure=pressure;
+    out.jacobian=0.;
+    out.min_jacobian=std::numeric_limits<double>::infinity();
+    const auto storage=tangent?TangentStorage::full:TangentStorage::none;
+    const auto H=gradient_modes(q,u);
+    std::vector<double> coupling(m);
+    long double change=0;
+    if(linear) {
+        // All modes are deviatoric. Only the mean mode couples to P0.
+        for(std::size_t k=0;k<H.size();++k) {
+            const auto r=linear_material(H[k],twice_mu,0.,tangent,true);
+            accumulate(out,r,q.mode[k],g.volume,storage);
+            if(k==0) out.cauchy=r.cauchy;
+        }
+        change=H[0][0]+H[0][4]+H[0][8];
+        for(std::size_t a=0;a<n;++a) for(int i=0;i<3;++i)
+            coupling[3*a+i]=-g.volume*q.mode[0][a][i];
+    }
+    std::vector<Vec3> grad(linear?0:n);
+    samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
+        double j;
+        if(linear) {
+            auto f=h;
+            for(int i=0;i<3;++i) f[4*i]+=1.;
+            j=checked_jacobian(f);
+        } else {
+            HyperelasticResponse r;
+            try {
+                r=is_split_nhk(law)?mixed_nhk_from_displacement_gradient(h,twice_mu,0.,0.,tangent)
+                    :mixed_passive_solid_from_gradient(h,twice_mu,0.,law,coeff,0.,tangent);
+            } catch(const StepRejected& error) {
+                throw std::domain_error(error.what());
+            }
+            j=r.jacobian;
+            change+=w*deformation_volume_change(h);
+            for(std::size_t a=0;a<n;++a) {
+                grad[a]={};
+                for(std::size_t k=0;k<phi.size();++k) add(grad[a],phi[k],q.mode[k][a]);
+            }
+            const auto cof=cofactor(h,pressure,tangent?&r:nullptr);
+            scatter(coupling,cof,grad,-g.volume*w);
+            accumulate(out,r,grad,g.volume*w,storage);
+            add_stretches(out,h,law,coeff,w);
+            for(int i=0;i<9;++i) out.cauchy[i]+=w*r.cauchy[i];
+        }
+        out.jacobian+=w*j;
+        out.min_jacobian=std::min(out.min_jacobian,j);
+    });
+    // B = -d(int theta)/du. Add B^T p after integrating the material
+    // response so even a large pressure does not pollute the strain energy.
+    for(int i=0;i<3;++i) out.cauchy[4*i]-=pressure;
+    out.force[m]=-g.volume*static_cast<double>(change);
+    for(std::size_t i=0;i<m;++i) {
+        out.force[i]+=pressure*coupling[i];
+        if(tangent) out.tangent[i*size+m]=out.tangent[m*size+i]=coupling[i];
+    }
+    check_response(out);
+    return out;
 }
 
 std::vector<double> apply_tangent(const Projection& g,const std::vector<Vec3>& u,
