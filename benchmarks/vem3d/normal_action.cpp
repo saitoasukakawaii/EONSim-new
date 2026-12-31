@@ -1,5 +1,5 @@
-// Distributed T^t J T on a regular n^3 grid. Only the element kernel and
-// geometry are shared with the solver. This is a Jv benchmark, not a KSP run.
+// Distributed reduced tangent on a regular n^3 grid. The element kernel,
+// geometry and follower kinematics are shared with the solver. No KSP.
 #include "eonsim/vem3d_element.hpp"
 #include <mpi.h>
 #include <algorithm>
@@ -27,7 +27,9 @@ struct Shape {
     Projection g;
     std::vector<Vec3> u,v;
     double oracle_error=-1.;
-    explicit Shape(int mask) {
+    std::array<NormalKinematics,6> frames;
+    std::array<std::array<Vec3,6>,2> forces{};
+    explicit Shape(int mask,bool follower) {
         std::vector<Vec3> x;
         std::vector<Face> faces;
         for(int a=0;a<8;++a) x.push_back({double(a&1),double(a>>1&1),double(a>>2)});
@@ -44,12 +46,27 @@ struct Shape {
         g=project(x,faces,Formulation::sfvem_adaptive,6,true);
         for(auto a:x) u.push_back({.6*a[1],.35*a[2],0.});
         v.resize(u.size());
+        if(!follower) return;
+        // The prescribed base amplitude vanishes. Its mixed derivative
+        // does not. Vary stiffness so tangential forces do not cancel.
+        for(int phase=0;phase<2;++phase) {
+            const auto base=evaluate_incompressible(g,u,p,phase?2*young:young,SolidLaw::nhk_quad,false);
+            int id=8;
+            for(int f=0;f<6;++f) if(mask&(1<<f)) {
+                if(!phase) {
+                    std::vector<Vec3> X,U;
+                    for(int b:ring[f]) { X.push_back(x[b]); U.push_back(u[b]); }
+                    frames[f]=NormalKinematics(X,U,0.);
+                }
+                std::copy_n(base.force.begin()+3*id++,3,forces[phase][f].begin());
+            }
+        }
     }
 
     // Compare every component, including the volume row, before restriction.
     // One unabridged quadrature evaluation per local fan pattern in warm-up.
-    void compare(const std::vector<double>& r,double dp,SolidLaw law) {
-        const auto full=apply_incompressible_tangent(g,u,p,v,dp,young,law);
+    void compare(const std::vector<double>& r,double stiffness,double dp,SolidLaw law) {
+        const auto full=apply_incompressible_tangent(g,u,p,v,dp,stiffness,law);
         if(full.size()!=r.size()) throw std::runtime_error("Different Jv dimensions");
         oracle_error=0.;
         for(std::size_t a=0;a<r.size();++a) {
@@ -68,7 +85,10 @@ struct Grid {
     std::vector<double> x,y,incoming;
     std::map<int,Shape> shapes;
     long double local_work=0;
-    Grid(int size,int id,int count):n(size),rank(id),ranks(count) {
+    bool follower;
+    std::vector<Vec3> du,df;
+    Grid(int size,int id,int count,bool moving):n(size),rank(id),ranks(count),follower(moving) {
+        if(follower) { du.resize(4); df.resize(4); }
         lo=n*rank/ranks;
         hi=n*(rank+1)/ranks;
         prev=rank?rank-1:MPI_PROC_NULL;
@@ -84,7 +104,7 @@ struct Grid {
         for(std::size_t i=0;i<owned;++i) x[i]=std::sin(.137*(1+lo*stride+i));
         if(lo==0) std::fill(x.begin()+vertices,x.begin()+plane,0.);
         for(int i:{0,1,n-1}) for(int j:{0,1,n-1}) for(int k:{lo,lo+1,hi-1})
-            if(k<hi) shapes.try_emplace(mask(i,j,k),mask(i,j,k));
+            if(k<hi) shapes.try_emplace(mask(i,j,k),mask(i,j,k),follower);
     }
 
     int mask(int i,int j,int k) const {
@@ -106,18 +126,25 @@ struct Grid {
             indices[b]=z+(b>>2)*stride+3*(i+(b&1)+(n+1)*(j+(b>>1&1)));
             std::copy_n(&x[indices[b]],3,v[b].begin());
         }
-        // T: use the positive coordinate normal on both adjacent cells.
+        // Use the same ring orientation on both sides of a shared face.
+        const int phase=follower?((i+j+k)&1):0;
+        const double stiffness=phase?2*young:young;
         int id=8;
         for(int f=0;f<6;++f) if(pattern&(1<<f)) {
+            if(follower) {
+                for(int b=0;b<4;++b) du[b]=v[ring[f][b]];
+                v[id++]=shape.frames[f].push(du,x[q[f]]);
+                continue;
+            }
             Vec3 u{};
             for(int b:ring[f]) for(int d=0;d<3;++d) u[d]+=.25*v[b][d];
             u[f/2]+=x[q[f]];
             v[id++]=u;
         }
-        auto r=affine?apply_affine_incompressible_tangent(shape.g,shear,p,v,x[pressure],young,law)
-                     :apply_incompressible_tangent(shape.g,shape.u,p,v,x[pressure],young,law);
+        auto r=affine?apply_affine_incompressible_tangent(shape.g,shear,p,v,x[pressure],stiffness,law)
+                     :apply_incompressible_tangent(shape.g,shape.u,p,v,x[pressure],stiffness,law);
         if(check) {
-            if(affine&&shape.oracle_error<0.) shape.compare(r,x[pressure],law);
+            if(affine&&shape.oracle_error<0.) shape.compare(r,stiffness,x[pressure],law);
             local_work+=r.back()*x[pressure];
             for(std::size_t b=0;b<v.size();++b) for(int d=0;d<3;++d)
                 local_work+=r[3*b+d]*v[b][d];
@@ -126,6 +153,20 @@ struct Grid {
         y[pressure]=r.back();
         id=8;
         for(int f=0;f<6;++f) if(pattern&(1<<f)) {
+            if(follower) {
+                const auto& frame=shape.frames[f];
+                const Vec3 action{r[3*id],r[3*id+1],r[3*id+2]};
+                for(int b=0;b<4;++b) { du[b]=v[ring[f][b]]; df[b]={}; }
+                const double normal=frame.pull(action,df);
+                const double curvature=frame.geometric(shape.forces[phase][f],du,x[q[f]],df);
+                for(int b=0;b<4;++b) for(int d=0;d<3;++d) r[3*ring[f][b]+d]+=df[b][d];
+                y[q[f]]+=normal+curvature;
+                // At zero amplitude the quadratic form of the Hessian
+                // consists of two identical corner-amplitude cross terms.
+                if(check) local_work+=2*x[q[f]]*curvature;
+                ++id;
+                continue;
+            }
             for(int b:ring[f]) for(int d=0;d<3;++d) r[3*b+d]+=.25*r[3*id+d];
             y[q[f]]+=r[3*id+f/2];
             ++id;
@@ -164,11 +205,12 @@ struct Grid {
 };
 
 void run(int n,int repeats,const std::string& mode,int rank,int ranks) {
-    const bool affine=mode=="nhk_affine";
-    if(n<3||n<ranks||n>2048||repeats<1||(mode!="linear"&&mode!="nhk"&&!affine))
-        throw std::runtime_error("Expected 3 <= n <= 2048, n >= ranks, repeats >= 1, linear, nhk or nhk_affine");
+    const bool follower=mode=="follower"||mode=="follower_affine";
+    const bool affine=mode=="nhk_affine"||mode=="follower_affine";
+    if(n<3||n<ranks||n>2048||repeats<1||(mode!="linear"&&mode!="nhk"&&!follower&&!affine))
+        throw std::runtime_error("Expected 3 <= n <= 2048, n >= ranks, repeats >= 1, linear, nhk, nhk_affine, follower or follower_affine");
     const auto law=mode=="linear"?SolidLaw::linear:SolidLaw::nhk_quad;
-    Grid grid(n,rank,ranks);
+    Grid grid(n,rank,ranks,follower);
     grid.action(law,affine,true);
     auto reference=grid.verify();
     double error=0.;
@@ -224,7 +266,7 @@ int main(int argc,char** argv) {
     MPI_Comm_rank(MPI_COMM_WORLD,&rank);
     MPI_Comm_size(MPI_COMM_WORLD,&ranks);
     try {
-        if(argc!=4) throw std::runtime_error("Usage: normal_action n repeats linear|nhk|nhk_affine");
+        if(argc!=4) throw std::runtime_error("Usage: normal_action n repeats linear|nhk|nhk_affine|follower|follower_affine");
         run(std::stoi(argv[1]),std::stoi(argv[2]),argv[3],rank,ranks);
     } catch(const std::exception& error) {
         std::cerr<<"rank "<<rank<<": "<<error.what()<<std::endl;
