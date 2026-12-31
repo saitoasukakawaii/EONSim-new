@@ -501,6 +501,14 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(got['tests'],[])
         self.assertEqual(got['python'],['tests/test_benchmark_layout.py','tests/test_script_entrypoints.py'])
 
+    def test_vem_selects_kernel_and_polygon_solver(self):
+        for path in ('src/fem/vem.cpp', 'src/mesh/vem_mesh.cpp', 'cases/vem/poisson.yaml',
+                     'apps/vem_main.cpp', 'src/core/vem_config.cpp', 'tests/verify_vem.py'):
+            selected = s.classify([path], POLICY)['tests']
+            self.assertTrue({'vem_element', 'vem_polygon'} <= set(selected))
+            self.assertTrue({'eonsim-vem', 'verify_vem_element'} <=
+                            set(s.targets_for(selected, POLICY['tests'])))
+
     def test_declared_targets_and_ranks(self):
         self.assertEqual(s.targets_for(['poisson_verification'],POLICY['tests']),['eonsim'])
         self.assertEqual(s.targets_for(['pc_plan_mpi1','pc_plan_mpi2'],POLICY['tests']),['verify_pc_plan'])
@@ -511,6 +519,7 @@ class SelectionTests(unittest.TestCase):
                 # Installed applications have explicit source paths; keep all
                 # verification executables subject to the existing source check.
                 applications = {'eonsim': 'src/main.cpp',
+                                'eonsim-vem': 'apps/vem_main.cpp',
                                 'eonsim-meshopt': 'apps/meshopt_main.cpp',
                                 'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
                                 'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',

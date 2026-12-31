@@ -1,5 +1,7 @@
 # EONSim
 
+[二维多边形虚拟元](cases/vem/README.md)提供独立的 C++17 入口 `eonsim-vem`，支持一阶泊松、平面应力、平面应变与稳态导热驱动的平面应力。附[研究资料与示例核对](docs/research/VEMHUB.md)。
+
 [跨算例调参与精度回归](benchmarks/portable/README.md)提供独立流体、超弹性固体和 FSI 的配置示例，说明如何切换线程、校验原方程残差、按同轮实测成本筛选参数。
 
 可选的 [NVIDIA GPU 计算路径](docs/development/CUDA_COMPUTE.md)支持双精度 CG、FGMRES、Q2/Q3 六面体部分装配和单体 FSI 的四类一阶流体体积分。用 `release-cuda` 构建，求解时加 `-eon_gpu -eon_gpu_report`。默认构建及运行仍使用 CPU。

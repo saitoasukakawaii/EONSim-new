@@ -79,6 +79,13 @@
             --work "${CMAKE_CURRENT_BINARY_DIR}/gpu_schur_contract" ${_schur_probe})
     set_tests_properties(gpu_schur_contract PROPERTIES TIMEOUT 300 PROCESSORS 2
         LABELS "gpu;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_vem_element tests/verify_vem_element.cpp)
+    target_link_libraries(verify_vem_element PRIVATE EONSim::geometry)
+    add_test(NAME vem_element COMMAND verify_vem_element)
+    add_test(NAME vem_polygon COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vem.py"
+        $<TARGET_FILE:eonsim-vem>)
+    set_tests_properties(vem_element vem_polygon PROPERTIES TIMEOUT 120 LABELS "core;rank-1"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_executable(verify_frozen_owner_exchange tests/verify_frozen_owner_exchange.cpp)
     target_link_libraries(verify_frozen_owner_exchange PRIVATE MPI::MPI_CXX PETSc::PETSc EONSimBLAS::BLASLAPACK)
     foreach(ranks IN ITEMS 1 2 4)

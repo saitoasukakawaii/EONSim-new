@@ -57,6 +57,7 @@ eonsim_module(runtime SOURCES
 
 # Local geometry and kernels do not acquire PETSc, MPI, YAML, HDF5 or METIS.
 eonsim_module(geometry SOURCES
+    src/fem/vem.cpp
     src/fem/scalar_element.cpp
     src/fem/scalar_p2_space.cpp
     src/fem/scalar3d_element.cpp
@@ -65,11 +66,13 @@ eonsim_module(geometry SOURCES
     src/fem/boundary_geometry.cpp)
 
 eonsim_module(config SOURCES
+    src/core/vem_config.cpp
     src/core/config.cpp
     src/core/boundary_waveforms.cpp
     PRIVATE_DEPS yaml-cpp::yaml-cpp)
 
 eonsim_module(mesh SOURCES
+    src/mesh/vem_mesh.cpp
     src/mesh/gmsh.cpp
     src/mesh/gmsh3d.cpp
     src/mesh/mesh_import.cpp
@@ -153,6 +156,7 @@ eonsim_module(kernels SOURCES
     PUBLIC_DEPS eonsim_geometry)
 
 eonsim_module(io SOURCES
+    src/io/vem_vtu.cpp
     src/io/checkpoint.cpp
     src/io/vtu.cpp
     src/io/sampled_output.cpp
@@ -195,6 +199,11 @@ if(EONSIM_ENABLE_CUDA)
     target_sources(eonsim_physics PRIVATE $<TARGET_OBJECTS:eonsim_cuda_physics_objects>)
     set_property(GLOBAL APPEND PROPERTY EONSIM_MODULE_OBJECTS $<TARGET_OBJECTS:eonsim_cuda_physics_objects>)
 endif()
+
+# Keep the polygon driver independent of the fixed-topology FSI drivers.
+eonsim_module(vem SOURCES
+    src/physics/vem_problem.cpp
+    PUBLIC_DEPS eonsim_algebra eonsim_config eonsim_io)
 
 # Independent mesh optimization consumes existing FEM/algebra and local kernels.
 eonsim_module(meshopt_kernels SOURCES
