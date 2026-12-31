@@ -847,7 +847,7 @@ void boundary_volume_tangent() {
         tiny.push_back({1.e-18*x[0],0.,0.});
     }
     constexpr double p=7.;
-    const std::array<double,9> h{.1,.6,0.,0.,0.,.35,0.,0.,0.,0.};
+    const std::array<double,9> h{.1,.6,0.,0.,0.,.35,0.,0.,0.};
     SolidCoefficients c;
     c.fiber={1,0,0}; c.sheet={0,1,0};
     c.a4=2; c.b4=1.4; c.a6=3; c.b6=1.2;
