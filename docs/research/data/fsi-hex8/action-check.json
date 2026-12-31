@@ -1,0 +1,367 @@
+{
+  "metadata": {
+    "launch": [
+      "mpiexec",
+      "--bind-to",
+      "core",
+      "-n",
+      "8"
+    ],
+    "ranks": 8,
+    "options": {
+      "hex-mf": [
+        "-options_file",
+        "benchmarks/kernels/fsi_server/34.opts",
+        "-fsi_coo",
+        "-eon_fsi_accel",
+        "5120",
+        "-fsi_assembly_report",
+        "-fsi_step_timing",
+        "-linear_report",
+        "-log_format",
+        "kv",
+        "-vtu_format",
+        "binary",
+        "-nonlinear_true_residual",
+        "-ksp_type",
+        "fgmres",
+        "-ksp_gmres_restart",
+        "80",
+        "-ksp_rtol",
+        "1e-9",
+        "-ksp_atol",
+        "1e-13",
+        "-ksp_max_it",
+        "500",
+        "-nonlinear_adaptive_pc",
+        "false",
+        "-pc_trace_compact",
+        "true",
+        "-fsi_matrix_free",
+        "-fsi_reduced_pc",
+        "-fsi_partial_assembly",
+        "-fsi_matrix_free_simd",
+        "-fsi_matrix_free_overlap",
+        "-ksp_rtol",
+        "1e-12",
+        "-ksp_atol",
+        "1e-16"
+      ]
+    },
+    "order": [
+      "hex-mf"
+    ],
+    "steps": 4,
+    "warmup": 0,
+    "repeat": 1,
+    "environment": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    },
+    "files_sha256": {
+      "benchmarks/kernels/fsi_server/34.opts": "ef6fd0313ec0130c0cd59104fae9c7e512363ad0ddbd29da381cfbd2b565c849",
+      "benchmarks/solvers/benchmark_fsi_hex8.py": "a5378429fdc82bb0bc7812e229df4dcc43e0d62d1193478bc08f52e060ba5485",
+      "benchmarks/solvers/benchmark_fsi_volumes.py": "a4922fb2c7862668f2ed5d5daa280913df36fd67224a3611645b41a42c9d9c7f",
+      "benchmarks/solvers/compare_fsi_volume_fields.py": "8ac421445f2badd18698d19dea584331121689e2c7315c83404294bdfb1de512",
+      "cases/fsi/generate_mixed_tube.py": "12530a67521fcd33881930517c17a4e99bdbd76fdf99f689adc3a7907a7a618e"
+    },
+    "exe_sha256": "4a502ff80134a339084c6cf9640c45d648db7a3d5260df80944c3e7775e777a7",
+    "source_sha256": "b70bfb6c0f5f2ce6e926708f487190b86f00f62e74896e0a503fff106fb7181d",
+    "platform": "6.6.87.1-microsoft-standard-WSL2",
+    "cpu": "12th Gen Intel(R) Core(TM) i9-12900K",
+    "mpi": "mpiexec (Open MPI) 5.0.8"
+  },
+  "case": {
+    "mesh": "fluid.msh",
+    "output": "tube.vtu",
+    "fsi": {
+      "body": "elastic",
+      "material": "linear",
+      "domains": {
+        "solid_mesh": "solid.msh",
+        "fluid_region": 10,
+        "solid_region": 20,
+        "fluid_interface": 3,
+        "solid_interface": 13,
+        "pressure_tags": [
+          2
+        ],
+        "fluid_constraints": [],
+        "mesh_constraints": [
+          {
+            "tag": 1,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 2,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ],
+        "solid_constraints": [
+          {
+            "tag": 11,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "tag": 12,
+            "components": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "pressure": 0,
+      "density": 1.0,
+      "viscosity": 0.04,
+      "young": 1000.0,
+      "poisson": 0.3,
+      "solid_density": 1.0,
+      "dt": 0.002,
+      "steps": 4,
+      "output_interval": 1,
+      "pressure_face_history": true,
+      "stabilization_model": "svfsi_vms",
+      "inlet": {
+        "tag": 1,
+        "ramp_time": 0.01,
+        "flow_rate": {
+          "profile": "circle",
+          "axis": 0,
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "radius": 1.0,
+          "mean": 0.01,
+          "amplitude": 0.005,
+          "period": 0.04
+        }
+      }
+    },
+    "time": {
+      "scheme": "generalized_alpha",
+      "rho_infinity": 0.5
+    },
+    "solver": {
+      "relative_tolerance": 1e-09,
+      "absolute_tolerance": 1e-12,
+      "maximum_iterations": 20
+    }
+  },
+  "meshes": {
+    "hex-mf": {
+      "kind": "hex",
+      "side": 8,
+      "sectors": 32,
+      "radial": 9,
+      "layers": 2,
+      "wall": 2,
+      "axial": 80,
+      "radius": 1.0,
+      "thickness": 0.2,
+      "length": 6.0,
+      "interface_area": 37.63858188655127,
+      "fluid_volume": 18.728670913548314,
+      "fluid": {
+        "nodes": 29889,
+        "volumes": {
+          "Hex8": 28160
+        },
+        "faces": {
+          "1": 352,
+          "3": 2560,
+          "2": 352
+        }
+      },
+      "solid": {
+        "nodes": 7776,
+        "volumes": {
+          "Hex8": 5120
+        },
+        "faces": {
+          "11": 64,
+          "13": 2560,
+          "14": 2560,
+          "12": 64
+        }
+      },
+      "cells": 33280,
+      "nodes": 35073,
+      "input_sha256": "2b5c6fcda601ea725dc2e82151680091f8e96aa25357d637815d718a92ac3332",
+      "prepare": {
+        "generate_s": 0.2928722999999991,
+        "partition_s": 2.002675400000001,
+        "rss_bytes": 122261504
+      },
+      "fluid_points": 225280
+    }
+  },
+  "order": [
+    [
+      1,
+      "hex-mf"
+    ]
+  ],
+  "runs": {
+    "hex-mf": [
+      {
+        "dofs": 213390,
+        "nnz": 15621802,
+        "setup_s": 0.486816919,
+        "coo_entries": 16191869,
+        "coo_contributions": 36563072,
+        "linear_checks": 8,
+        "max_true_residual_fraction": 0.0008925837244818739,
+        "max_residual": 1.0271490518542401e-15,
+        "min_fluid_j": 0.9999999999664716,
+        "min_solid_j": 0.999917930135452,
+        "max_mass_error": 2.706168622523819e-16,
+        "max_power_error": 1.7889335846010823e-18,
+        "max_force_error": 2.7779970164509837e-16,
+        "max_inlet_error": 5.377642775528102e-17,
+        "step_s": [
+          5.324171206999999,
+          4.3842464990000005,
+          5.2872369930000005,
+          5.086557393
+        ],
+        "assembly_s": [
+          0.346313,
+          0.29177683,
+          0.327690325,
+          0.298719375
+        ],
+        "linear_s": [
+          4.10653,
+          3.64059623,
+          4.44716881,
+          4.290898644
+        ],
+        "nonlinear_s": [
+          5.2132676,
+          4.276538726999999,
+          5.184403900000001,
+          4.976335852999998
+        ],
+        "commit_s": [
+          0.01894642800000046,
+          0.02276442199999984,
+          0.020400586999997472,
+          0.02355189700000082
+        ],
+        "output_s": [
+          0.09056455299999921,
+          0.0819976570000005,
+          0.08071878100000163,
+          0.084843682999999
+        ],
+        "matrices": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "newton": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "iterations": [
+          57,
+          56,
+          57,
+          57
+        ],
+        "endpoint_outlet": 6.287624431853191e-08,
+        "endpoint_inlet": 0.013900656614356747,
+        "endpoint_position": 9.017952497513699e-08,
+        "stage_interface_power": 0.0009920241844157843,
+        "stage_wall_flux": 0.012462590050689448,
+        "endpoint_mean_pressure": 1.0317063371564412e-08,
+        "actions": [
+          63,
+          62,
+          63,
+          63
+        ],
+        "packet_batches": [
+          3548160,
+          3491840,
+          3548160,
+          3548160
+        ],
+        "strict_fraction": 0.892583724481874,
+        "wall_s": 22.43722121099995,
+        "rss_bytes": 3325005824,
+        "started_utc": "2026-12-28T05:39:56.665406+00:00",
+        "log_sha256": "33602a98540559c0c017519834983bee1ea1f2fda2f78b2ee49e536a25a167c6",
+        "history_sha256": "98422b787184d4230b3e41012f4e310c7ee6e4699398686b14df6cd8a0d648ec"
+      }
+    ]
+  },
+  "warmup": {},
+  "summary": {
+    "hex-mf": {
+      "cells": 33280,
+      "nodes": 35073,
+      "dofs": 213390,
+      "nnz": 15621802,
+      "coo_entries": 16191869,
+      "coo_contributions": 36563072,
+      "samples": 1,
+      "wall_s": 22.43722121099995,
+      "setup_s": 0.486816919,
+      "rss_gib": 3.0966529846191406,
+      "step_s": 5.020553023,
+      "steady_step_s": 4.919346961666667,
+      "assembly_s": 0.3161248825,
+      "linear_s": 4.1212984210000005,
+      "nonlinear_s": 4.9126365199999995,
+      "commit_s": 0.021415833499999648,
+      "output_s": 0.08453116850000009,
+      "step_min_s": 5.020553023,
+      "step_max_s": 5.020553023,
+      "assembly_min_s": 0.3161248825,
+      "assembly_max_s": 0.3161248825,
+      "newton": 8,
+      "iterations": 227,
+      "matrices": 8,
+      "per_million_dofs_s": 1.481441878719715,
+      "per_million_nnz_s": 0.020236134250069232,
+      "per_million_fluid_points_s": 1.4032532071200285,
+      "max_mass_error": 2.706168622523819e-16,
+      "max_force_error": 2.7779970164509837e-16,
+      "max_power_error": 1.7889335846010823e-18,
+      "max_inlet_error": 5.377642775528102e-17,
+      "max_residual": 1.0271490518542401e-15,
+      "max_true_residual_fraction": 0.0008925837244818739,
+      "min_fluid_j": 0.9999999999664716,
+      "min_solid_j": 0.999917930135452,
+      "endpoint_outlet": 6.287624431853191e-08,
+      "endpoint_inlet": 0.013900656614356747,
+      "endpoint_position": 9.017952497513699e-08,
+      "stage_interface_power": 0.0009920241844157843,
+      "stage_wall_flux": 0.012462590050689448,
+      "endpoint_mean_pressure": 1.0317063371564412e-08
+    }
+  },
+  "paired": {},
+  "first_trial_fields": {}
+}

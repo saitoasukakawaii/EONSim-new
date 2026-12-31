@@ -49,7 +49,7 @@ struct FullSchurReference {
     }
 
     static Result evaluate(MPI_Comm comm,Mat root,IS pressure,Mat d,Vec q,Vec approx,Vec target,
-                           Vec two_solve,bool scale) {
+                           Vec two_solve,bool scale,Vec action=nullptr) {
         Result result;
         // Keep rank-local API errors from making only a subset enter the
         // next collective. A rejected reference never drives a PC update.
@@ -155,9 +155,12 @@ struct FullSchurReference {
                 return norm(tmp.get())/result.reference;
             };
             result.schur_rel=gap(approx);
-            result.target_gap_rel=gap(target);
-            result.two_solve_gap_rel=gap(two_solve);
+            if(target) result.target_gap_rel=gap(target);
+            if(two_solve) result.two_solve_gap_rel=gap(two_solve);
             if(!std::isfinite(result.schur_rel+result.target_gap_rel+result.two_solve_gap_rel)) return result;
+            // A matched audit scores many candidates against this one solve.
+            // Never expose an action that failed the physical residual gate.
+            if(action) check(VecCopy(exact.get(),action));
             result.status="ok";
             result.valid=true;
         } catch(const std::runtime_error&) {

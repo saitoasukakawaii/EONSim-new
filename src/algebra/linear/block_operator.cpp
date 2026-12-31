@@ -218,7 +218,10 @@ PetscOwner<Mat,MatDestroy> create(MPI_Comm comm,const AlgebraLayout& l,bool matr
         if(specified&&(mode!=bsr||size<=0)) throw std::invalid_argument("-eon_block_size requires bsr and a positive size");
         if(mode==csr) return;
         if(matrix_free) throw std::invalid_argument("BSR/VBR require an assembled operator");
-        for(const char* flag:{"-snes_mf","-snes_mf_operator","-snes_fd","-snes_fd_color","-eon_outer_spmv","-ksp_diagonal_scale"}) {
+        PetscInt nest=0;
+        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest,nullptr));
+        if(nest) throw std::invalid_argument("-fsi_matnest conflicts with BSR/VBR");
+        for(const char* flag:{"-eon_gpu","-snes_mf","-snes_mf_operator","-snes_fd","-snes_fd_color","-eon_outer_spmv","-ksp_diagonal_scale"}) {
             PetscBool active=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,flag,&active,nullptr));
             if(active) throw std::invalid_argument(std::string(flag)+" conflicts with BSR/VBR");

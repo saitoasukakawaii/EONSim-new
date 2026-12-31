@@ -1,3 +1,4 @@
+#include "../algebra/linear/gpu_solver.hpp"
 #include "eonsim/stokes2d.hpp"
 #include "../core/solve_log.hpp"
 #include "eonsim/stokes2d_config.hpp"
@@ -217,7 +218,9 @@ std::vector<double> solve_system(MPI_Comm comm,const MeshPartition& mesh,const S
         EONSIM_PETSC(ISCreateGeneral(comm,rows.size(),rows.data(),PETSC_COPY_VALUES,indices.put()));
         EONSIM_PETSC(PCFieldSplitSetIS(pc,name,indices.get()));
     }
-    EONSIM_PETSC(KSPSetFromOptions(solver.get()));EONSIM_PETSC(KSPSetUp(solver.get()));
+    EONSIM_PETSC(KSPSetFromOptions(solver.get()));
+    gpu::configure(solver.get(),gpu::options(comm));
+    EONSIM_PETSC(KSPSetUp(solver.get()));
     PetscBool split=PETSC_FALSE;EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCFIELDSPLIT,&split));
     if(split) {
         PetscInt count=0;KSP* sub=nullptr;EONSIM_PETSC(PCFieldSplitGetSubKSP(pc,&count,&sub));

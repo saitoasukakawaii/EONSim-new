@@ -1,0 +1,697 @@
+diff --git a/src/algebra/pc_plan.cpp b/src/algebra/pc_plan.cpp
+--- a/src/algebra/pc_plan.cpp
++++ b/src/algebra/pc_plan.cpp
+@@ -1,5 +1,6 @@
+ #include "../core/collective_stage.hpp"
+ #include "preconditioner/pc_internal.hpp"
++#include "preconditioner/rev_mode.hpp"
+ #include <algorithm>
+ #include <cmath>
+ #include <numeric>
+@@ -168,7 +169,10 @@
+ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOptions& options,
+                           bool allow_ports,bool allow_interface=true) {
+     const auto choice=options.choice;
+-    if(options.nodal_upper||options.nodal_correction) common_check(comm,choice==1&&!options.ports&&!options.patch,
++    const bool rev_on=pc_detail::rev::requested(comm)!=pc_detail::rev::Mode::off;
++    if(rev_on) common_check(comm,choice==1&&options.nodal_trace&&!options.patch&&!options.solid_modes,
++                             "REV needs unmodified physics leaves");
++    if(options.nodal_upper||options.nodal_correction) common_check(comm,choice==1&&(!options.ports||rev_on)&&!options.patch,
+         "nodal_upper or nodal_correction requires the unwrapped physics recipe");
+     common_check(comm,layout.owned>=0&&layout.begin>=0&&layout.global>0&&
+         static_cast<long long>(layout.begin)+layout.owned<=layout.global,"invalid root ownership range");
+diff --git a/src/algebra/preconditioner/pc_factory.cpp b/src/algebra/preconditioner/pc_factory.cpp
+--- a/src/algebra/preconditioner/pc_factory.cpp
++++ b/src/algebra/preconditioner/pc_factory.cpp
+@@ -4,6 +4,7 @@
+ #include "solid_bddc.hpp"
+ #include "solid_coarse.hpp"
+ #include "trace_load.hpp"
++#include "rev_feedback.hpp"
+ #include "eonsim/coupled_velocity_pc.hpp"
+ #include "eonsim/rcr_port_pc.hpp"
+ #include "eonsim/schur_solver.hpp"
+@@ -849,6 +850,8 @@
+                         "RCR bulk monolithic MG requires the original matrix; use monolithic_mg_field_scaling inside MG");
+                 }
+                 configure(comm,bulk,bulk_plan,matrix,bulk_updates,bulk_cache,report,true);
++                if(bulk_plan.nodal_trace&&rev::requested(comm)!=rev::Mode::off)
++                    rev::bind(comm,bulk,matrix,bulk_plan,*bulk_updates,rev::requested(comm),bulk_cache);
+             },updates);
+         return;
+     }
+@@ -999,7 +1002,9 @@
+     SchurCache schur_cache;
+     schur_cache.response=TraceResponse::create(comm,plan);
+     configure(comm,solver,plan,matrix,updates,schur_cache,report_requested(comm),true);
+-    if(plan.nodal_trace) trace_load::bind(comm,solver,matrix,plan,schur_cache.trace_load(plan.children.at(0)),
++    if(plan.nodal_trace&&rev::requested(comm)!=rev::Mode::off)
++        rev::bind(comm,solver,matrix,plan,*updates,rev::requested(comm),schur_cache);
++    else if(plan.nodal_trace) trace_load::bind(comm,solver,matrix,plan,schur_cache.trace_load(plan.children.at(0)),
+                                          schur_cache.response);
+     measure_outer_orthogonalization(solver);
+ }
+diff --git a/src/algebra/preconditioner/rev_feedback.hpp b/src/algebra/preconditioner/rev_feedback.hpp
+new file mode 100644
+--- /dev/null
++++ b/src/algebra/preconditioner/rev_feedback.hpp
+@@ -0,0 +1,307 @@
++#pragma once
++#include "rev_mode.hpp"
++#include <memory>
++#include <algorithm>
++
++// A right PC for the constrained monolithic equation. Keep the configured
++// physics leaves and USER pressure matrix, but place the extra sweeps on either
++// side of the pressure solve. No Mat or Vec is gathered on a root rank.
++namespace eonsim::pc_detail::rev {
++using Vector=PetscOwner<Vec,VecDestroy>;
++using Matrix=PetscOwner<Mat,MatDestroy>;
++enum Field {U,S,M,P,N};
++struct Split {
++    KSP* handles=nullptr;
++    ~Split(){ (void)PetscFree(handles); }
++};
++struct Blocks {
++    PetscOwner<IS,ISDestroy> ids[N];
++    std::vector<PetscInt> local[N];
++    Matrix us,um,su,ms,pu,ps,pm,up,sp;
++    Mode mode=Mode::off;
++    PetscObjectState graph=0;
++    Mat source=nullptr;
++    void update(Mat j) {
++        PetscObjectState now=0;
++        EONSIM_PETSC(MatGetNonzeroState(j,&now));
++        const bool first=!source;
++        if(first) { source=j; graph=now; }
++        common_check(PetscObjectComm((PetscObject)j),source==j&&graph==now,"REV graph changed");
++        auto block=[&](Matrix& dst,Field i,Field k, bool negative=true) {
++            EONSIM_PETSC(MatCreateSubMatrix(j,ids[i].get(),ids[k].get(),
++                           first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX,dst.put()));
++            // Store the off-diagonal sign once, not on each PC application.
++            if(negative) EONSIM_PETSC(MatScale(dst.get(),-1.));
++        };
++        block(su,S,U); block(ms,M,S); block(pu,P,U);
++        if(mode>=Mode::compact) {
++            block(sp,S,P);
++            if(mode==Mode::upper) block(up,U,P);
++            if(mode==Mode::coupled) { block(us,U,S); block(um,U,M); }
++        } else {
++            block(us,U,S); block(um,U,M); block(ps,P,S); block(pm,P,M);
++            block(up,U,P,false); block(sp,S,P,false);
++        }
++    }
++};
++struct State {
++    RoundTrip trip;
++    bool observed=false;
++    std::shared_ptr<Blocks> blocks;
++    PetscOwner<PC,PCDestroy> split;
++    KSP leaf[N]={};
++    Vector rhs[N],out[N],work[N],back[3];
++    Matrix load,hb,inverse;
++    Vector trace,pressure_load;
++    std::vector<PetscInt> trace_offsets;
++    Mode mode=Mode::off;
++    PetscLogEvent forward=0,pressure=0,backward=0;
++    // Use separate right-hand sides on each pass. d_m is not a pressure load.
++    // q response: u, then wall -> mesh, optionally returning through u.
++    PetscErrorCode sweep(Vector* x,int steps) {
++        PetscFunctionBeginUser;
++        auto& b=*blocks;
++        PetscCall(KSPSolve(leaf[U],rhs[U].get(),x[U].get()));
++        for(int j=0;j<(steps==3?2:1);++j) {
++            PetscCall(MatMultAdd(b.su.get(),x[U].get(),rhs[S].get(),work[S].get()));
++            PetscCall(KSPSolve(leaf[S],work[S].get(),x[S].get()));
++            PetscCall(MatMultAdd(b.ms.get(),x[S].get(),rhs[M].get(),work[M].get()));
++            PetscCall(KSPSolve(leaf[M],work[M].get(),x[M].get()));
++            if(steps>1) {
++                PetscCall(MatMultAdd(b.us.get(),x[S].get(),rhs[U].get(),work[U].get()));
++                PetscCall(MatMultAdd(b.um.get(),x[M].get(),work[U].get(),work[U].get()));
++                PetscCall(KSPSolve(leaf[U],work[U].get(),x[U].get()));
++            }
++        }
++        if(trip.wanted) PetscCall(trip.correct(nullptr,x[U].get(),x[S].get(),x[M].get()));
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++    // One solve per leaf. For predict/coupled the wall load uses b_s - T u0.
++    // The pressure matrix and corrected velocity share the same refreshed H*B.
++    PetscErrorCode compact() {
++        PetscFunctionBeginUser;
++        auto u=out[U].get(),p=out[P].get(),s=out[S].get(),m=out[M].get();
++        PetscCall(PetscLogEventBegin(forward,0,0,0,0));
++        if(mode==Mode::upper) PetscCall(MatMult(inverse.get(),rhs[U].get(),u));
++        else PetscCall(KSPSolve(leaf[U],rhs[U].get(),u));
++        Vec wall=rhs[S].get();
++        if(mode==Mode::predict||mode==Mode::coupled) {
++            wall=work[S].get();
++            PetscCall(MatMultAdd(blocks->su.get(),u,rhs[S].get(),wall));
++        }
++        const PetscScalar* src=nullptr;
++        PetscScalar* dst=nullptr;
++        PetscCall(VecGetArrayRead(wall,&src));
++        PetscCall(VecGetArrayWrite(trace.get(),&dst));
++        for(std::size_t i=0;i<trace_offsets.size();++i) dst[i]=src[trace_offsets[i]];
++        PetscCall(VecRestoreArrayWrite(trace.get(),&dst));
++        PetscCall(VecRestoreArrayRead(wall,&src));
++        PetscCall(MatMult(load.get(),trace.get(),pressure_load.get()));
++        PetscCall(VecAXPY(rhs[P].get(),-1.,pressure_load.get()));
++        PetscCall(MatMultAdd(blocks->pu.get(),u,rhs[P].get(),work[P].get()));
++        PetscCall(PetscLogEventEnd(forward,0,0,0,0));
++        PetscCall(PetscLogEventBegin(pressure,0,0,0,0));
++        PetscCall(KSPSolve(leaf[P],work[P].get(),p));
++        PetscCall(PetscLogEventEnd(pressure,0,0,0,0));
++        PetscCall(PetscLogEventBegin(backward,0,0,0,0));
++        if(mode==Mode::upper) {
++            PetscCall(MatMultAdd(blocks->up.get(),p,rhs[U].get(),work[U].get()));
++            PetscCall(KSPSolve(leaf[U],work[U].get(),u));
++        } else {
++            PetscCall(MatMult(hb.get(),p,work[U].get()));
++            PetscCall(VecAXPY(u,-1.,work[U].get()));
++        }
++        PetscCall(MatMultAdd(blocks->su.get(),u,rhs[S].get(),work[S].get()));
++        PetscCall(MatMultAdd(blocks->sp.get(),p,work[S].get(),work[S].get()));
++        PetscCall(KSPSolve(leaf[S],work[S].get(),s));
++        PetscCall(MatMultAdd(blocks->ms.get(),s,rhs[M].get(),work[M].get()));
++        PetscCall(KSPSolve(leaf[M],work[M].get(),m));
++        if(mode==Mode::coupled) {
++            PetscCall(MatMult(blocks->us.get(),s,work[U].get()));
++            PetscCall(MatMultAdd(blocks->um.get(),m,work[U].get(),work[U].get()));
++            PetscCall(MatMult(inverse.get(),work[U].get(),rhs[U].get()));
++            PetscCall(VecAXPY(u,1.,rhs[U].get()));
++        }
++        PetscCall(PetscLogEventEnd(backward,0,0,0,0));
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++    PetscErrorCode action(Vec b,Vec y) {
++        PetscFunctionBeginUser;
++        const PetscScalar* from=nullptr;
++        PetscScalar* to=nullptr;
++        PetscCall(VecGetArrayRead(b,&from));
++        for(int i=0;i<N;++i) {
++            PetscCall(VecGetArrayWrite(rhs[i].get(),&to));
++            const auto& map=blocks->local[i];
++            for(std::size_t k=0;k<map.size();++k) to[k]=from[map[k]];
++            PetscCall(VecRestoreArrayWrite(rhs[i].get(),&to));
++        }
++        PetscCall(VecRestoreArrayRead(b,&from));
++        if(mode>=Mode::compact) PetscCall(compact());
++        else PetscCall(two_pass());
++        PetscCall(VecGetArrayWrite(y,&to));
++        for(int i=0;i<N;++i) {
++            const PetscScalar* sub=nullptr;
++            PetscCall(VecGetArrayRead(out[i].get(),&from));
++            if(i<P&&mode<Mode::compact) PetscCall(VecGetArrayRead(back[i].get(),&sub));
++            const auto& map=blocks->local[i];
++            for(std::size_t k=0;k<map.size();++k) to[map[k]]=from[k]-(sub?sub[k]:0.);
++            if(i<P&&mode<Mode::compact) PetscCall(VecRestoreArrayRead(back[i].get(),&sub));
++            PetscCall(VecRestoreArrayRead(out[i].get(),&from));
++        }
++        PetscCall(VecRestoreArrayWrite(y,&to));
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++    PetscErrorCode two_pass() {
++        PetscFunctionBeginUser;
++        const int left=mode==Mode::early||mode==Mode::strong?3:
++                       mode==Mode::left||mode==Mode::single?2:1;
++        const int right=mode==Mode::late||mode==Mode::strong?3:
++                        mode==Mode::right||mode==Mode::single?2:1;
++        PetscCall(PetscLogEventBegin(forward,0,0,0,0));
++        PetscCall(sweep(out,left));
++        PetscCall(PetscLogEventEnd(forward,0,0,0,0));
++        PetscCall(PetscLogEventBegin(pressure,0,0,0,0));
++        Vec g=work[P].get(),p=out[P].get();
++        PetscCall(MatMultAdd(blocks->pu.get(),out[U].get(),rhs[P].get(),g));
++        PetscCall(MatMultAdd(blocks->ps.get(),out[S].get(),g,g));
++        PetscCall(MatMultAdd(blocks->pm.get(),out[M].get(),g,g));
++        PetscCall(KSPSolve(leaf[P],g,p));
++        PetscCall(PetscLogEventEnd(pressure,0,0,0,0));
++        PetscCall(PetscLogEventBegin(backward,0,0,0,0));
++        PetscCall(MatMult(blocks->up.get(),p,rhs[U].get()));
++        PetscCall(MatMult(blocks->sp.get(),p,rhs[S].get()));
++        PetscCall(VecSet(rhs[M].get(),0.));
++        PetscCall(sweep(back,right));
++        if(!observed) {
++            PetscCall(PetscPrintf(PetscObjectComm((PetscObject)p),"rev_apply mode=%s left=%d right=%d rank=%d\n",name(mode),left,right,trip.dim));
++            observed=true;
++        }
++        PetscCall(PetscLogEventEnd(backward,0,0,0,0));
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++};
++inline PetscErrorCode setup(PC pc) {
++    PetscFunctionBeginUser;
++    State* s=nullptr;
++    PetscCall(PCShellGetContext(pc,&s));
++    Mat j=nullptr;
++    PetscCall(PCGetOperators(pc,nullptr,&j));
++    PC split=s->split.get();
++    PetscCall(PCSetOperators(split,j,j));
++    PetscCall(PCSetReusePreconditioner(split,PETSC_FALSE));
++    PetscCall(PCSetUp(split));
++    Split a,f;
++    PetscInt n=0;
++    auto comm=PetscObjectComm((PetscObject)pc);
++    PetscCall(PCFieldSplitGetSubKSP(split,&n,&a.handles));
++    PetscCheck(n==3,comm,PETSC_ERR_ARG_WRONGSTATE,"REV needs three physics blocks");
++    PetscCall(KSPSetUp(a.handles[0]));
++    PC fluid=nullptr;
++    PetscCall(KSPGetPC(a.handles[0],&fluid));
++    PetscCall(PCFieldSplitSchurGetSubKSP(fluid,&n,&f.handles));
++    PetscCheck(n==2||n==3,comm,PETSC_ERR_ARG_WRONGSTATE,"REV expects fluid Schur");
++    s->leaf[U]=f.handles[0]; s->leaf[P]=f.handles[1];
++    s->leaf[S]=a.handles[1]; s->leaf[M]=a.handles[2];
++    for(auto k:s->leaf) {
++        PetscBool fixed=PETSC_FALSE,nz=PETSC_FALSE;
++        PetscCall(PetscObjectTypeCompare((PetscObject)k,KSPPREONLY,&fixed));
++        PetscCall(KSPGetInitialGuessNonzero(k,&nz));
++        PetscCheck(fixed&&!nz,comm,PETSC_ERR_ARG_INCOMP,"REV leaves require PREONLY with zero initial guess");
++        PetscCall(KSPSetErrorIfNotConverged(k,PETSC_TRUE));
++        PetscCall(KSPSetUp(k));
++    }
++    if(s->trip.wanted) PetscCall(s->trip.refresh(j,s->leaf[U],s->leaf[S],s->leaf[M]));
++    PetscFunctionReturn(PETSC_SUCCESS);
++}
++inline PetscErrorCode apply(PC pc,Vec b,Vec y) {
++    PetscFunctionBeginUser;
++    State* s=nullptr;
++    PetscCall(PCShellGetContext(pc,&s));
++    PetscCall(s->action(b,y));
++    PetscFunctionReturn(PETSC_SUCCESS);
++}
++inline PetscErrorCode destroy(PC pc) {
++    State* s=nullptr;
++    PetscCall(PCShellGetContext(pc,&s));
++    delete s;
++    return PETSC_SUCCESS;
++}
++inline PetscErrorCode view(PC pc,PetscViewer viewer) {
++    State* s=nullptr;
++    PetscCall(PCShellGetContext(pc,&s));
++    return PCView(s->split.get(),viewer);
++}
++inline void bind(MPI_Comm comm,KSP ksp,Mat j,const PcBlock& root,PcSchurUpdates& updates,Mode mode,const SchurCache& cache) {
++    common_check(comm,mode!=Mode::off&&root.nodal_trace&&root.children.size()==3,
++                 "REV requires an enabled mode and physics nodal_trace");
++    auto s=std::make_unique<State>();
++    s->mode=mode;
++    s->trip.configure(comm,j,root);
++    common_check(comm,!s->trip.wanted||mode==Mode::weak,"Woodbury replaces the returns of two weak sweeps");
++    EONSIM_PETSC(PetscLogEventRegister("RevForward",PC_CLASSID,&s->forward));
++    EONSIM_PETSC(PetscLogEventRegister("RevPressure",PC_CLASSID,&s->pressure));
++    EONSIM_PETSC(PetscLogEventRegister("RevBack",PC_CLASSID,&s->backward));
++    const auto& f=root.children.at(0);
++    const PcBlock* nodes[N]={&f.children.at(0),&root.children.at(1),&root.children.at(2),&f.children.at(1)};
++    auto blocks=std::make_shared<Blocks>();
++    PetscInt start=0,end=0;
++    EONSIM_PETSC(MatGetOwnershipRange(j,&start,&end));
++    std::vector<unsigned char> seen(end-start);
++    bool good=true;
++    for(int i=0;i<N;++i) {
++        const auto& rows=nodes[i]->root_rows;
++        for(auto k:rows) {
++            if(k<start||k>=end||seen[k-start]) good=false;
++            else seen[k-start]=1;
++            blocks->local[i].push_back(k-start);
++        }
++        EONSIM_PETSC(ISCreateGeneral(comm,rows.size(),rows.data(),PETSC_COPY_VALUES,blocks->ids[i].put()));
++        EONSIM_PETSC(VecCreateMPI(comm,rows.size(),nodes[i]->global,s->rhs[i].put()));
++        EONSIM_PETSC(VecDuplicate(s->rhs[i].get(),s->out[i].put()));
++        EONSIM_PETSC(VecDuplicate(s->rhs[i].get(),s->work[i].put()));
++        if(i<P&&mode<Mode::compact) EONSIM_PETSC(VecDuplicate(s->rhs[i].get(),s->back[i].put()));
++    }
++    common_check(comm,good&&std::all_of(seen.begin(),seen.end(),[](auto v){return v!=0;}),"REV incomplete split");
++    s->blocks=blocks;
++    blocks->mode=mode;
++    if(mode>=Mode::compact) {
++        auto retain=[](Matrix& owner,Mat a) {
++            EONSIM_PETSC(PetscObjectReference((PetscObject)a));
++            *owner.put()=a;
++        };
++        retain(s->load,cache.trace_load(f));
++        retain(s->hb,cache.nodal_backsolve(f));
++        retain(s->inverse,cache.nodal_inverse(f));
++        EONSIM_PETSC(MatCreateVecs(s->load.get(),s->trace.put(),s->pressure_load.put()));
++        std::vector<PetscInt> index(end-start,-1);
++        for(std::size_t i=0;i<blocks->local[S].size();++i) index[blocks->local[S][i]]=i;
++        for(auto row:f.trace_rows) {
++            good=good&&row>=start&&row<end&&index[row-start]>=0;
++            if(good) s->trace_offsets.push_back(index[row-start]);
++        }
++        PetscInt length=0;
++        EONSIM_PETSC(VecGetLocalSize(s->trace.get(),&length));
++        common_check(comm,good&&length==static_cast<PetscInt>(s->trace_offsets.size()),"REV trace ownership");
++    }
++    blocks->update(j);
++    updates.refreshers.emplace_back([blocks](Mat matrix){blocks->update(matrix);});
++    PC split=nullptr;
++    EONSIM_PETSC(KSPGetPC(ksp,&split));
++    EONSIM_PETSC(PetscObjectReference((PetscObject)split));
++    *s->split.put()=split;
++    PetscOwner<PC,PCDestroy> shell;
++    EONSIM_PETSC(PCCreate(comm,shell.put()));
++    EONSIM_PETSC(PCSetType(shell.get(),PCSHELL));
++    EONSIM_PETSC(PCSetOperators(shell.get(),j,j));
++    EONSIM_PETSC(PCShellSetContext(shell.get(),s.get()));
++    EONSIM_PETSC(PCShellSetDestroy(shell.get(),destroy));
++    s.release();
++    EONSIM_PETSC(PCShellSetName(shell.get(),name(mode)));
++    EONSIM_PETSC(PCShellSetSetUp(shell.get(),setup));
++    EONSIM_PETSC(PCShellSetApply(shell.get(),apply));
++    EONSIM_PETSC(PCShellSetView(shell.get(),view));
++    EONSIM_PETSC(KSPSetPC(ksp,shell.get()));
++    EONSIM_PETSC(PetscPrintf(comm,"rev_mode=%s rows=%" PetscInt_FMT "\n",name(mode),root.global));
++}
++} // namespace eonsim::pc_detail::rev
+diff --git a/src/algebra/preconditioner/rev_mode.hpp b/src/algebra/preconditioner/rev_mode.hpp
+new file mode 100644
+--- /dev/null
++++ b/src/algebra/preconditioner/rev_mode.hpp
+@@ -0,0 +1,24 @@
++#pragma once
++#include "pc_internal.hpp"
++#include <string>
++namespace eonsim::pc_detail::rev {
++enum class Mode { off, weak, early, late, strong, single, left, right, compact, predict, upper, coupled };
++inline const char* name(Mode m) {
++    constexpr const char* names[]={"off","weak","early","late","strong","single","left","right","compact","predict","upper","coupled"};
++    return names[static_cast<int>(m)];
++}
++inline Mode requested(MPI_Comm comm) {
++    char text[32]="off";
++    PetscBool set=PETSC_FALSE;
++    const auto err=PetscOptionsGetString(nullptr,nullptr,"-pc_rev_mode",text,sizeof(text),&set);
++    int local=-1;
++    if(!err) for(int i=0;i<=static_cast<int>(Mode::coupled);++i)
++        if(!set ? i==0 : std::string(text)==name(static_cast<Mode>(i))) local=i;
++    int extrema[2]={local,-local};
++    if(MPI_Allreduce(MPI_IN_PLACE,extrema,2,MPI_INT,MPI_MAX,comm)!=MPI_SUCCESS)
++        throw std::runtime_error("REV options reduction failed");
++    if(local<0 || extrema[0]!=-extrema[1])
++        throw std::runtime_error("Set identical -pc_rev_mode off|weak|early|late|strong|single|left|right|compact|predict|upper|coupled on all ranks");
++    return static_cast<Mode>(local);
++}
++} // namespace eonsim::pc_detail::rev
+diff --git a/src/algebra/preconditioner/roundtrip.hpp b/src/algebra/preconditioner/roundtrip.hpp
+new file mode 100644
+--- /dev/null
++++ b/src/algebra/preconditioner/roundtrip.hpp
+@@ -0,0 +1,237 @@
++#pragma once
++#include "pc_internal.hpp"
++#include <algorithm>
++#include <cmath>
++#include <array>
++#include <vector>
++
++// Experimental real double M0 only. H^{-1} is the same S -> ALE sweep as REV.
++// For V=[v_i], Y=-A_pc^{-1}[E F]V, D=-H_pc^{-1}[L;0]Y = W V.
++// W_r=D V^T.  c=(I-V^T D)^{-1} V^T h0, u=u0+Yc, h=h0+Dc.
++// The pressure correction remains outside this round trip.
++namespace eonsim::pc_detail {
++struct RoundTrip {
++    using Vector=PetscOwner<Vec,VecDestroy>;
++    using Matrix=PetscOwner<Mat,MatDestroy>;
++    static constexpr int cap=4;
++    struct Column { Vector v[2], image[3]; };
++    Column col[cap];
++    MPI_Comm comm=MPI_COMM_NULL;
++    int wanted=0,dim=0,generation=0;
++    bool used=false;
++    double inverse[cap][cap]{};
++    std::vector<PetscInt> map[3];
++    PetscOwner<IS,ISDestroy> ids[4];
++    Matrix e,f,l,w,b,t;
++    Vector bu,bs,bm,p;
++    void configure(MPI_Comm c,Mat a,const PcBlock& root) {
++        comm=c;
++        PetscInt r=0;
++        EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-pc_trip_rank",&r,nullptr));
++        int bounds[2]={int(r),-int(r)};
++        if(MPI_Allreduce(MPI_IN_PLACE,bounds,2,MPI_INT,MPI_MAX,c)!=MPI_SUCCESS)
++            throw std::runtime_error("roundtrip option error");
++        common_check(c,bounds[0]==-bounds[1]&&(r==0||r==2||r==4),"roundtrip rank must be 0, 2 or 4");
++        wanted=int(r);
++        if(!wanted) return;
++        const auto& fluid=root.children.at(0);
++        const PcBlock* fields[4]={&fluid.children.at(0),&root.children.at(1),&root.children.at(2),&fluid.children.at(1)};
++        PetscInt start,end;
++        EONSIM_PETSC(MatGetOwnershipRange(a,&start,&end));
++        bool valid=true;
++        for(int j=0;j<4;++j) {
++            const auto& list=fields[j]->root_rows;
++            EONSIM_PETSC(ISCreateGeneral(c,list.size(),list.data(),PETSC_COPY_VALUES,ids[j].put()));
++            if(j<3) for(auto i:list) {
++                valid=valid&&i>=start&&i<end;
++                map[j].push_back(i-start);
++            }
++        }
++        common_check(c,valid,"roundtrip ownership mismatch");
++    }
++    static PetscErrorCode dot(Vec x,Vec y,Vec u,Vec v,double& val) {
++        PetscFunctionBeginUser;
++        PetscScalar a,bv;
++        PetscCall(VecDotBegin(x,u,&a)); PetscCall(VecDotBegin(y,v,&bv));
++        PetscCall(VecDotEnd(x,u,&a)); PetscCall(VecDotEnd(y,v,&bv));
++        val=PetscRealPart(a+bv);
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++    PetscErrorCode refresh(Mat a,KSP vel,KSP solid,KSP mesh) {
++        PetscFunctionBeginUser;
++        if(!wanted) PetscFunctionReturn(PETSC_SUCCESS);
++        const double begin=MPI_Wtime();
++        const bool first=!generation;
++        dim=0;
++        used=false;
++        for(auto k:{vel,solid,mesh}) {
++            PetscBool fixed=PETSC_FALSE,nz=PETSC_FALSE;
++            PetscCall(PetscObjectTypeCompare((PetscObject)k,KSPPREONLY,&fixed));
++            PetscCall(KSPGetInitialGuessNonzero(k,&nz));
++            PetscCheck(fixed&&!nz,comm,PETSC_ERR_SUP,"roundtrip needs fixed PREONLY leaves");
++            PetscCall(KSPSetUp(k));
++        }
++        const auto reuse=first?MAT_INITIAL_MATRIX:MAT_REUSE_MATRIX;
++        PetscCall(MatCreateSubMatrix(a,ids[0].get(),ids[1].get(),reuse,e.put()));
++        PetscCall(MatCreateSubMatrix(a,ids[0].get(),ids[2].get(),reuse,f.put()));
++        PetscCall(MatCreateSubMatrix(a,ids[1].get(),ids[0].get(),reuse,l.put()));
++        PetscCall(MatCreateSubMatrix(a,ids[2].get(),ids[1].get(),reuse,w.put()));
++        PetscCall(MatCreateSubMatrix(a,ids[0].get(),ids[3].get(),reuse,b.put()));
++        PetscCall(MatCreateSubMatrix(a,ids[1].get(),ids[3].get(),reuse,t.put()));
++        if(first) {
++            PetscCall(MatCreateVecs(b.get(),p.put(),bu.put()));
++            PetscCall(MatCreateVecs(w.get(),bs.put(),bm.put()));
++            for(int i=0;i<wanted;++i) {
++                PetscCall(VecDuplicate(bs.get(),col[i].v[0].put()));
++                PetscCall(VecDuplicate(bm.get(),col[i].v[1].put()));
++                PetscCall(VecDuplicate(bu.get(),col[i].image[0].put()));
++                PetscCall(VecDuplicate(bs.get(),col[i].image[1].put()));
++                PetscCall(VecDuplicate(bm.get(),col[i].image[2].put()));
++            }
++        }
++        double peak=0.;
++        // Alternate pressure-driven seeds and true images of accepted seeds.
++        for(int j=0;j<3*wanted && dim<wanted;++j) {
++            auto& q=col[dim];
++            Vec vs=q.v[0].get(),vm=q.v[1].get(),yu=q.image[0].get();
++            Vec ds=q.image[1].get(),dm=q.image[2].get();
++            if(j%2 && dim) {
++                PetscCall(VecCopy(col[dim-1].image[1].get(),vs));
++                PetscCall(VecCopy(col[dim-1].image[2].get(),vm));
++            } else {
++                PetscInt lo,hi;
++                PetscScalar* pv;
++                PetscCall(VecGetOwnershipRange(p.get(),&lo,&hi));
++                PetscCall(VecGetArrayWrite(p.get(),&pv));
++                for(PetscInt i=lo;i<hi;++i) pv[i-lo]=j?std::sin((i+1.)*(.42+.071*j)):1.;
++                PetscCall(VecRestoreArrayWrite(p.get(),&pv));
++                PetscCall(MatMult(b.get(),p.get(),bu.get()));
++                PetscCall(KSPSolve(vel,bu.get(),yu));
++                PetscCall(VecScale(yu,-1.));
++                PetscCall(MatMult(t.get(),p.get(),bs.get()));
++                PetscCall(MatMultAdd(l.get(),yu,bs.get(),bs.get()));
++                PetscCall(KSPSolve(solid,bs.get(),vs));
++                PetscCall(MatMult(w.get(),vs,bm.get()));
++                PetscCall(VecScale(bm.get(),-1.));
++                PetscCall(KSPSolve(mesh,bm.get(),vm));
++            }
++            double initial=0.,length=0.;
++            PetscCall(dot(vs,vm,vs,vm,initial));
++            for(int pass=0;pass<2;++pass) for(int k=0;k<dim;++k) {
++                double coeff;
++                PetscCall(dot(vs,vm,col[k].v[0].get(),col[k].v[1].get(),coeff));
++                PetscCall(VecAXPY(vs,-coeff,col[k].v[0].get()));
++                PetscCall(VecAXPY(vm,-coeff,col[k].v[1].get()));
++            }
++            PetscCall(dot(vs,vm,vs,vm,length));
++            PetscCheck(std::isfinite(length)&&std::isfinite(initial),comm,PETSC_ERR_FP,"nonfinite feedback direction");
++            if(length<=1.e-20*initial || length<1.e-60) continue;
++            PetscCall(VecScale(vs,1./std::sqrt(length)));
++            PetscCall(VecScale(vm,1./std::sqrt(length)));
++            PetscCall(MatMult(e.get(),vs,bu.get()));
++            PetscCall(MatMultAdd(f.get(),vm,bu.get(),bu.get()));
++            PetscCall(VecScale(bu.get(),-1.));
++            PetscCall(KSPSolve(vel,bu.get(),yu));
++            PetscCall(MatMult(l.get(),yu,bs.get()));
++            PetscCall(VecScale(bs.get(),-1.));
++            PetscCall(KSPSolve(solid,bs.get(),ds));
++            PetscCall(MatMult(w.get(),ds,bm.get()));
++            PetscCall(VecScale(bm.get(),-1.));
++            PetscCall(KSPSolve(mesh,bm.get(),dm));
++            double n2;
++            PetscCall(dot(ds,dm,ds,dm,n2));
++            PetscCheck(std::isfinite(n2),comm,PETSC_ERR_FP,"nonfinite image");
++            peak=std::max(peak,std::sqrt(n2));
++            ++dim;
++        }
++        PetscCheck(dim==wanted&&peak>1.e-15,comm,PETSC_ERR_CONV_FAILED,"missing roundtrip basis or null feedback");
++        double orig[cap][cap]{},mat[cap][cap]{};
++        double coupling=0.;
++        for(int i=0;i<dim;++i) for(int j=0;j<dim;++j) {
++            double g;
++            PetscCall(dot(col[i].v[0].get(),col[i].v[1].get(),col[j].image[1].get(),col[j].image[2].get(),g));
++            coupling=std::max(coupling,std::abs(g));
++            inverse[i][j]=double(i==j);
++            orig[i][j]=mat[i][j]=inverse[i][j]-g;
++        }
++        for(int i=0;i<dim;++i) {
++            int pivot=i;
++            for(int j=i+1;j<dim;++j) if(std::abs(mat[j][i])>std::abs(mat[pivot][i])) pivot=j;
++            PetscCheck(std::abs(mat[pivot][i])>1.e-11,comm,PETSC_ERR_CONV_FAILED,"singular feedback core");
++            for(int j=0;j<dim;++j) {
++                std::swap(mat[pivot][j],mat[i][j]);
++                std::swap(inverse[pivot][j],inverse[i][j]);
++            }
++            const double d=mat[i][i];
++            for(int j=0;j<dim;++j) { mat[i][j]/=d; inverse[i][j]/=d; }
++            for(int k=0;k<dim;++k) if(i!=k) {
++                const double c=mat[k][i];
++                for(int j=0;j<dim;++j) { mat[k][j]-=c*mat[i][j]; inverse[k][j]-=c*inverse[i][j]; }
++            }
++        }
++        double err=0.,gain=0.;
++        for(int i=0;i<dim;++i) for(int j=0;j<dim;++j) {
++            double v=-double(i==j);
++            for(int k=0;k<dim;++k) v+=orig[i][k]*inverse[k][j];
++            PetscCheck(std::isfinite(v)&&std::isfinite(inverse[i][j]),comm,PETSC_ERR_FP,"invalid Woodbury inverse");
++            err=std::max(err,std::abs(v));
++            gain=std::max(gain,std::abs(inverse[i][j]));
++        }
++        PetscCheck(err<1.e-9&&gain<1.e7&&coupling>1.e-15,comm,PETSC_ERR_CONV_FAILED,"ill-conditioned or inactive Woodbury core");
++        ++generation;
++        PetscCall(PetscPrintf(comm,"trip_setup generation=%d rank=%d peak=%.10g closure=%.10g inverse_error=%.10g gain=%.10g seconds=%.10g\n",
++              generation,dim,peak,coupling,err,gain,MPI_Wtime()-begin));
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++    // The two-pass path passes separate fields. Compact already scattered its result.
++    PetscErrorCode correct(Vec root,Vec u=nullptr,Vec s=nullptr,Vec m=nullptr) {
++        PetscFunctionBeginUser;
++        if(!wanted) PetscFunctionReturn(PETSC_SUCCESS);
++        PetscCheck(dim==wanted&&generation,comm,PETSC_ERR_ORDER,"roundtrip not set up");
++        Vec field[3]={u,s,m};
++        double local[cap]{},global[cap]{},c[cap]{};
++        for(int j=1;j<=2;++j) {
++            Vec v=root?root:field[j];
++            const PetscScalar *x;
++            PetscCall(VecGetArrayRead(v,&x));
++            for(int i=0;i<dim;++i) {
++                Vec z=col[i].v[j-1].get();
++                const PetscScalar* a;
++                PetscCall(VecGetArrayRead(z,&a));
++                double sum=0.;
++                if(root) for(size_t k=0;k<map[j].size();++k) sum+=x[map[j][k]]*a[k];
++                else for(size_t k=0;k<map[j].size();++k) sum+=x[k]*a[k];
++                local[i]+=sum;
++                PetscCall(VecRestoreArrayRead(z,&a));
++            }
++            PetscCall(VecRestoreArrayRead(v,&x));
++        }
++        PetscCallMPI(MPI_Allreduce(local,global,dim,MPI_DOUBLE,MPI_SUM,comm));
++        double higher=0.;
++        for(int i=0;i<dim;++i) {
++            for(int j=0;j<dim;++j) c[i]+=inverse[i][j]*global[j];
++            PetscCheck(std::isfinite(c[i]),comm,PETSC_ERR_FP,"invalid Woodbury coefficient");
++            higher=std::max(higher,std::abs(c[i]-global[i]));
++        }
++        for(int j=0;j<3;++j) {
++            Vec v=root?root:field[j];
++            PetscScalar *x;
++            PetscCall(VecGetArray(v,&x));
++            for(int i=0;i<dim;++i) {
++                Vec z=col[i].image[j].get();
++                const PetscScalar* a;
++                PetscCall(VecGetArrayRead(z,&a));
++                if(root) for(size_t k=0;k<map[j].size();++k) x[map[j][k]]+=c[i]*a[k];
++                else for(size_t k=0;k<map[j].size();++k) x[k]+=c[i]*a[k];
++                PetscCall(VecRestoreArrayRead(z,&a));
++            }
++            PetscCall(VecRestoreArray(v,&x));
++        }
++        if(!used&&higher>0.) {
++            PetscCall(PetscPrintf(comm,"trip_apply generation=%d rank=%d higher=%.10g\n",generation,dim,higher));
++            used=true;
++        }
++        PetscFunctionReturn(PETSC_SUCCESS);
++    }
++};
++}
+diff --git a/src/algebra/preconditioner/trace_load.hpp b/src/algebra/preconditioner/trace_load.hpp
+--- a/src/algebra/preconditioner/trace_load.hpp
++++ b/src/algebra/preconditioner/trace_load.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ #include "pc_internal.hpp"
++#include "roundtrip.hpp"
+ #include "frozen_space.hpp"
+ #include "../linear/outer_spmv.hpp"
+ #include "trace_response.hpp"
+@@ -185,6 +186,7 @@
+     PetscOwner<Vec,VecDestroy> wall,pressure;
+     std::vector<PetscInt> wall_offsets;
+     std::unique_ptr<CompactSweep> compact;
++    RoundTrip trip;
+     PetscOwner<Vec,VecDestroy> predicted_velocity_load;
+     int prediction_phase=0;
+     bool traced_prediction=false;
+@@ -267,6 +269,18 @@
+     const double fields_ready=report?MPI_Wtime():0.;
+     const bool refresh=s->compact&&(!reuse||!s->compact->sf.get());
+     if(refresh) PetscCall(s->compact->refresh(p,nest));
++    if(refresh&&s->trip.wanted) {
++        PC lower=nullptr;
++        KSP* sub=nullptr;
++        PetscInt n;
++        PetscCall(KSPSetUp(s->compact->child[0]));
++        PetscCall(KSPGetPC(s->compact->child[0],&lower));
++        PetscCall(PCFieldSplitGetSubKSP(lower,&n,&sub));
++        KSP velocity=n==2?sub[0]:nullptr;
++        PetscCall(PetscFree(sub));
++        PetscCheck(velocity&&!nest,PetscObjectComm((PetscObject)p),PETSC_ERR_SUP,"trip requires M0 LOWER");
++        PetscCall(s->trip.refresh(p,velocity,s->compact->child[1],s->compact->child[2]));
++    }
+     if(report) PetscCall(PetscPrintf(PetscObjectComm((PetscObject)p),
+         "trace_setup nest=%d refresh=%d split_seconds=%.12g coupling_seconds=%.12g\n",
+         int(nest!=nullptr),int(refresh),fields_ready-start,MPI_Wtime()-fields_ready));
+@@ -335,6 +349,7 @@
+     if(s->predicted_velocity_load.get()) {
+         s->prediction_phase=1;
+         PetscCall(s->compact->apply(pc,rhs,x));
++        if(s->trip.wanted) PetscCall(s->trip.correct(x));
+         PetscCheck(!s->prediction_phase,PetscObjectComm((PetscObject)pc),PETSC_ERR_ORDER,"incomplete predicted sweep");
+         PetscFunctionReturn(PETSC_SUCCESS);
+     }
+@@ -346,6 +361,7 @@
+         s->response->force_status=TraceResponse::local_dot(s->response->u.get(),s->wall.get(),s->response->local_force);
+     if(s->compact) {
+         PetscCall(s->compact->apply(pc,rhs,x));
++        if(s->trip.wanted) PetscCall(s->trip.correct(x));
+         PetscFunctionReturn(PETSC_SUCCESS);
+     }
+     // PETSc skips the outer setup callback when reusing P. The nested
+@@ -375,6 +391,7 @@
+     EONSIM_PETSC(KSPGetPC(solver,&split));
+     auto state=std::make_unique<State>();
+     state->response=response;
++    state->trip.configure(comm,matrix,root);
+     PetscInt rows=0,columns=0,begin=0,end=0;
+     EONSIM_PETSC(MatGetLocalSize(load,&rows,&columns));
+     EONSIM_PETSC(MatGetOwnershipRange(matrix,&begin,&end));

@@ -5,12 +5,23 @@
 #include "fsi/snapshot.hpp"
 #include "fsi/state.hpp"
 #include "eonsim/fsi_domains.hpp"
+#include "eonsim/volume_view.hpp"
 #include <algorithm>
 
 namespace eonsim {
 namespace fsi_detail {
 namespace {
 void filter_snapshot_region(MeshPartition& mesh,int region) {
+    if(mesh.general3d) {
+        const auto facets=volume_boundary_incidence(mesh);
+        std::size_t used=0;
+        for(std::size_t i=0;i<facets.size();++i)
+            if(mesh.cells3[facets[i].cell].physical_tag==region)mesh.faces3[used++]=mesh.faces3[i];
+        mesh.faces3.resize(used);
+        mesh.cells3.erase(std::remove_if(mesh.cells3.begin(),mesh.cells3.end(),
+            [&](const Cell3D& cell){return cell.physical_tag!=region;}),mesh.cells3.end());
+        return;
+    }
     const auto outside=[&](const BoundaryTriangle& face) {
         return std::any_of(face.nodes.begin(),face.nodes.end(),
             [&](LocalId node){return !node_in_region(mesh,node,region);});
@@ -24,7 +35,7 @@ void filter_snapshot_region(MeshPartition& mesh,int region) {
 template<bool Elastic>
 void extract_snapshot(const MeshPartition& mesh,const FsiConfig& config,bool alpha,
                       const FsiAcceptedState& state,FsiResult& result) {
-    using Layout=CoupledLayout<Tet4Topology,Elastic>;
+    using Layout=CoupledComponents<Space3::dimension,Elastic>;
     const bool dual=!config.domains.solid_mesh.empty();
     const auto nodes=mesh.nodes.size();
     if(result.fields.empty()) {
@@ -44,6 +55,13 @@ void extract_snapshot(const MeshPartition& mesh,const FsiConfig& config,bool alp
         if constexpr(Elastic) {
             result.solid_mesh=mesh;
             if(dual) filter_snapshot_region(result.solid_mesh,config.domains.solid_region);
+            else if(mesh.general3d) {
+                for(auto& cell:result.solid_mesh.cells3) {
+                    const auto nodes=cell.nodes;
+                    for(int a=0;a<cell.vertices;++a)cell.nodes[a]=nodes[reflected_vertex(cell.vertices,a)];
+                }
+                for(auto& face:result.solid_mesh.faces3)std::reverse(face.nodes.begin()+1,face.nodes.begin()+face.vertices);
+            }
             else for(auto& cell:result.solid_mesh.cells) std::swap(cell.nodes[1],cell.nodes[2]);
             add_field(result.solid_fields,"velocity",3);
             add_field(result.solid_fields,"displacement",3);
@@ -54,7 +72,7 @@ void extract_snapshot(const MeshPartition& mesh,const FsiConfig& config,bool alp
         const auto& reference=mesh.nodes[n].position;
         result.fields[1].values[n]=state.physical[Layout::dof(n,Layout::pressure)];
         for(int c=0;c<3;++c) {
-            const auto i=Tet4Vector::dof(n,c);
+            const auto i=Space3::dimension*n+c;
             const auto displacement=state.physical[Layout::dof(n,Layout::mesh_offset+c)];
             result.fields[0].values[i]=state.physical[Layout::dof(n,c)];
             result.fields[2].values[i]=displacement;
