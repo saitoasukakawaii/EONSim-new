@@ -1114,6 +1114,61 @@ CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<F
     return g;
 }
 
+std::vector<Vec3> affine_body_load(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                                   const Vec3& value,const std::array<Vec3,3>& gradient,const Vec3& origin) {
+    const auto n=vertices.size();
+    if(n<4||faces.size()<4) throw std::invalid_argument("Invalid VEM body load geometry");
+    // The cell and face means are auxiliary points only. Shift before
+    // averaging so translations of the reference mesh do not spoil volumes.
+    std::vector<Vec3> x(n),b(n),force(n);
+    Vec3 center{},mean{},cell_force{};
+    for(std::size_t i=0;i<n;++i) {
+        x[i]=difference(vertices[i],vertices.front());
+        const auto r=difference(vertices[i],origin);
+        for(int c=0;c<3;++c) {
+            b[i][c]=value[c]+dot(gradient[c],r);
+            if(!std::isfinite(b[i][c])) throw std::invalid_argument("Nonfinite VEM body field");
+        }
+        add(center,1./n,x[i]);
+        add(mean,1./n,b[i]);
+    }
+    for(const auto& face:faces) {
+        const auto m=face.size();
+        if(m<3) throw std::invalid_argument("Invalid VEM body load face");
+        Vec3 mid{},face_mean{},face_force{};
+        for(int id:face) {
+            add(mid,1./m,x.at(id));
+            add(face_mean,1./m,b[id]);
+        }
+        const auto ray=difference(mid,center);
+        for(std::size_t k=0;k<m;++k) {
+            const int i=face[k],j=face[(k+1)%m];
+            const auto area=cross(difference(x[i],mid),difference(x[j],mid));
+            // On T=(center,mid,i,j), integral lambda_a b equals
+            // |T| (sum_b b_b + b_a)/20. No local mass matrix is stored.
+            const double w=std::abs(dot(ray,area))/120.;
+            auto sum=mean;
+            add(sum,1.,face_mean);
+            add(sum,1.,b[i]);
+            add(sum,1.,b[j]);
+            const auto scatter=[&](Vec3& f,const Vec3& a) {
+                add(f,w,sum);
+                add(f,w,a);
+            };
+            scatter(cell_force,mean);
+            scatter(face_force,face_mean);
+            scatter(force[i],b[i]);
+            scatter(force[j],b[j]);
+        }
+        for(int id:face) add(force[id],1./m,face_force);
+    }
+    for(auto& f:force) {
+        add(f,1./n,cell_force);
+        for(double v:f) if(!std::isfinite(v)) throw std::invalid_argument("Nonfinite VEM body load");
+    }
+    return force;
+}
+
 Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                    Formulation formulation,int max_order,bool mixed_pressure,bool boundary_volume,
                    double min_fan_jacobian) {
