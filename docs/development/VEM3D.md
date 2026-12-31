@@ -34,7 +34,9 @@ ctest --preset release -R '^vem3d_.*$' -V
 | `mixed_pressure` | 默认 false。两种 SFVEM 均可开启单元 P₀ 压力静态凝聚，支持 `linear`、`nhk_quad`、`nhk_m94`、`nhk_st91` 和下表中全部六种带参数模型。材料表中的每一项都须符合此条件。 |
 | `incompressible` | 默认 false。true 时自动启用 `mixed_pressure`，每种材料必须有 ν=0.5。限静力 SFVEM，可与接触和 Matrix-Free 联用。 |
 | `enrich_internal_faces` | 默认 false。仅限 `sfvem_adaptive` 且 `incompressible: true`。`true` 为每个内面增加三个独立位移分量，`normal` 沿参考法向、`follower` 沿随动法向各增加一个标量。后者仅用于有限变形材料。原单元压力和外表面均保留。 |
+| `boundary_volume` | 默认 false。有限变形静力 `incompressible: true` 与 `sfvem_adaptive` 可启用，约束闭合面扇包围的体积。 |
 | `pressure_pin` | 仅完全不可压缩时可选，指定置零的单元压力，输入原始单元编号，从 0 开始。 |
+| `matrix_free_overlap` | 默认 false。要求独立压力与 `matrix_free: true`。在同步增量时先计算纯本地单元。 |
 | `matrix_free` | 默认 false。两种 SFVEM 的位移系统支持静力和 Newmark 的切线作用，含接触。 |
 | `matrix_free_pc` | 仅在 `matrix_free: true` 时设置。`assembled`（默认）组装预条件矩阵，`jacobi` 只归并分布式切线对角，`gamg` 使用位移多重网格，含接触时要求独立压力。独立压力不支持标量 `jacobi`。 |
 | `model`、`young`、`poisson`、`material_parameters` | 均匀材料在顶层给定。E > 0，通常 −1 < ν < 0.5。模型及参数见下表。 |
@@ -119,7 +121,7 @@ Jacobi 使用第二个 MatShell 提供分布式对角。单元直接收缩积分
 
 ### 独立压力与完全不可压缩
 
-[双单元拉伸](../../cases/vem3d/sfvem_incompressible.yaml)用 `incompressible: true` 和 `poisson: 0.5` 保留 P₀ 独立压力。求解器直接施加单元平均 div u = 0（小应变）或平均 J = 1（超弹性）。每步所有单元的最大约束误差须不超过 10⁻⁹。CSV 的 `pressure_dofs` 为全局独立压力个数，`volume_constraint` 为最大绝对约束误差。仅凝聚压力时这两列均为零。
+[双单元拉伸](../../cases/vem3d/sfvem_incompressible.yaml)用 `incompressible: true` 和 `poisson: 0.5` 保留 P₀ 独立压力。默认施加单元平均 div u = 0（小应变）或平均 J = 1（超弹性）。每步所有单元的最大约束误差须不超过 10⁻⁹。CSV 的 `pressure_dofs` 为全局独立压力个数，`volume_constraint` 为最大绝对约束误差。仅凝聚压力时这两列均为零。
 
 ```bash
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_incompressible.yaml results/iso.pvtu
@@ -178,7 +180,7 @@ mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_enriched.yaml result
 mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_normal.yaml results/shear_mpi.pvtu -solver_report
 ```
 
-`-pressure_history` 用于单进程不可压缩求解，规模限制与 `--pressure-spectrum` 相同。每个接受步输出 `sfvem_pressure_history`，与可视化输出频率无关。若 `extra_null` 为正则报错停止。未开启时不增加谱计算。压力量度和位移量度沿用参考构形，耦合块取当前积分点的实际体积导数。检查在施加压力基准之前进行，不包括接触刚度。线性材料仍用参考散度。
+`-pressure_history` 用于单进程不可压缩求解，规模限制与 `--pressure-spectrum` 相同。每个接受步输出 `sfvem_pressure_history`，与可视化输出频率无关。若 `extra_null` 为正则报错停止。未开启时不增加谱计算。压力量度和位移量度沿用参考构形，耦合块取当前所选体积约束的导数。检查在施加压力基准之前进行，不包括接触刚度。线性材料仍用参考散度。
 
 **大转动注意事项**　参考法向固定不变。两个相邻四面体转动 90° 的反例中，标量方案会丢失一个压力约束。大转动时可选 `follower`，用 `true` 的三分量解作对照，并核验各步。见[算法及反例](../../website/drafts/vem3d-normal-finite-pressure.md)和[独立 MPI 算子测试](../../benchmarks/vem3d/normal_action.md)。
 
@@ -196,6 +198,26 @@ mpiexec -n 2 ./build/release/eonsim-vem3d cases/vem3d/sfvem_normal.yaml results/
 随动方向由当前角点环的有向面积向量归一化得到。面心位移为角点位移均值加上沿随动方向的修正，幅值单位 m。若有向面积不超过 `128 ε L²`，试算会被拒绝。ε 为双精度机器精度，L 取参考和当前两种构形中各角点距环首点的最大值。法向可连续转过 90°，不按与参考法向的夹角翻转。对翘曲面，这一方向是整个面的平均方向。
 
 可结合 `matrix_free: true` 与 `matrix_free_pc: gamg`。两种切线都包含法向变化引起的几何项。压力谱使用当前增量映射限制参考位移度量和变形体积导数。参考度量固定，因此转动前后 β 可以不同。详见[推导、微扰检验与限制](../../website/drafts/vem3d-follower-face.md)。
+
+### 闭合边界体积与混合算子通信
+
+[立方体与截锥的三步剪切](../../cases/vem3d/sfvem_boundary_volume.yaml)同时使用 `boundary_volume: true` 和 `enrich_internal_faces: follower`。每个单元直接约束变形后边界包围的体积。每个多边形由其顶点均值和相邻顶点组成三角扇，共享面两侧采用同一分片和相反外向。单元压力残量为参考体积减去当前有向体积。该约束不改变材料积分和投影阶次。适用前提是变形后的边界仍是无自交的闭合曲面。边界总体积非正或任一投影积分点 J 非正时拒绝试算。正体积本身不能排除局部折叠。
+
+```bash
+exe=./build/release/eonsim-vem3d
+casefile=cases/vem3d/sfvem_boundary_volume.yaml
+"$exe" "$casefile" results/boundary.pvtu -pressure_history
+mkdir -p results
+cp "$casefile" results/boundary_mpi.yaml
+printf '\nmatrix_free: true\nmatrix_free_pc: gamg\nmatrix_free_overlap: true\n' >> results/boundary_mpi.yaml
+mpiexec -n 2 "$exe" results/boundary_mpi.yaml results/boundary_mpi.pvtu -solver_report
+```
+
+- `J_boundary` 只在开启几何约束时写入 VTU 和 PVTU，表示当前与参考几何体积之比。CSV 的 `volume_constraint` 此时为所有单元中最大的 $|J_{boundary}-1|$，仍检查被压力基准替换的单元方程。`J` 和 `J_min` 始终按材料投影积分计算。截锥末态的 `J_boundary` 为 1，投影 `J` 约 1.0000203762。
+- `pressure_pin` 只适用于压力差确定、常压力未定的情况。示例改用另一侧为基准时，位移和压力差不变，支承反力随压力基准改变。自由边界问题应先检查常压力是否确实为零模态。
+- `matrix_free_overlap` 对独立压力系统单独生效，可与两种体积约束和 GAMG 联用。PETSc 前向 ghost 更新期间，仅计算本进程拥有全部角点、面心和压力的单元。远端增量到齐后再计算跨分区单元和接触。通过 `-solver_report` 的 `matrix_free_overlapped_actions` 核对调用次数。`matrix_free_overlap_seconds_rank0` 记录 rank 0 的本地计算时间，不能直接解释为节约时间。
+
+见[压力通量与切线推导](../../website/drafts/vem3d-boundary-volume.md)和[独立 MPI 通信基准](../../benchmarks/vem3d/normal_action.md#同步与重叠通信)。
 
 ### GAMG 和接触切线
 

@@ -379,6 +379,8 @@ Material material(const Y& entry,const Options& options) {
     else require(m.young>0&&m.poisson>-1&&m.poisson<.5,"Invalid Young modulus or Poisson ratio");
     if(entry["density"]) m.density=number(entry["density"]);
     require((!options.dt&&!entry["density"])||m.density>0,"Positive density required for dynamics");
+    require(!options.boundary_volume||m.law!=SolidLaw::linear,
+            "boundary_volume requires finite-strain materials");
     require(!options.follower_enrichment||m.law!=SolidLaw::linear,
             "follower requires finite-strain materials");
     if(options.mixed_pressure) {
@@ -426,7 +428,8 @@ double read_materials(const Y& y,Options& o,Mesh& mesh) {
 
 void parse(const Y& y,Options& o,Mesh& mesh) {
     keys(y,{"points","cells","formulation","model","young","poisson","density","material_parameters",
-            "max_order","mixed_pressure","incompressible","pressure_pin","enrich_internal_faces","matrix_free","matrix_free_pc",
+            "max_order","mixed_pressure","incompressible","boundary_volume","pressure_pin","enrich_internal_faces",
+            "matrix_free","matrix_free_pc","matrix_free_overlap",
             "materials","cell_materials","steps","dt","max_iterations",
             "dirichlet","velocity","loads","body","traction","contact","output_interval"});
     if(y["formulation"]) {
@@ -448,6 +451,9 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         require(!y["dt"],"incompressible requires statics");
         o.mixed_pressure=true;
     }
+    if(y["boundary_volume"]) o.boundary_volume=y["boundary_volume"].as<bool>();
+    require(!o.boundary_volume||(o.incompressible&&o.formulation==Formulation::sfvem_adaptive),
+            "boundary_volume requires incompressible and sfvem_adaptive");
     const auto enrichment=y["enrich_internal_faces"];
     o.follower_enrichment=enrichment&&enrichment.as<std::string>()=="follower";
     o.normal_enrichment=o.follower_enrichment||(enrichment&&enrichment.as<std::string>()=="normal");
@@ -459,6 +465,9 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
         require(o.incompressible&&o.pressure_pin>=0,"pressure_pin requires incompressible and a cell ID");
     }
     require(!o.mixed_pressure||o.formulation!=Formulation::standard,"mixed_pressure requires SFVEM");
+    if(y["matrix_free_overlap"]) o.matrix_free_overlap=y["matrix_free_overlap"].as<bool>();
+    require(!o.matrix_free_overlap||(o.matrix_free&&o.incompressible),
+            "matrix_free_overlap requires matrix_free and incompressible");
     if(y["matrix_free_pc"]) {
         require(o.matrix_free,"matrix_free_pc requires matrix_free");
         const auto pc=y["matrix_free_pc"].as<std::string>();
@@ -686,7 +695,7 @@ PressureSpectrum case_pressure_spectrum(const Problem& problem,const std::vector
         cells.push_back(std::move(faces));
         if(!u.empty()) laws.push_back(mesh.materials.empty()?o.law:mesh.materials.at(cell.material_id).law);
     }
-    return pressure_spectrum(points,cells,fixed,o.formulation,o.max_order,u,laws,problem.normal_faces);
+    return pressure_spectrum(points,cells,fixed,o.formulation,o.max_order,u,laws,problem.normal_faces,o.boundary_volume);
 }
 
 Problem read_case(MPI_Comm comm,const std::filesystem::path& input) {
