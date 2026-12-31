@@ -8,8 +8,10 @@ namespace eonsim::gpu {
 struct SellView {
     const int *offset=nullptr,*order=nullptr,*inverse=nullptr,*length=nullptr,*col=nullptr;
     const double* value=nullptr;
-    const SellRange* ranges=nullptr; // null when all columns are stored as int
+    const SellRange* ranges=nullptr; // compact unshared slices
     const std::uint16_t* narrow=nullptr;
+    const SellGroup* groups=nullptr; // replaces both ranges and offset when sharing
+    const std::uint8_t* lane=nullptr;
 };
 cudaError_t sell_product(cudaStream_t,int rows,int height,SellView,const double*,double*,bool add);
 cudaError_t sell_residual(cudaStream_t,int count,int height,const int* index,const double* rhs,

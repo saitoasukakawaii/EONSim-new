@@ -13,7 +13,7 @@ namespace eonsim::gpu {
 Options options(MPI_Comm comm) {
     PetscBool enabled=PETSC_FALSE,report=PETSC_FALSE,has_device=PETSC_FALSE,assembly=PETSC_FALSE;
     PetscBool schur=PETSC_FALSE,verify=PETSC_FALSE,sell=PETSC_FALSE;
-    PetscBool has_c=PETSC_FALSE,has_sigma=PETSC_FALSE;
+    PetscBool has_c=PETSC_FALSE,has_sigma=PETSC_FALSE,share=PETSC_TRUE,has_share=PETSC_FALSE;
     const char *height=nullptr,*scope=nullptr;
     int device=-1;
     const char* text=nullptr;
@@ -23,6 +23,7 @@ Options options(MPI_Comm comm) {
         PetscOptionsGetBool(nullptr,nullptr,"-eon_gpu_schur",&schur,nullptr)||
         PetscOptionsGetBool(nullptr,nullptr,"-eon_gpu_schur_check",&verify,nullptr)||
         PetscOptionsGetBool(nullptr,nullptr,"-eon_gpu_sell",&sell,nullptr)||
+        PetscOptionsGetBool(nullptr,nullptr,"-eon_gpu_sell_share_columns",&share,&has_share)||
         PetscOptionsFindPair(nullptr,nullptr,"-eon_gpu_sell_c",&height,&has_c)||
         PetscOptionsFindPair(nullptr,nullptr,"-eon_gpu_sell_sigma",&scope,&has_sigma)||
         PetscOptionsFindPair(nullptr,nullptr,"-eon_gpu_device",&text,&has_device);
@@ -33,23 +34,25 @@ Options options(MPI_Comm comm) {
         return parsed.ec==std::errc{}&&parsed.ptr==value.data()+value.size()&&result>=0?result:-2;
     };
     if(has_device) device=number(text);
-    const SellOptions layout{has_c?number(height):sell?32:0,has_sigma?number(scope):sell?256:1};
+    const SellOptions layout{has_c?number(height):sell?32:0,has_sigma?number(scope):sell?256:1,sell&&share};
     // Library clients can bypass main's agreement on the option database.
     // A device index can differ by rank. The execution and printing modes
     // must agree before any rank enters a GPU-specific collective.
     enum { solve_on,solve_off,report_on,report_off,assembly_on,assembly_off,schur_on,schur_off,
            verify_on,verify_off,bad_index,device_set,bad_option,sell_on,sell_off,bad_sell,
-           c_max,c_min,sigma_max,sigma_min,count };
+           share_on,share_off,c_max,c_min,sigma_max,sigma_min,count };
     int votes[count]={enabled,!enabled,report,!report,assembly,!assembly,schur,!schur,verify,!verify,
-                      device==-2,has_device,invalid,sell,!sell,!layout.valid()||(sell?!layout.height:has_c||has_sigma),
-                      layout.height,~layout.height,layout.sigma,~layout.sigma};
+                      device==-2,has_device,invalid,sell,!sell,
+                      !layout.valid()||(sell?!layout.height:has_c||has_sigma||has_share),
+                      layout.share,!layout.share,layout.height,~layout.height,layout.sigma,~layout.sigma};
     collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,votes,count,MPI_INT,MPI_MAX,comm));
     if(votes[bad_option]) throw std::runtime_error("Invalid GPU option (-eon_gpu, -eon_gpu_report, -eon_gpu_schur, -eon_gpu_schur_check, -eon_gpu_sell or -fsi_gpu_assembly)");
     if(votes[bad_sell])
-        throw std::runtime_error("SELL parameters require -eon_gpu_sell, -eon_gpu_sell_c 1..256 and -eon_gpu_sell_sigma >= 1");
+        throw std::runtime_error("SELL parameters require -eon_gpu_sell, -eon_gpu_sell_c 1..256, -eon_gpu_sell_sigma >= 1 and -eon_gpu_sell_share_columns true|false");
     if((votes[solve_on]&&votes[solve_off])||(votes[report_on]&&votes[report_off])||
        (votes[assembly_on]&&votes[assembly_off])||(votes[schur_on]&&votes[schur_off])||
        (votes[verify_on]&&votes[verify_off])||(votes[sell_on]&&votes[sell_off])||
+       (votes[share_on]&&votes[share_off])||
        votes[c_max]!=~votes[c_min]||votes[sigma_max]!=~votes[sigma_min])
         throw std::runtime_error("Inconsistent GPU options across ranks");
     if(verify&&!schur) throw std::runtime_error("-eon_gpu_schur_check requires -eon_gpu_schur");

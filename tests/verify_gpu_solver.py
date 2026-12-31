@@ -162,6 +162,7 @@ def verify(args, work):
     run([*base, *gpu, "-eon_gpu_device", "3x"], failure="nonnegative visible CUDA")
     run([*base, "-eon_gpu_sell"], failure="-eon_gpu_sell requires -eon_gpu")
     run([*base, *gpu, "-eon_gpu_sell_sigma", "32"], failure="SELL parameters")
+    run([*base, *gpu, "-eon_gpu_sell_share_columns", "false"], failure="SELL parameters")
     for key, value in (("c", "0"), ("c", "257"), ("sigma", "0"), ("sigma", "5x"), ("sigma", "2147483648")):
         run([*base, *gpu, "-eon_gpu_sell", "-eon_gpu_sell_"+key, value], failure="SELL parameters")
     if not args.probe:
@@ -192,7 +193,7 @@ def verify(args, work):
     sell = run([args.probe, *gpu, "-eon_gpu_sell", "-eon_gpu_sell_c", "7", "-eon_gpu_sell_sigma", "1"], 2)
     sell_events = rows(sell, "gpu_sparse ")
     require(len(sell_events) == 36 and all(
-        t["format"] == "sell_c_sigma" and int(t["c"]) == 7 and int(t["sigma"]) == 1
+        t["format"] == "sell_c_sigma" and int(t["c"]) == 7 and int(t["sigma"]) == 1 and t["share_columns"] == "1"
         and int(t["permuted_rows"]) == 0 and int(t["slots"]) % 7 == 0
         and int(t["slots"]) >= int(t["nnz"]) for t in sell_events)
         and any(int(t["nnz"]) == 0 for t in sell_events), "Incorrect unsorted SELL layout")

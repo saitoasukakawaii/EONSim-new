@@ -18,6 +18,9 @@ struct SelectiveRefresh {
         EONSIM_PETSC(PetscObjectGetId((PetscObject)root,&id));
         auto& delta=old->response->delta;
         if(!delta.policy.pressure) return;
+        if(delta.policy.output_monitor)
+            common_check(state->comm,!state->low_order.scale&&!state->native&&!state->velocity.adaptive,
+                         "output monitoring needs the full AIJ nodal pressure approximation");
         delta.allocate(state->p.get());
         EONSIM_PETSC(MatCreateVecs(state->b.get(),tmp.put(),bq.put()));
         EONSIM_PETSC(VecDuplicate(bq.get(),hbq.put()));
@@ -49,6 +52,20 @@ struct SelectiveRefresh {
         EONSIM_PETSC(VecAXPY(change.get(),-1.,tmp.get()));
         const double scale=TraceResponse::length(current.get());
         return scale>1.e-30?TraceResponse::length(change.get())/scale:-1.;
+    }
+
+    // Both trees extract the same immutable graph. Preserve the original
+    // PETSc objects, including the borrowed HB used in back substitution.
+    void commit_probe() {
+        EONSIM_PETSC(MatCopy(probe.b.get(),old->b.get(),SAME_NONZERO_PATTERN));
+        EONSIM_PETSC(MatCopy(probe.c.get(),old->c.get(),SAME_NONZERO_PATTERN));
+        EONSIM_PETSC(MatCopy(probe.d.get(),old->d.get(),SAME_NONZERO_PATTERN));
+        EONSIM_PETSC(MatCopy(probe.h.get(),old->h.get(),SAME_NONZERO_PATTERN));
+        if(probe.velocity.defect)
+            EONSIM_PETSC(MatCopy(probe.hb.get(),old->hb.get(),SAME_NONZERO_PATTERN));
+        else old->update_backsolve();
+        EONSIM_PETSC(MatMatMult(old->c.get(),old->hb.get(),MAT_REUSE_MATRIX,PETSC_DEFAULT,old->chb.put()));
+        old->compose(false);
     }
 
     void advance(Mat j,bool full) {
@@ -89,11 +106,11 @@ struct SelectiveRefresh {
         Mat pre=nullptr;
         EONSIM_PETSC(PCGetOperators(pc,nullptr,&pre));
         common_check(old->comm,pre==old->p.get(),"pressure solver lost its USER matrix");
-        double drift=-1.,after_fit=-1.;
+        double drift=-1.,after_fit=-1.,inverse_seconds=0.;
         bool rebuild=true,failed=false;
         const auto previous=age;
         if(!forced&&(opt.tolerance||opt.rank)) {
-            probe.extract_inverse(j,!probe.b.get());
+            probe.extract_inverse(j,!probe.b.get(),false,&inverse_seconds);
             if(probe.velocity.defect) probe.update_backsolve();
             if(sample&&opt.tolerance) {
                 delta.used_monitor=true;
@@ -114,9 +131,14 @@ struct SelectiveRefresh {
                 rebuild=failed;
             }
         }
+        const double checked=MPI_Wtime();
+        double assembled=checked;
+        const bool reuse_probe=rebuild&&!forced&&opt.output_monitor;
         if(rebuild) {
             delta.dim=0;
-            old->update_matrix(j,false,true);
+            if(reuse_probe) commit_probe();
+            else old->update_matrix(j,false,true,false,&inverse_seconds);
+            assembled=MPI_Wtime();
             ++old->revision;
             EONSIM_PETSC(PCSetReusePreconditioner(pc,PETSC_FALSE));
             EONSIM_PETSC(PCSetUp(pc));
@@ -124,8 +146,11 @@ struct SelectiveRefresh {
         }
         if(opt.report) EONSIM_PETSC(PetscPrintf(old->comm,
             "selective_refresh correction=%" PetscInt_FMT " age=%" PetscInt_FMT
-            " kind=%s drift=%.10g rank=%d rcond=%.10g fallback=%d seconds=%.10g after_fit=%.10g\n",
+            " kind=%s drift=%.10g rank=%d rcond=%.10g fallback=%d seconds=%.10g after_fit=%.10g"
+            " output_monitor=%d forced=%d reuse_probe=%d probe_s=%.10g numeric_s=%.10g pressure_pc_s=%.10g inverse_s=%.10g\n",
             index,previous,rebuild?"pressure":(opt.tolerance&&drift>=0.&&drift<=opt.tolerance?"retain":"delta"),
-            drift,delta.dim,delta.dim?delta.rcond:0.,int(failed),MPI_Wtime()-start,after_fit));
+            drift,delta.dim,delta.dim?delta.rcond:0.,int(failed),MPI_Wtime()-start,after_fit,
+            int(opt.output_monitor),int(forced),int(reuse_probe),checked-start,assembled-checked,
+            rebuild?MPI_Wtime()-assembled:0.,inverse_seconds));
     }
 };

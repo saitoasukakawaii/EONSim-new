@@ -6,6 +6,7 @@
 #include "fsi/power_audit.hpp"
 #include "fsi/state.hpp"
 #include "fsi/periodic_rcr.hpp"
+#include "fsi/initial_motion.hpp"
 #include "fsi/snapshot.hpp"
 #include "fsi_output_stage.hpp"
 #include "eonsim/boundary_geometry.hpp"
@@ -291,6 +292,8 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     });
     const auto& interface=reduced.interface_nodes;
     auto initial=initial_field(comm,mesh,f);
+    auto motion=read_motion(comm,mesh,Elastic&&dual&&alpha&&f.svfsi_time_integration&&
+        f.inlet&&!f.initial_field_file.empty()&&!observer);
     std::vector<Point> inlet_values(mesh.nodes.size());
     std::vector<bool> inlet_nodes(mesh.nodes.size());
     output_stage(comm,"inlet validation",[&] {
@@ -298,10 +301,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         for(std::size_t n=0;n<mesh.nodes.size();++n) {
             const auto& tags=mesh.node_boundary_tags[n];
             const auto has=[&](int t){return std::find(tags.begin(),tags.end(),t)!=tags.end();};
-            // The wall and mesh start at rest. An interface velocity would
-            // otherwise seed a shared reduced slot but only one physical field.
+            // Moving traces are checked against their solid and ALE histories below.
             if(!initial.empty()) for(int c=0;c<3;++c) if(initial[n][c]!=0.) {
-                if(interface[n]) throw std::runtime_error("FSI initial field conflicts with stationary interface");
+                if(interface[n]&&motion.empty()) throw std::runtime_error("FSI initial field conflicts with stationary interface");
                 for(const auto& bc:f.domains.fluid_constraints)
                     if(has(bc.tag)&&std::find(bc.components.begin(),bc.components.end(),c)!=bc.components.end())
                         throw std::runtime_error("FSI initial field conflicts with homogeneous constraint");
@@ -574,6 +576,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
     const double initial_inlet_scale=inlet_scale(0);
     for(std::size_t n=0;n<mesh.nodes.size();++n) if(inlet_nodes[n])
         for(int c=0;c<3;++c) physical[nc*n+c]=initial_inlet_scale*inlet_values[n][c];
+    if constexpr(Elastic) initialize_motion<Layout>(comm,mesh,f,reduced,motion,accepted_state);
     FsiResult result;
     // Diagnostics use local owned cells and current geometry. Surface flux and
     // volume divergence are independently integrated; no global fields gathered.
@@ -618,6 +621,12 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
         for(const auto& row:initial) values.insert(values.end(),row.begin(),row.end());
         signature=state_signature(mesh,"fsi_initial_field_v1",values);
         InitialField{}.swap(initial);
+    });
+    if(!motion.empty())collective::local_stage(comm,"FSI initial motion signature",[&]{
+        std::vector<double> values{double(signature>>32),double(signature&0xffffffffULL)};
+        for(const auto& row:motion) values.insert(values.end(),row.begin(),row.end());
+        signature=state_signature(mesh,"fsi_initial_motion_v1",values);
+        MotionField{}.swap(motion);
     });
     if(owned_young)collective::local_stage(comm,"FSI owned material checkpoint signature",[&]{
         // Existing native checkpoint hashes are per-partition. Canonical

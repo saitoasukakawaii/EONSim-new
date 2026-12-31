@@ -72,18 +72,28 @@ struct SellRange {
     int base;  // negative for a wide slice
 };
 
+// In a vector PDE, several consecutive rows often have identical column
+// numbers but different coefficients. Only their column lists can be shared.
+struct alignas(16) SellGroup {
+    int first,base,pitch,offset; // index start, column base, index stride, FP64 start
+};
+
 struct SellColumns {
     std::vector<SellRange> ranges;
+    std::vector<SellGroup> groups;
+    std::vector<std::uint8_t> lane;
     std::vector<std::uint16_t> narrow;
     std::vector<int> wide;
 
-    SellColumns(const SellLayout& plan,std::vector<int> indices) {
+    SellColumns(const SellLayout& plan,std::vector<int> indices,bool share=false) {
         if(indices.size()!=std::size_t(plan.slots()))
             throw std::invalid_argument("Inconsistent SELL column storage");
         const auto slices=plan.offset.size()-1;
         const auto metadata=slices*sizeof(SellRange);
         const auto saving=sizeof(int)-sizeof(std::uint16_t);
-        if(saving*indices.size()<=metadata) {
+        const auto full=sizeof(int)*indices.size();
+        const bool consider=share&&plan.height>4&&slices*sizeof(SellGroup)+plan.order.size()<full;
+        if(!consider&&saving*indices.size()<=metadata) {
             wide=std::move(indices);
             return;
         }
@@ -105,6 +115,7 @@ struct SellColumns {
                 count+=end-first;
             } else ranges.push_back({first-count,-1});
         }
+        if(consider&&try_share(plan,indices,std::min(full,full-saving*count+metadata))) return;
         // Do not pay more for descriptors than the saved column bytes.
         if(saving*count<=metadata) {
             ranges.clear();
@@ -124,6 +135,65 @@ struct SellColumns {
                     indices[j]<0?0:static_cast<std::uint16_t>(indices[j]-range.base);
             }
         }
+    }
+
+private:
+    bool try_share(const SellLayout& plan,const std::vector<int>& col,std::size_t limit) {
+        const int c=plan.height;
+        std::vector<SellGroup> descriptors(ranges.size());
+        std::vector<std::uint8_t> id(plan.rows());
+        int small=0,large=0;
+        for(std::size_t s=0;s<ranges.size();++s) {
+            const int first=plan.offset[s],width=(plan.offset[s+1]-first)/c;
+            const int start=int(s*c),rows=std::min(c,plan.rows()-start);
+            int previous=-1,previous_size=0,unique=0;
+            for(int i=0;i<rows;++i) {
+                const int len=plan.length(plan.order[start+i]);
+                if(!len) continue;
+                bool equal=previous>=0&&len==previous_size;
+                // Compare the full remapped sequence, never just its length,
+                // endpoints, or a hash. Equal numerical values are immaterial.
+                for(int k=0;equal&&k<len;++k)
+                    equal=col[first+k*c+i]==col[first+k*c+previous];
+                if(!equal) {
+                    previous=i;
+                    previous_size=len;
+                    ++unique;
+                }
+                id[start+i]=static_cast<std::uint8_t>(unique-1);
+            }
+            // Group IDs are 0..C-1 (C <= 256). Rounding up to four lanes
+            // helps adjacent threads coalesce loads, without exceeding C.
+            const int pitch=std::min(c,4*((unique+3)/4)),base=ranges[s].base;
+            int& next=base<0?large:small;
+            descriptors[s]={next,base,pitch,first};
+            next+=pitch*width; // bounded by the already checked FP64 slots
+        }
+        const auto bytes=descriptors.size()*sizeof(SellGroup)+id.size()*sizeof(id[0])+
+                         small*sizeof(std::uint16_t)+large*sizeof(int);
+        if(bytes>=limit) return false;
+        narrow.resize(small);
+        wide.resize(large);
+        for(std::size_t s=0;s<descriptors.size();++s) {
+            const auto d=descriptors[s];
+            const int start=int(s*c),rows=std::min(c,plan.rows()-start);
+            int last=-1;
+            for(int i=0;i<rows;++i) {
+                const int len=plan.length(plan.order[start+i]);
+                if(!len||id[start+i]==last) continue;
+                last=id[start+i];
+                for(int k=0;k<len;++k) {
+                    const int slot=d.first+k*d.pitch+last;
+                    const int index=col[d.offset+k*c+i];
+                    if(d.base<0) wide[slot]=index;
+                    else narrow[slot]=static_cast<std::uint16_t>(index-d.base);
+                }
+            }
+        }
+        ranges.clear();
+        groups=std::move(descriptors);
+        lane=std::move(id);
+        return true;
     }
 };
 } // namespace eonsim::gpu

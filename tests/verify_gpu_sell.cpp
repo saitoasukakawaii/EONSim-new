@@ -8,6 +8,25 @@ using eonsim::gpu::SellColumns;
 void require(bool ok,const char* why) {
     if(!ok) throw std::runtime_error(why);
 }
+std::size_t index_bytes(const SellColumns& col) {
+    return col.wide.size()*sizeof(int)+col.narrow.size()*sizeof(std::uint16_t)+
+           col.ranges.size()*sizeof(eonsim::gpu::SellRange)+
+           col.groups.size()*sizeof(eonsim::gpu::SellGroup)+col.lane.size();
+}
+int decode(const SellLayout& plan,const SellColumns& col,int packed,int k) {
+    const int c=plan.height,s=packed/c;
+    if(!col.groups.empty()) {
+        const auto d=col.groups.at(s);
+        const int id=col.lane.at(packed);
+        require(id<d.pitch&&d.pitch<=c&&d.offset==plan.offset[s],"Shared SELL addressing");
+        const int j=d.first+k*d.pitch+id;
+        return d.base<0?col.wide.at(j):d.base+col.narrow.at(j);
+    }
+    const int offset=k*c+packed%c;
+    if(col.ranges.empty()) return col.wide.at(plan.offset[s]+offset);
+    const auto q=col.ranges.at(s);
+    return q.base<0?col.wide.at(q.first+offset):q.base+col.narrow.at(q.first+offset);
+}
 void verify(int n,int height,int sigma) {
     std::vector<int> ia(1,0);
     for(int r=0;r<n;++r) {
@@ -19,9 +38,10 @@ void verify(int n,int height,int sigma) {
     require(plan.offset[0]==0&&plan.slots()>=ia.back()&&plan.slots()%height==0,"SELL capacity");
     const auto col=plan.pack(-1,[](int j) { return (j*11+7)%113; });
     const SellColumns encoded(plan,col);
+    const SellColumns automatic(plan,col,true);
     require(encoded.wide.size()+encoded.narrow.size()==col.size(),"SELL column count");
-    require(encoded.narrow.size()*sizeof(std::uint16_t)+encoded.wide.size()*sizeof(int)+
-            encoded.ranges.size()*sizeof(eonsim::gpu::SellRange)<=col.size()*sizeof(int),"Column expansion");
+    require(index_bytes(automatic)<=index_bytes(encoded)&&index_bytes(encoded)<=col.size()*sizeof(int),
+            "Column expansion");
     std::vector<int> visits(n);
     for(int i=0;i<n;++i) {
         const int r=plan.order[i];
@@ -51,14 +71,9 @@ void verify(int n,int height,int sigma) {
                     if(j>=count) require(col[slot]==-1&&val[slot]==0.,"SELL padding");
                     else {
                         require(col[slot]==((ia[r]+j)*11+7)%113,"SELL column mapping");
-                        if(encoded.ranges.empty()) require(encoded.wide.at(slot)==col[slot],"Plain column");
-                        else {
-                            const auto q=encoded.ranges.at(slice);
-                            const auto addr=q.first+(slot-plan.offset[slice]);
-                            const int value=q.base<0?encoded.wide.at(addr):q.base+encoded.narrow.at(addr);
-                            require(value==col[slot],"Encoded column");
-                        }
-                        y[r]+=val[slot]*x[col[slot]];
+                        require(decode(plan,encoded,i,j)==col[slot]&&decode(plan,automatic,i,j)==col[slot],
+                                "Encoded column");
+                        y[r]+=val[slot]*x[decode(plan,automatic,i,j)];
                     }
                 }
             }
@@ -66,6 +81,46 @@ void verify(int n,int height,int sigma) {
         }
         require(y==expected,"SELL product or value refresh");
     }
+}
+void verify_groups(int c,int sigma) {
+    // Same endpoints and lengths, distinct interior indices in the first
+    // slice (all 256 lane IDs at C=256). Repeat across wide, empty and
+    // partial slices with an independent numeric update on every row.
+    const int n=4*c+3;
+    std::vector<int> ia(1,0),columns;
+    for(int r=0;r<n;++r) {
+        if(r/c!=2&&!(r/c==3&&r%5==0)) {
+            const int key=r<c?r:(r%c)/8;
+            const int base=r/c==3?INT_MAX-65536:0;
+            columns.push_back(base);
+            for(int k=1;k<12;++k) columns.push_back(base+256*k+key);
+            columns.push_back(base+(r/c==1?65536:65535));
+        }
+        ia.push_back(static_cast<int>(columns.size()));
+    }
+    const SellLayout plan(n,ia.data(),c,sigma);
+    const auto col=plan.pack(-1,[&](int j) { return columns.at(j); });
+    const SellColumns grouped(plan,col,true),plain(plan,col);
+    require(grouped.groups.size()==5&&grouped.ranges.empty()&&grouped.lane.size()==std::size_t(n)&&
+            index_bytes(grouped)<index_bytes(plain),"Expected shared columns");
+    require(grouped.groups[0].base==0&&grouped.lane[c-1]==c-1&&grouped.groups[1].base<0&&
+            grouped.groups[2].pitch==0&&grouped.groups[3].base==INT_MAX-65536,"Wrong group boundaries");
+    for(int shift:{0,13}) {
+        const auto values=plan.pack(0.,[&](int j) { return double((j+shift)%101-50); });
+        for(int i=0;i<n;++i) {
+            const int r=plan.order[i];
+            for(int k=0;k<plan.length(r);++k) {
+                const int j=ia[r]+k;
+                require(decode(plan,grouped,i,k)==columns[j],"Falsely merged columns");
+                require(values.at(grouped.groups[i/c].offset+i%c+k*c)==double((j+shift)%101-50),
+                        "Aliased numeric coefficients");
+            }
+        }
+    }
+    const SellLayout unique(c,ia.data(),c,sigma);
+    const auto one=unique.pack(-1,[&](int j) { return columns[j]; });
+    const SellColumns fallback(unique,one,true);
+    require(fallback.groups.empty()&&fallback.lane.empty()&&!fallback.ranges.empty(),"Expensive grouping accepted");
 }
 void verify_ranges() {
     // Unsorted column indices, exact u16 limit, first unrepresentable offset,
@@ -122,7 +177,12 @@ int main() {
         reject(0,INT_MAX/32+1,32,1);
         reject(0,1LL+INT_MAX,1,1);
         verify_ranges();
-        std::cout<<"sell_layout cases="<<tests<<" refreshes=2 invalid=8 mixed_indices=ok\n";
+        int grouped=0;
+        for(int c:{7,8,16,32,64,256}) for(int sigma:{1,c}) {
+            verify_groups(c,sigma);
+            ++grouped;
+        }
+        std::cout<<"sell_layout cases="<<tests<<" refreshes=2 invalid=8 mixed_indices=ok grouped="<<grouped<<"\n";
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';
         return 1;

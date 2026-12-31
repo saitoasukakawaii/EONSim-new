@@ -37,6 +37,8 @@ class SparseBlock {
     std::unique_ptr<SellLayout> sell;
     Buffer<int> inverse,length;
     Buffer<SellRange> ranges;
+    Buffer<SellGroup> groups;
+    Buffer<std::uint8_t> lane;
     Buffer<std::uint16_t> narrow;
     std::size_t permuted=0;
     Buffer<unsigned char> scratch;
@@ -51,7 +53,7 @@ class SparseBlock {
         const SellColumns indices(*sell,sell->pack(-1,[&](int j) {
             if(ja[j]<0||ja[j]>=width) throw std::runtime_error("CUDA SELL column outside local block");
             return static_cast<int>(permutation?(*permutation)[ja[j]]:ja[j]);
-        }));
+        }),format.share);
         std::vector<int> back(rows),nnz(rows);
         for(int i=0;i<rows;++i) {
             const int r=sell->order[i];
@@ -59,16 +61,21 @@ class SparseBlock {
             nnz[i]=sell->length(r);
             permuted+=i!=r;
         }
-        row.reserve(sell->offset.size());
+        const auto offsets=indices.groups.empty()?sell->offset.size():0;
+        row.reserve(offsets);
         col.reserve(indices.wide.size());
         narrow.reserve(indices.narrow.size());
         ranges.reserve(indices.ranges.size());
+        groups.reserve(indices.groups.size());
+        lane.reserve(indices.lane.size());
         a.reserve(sell->slots());
         row_ids.reserve(rows); inverse.reserve(rows); length.reserve(rows);
-        stream.upload(row.data(),sell->offset.data(),sell->offset.size());
+        stream.upload(row.data(),sell->offset.data(),offsets);
         stream.upload(col.data(),indices.wide.data(),indices.wide.size());
         stream.upload(narrow.data(),indices.narrow.data(),indices.narrow.size());
         stream.upload(ranges.data(),indices.ranges.data(),indices.ranges.size());
+        stream.upload(groups.data(),indices.groups.data(),indices.groups.size());
+        stream.upload(lane.data(),indices.lane.data(),indices.lane.size());
         stream.upload(row_ids.data(),sell->order.data(),rows);
         stream.upload(inverse.data(),back.data(),rows);
         stream.upload(length.data(),nnz.data(),rows);
@@ -77,12 +84,16 @@ class SparseBlock {
 public:
     CsrView view() const { return {row.data(),col.data(),a.data()}; }
     SellView sliced() const {
-        return {row.data(),row_ids.data(),inverse.data(),length.data(),col.data(),a.data(),ranges.data(),narrow.data()};
+        return {row.data(),row_ids.data(),inverse.data(),length.data(),col.data(),a.data(),
+                ranges.data(),narrow.data(),groups.data(),lane.data()};
     }
-    std::size_t column_bytes() const { return col.bytes()+ranges.bytes()+narrow.bytes(); }
+    std::size_t column_bytes() const {
+        return col.bytes()+ranges.bytes()+narrow.bytes()+groups.bytes()+lane.bytes();
+    }
     SparseStorage storage() const {
+        const auto small=narrow.bytes()/sizeof(std::uint16_t);
         return {std::size_t(entries),std::size_t(sell?sell->slots():entries),permuted,std::size_t(entries!=0),
-                narrow.bytes()/sizeof(std::uint16_t),column_bytes()};
+                small,column_bytes(),small+col.bytes()/sizeof(int),std::size_t(groups.bytes()!=0)};
     }
     std::size_t bytes() const {
         return row.bytes()+column_bytes()+row_ids.bytes()+inverse.bytes()+length.bytes()+a.bytes()+scratch.bytes();

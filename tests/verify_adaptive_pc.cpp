@@ -116,6 +116,64 @@ void verify_lower_order(MPI_Comm comm) {
     }
 }
 
+#if defined(__AVX2__)
+void verify_coupled_spmv(MPI_Comm comm) {
+    using namespace eonsim;
+    int rank=0,size=1;
+    collective::check(comm,MPI_Comm_rank(comm,&rank));
+    collective::check(comm,MPI_Comm_size(comm,&size));
+    const int active=size==4?3:size;
+    constexpr PetscInt stride=21;
+    const PetscInt n=rank<active?stride:0,N=active*stride;
+    PetscOwner<Mat,MatDestroy> matrix;
+    EONSIM_PETSC(MatCreateAIJ(comm,n,n,N,N,n,nullptr,N-n,nullptr,matrix.put()));
+    Mat a=matrix.get();
+    EONSIM_PETSC(MatSetOption(a,MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_FALSE));
+    PetscOwner<Vec,VecDestroy> x,y,ref;
+    EONSIM_PETSC(MatCreateVecs(a,x.put(),y.put()));
+    EONSIM_PETSC(VecDuplicate(y.get(),ref.put()));
+    nonlinear_detail::OuterSpMV base,tiled;
+    const bool ghosts=!rank&&active>1;
+    for(int pass=0;pass<3;++pass) {
+        // A dense ALE tile, a shifted tile (uniform then nonuniform),
+        // and an almost matching tile whose first ALE column differs.
+        for(PetscInt i=0;i<n;++i) {
+            const int group=i/7,lane=i%7;
+            const int count=lane<4?14+(pass==2&&!group):group==1?2:6;
+            for(int j=0;j<count;++j) {
+                const int c=lane<4?j:group==1?7*j+lane:7*(j/3)+4+j%3-(group==2&&j<3);
+                const PetscInt row=rank*stride+i;
+                const auto row_factor=group==1&&lane>=4&&!pass?4:lane;
+                const double value=.019*(1+pass+row_factor-2*j);
+                EONSIM_PETSC(MatSetValue(a,row,rank*stride+c,value,INSERT_VALUES));
+                if(ghosts) EONSIM_PETSC(MatSetValue(a,row,stride+c,-.375*value,INSERT_VALUES));
+            }
+        }
+        EONSIM_PETSC(MatAssemblyBegin(a,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(a,MAT_FINAL_ASSEMBLY));
+        double* xx=nullptr;
+        EONSIM_PETSC(VecGetArrayWrite(x.get(),&xx));
+        for(PetscInt i=0;i<n;++i) xx[i]=std::sin((rank*stride+i+1)*.71*(pass+1));
+        EONSIM_PETSC(VecRestoreArrayWrite(x.get(),&xx));
+        const auto pin=size>1;
+        const int expected=n?(pass==2?1:2)*(ghosts?2:1):0;
+        if(!base.prepare(a,x.get(),false,true,true,pin)||
+           !tiled.prepare(a,x.get(),false,true,true,pin,true)||tiled.cache_hit()||
+           tiled.tile_count()!=expected||
+           !tiled.prepare(a,x.get(),false,true,true,pin,true)||!tiled.cache_hit())
+            throw std::runtime_error("Coupled SpMV tiled graph or cache mismatch");
+        base.apply(a,x.get(),ref.get());
+        EONSIM_PETSC(VecSet(y.get(),-123.));
+        tiled.apply(a,x.get(),y.get());
+        PetscBool same=PETSC_FALSE;
+        EONSIM_PETSC(VecEqual(y.get(),ref.get(),&same));
+        if(!same) throw std::runtime_error("Coupled SpMV changed streamed AIJ results");
+    }
+    if(!tiled.prepare(a,x.get(),false,true,true,size>1)||tiled.cache_hit()||tiled.tile_count())
+        throw std::runtime_error("Disabling coupled SpMV retained a tiled graph");
+}
+#endif
+
 void verify_outer_spmv(MPI_Comm comm) {
     using namespace eonsim;
     int rank=0,size=1;
@@ -1231,6 +1289,9 @@ int main(int argc,char** argv) {
         verify_arnoldi_panel(PETSC_COMM_WORLD);
         verify_lower_order(PETSC_COMM_WORLD);
         verify_outer_spmv(PETSC_COMM_WORLD);
+#if defined(__AVX2__)
+        verify_coupled_spmv(PETSC_COMM_WORLD);
+#endif
         verify_compact_transfer(PETSC_COMM_WORLD);
         verify_outer_fgmres(PETSC_COMM_WORLD);
         verify(PETSC_COMM_WORLD);

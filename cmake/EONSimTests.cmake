@@ -17,6 +17,11 @@
     endforeach()
     add_executable(verify_pc_plan tests/verify_pc_plan.cpp)
     target_link_libraries(verify_pc_plan PRIVATE EONSim::algebra)
+    add_executable(verify_fsi_coo_tiles tests/verify_fsi_coo_tiles.cpp)
+    target_link_libraries(verify_fsi_coo_tiles PRIVATE EONSim::algebra)
+    add_test(NAME verify_fsi_coo_tiles COMMAND verify_fsi_coo_tiles)
+    add_executable(verify_schur_wall tests/verify_schur_wall.cpp)
+    target_link_libraries(verify_schur_wall PRIVATE EONSim::algebra)
     add_executable(verify_form_graph tests/verify_form_graph.cpp)
     add_executable(verify_stokes2d_element tests/verify_stokes2d_element.cpp)
     add_executable(verify_stokes2d_layout tests/verify_stokes2d_layout.cpp)
@@ -211,6 +216,10 @@
         add_test(NAME pc_plan_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
             ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_pc_plan> ${MPIEXEC_POSTFLAGS})
         set_tests_properties(pc_plan_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
+            LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+        add_test(NAME schur_wall_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_schur_wall> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(schur_wall_mpi${ranks} PROPERTIES TIMEOUT 60 PROCESSORS ${ranks}
             LABELS "core;mpi-failure;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     endforeach()
     add_executable(verify_coo_jacobian tests/verify_coo_jacobian.cpp)

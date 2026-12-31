@@ -24,7 +24,7 @@ namespace {
 struct Options {
     int batch=1,restart=0;
     bool single=false,packed=false,adaptive=false,report=false,block_qr=false,trim=false,reuse=false,stream=false,pin=false;
-    bool parallel_spmv=false,pairs=false;
+    bool parallel_spmv=false,pairs=false,tiles=false,early=false;
 };
 #ifdef EON_OUTER_KSP_AVAILABLE
 using Owner=PetscOwner<Vec,VecDestroy>;
@@ -38,7 +38,7 @@ struct State {
     OuterSpMV op;
     NestProduct* split=nullptr;
     PetscLogEvent events[6]{};
-    Owner seed,residual,answer;
+    Owner seed,residual,answer,check_rhs;
     std::array<Owner,width> images;
     std::vector<Owner> storage;
     std::vector<Vec> z;
@@ -47,7 +47,7 @@ struct State {
     bool packed=false,lagged=false,fuse=false;
     bool fuse_vectors=false;
     PetscInt fused_products=0,fused_updates=0;
-    PetscInt parallel_calls=0,initial_pairs=-1;
+    PetscInt parallel_calls=0,initial_pairs=-1,tile_calls=0,initial_tiles=-1;
     int spmv_team=1;
     double previous_diag=0.,previous_rhs=0.,pack_seconds=0.;
     PetscInt n=0;
@@ -80,14 +80,20 @@ struct State {
             });
             auto make=[&](Owner& v){ EONSIM_PETSC(VecDuplicate(ksp->vec_rhs,v.put())); };
             make(seed); make(answer); make(residual);
+            if(opt.early) make(check_rhs);
             for(int j=0;j<(bi.mode?3:opt.batch);++j) make(images[j]);
             for(std::size_t i=0;i<z.size();++i) { make(storage[i]); z[i]=storage[i].get(); }
         }
         EONSIM_PETSC(KSPGetOperators(ksp,&A,nullptr));
         const auto begin=opt.report?MPI_Wtime():0.;
         split=opt.packed?NestProduct::find(A):nullptr;
-        packed=split||(opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse,opt.stream,opt.pin));
+        packed=split||(opt.packed&&op.prepare(A,ksp->vec_rhs,opt.trim,opt.reuse,opt.stream,opt.pin,opt.tiles));
         if(opt.pairs&&(!packed||split)) throw std::runtime_error("Interleaved panels require packed AIJ");
+        if(opt.tiles&&(!packed||split)) throw std::runtime_error("Coupled tiles require packed AIJ");
+        if(opt.tiles&&initial_tiles<0) {
+            const PetscInt count=op.tile_count();
+            collective::check(comm,MPI_Allreduce(&count,&initial_tiles,1,MPIU_INT,MPI_SUM,comm));
+        } else if(!opt.tiles) initial_tiles=-1;
         // One global count on the first graph: rank 0 could own solid rows only.
         if(opt.pairs&&initial_pairs<0) {
             op.set_pairs(true);
@@ -97,7 +103,7 @@ struct State {
         extra=batches=cycles=cols=0;
         dot_vectors=0;
         fused_products=fused_updates=0;
-        parallel_calls=0;
+        parallel_calls=tile_calls=0;
         spmv_team=1;
         const auto flags=fsi_kernels();
         if(bi.mode) bi.start(ksp->vec_rhs);
@@ -115,7 +121,7 @@ struct State {
             ++parallel_calls;
         });
 #endif
-        else if(packed) timed(multiply,[&]{ op.apply(A,x,w); });
+        else if(packed) timed(multiply,[&]{ op.apply(A,x,w); tile_calls+=opt.tiles; });
         else EONSIM_PETSC(MatMult(A,x,w));
     }
     void sum(double* values,int count) {
@@ -494,6 +500,12 @@ struct State {
         allocate(ksp);
         ksp->its=0;
         ksp->reason=KSP_CONVERGED_ITERATING;
+        op.phases={};
+        op.phases.enabled=opt.early;
+        // Observe existing search directions without another PCApply. Extra
+        // products use the original operator and a private residual vector.
+        double initial=0.,unit_defect=-1.,started=0.,excluded=0.;
+        double early[6]={-1.,-1.,-1.,-1.,-1.,-1.};
         int residual_products=0;
         bool plain=false;
         if(!limit) limit=opt.restart;
@@ -517,6 +529,7 @@ struct State {
             }
             if(ksp->reason) break;
             if(!(beta>0.)||!std::isfinite(beta)) { ksp->reason=KSP_DIVERGED_BREAKDOWN; break; }
+            if(opt.early&&!ksp->its) { initial=beta; started=MPI_Wtime(); }
             g[0]=beta;
             EONSIM_PETSC(VecScale(v,1./beta));
             store(0,v);
@@ -543,7 +556,14 @@ struct State {
                         assert(cursor==static_cast<std::size_t>(n));
                         if(opt.report) dot_vectors+=basis.dot_vectors(count);
                         ++fused_products;
+                        tile_calls+=opt.tiles;
                     } else product(z[start+j],images[j].get());
+                    if(opt.early&&!ksp->its) {
+                        const double t=MPI_Wtime();
+                        EONSIM_PETSC(VecWAXPY(check_rhs.get(),-1.,images[0].get(),input));
+                        EONSIM_PETSC(VecNorm(check_rhs.get(),NORM_2,&unit_defect));
+                        excluded+=MPI_Wtime()-t;
+                    }
                     if(j+1<q) {
                         if(j==0) EONSIM_PETSC(VecWAXPY(seed.get(),-1.,input,images[j].get()));
                         else EONSIM_PETSC(VecAYPX(seed.get(),-1.,images[j].get()));
@@ -561,6 +581,17 @@ struct State {
                 if(cols==start) { ksp->reason=KSP_DIVERGED_BREAKDOWN; break; }
                 // Check convergence at block boundaries, never beyond max_it.
                 check(ksp,std::abs(g[cols]));
+                if(opt.early&&(ksp->its==1||ksp->its==5||ksp->its==10)) {
+                    const auto i=ksp->its==1?0:ksp->its==5?2:4;
+                    const double t=MPI_Wtime();
+                    early[i+1]=t-started-excluded;
+                    solution(ksp,answer.get());
+                    EONSIM_PETSC(MatMult(A,answer.get(),check_rhs.get()));
+                    EONSIM_PETSC(VecAYPX(check_rhs.get(),-1.,ksp->vec_rhs));
+                    EONSIM_PETSC(VecNorm(check_rhs.get(),NORM_2,&early[i]));
+                    early[i]/=initial;
+                    excluded+=MPI_Wtime()-t;
+                }
                 if(ksp->reason||cols<start+q||h[(cols-1)*ld+cols]==0.) break;
                 if(lagged) {
                     std::swap(residual,images[0]);
@@ -592,6 +623,16 @@ struct State {
                 cycles,applied,completed,budget,limit,opt.batch,int(packed),batches,extra));
         }
         if(!ksp->reason) ksp->reason=KSP_DIVERGED_ITS;
+        if(opt.early) {
+            const auto& m=op.phases;
+            double local[]={m.post,m.local,m.wait,m.remote,early[1],early[3],early[5]},peak[7]{};
+            collective::check(comm,MPI_Reduce(local,peak,7,MPI_DOUBLE,MPI_MAX,0,comm));
+            EONSIM_PETSC(PetscPrintf(comm,"early_krylov initial=%.13g unit_defect=%.13g "
+                "r1=%.13g r5=%.13g r10=%.13g t1=%.10g t5=%.10g t10=%.10g "
+                "post=%.10g local=%.10g wait=%.10g remote=%.10g\n",
+                initial,unit_defect,early[0],early[2],early[4],peak[4],peak[5],peak[6],
+                peak[0],peak[1],peak[2],peak[3]));
+        }
         if(opt.report&&bi.mode) EONSIM_PETSC(PetscPrintf(comm,
             "bipn mode=%d batch=%d fuse=%d steps=%lld fused=%d dropped=%d retained=%d reductions=%d fallback=%d triples=%d\n",
             bi.mode,int(bi.batch),int(bi.fuse),static_cast<long long>(ksp->its),bi.fused,bi.dropped,
@@ -599,10 +640,12 @@ struct State {
         if(opt.report) EONSIM_PETSC(PetscPrintf(comm,
             "outer_pack packed=%d cache_hit=%d residual_products=%d prepare_seconds=%.12g persistent=%d single=%d "
             "arnoldi_lanes=%d arnoldi_dot_vectors_rank0=%llu fused_products=%lld fused_updates=%lld "
-            "spmv_team=%d spmv_parallel_calls=%lld paired=%d initial_pairs=%lld\n",
+            "spmv_team=%d spmv_parallel_calls=%lld paired=%d initial_pairs=%lld "
+            "tiles=%d tile_calls=%lld initial_tiles=%lld\n",
             int(packed),int(split||(packed&&op.cache_hit())),residual_products,pack_seconds,int(!split&&packed&&op.persistent()),int(opt.single),
             ArnoldiPanel::lanes,static_cast<unsigned long long>(dot_vectors),static_cast<long long>(fused_products),
-            static_cast<long long>(fused_updates),spmv_team,static_cast<long long>(parallel_calls),int(opt.pairs),static_cast<long long>(opt.pairs?initial_pairs:0)));
+            static_cast<long long>(fused_updates),spmv_team,static_cast<long long>(parallel_calls),int(opt.pairs),static_cast<long long>(opt.pairs?initial_pairs:0),
+            int(opt.tiles),static_cast<long long>(tile_calls),static_cast<long long>(opt.tiles?initial_tiles:0)));
     }
 };
 
@@ -625,7 +668,7 @@ PetscErrorCode build(KSP ksp,Vec dest,Vec* out) {
 }
 PetscErrorCode reset(KSP ksp) {
     auto& w=state(ksp);
-    w.storage.clear(); w.z.clear(); w.answer={}; w.seed={}; w.residual={}; w.images={};
+    w.storage.clear(); w.z.clear(); w.answer={}; w.check_rhs={}; w.seed={}; w.residual={}; w.images={};
     w.bi.mask={}; w.bi.reference={};
     w.cols=w.limit=0;
     return PETSC_SUCCESS;
@@ -660,7 +703,7 @@ void configure_outer_fgmres(KSP ksp,bool eligible,const std::vector<unsigned cha
     const auto comm=PetscObjectComm(reinterpret_cast<PetscObject>(ksp));
     PetscBool enabled=PETSC_FALSE,single=PETSC_FALSE,packed=PETSC_FALSE,adaptive=PETSC_FALSE,report=PETSC_FALSE;
     PetscBool block_qr=PETSC_FALSE,trim=PETSC_FALSE,reuse=PETSC_FALSE,stream=PETSC_FALSE,pin=PETSC_FALSE;
-    PetscBool pairs=PETSC_FALSE;
+    PetscBool pairs=PETSC_FALSE,tiles=PETSC_FALSE,early=PETSC_FALSE;
     PetscInt batch=1,restart=0,mode=0,spmv_threads=1;
     PetscBool combine=PETSC_FALSE,batched=PETSC_FALSE,verify=PETSC_FALSE;
     collective::local_stage(comm,"Outer FGMRES options",[&] {
@@ -672,6 +715,8 @@ void configure_outer_fgmres(KSP ksp,bool eligible,const std::vector<unsigned cha
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_single",&single,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv",&packed,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv_pairs",&pairs,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_early_audit",&early,nullptr));
+        EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_spmv_tiles",&tiles,nullptr));
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-eon_outer_spmv_threads",&spmv_threads,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_adaptive",&adaptive,nullptr));
         EONSIM_PETSC(PetscOptionsGetBool(nullptr,nullptr,"-eon_outer_report",&report,nullptr));
@@ -692,17 +737,22 @@ void configure_outer_fgmres(KSP ksp,bool eligible,const std::vector<unsigned cha
         EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scaled));
         eligible=eligible&&side==PC_RIGHT&&!scaled;
     }
-    const PetscInt options[]={enabled,single,packed,spmv_threads,adaptive,report,batch,restart,block_qr,trim,reuse,stream,pin,mode,combine,batched,verify,pairs,eligible};
+    const PetscInt options[]={enabled,single,packed,spmv_threads,adaptive,report,batch,restart,block_qr,trim,reuse,stream,pin,mode,combine,batched,verify,pairs,tiles,early,eligible};
     constexpr int count=sizeof(options)/sizeof(PetscInt);
     PetscInt lo[count]{},hi[count]{};
     collective::check(comm,MPI_Allreduce(options,lo,count,MPIU_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(options,hi,count,MPIU_INT,MPI_MAX,comm));
     if(!std::equal(lo,lo+count-1,hi)||(!enabled&&(single||packed||adaptive||report||block_qr||trim||reuse||stream||pin||batch!=1)))
         throw std::runtime_error("Inconsistent or missing -eon_outer option");
+    if(early&&(!enabled||!packed||batch!=1||mode||spmv_threads!=1))
+        throw std::runtime_error("Early residuals need packed, single-vector outer FGMRES");
     if(pairs&&(!stream||spmv_threads!=1||mode))
         throw std::runtime_error("Interleaving needs single-threaded streamed AIJ without BIPN");
+    if(tiles&&(!stream||pairs||spmv_threads!=1||mode))
+        throw std::runtime_error("Coupled tiles need single-threaded streamed AIJ without interleaving or BIPN");
 #ifndef __AVX2__
     if(pairs) throw std::runtime_error("Interleaving requires AVX2");
+    if(tiles) throw std::runtime_error("Coupled tiles require AVX2");
 #endif
     if(spmv_threads!=1&&(spmv_threads!=2||!packed||mode))
         throw std::runtime_error("-eon_outer_spmv_threads expects 1 or 2, with packed non-BIPN SpMV for 2");
@@ -733,7 +783,7 @@ void configure_outer_fgmres(KSP ksp,bool eligible,const std::vector<unsigned cha
         panel.configure(fields);
     });
     state(ksp).opt={static_cast<int>(batch),static_cast<int>(restart),bool(single),bool(packed),
-                    bool(adaptive),bool(report),bool(block_qr),bool(trim),bool(reuse),bool(stream),bool(pin),spmv_threads==2,bool(pairs)};
+                    bool(adaptive),bool(report),bool(block_qr),bool(trim),bool(reuse),bool(stream),bool(pin),spmv_threads==2,bool(pairs),bool(tiles),bool(early)};
 #else
     throw std::runtime_error("Outer Arnoldi requires real double PETSc 3.23+ with solver extension headers");
 #endif

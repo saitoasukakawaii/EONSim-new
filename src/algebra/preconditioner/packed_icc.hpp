@@ -186,6 +186,14 @@ struct Context {
     PetscBool stream=PETSC_FALSE;
     PetscBool compact=PETSC_FALSE;
     PetscBool fold=PETSC_FALSE;
+    PetscBool pair_tiles=PETSC_FALSE;
+    std::size_t tile_pairs=0;
+#ifdef __AVX2__
+    // Back substitution consumes complete target components, unlike the
+    // forward scatter. Pack its rows in sweep order once per numeric factor.
+    struct alignas(32) Transpose { double row[3][4]; };
+    std::vector<Transpose> reverse_tiles;
+#endif
     bool solid=false,folded=false;
     PetscBool balance=PETSC_FALSE;
     PetscBool pair_schedule=PETSC_FALSE;
@@ -257,6 +265,61 @@ struct Context {
         p.d1=add_product(c,p.u12,p.d1);
     }
 
+#ifdef __AVX2__
+    void pack_pairs() {
+        for(const auto& p:panels) tile_pairs+=p.tiles/2;
+        if(!tile_pairs) return;
+        reverse_tiles.resize(tile_count);
+        std::size_t offset=0;
+        for(auto it=panels.rbegin();it!=panels.rend();++it) {
+            const auto* v=values.data()+it->value;
+            for(int j=0;j<it->tiles;++j,v+=9) {
+                auto& dst=reverse_tiles[offset++];
+                for(int k=0;k<3;++k) {
+                    for(int l=0;l<3;++l) dst.row[k][l]=v[3*l+k];
+                    dst.row[k][3]=0.;
+                }
+            }
+        }
+    }
+
+    // Accumulate all three output components in SIMD lanes. Three partial
+    // vectors per parity preserve the compact kernel's even/odd split, odd
+    // tail and final (0+2)+(1+3) reduction without a horizontal sum per row.
+    inline void paired_dot(const Panel& p,const double* t,const std::uint16_t* c,
+                           double& z,double& y,double& w) const {
+        const auto* a=reverse_tiles.data()+(tile_count-p.column-p.tiles);
+        auto u0=_mm256_setzero_pd(),u1=u0,u2=u0,v0=u0,v1=u0,v2=u0;
+        int j=0;
+        for(;j+1<p.tiles;j+=2,a+=2) {
+            if(lookahead&&j+5<p.tiles) {
+                _mm_prefetch(reinterpret_cast<const char*>(t+c[j+4]),_MM_HINT_T0);
+                _mm_prefetch(reinterpret_cast<const char*>(t+c[j+5]),_MM_HINT_T0);
+            }
+            const auto* x=t+c[j];
+            const auto* b=t+c[j+1];
+            u0=tile_add(_mm256_broadcast_sd(x),a[0].row[0],u0);
+            v0=tile_add(_mm256_broadcast_sd(b),a[1].row[0],v0);
+            u1=tile_add(_mm256_broadcast_sd(x+1),a[0].row[1],u1);
+            v1=tile_add(_mm256_broadcast_sd(b+1),a[1].row[1],v1);
+            u2=tile_add(_mm256_broadcast_sd(x+2),a[0].row[2],u2);
+            v2=tile_add(_mm256_broadcast_sd(b+2),a[1].row[2],v2);
+        }
+        u0=_mm256_add_pd(u0,v0);
+        u1=_mm256_add_pd(u1,v1);
+        u2=_mm256_add_pd(u2,v2);
+        if(j<p.tiles) {
+            const auto* x=t+c[j];
+            u0=tile_add(_mm256_broadcast_sd(x),a->row[0],u0);
+            u1=tile_add(_mm256_broadcast_sd(x+1),a->row[1],u1);
+            u2=tile_add(_mm256_broadcast_sd(x+2),a->row[2],u2);
+        }
+        alignas(32) double sum[4];
+        _mm256_store_pd(sum,_mm256_add_pd(_mm256_add_pd(u0,u2),u1));
+        z+=sum[0]; y+=sum[1]; w+=sum[2];
+    }
+#endif
+
     // F = U^T D U. In the scalar SeqSBAIJ ICC representation, each row
     // contains -U above the diagonal followed by the reciprocal pivot.
     // Consecutive rows of vector elements often have identical tails after
@@ -267,6 +330,10 @@ struct Context {
 #endif
         panels.clear();
         tile_count=0;
+        tile_pairs=0;
+#ifdef __AVX2__
+        reverse_tiles.clear();
+#endif
         padded_columns=0;
         nodal=false;
         folded=false;
@@ -347,6 +414,9 @@ struct Context {
         // Each four-lane load from a three-wide coefficient row overlaps
         // the next row. The corresponding fourth work lane is always zero.
         if(nodal) values.push_back(0.);
+#ifdef __AVX2__
+        if(pair_tiles&&solid&&nodal) pack_pairs();
+#endif
 #ifdef _OPENMP
         if(threads>1) {
             auto plan=std::make_unique<Levels>();
@@ -373,9 +443,10 @@ struct Context {
         return true;
     }
 
-    template<bool scale,bool nodes=false,bool Fold=false>
+    template<bool scale,bool nodes=false,bool Fold=false,bool Pair=false>
     void backward(const Panel& p,double* t) const {
         static_assert(!Fold||(nodes&&!scale));
+        static_assert(!Pair||(nodes&&!scale));
         constexpr int width=nodes?3:4;
         const auto i=p.first;
         const auto* c=columns.data()+p.column;
@@ -385,6 +456,11 @@ struct Context {
         if(Fold||p.triple) {
             double y=t[i+1],w=t[i+2];
             if constexpr(scale) {y*=p.d1;w*=p.d2;}
+#ifdef __AVX2__
+            if constexpr(Pair) {
+                if(p.tiles) paired_dot(p,t,c,z,y,w);
+            } else
+#endif
             if(p.tiles) {
 #ifdef __AVX2__
                 auto u0=_mm256_setzero_pd(),u1=u0,u2=u0;
@@ -429,7 +505,7 @@ struct Context {
                 c+=p.tiles;
             }
             if constexpr(!Fold) {
-                for(PetscInt j=0;j<p.count;++j,a+=3) {
+                if constexpr(!Pair) for(PetscInt j=0;j<p.count;++j,a+=3) {
                     const double v=t[c[j]];
                     z=add_product(a[0],v,z);
                     y=add_product(a[1],v,y);
@@ -536,9 +612,10 @@ struct Context {
     }
 #endif
 
-    template<bool nodes,bool Prefetch=false,bool Fold=false>
+    template<bool nodes,bool Prefetch=false,bool Fold=false,bool Pair=false>
     void serial_solve(const double* rhs,double* x) {
         static_assert(!Fold||nodes);
+        static_assert(!Pair||nodes);
         constexpr int width=nodes?3:4;
         auto* t=work.data();
         if constexpr(nodes) {
@@ -568,7 +645,25 @@ struct Context {
                         return nodes?_mm256_set_pd(0.,s,s,s):_mm256_set1_pd(s);
                     };
                     const auto u0=broadcast(z),u1=broadcast(y),u2=broadcast(w);
-                    for(int j=0;j<p.tiles;++j,a+=3*width) {
+                    int j=0;
+                    // Distinct nodal columns are disjoint four-lane windows.
+                    // Two update chains can run concurrently, including on
+                    // sparse tails with non-consecutive target indices.
+                    if constexpr(Pair) for(;j+1<p.tiles;j+=2,a+=18) {
+                        if constexpr(Prefetch) if(j+5<p.tiles) {
+                            _mm_prefetch(reinterpret_cast<const char*>(t+c[j+4]),_MM_HINT_T0);
+                            _mm_prefetch(reinterpret_cast<const char*>(t+c[j+5]),_MM_HINT_T0);
+                        }
+                        auto* d0=t+c[j];
+                        auto* d1=t+c[j+1];
+                        auto v0=tile_add(u0,a,_mm256_loadu_pd(d0));
+                        auto v1=tile_add(u0,a+9,_mm256_loadu_pd(d1));
+                        v0=tile_add(u1,a+3,v0);
+                        v1=tile_add(u1,a+12,v1);
+                        _mm256_storeu_pd(d0,tile_add(u2,a+6,v0));
+                        _mm256_storeu_pd(d1,tile_add(u2,a+15,v1));
+                    }
+                    for(;j<p.tiles;++j,a+=3*width) {
                         if constexpr(Prefetch) if(j+4<p.tiles) _mm_prefetch(
                             reinterpret_cast<const char*>(t+c[j+4]),_MM_HINT_T0);
                         auto* dst=t+c[j];
@@ -592,7 +687,7 @@ struct Context {
         if(interleave) {
             // Finalize the permutation while a completed panel is still hot.
             for(auto it=panels.rbegin();it!=panels.rend();++it) {
-                backward<false,nodes,Fold>(*it,t);
+                backward<false,nodes,Fold,Pair>(*it,t);
                 const auto i=it->first;
                 const auto base=nodes?i/4*3:i;
                 x[order[base]]=t[i];
@@ -603,7 +698,7 @@ struct Context {
             }
             return;
         }
-        for(auto it=panels.rbegin();it!=panels.rend();++it) backward<false,nodes,Fold>(*it,t);
+        for(auto it=panels.rbegin();it!=panels.rend();++it) backward<false,nodes,Fold,Pair>(*it,t);
         if constexpr(nodes) {
             for(std::size_t i=0,j=0;i<order.size();i+=3,j+=4) {
                 x[order[i]]=t[j]; x[order[i+1]]=t[j+1]; x[order[i+2]]=t[j+2];
@@ -612,6 +707,14 @@ struct Context {
     }
 
     void serial_apply(const double* rhs,double* x) {
+#ifdef __AVX2__
+        if(tile_pairs) {
+            if(folded&&lookahead) return serial_solve<true,true,true,true>(rhs,x);
+            if(folded) return serial_solve<true,false,true,true>(rhs,x);
+            if(lookahead) return serial_solve<true,true,false,true>(rhs,x);
+            return serial_solve<true,false,false,true>(rhs,x);
+        }
+#endif
         if(folded&&lookahead) serial_solve<true,true,true>(rhs,x);
         else if(folded) serial_solve<true,false,true>(rhs,x);
         else if(lookahead&&nodal) serial_solve<true,true>(rhs,x);
@@ -680,7 +783,7 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
         ctx->factor_seconds+=MPI_Wtime()-start;
         ++ctx->factors;
     }
-    if(ctx->timing||ctx->report||ctx->fold) {
+    if(ctx->timing||ctx->report||ctx->fold||ctx->pair_tiles) {
         const char* prefix=nullptr;
         PetscCall(MatGetOptionsPrefix(a,&prefix));
         if(!prefix||!*prefix) PetscCall(MatGetOptionsPrefix(f,&prefix));
@@ -726,10 +829,11 @@ inline PetscErrorCode numeric(Mat f,Mat a,const MatFactorInfo* info) {
         }
 #endif
         PetscCall(PetscPrintf(PETSC_COMM_SELF,"eon_icc rank=%d packed=%d rows=%zu panels=%zu "
-            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu stream=%d padded=%zu compact=%d interleave=%d paired=%d original_levels=%zu solid=%d fold=%d\n",
+            "threads=%" PetscInt_FMT " team=%d levels=%zu probe_relative=%.12g tiles=%zu stream=%d padded=%zu compact=%d interleave=%d paired=%d original_levels=%zu solid=%d fold=%d pair_tiles=%d tile_pairs=%zu\n",
             rank,int(ok),ctx->order.size(),ctx->panels.size(),ctx->threads,team,depth,relative,ctx->tile_count,
             int(ok&&!ctx->nodal&&ctx->stream&&ctx->threads==1&&ctx->tile_count),ctx->padded_columns,int(ok&&ctx->nodal),int(ok&&ctx->interleave),
-            int(ok&&ctx->pair_schedule&&team==2),original,int(ctx->solid),int(ok&&ctx->folded)));
+            int(ok&&ctx->pair_schedule&&team==2),original,int(ctx->solid),int(ok&&ctx->folded),
+            int(ok&&ctx->tile_pairs!=0),ok?ctx->tile_pairs:std::size_t(0)));
     }
     PetscCall(PetscInfo(f,"eon_icc: packed=%d rows=%zu panels=%zu\n",int(ok),ctx->order.size(),ctx->panels.size()));
     return PETSC_SUCCESS;
@@ -793,6 +897,7 @@ inline PetscErrorCode create(Mat a,MatFactorType type,Mat* f) {
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_stream",&ctx->stream,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_compact",&ctx->compact,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_fold",&ctx->fold,nullptr));
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_pair_tiles",&ctx->pair_tiles,nullptr));
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-eon_icc_report",&ctx->report,nullptr));
     ctx->symbolic=reinterpret_cast<Symbolic>(op);
     PetscCall(PetscObjectContainerCompose(reinterpret_cast<PetscObject>(*f),key,ctx.get(),[](void** p) {

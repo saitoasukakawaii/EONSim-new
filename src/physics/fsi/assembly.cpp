@@ -393,7 +393,10 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
         // Exercise a completed batch before the fault whenever this
         // verification partition has one. Its COO values or ordinary
         // insertion stash must remain safe to discard/drain on failure.
-        const auto failure_begin=count_cells>batch_size?batch_size:std::size_t(0);
+        // With residual COO each cell owns a distinct interval, so a
+        // residual-only pass can use the entire list without staging.
+        const auto width=options.coo_tiles?(j?FsiCooTiles::tile:count_cells):batch_size;
+        const auto failure_begin=count_cells>width?width:std::size_t(0);
         const auto record_failure=[&](std::size_t item) {
             const auto failure=std::current_exception();
             int severity=2;
@@ -412,7 +415,7 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
             }
         };
         // One team per callback, with bounded buffers reused by every
-        // batch. All threads take both barriers even after a failure.
+        // batch. All threads take the same barriers even after a failure.
 #ifdef _OPENMP
 #pragma omp parallel num_threads(options.threads)
 #endif
@@ -426,8 +429,8 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
                 }
             }
 #endif
-            for(std::size_t begin=0;begin<count_cells;begin+=batch_size) {
-                const auto count=std::min(batch_size,count_cells-begin);
+            for(std::size_t begin=0;begin<count_cells;begin+=width) {
+                const auto count=std::min(width,count_cells-begin);
 #ifdef _OPENMP
 #pragma omp for schedule(static)
 #endif
@@ -440,7 +443,8 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
 #endif
                         auto& [residual,tangent]=workspace.workers[worker];
                         const auto e=cell_index(begin+item); const auto& cell=assembly_plan.cells[e];
-                        // Workers own distinct slots. Only the master adds to shared COO values.
+                        // Workers own distinct slots. A barrier separates
+                        // element ownership from destination ownership.
                         auto* slot=coo_jacobian&&assembly_plan.direct_batch?
                             workspace.batch_tangent.get()+item*workspace.batch_stride*workspace.batch_stride:nullptr;
                         local_residual(e,full,j!=nullptr,cell.active,residual,tangent,workspace.unmeasured,false,nullptr,slot);
@@ -456,6 +460,46 @@ void FsiStepAssembly<Elastic>::assemble_phase(const std::vector<double>& x,Vec r
                 }
                 // The omp-for barrier completes all kernel writes. Only
                 // thread zero (the MPI main thread) enters PETSc/logging.
+                if(options.coo_tiles) {
+                    if(!j) break;
+                    const auto event=workspace.events.insert;
+                    // A failed log begin must not strand peers inside a
+                    // worksharing construct. Publish its status first.
+#ifdef _OPENMP
+#pragma omp master
+#endif
+                    {
+                        try {
+                            if(!error&&event>=0) EONSIM_PETSC(PetscLogEventBegin(event,nullptr,nullptr,nullptr,nullptr));
+                        } catch(...) { record_failure(begin); }
+                    }
+#ifdef _OPENMP
+#pragma omp barrier
+#endif
+                    if(error) break;
+                    const auto first=begin/FsiCooTiles::tile*workspace.workers.size();
+#ifdef _OPENMP
+#pragma omp for schedule(static)
+#endif
+                    for(int queue=0;queue<options.threads;++queue)
+                        workspace.tiles.scatter(first+queue,workspace.batch_tangent.get(),coo_values,mesh_dt);
+#ifdef _OPENMP
+#pragma omp master
+#endif
+                    {
+                        try {
+                            if(event>=0) EONSIM_PETSC(PetscLogEventEnd(event,nullptr,nullptr,nullptr,nullptr));
+                            if(workspace.verify_insert_failure&&mesh.rank==0&&begin==failure_begin&&
+                               !workspace.batch_failure_injected) workspace.inject_batch_failure(options,begin);
+                        } catch(...) { record_failure(begin); }
+                        stop=static_cast<bool>(error);
+                    }
+#ifdef _OPENMP
+#pragma omp barrier
+#endif
+                    if(stop) break;
+                    continue;
+                }
 #ifdef _OPENMP
 #pragma omp master
 #endif

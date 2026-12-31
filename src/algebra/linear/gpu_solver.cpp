@@ -31,7 +31,7 @@ void configure(KSP solver,const Options& opt,OperatorFactory factory) {
     EONSIM_PETSC(KSPGetTolerances(solver,tolerances,tolerances+1,tolerances+2,&limit));
     std::memcpy(root,tolerances,sizeof(root));
     collective::check(comm,MPI_Bcast(root,3,MPIU_REAL,0,comm));
-    const PetscInt mode=(factory?1:0)|(opt.schur?2:0)|(opt.check_schur?4:0);
+    const PetscInt mode=(factory?1:0)|(opt.schur?2:0)|(opt.check_schur?4:0)|(opt.sell.share?8:0);
     PetscInt request[]={valid?1:0,restart,~restart,limit,~limit,std::memcmp(root,tolerances,sizeof(root))?0:1,
                         mode,~mode,opt.sell.height,~opt.sell.height,opt.sell.sigma,~opt.sell.sigma};
     collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,request,12,MPIU_INT,MPI_MIN,comm));

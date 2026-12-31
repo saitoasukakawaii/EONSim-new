@@ -1,6 +1,9 @@
 #pragma once
 #include "pc_internal.hpp"
 #include <cstring>
+#include <algorithm>
+#include <cmath>
+#include <vector>
 #include <memory>
 
 // Preserve FieldSplit's reusable submatrix and the KSP operator. Remove only
@@ -12,7 +15,53 @@ struct State {
     PetscOwner<PC,PCDestroy> base;
     PetscBool verify=PETSC_FALSE;
     PetscInt generation=0;
+    PetscReal budget=0.;
 };
+
+// Spend at most budget*abs(diagonal) of row 1-norm on weak edges of the
+// private AMG matrix. Read only the original assembled matrix. Re-evaluate
+// selection at every setup, including ranks with no owned ALE unknowns.
+inline PetscErrorCode prune(Mat p,Mat copy,PetscReal budget,PetscReal* worst) {
+    PetscFunctionBeginUser;
+    PetscInt begin,end;
+    PetscCall(MatGetOwnershipRange(p,&begin,&end));
+    std::vector<std::pair<PetscReal,PetscInt>> edges;
+    std::vector<PetscInt> columns;
+    std::vector<PetscScalar> zeros;
+    PetscReal local=0.;
+    for(PetscInt i=begin;i<end;++i) {
+        PetscInt n;
+        const PetscInt* c;
+        const PetscScalar* v;
+        PetscCall(MatGetRow(p,i,&n,&c,&v));
+        PetscReal diag=0.;
+        edges.clear();
+        for(PetscInt j=0;j<n;++j) {
+            const PetscReal a=PetscAbsScalar(v[j]);
+            if(c[j]==i) diag=a;
+            else if(a>0.) edges.emplace_back(a,c[j]);
+        }
+        PetscCall(MatRestoreRow(p,i,&n,&c,&v));
+        if(!diag) continue;
+        std::sort(edges.begin(),edges.end());
+        PetscReal used=0.;
+        columns.clear();
+        for(const auto& entry:edges) {
+            if(used+entry.first>budget*diag) break;
+            used+=entry.first;
+            columns.push_back(entry.second);
+        }
+        if(columns.empty()) continue;
+        zeros.assign(columns.size(),0.);
+        PetscCall(MatSetValues(copy,1,&i,static_cast<PetscInt>(columns.size()),columns.data(),
+                               zeros.data(),INSERT_VALUES));
+        local=std::max(local,used/diag);
+    }
+    PetscCall(MatAssemblyBegin(copy,MAT_FINAL_ASSEMBLY));
+    PetscCall(MatAssemblyEnd(copy,MAT_FINAL_ASSEMBLY));
+    PetscCallMPI(MPI_Allreduce(&local,worst,1,MPIU_REAL,MPI_MAX,PetscObjectComm((PetscObject)p)));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
 
 inline PetscErrorCode setup(PC shell) {
     PetscFunctionBeginUser;
@@ -23,6 +72,8 @@ inline PetscErrorCode setup(PC shell) {
     PetscCall(PCGetOperators(shell,nullptr,&p));
     PetscOwner<Mat,MatDestroy> copy;
     PetscCall(MatDuplicate(p,MAT_COPY_VALUES,copy.put()));
+    PetscReal worst=0.;
+    if(s->budget>0.) PetscCall(prune(p,copy.get(),s->budget,&worst));
     PetscCall(MatEliminateZeros(copy.get(),PETSC_TRUE));
     MatInfo old_info{},new_info{};
     PetscCall(MatGetInfo(p,MAT_GLOBAL_SUM,&old_info));
@@ -44,9 +95,15 @@ inline PetscErrorCode setup(PC shell) {
         PetscCall(VecNorm(y.get(),NORM_INFINITY,&norm));
         PetscCall(VecAXPY(z.get(),-1.,y.get()));
         PetscCall(VecNorm(z.get(),NORM_INFINITY,&diff));
-        diff/=1.+norm;
-        PetscCheck(!PetscIsInfOrNanReal(norm)&&diff>=0.&&diff<=128*PETSC_MACHINE_EPSILON,
-                   comm,PETSC_ERR_PLIB,"ALE pruning changed matrix action");
+        if(s->budget>0.) {
+            PetscReal scale,xnorm;
+            PetscCall(MatGetDiagonal(p,z.get()));
+            PetscCall(VecNorm(z.get(),NORM_INFINITY,&scale));
+            PetscCall(VecNorm(x.get(),NORM_INFINITY,&xnorm));
+            diff/=1.+scale*xnorm;
+        } else diff/=1.+norm;
+        PetscCheck(!PetscIsInfOrNanReal(norm)&&diff>=0.&&diff<=s->budget+128*PETSC_MACHINE_EPSILON,
+                   comm,PETSC_ERR_PLIB,"ALE pruning exceeded matrix action budget");
     }
     // A removed edge may become nonzero on a later numeric refresh. Never
     // repopulate a compressed matrix assuming SAME_NONZERO_PATTERN.
@@ -55,6 +112,8 @@ inline PetscErrorCode setup(PC shell) {
     PetscCall(PCSetOperators(amg,copy.get(),copy.get()));
     PetscCall(PCSetUp(amg));
     ++s->generation;
+    if(s->budget>0.) PetscCall(PetscPrintf(comm,"ale_budget budget=%.12g worst=%.12g\n",
+        (double)s->budget,(double)worst));
     PetscCall(PetscPrintf(comm,"ale_compact generation=%" PetscInt_FMT " before=%.0f after=%.0f check=%.12g\n",
         s->generation,old_info.nz_used,new_info.nz_used,(double)diff));
     PetscFunctionReturn(PETSC_SUCCESS);
@@ -76,6 +135,12 @@ inline void bind(MPI_Comm comm,KSP mesh,bool compact) {
     PetscBool enabled=PETSC_FALSE,verify=PETSC_FALSE;
     int ok=!PetscOptionsGetBool(nullptr,nullptr,"-eon_ale_compact",&enabled,nullptr);
     ok&=!PetscOptionsGetBool(nullptr,nullptr,"-eon_ale_verify",&verify,nullptr);
+    PetscReal budget=0.,lo=0.,hi=0.;
+    ok&=!PetscOptionsGetReal(nullptr,nullptr,"-eon_ale_drop_budget",&budget,nullptr);
+    ok&=std::isfinite(budget)&&budget>=0.&&budget<=.1&&(budget==0.||enabled);
+    EONSIM_PETSC(MPI_Allreduce(&budget,&lo,1,MPIU_REAL,MPI_MIN,comm));
+    EONSIM_PETSC(MPI_Allreduce(&budget,&hi,1,MPIU_REAL,MPI_MAX,comm));
+    ok&=lo==hi;
     int mask=ok?1<<((int)enabled+2*(int)verify):0,all=0;
     if(MPI_Allreduce(&mask,&all,1,MPI_INT,MPI_BAND,comm)!=MPI_SUCCESS)
         throw std::runtime_error("ALE setup vote failed");
@@ -102,6 +167,7 @@ inline void bind(MPI_Comm comm,KSP mesh,bool compact) {
     EONSIM_PETSC(PetscObjectReference(reinterpret_cast<PetscObject>(base)));
     *s->base.put()=base;
     s->verify=verify;
+    s->budget=budget;
     PetscOwner<PC,PCDestroy> shell;
     EONSIM_PETSC(PCCreate(comm,shell.put()));
     EONSIM_PETSC(PCSetOptionsPrefix(shell.get(),prefix));

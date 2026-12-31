@@ -5,7 +5,8 @@ namespace eonsim::gpu {
 struct SellOptions {
     int height=0; // zero keeps the CSR representation
     int sigma=1;
-    bool valid() const { return height>=0&&height<=256&&sigma>0&&(height||sigma==1); }
+    bool share=false;
+    bool valid() const { return height>=0&&height<=256&&sigma>0&&(height||(sigma==1&&!share)); }
 };
 
 struct Options {

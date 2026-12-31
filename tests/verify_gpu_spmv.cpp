@@ -64,20 +64,27 @@ void exercise(Mat a,SellOptions format,int pairs,int repeats,bool fixture,bool m
             const double residual_error=check_result(true);
             const auto stats=op->storage();
             require(stats.nnz>0&&stats.nnz<=stats.slots,"Invalid device matrix size");
-            require(stats.narrow_slots<=stats.slots&&stats.column_bytes<=stats.slots*sizeof(int)&&
-                    stats.column_bytes>=stats.slots*sizeof(int)-stats.narrow_slots*sizeof(std::uint16_t),
+            const bool share=op==&sell&&format.share;
+            require(stats.narrow_slots<=stats.column_slots&&stats.column_slots<=stats.slots&&
+                    stats.column_bytes<=stats.slots*sizeof(int)&&
+                    stats.column_bytes>=stats.column_slots*sizeof(int)-stats.narrow_slots*sizeof(std::uint16_t)&&
+                    (stats.shared_blocks?share&&stats.column_slots<stats.slots:stats.column_slots==stats.slots),
                     "Invalid device column storage");
             if(op==&sell) {
-                if(mixed) require(stats.narrow_slots>0&&stats.narrow_slots<stats.slots&&
+                if(mixed) require(stats.narrow_slots>0&&stats.narrow_slots<stats.column_slots&&
                                   stats.column_bytes<stats.slots*sizeof(int),"Missing mixed column encoding");
+                if(mixed&&share&&format.height>=16)
+                    require(stats.shared_blocks==1,"Missing shared SELL column lists");
                 require(stats.slots%format.height==0,"Incomplete SELL slice");
                 if(format.sigma==1) require(!stats.permuted,"Unsorted SELL changed row order");
                 if(fixture&&format.sigma>1) require(stats.permuted>0,"Missing SELL row order");
             }
             std::printf("spmv_check format=%s rows=%d columns=%d pass=%d nnz=%zu slots=%zu permuted=%zu bytes=%zu "
-                        "relative_inf=%.15g selected_relative_inf=%.15g narrow_slots=%zu column_bytes=%zu\n",
+                        "relative_inf=%.15g selected_relative_inf=%.15g narrow_slots=%zu column_bytes=%zu "
+                        "column_slots=%zu shared_blocks=%zu share_columns=%d\n",
                         op==&csr?"csr":"sell_c_sigma",int(m),int(n),step,stats.nnz,stats.slots,
-                        stats.permuted,op->bytes(),product_error,residual_error,stats.narrow_slots,stats.column_bytes);
+                        stats.permuted,op->bytes(),product_error,residual_error,stats.narrow_slots,stats.column_bytes,
+                        stats.column_slots,stats.shared_blocks,int(share));
         }
     }
     if(!pairs) return;
@@ -146,7 +153,8 @@ void probe() {
         EONSIM_PETSC(MatSetValue(wide.get(),0,0,1.,INSERT_VALUES));
         EONSIM_PETSC(MatSetValue(wide.get(),0,65536,-2.,INSERT_VALUES));
         for(int i=1;i<531;++i) {
-            const int len=i%11==0?0:(7*i)%30+2;
+            // Four rows share a list but have different FP64 coefficients.
+            const int group=(i-1)/4+1,len=i%11==0?0:(7*group)%30+2;
             for(int j=0;j<len;++j) {
                 const int col=65536+65535*j/(len-1);
                 EONSIM_PETSC(MatSetValue(wide.get(),i,col,0.125*(i-3*j+1),INSERT_VALUES));

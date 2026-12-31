@@ -9,21 +9,25 @@ import tempfile
 from benchmark_gpu_fsi import check_balance, compare_fields, compare_history, digest, require, rows, run_case
 
 
-def audit_storage(path, c, sigma, nnz):
+def audit_storage(path, c, sigma, nnz, share):
     text = path.read_text()
     records = rows(text, "gpu_sparse ")
     require(len(records) == len(rows(text, "gpu_solve ")) > 0, f"Missing storage reports in {path}")
     for r in records:
         require(r["format"] == ("sell_c_sigma" if c else "csr") and int(r["c"]) == c
                 and int(r["sigma"]) == sigma and int(r["nnz"]) == nnz and int(r["blocks"]) == 1
-                and int(r["pc_blocks"]) >= 2, "Unexpected root or Schur format")
+                and int(r["share_columns"]) == share and int(r["pc_blocks"]) >= 2,
+                "Unexpected root or Schur format")
         for prefix in ("", "pc_"):
             entries, slots = int(r[prefix+"nnz"]), int(r[prefix+"slots"])
             require(slots >= entries > 0 and (slots % c == 0 if c else slots == entries),
                     f"Invalid slice sizes in {path}")
             narrow, storage = int(r[prefix+"narrow_slots"]), int(r[prefix+"column_bytes"])
-            require(0 <= narrow <= slots and 4*slots - 2*narrow <= storage <= 4*slots
-                    and (c or narrow == 0), f"Invalid column encoding in {path}")
+            indices, shared = int(r[prefix+"column_slots"]), int(r[prefix+"shared_blocks"])
+            require(0 <= narrow <= indices <= slots and 4*indices - 2*narrow <= storage <= 4*slots
+                    and (c or narrow == 0) and 0 <= shared <= int(r[prefix+"blocks"])
+                    and bool(shared) == (indices < slots) and (share or not shared),
+                    f"Invalid column encoding in {path}")
             if sigma == 1:
                 require(int(r[prefix+"permuted_rows"]) == 0, f"Unexpected permutation in {path}")
     return records
@@ -38,14 +42,20 @@ def main():
     parser.add_argument("--rounds", type=int, default=4)
     parser.add_argument("--sell", nargs=2, action="append", metavar=("C", "SIGMA"), type=int,
                         help="Repeat to include several formats. Default is 32 256")
+    parser.add_argument("--unshared", nargs=2, action="append", metavar=("C", "SIGMA"), type=int,
+                        help="Also measure SELL with -eon_gpu_sell_share_columns false")
     parser.add_argument("--gpu-assembly", action="store_true", help="Enable CUDA fluid integration in every arm")
     parser.add_argument("--keep-fields", action="store_true")
     args = parser.parse_args()
     arms = {"csr": (0, 1)}
-    for c, sigma in args.sell or [(32, 256)]:
-        if not 1 <= c <= 256 or not 1 <= sigma <= 2147483647:
-            parser.error("Expected 1 <= C <= 256 and 1 <= sigma <= INT_MAX")
-        arms[f"sell_{c}_{sigma}"] = (c, sigma)
+    sharing = {"csr": False}
+    for kind, formats in (("sell", args.sell or [(32, 256)]), ("unshared", args.unshared or [])):
+        for c, sigma in formats:
+            if not 1 <= c <= 256 or not 1 <= sigma <= 2147483647:
+                parser.error("Expected 1 <= C <= 256 and 1 <= sigma <= INT_MAX")
+            label = f"{kind}_{c}_{sigma}"
+            arms[label] = (c, sigma)
+            sharing[label] = kind == "sell"
     if args.rounds < 1:
         parser.error("Expected at least one round")
     root, exe, work = args.reference.resolve(), args.gpu.resolve(), args.work.resolve()
@@ -66,7 +76,7 @@ def main():
     report = dict(reference=root.name, sha256={**original["sha256"], "gpu": digest(exe)},
                   gpu_assembly=args.gpu_assembly, steps=steps, restart=original["restart"], dt=original["dt"],
                   max_it=original["max_it"], rtol=original["rtol"], atol=original["atol"],
-                  formats=arms, requested_rounds=args.rounds, rounds=results)
+                  formats=arms, share_columns=sharing, requested_rounds=args.rounds, rounds=results)
     for k in range(1, args.rounds+1):
         trial = {}
         folder = nullcontext(work/f"round-{k}") if args.keep_fields else tempfile.TemporaryDirectory(dir=work)
@@ -81,13 +91,15 @@ def main():
                     flags.append("-fsi_gpu_assembly")
                 if c:
                     flags.extend(["-eon_gpu_sell", "-eon_gpu_sell_c", str(c), "-eon_gpu_sell_sigma", str(sigma)])
+                    if not sharing[label]:
+                        flags.extend(["-eon_gpu_sell_share_columns", "false"])
                 log = work/f"{label}-{k}.log"
                 out = folder/f"{label}.vtu"
                 record = run_case(exe, case, out, log, flags, True, steps, True, report["restart"],
                                   report["max_it"], report["dt"])
                 require(all(record[key] == base[key] for key in ("dofs", "nnz", "accepted_dt")),
                         f"System or time grid changed for {label}")
-                record["storage"] = audit_storage(log, c, sigma, record["nnz"])
+                record["storage"] = audit_storage(log, c, sigma, record["nnz"], sharing[label])
                 trial[label] = record
                 print(k, label, f"wall_s={record['wall_s']:.6g}", record["linear_iterations"], flush=True)
             # Include conversion and all output in process time. Re-read the

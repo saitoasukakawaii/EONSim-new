@@ -7,7 +7,7 @@
 namespace eonsim::gpu {
 struct SparseStorage {
     std::size_t nnz=0,slots=0,permuted=0,blocks=0;
-    std::size_t narrow_slots=0,column_bytes=0;
+    std::size_t narrow_slots=0,column_bytes=0,column_slots=0,shared_blocks=0;
     SparseStorage& operator+=(const SparseStorage& v) {
         nnz+=v.nnz;
         slots+=v.slots;
@@ -15,6 +15,8 @@ struct SparseStorage {
         blocks+=v.blocks;
         narrow_slots+=v.narrow_slots;
         column_bytes+=v.column_bytes;
+        column_slots+=v.column_slots;
+        shared_blocks+=v.shared_blocks;
         return *this;
     }
 };

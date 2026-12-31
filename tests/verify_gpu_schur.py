@@ -105,17 +105,20 @@ def verify(args, work):
         run(elastic, invalid, [*GPU, *SCHUR, flag, value], error="without lag or adaptive reuse")
 
     if args.spmv:
-        for c, sigma in ((32, 256), (7, 1), (16, 57), (8, 128)):
+        for c, sigma, share in ((32, 256, True), (7, 1, True), (16, 57, True),
+                                (8, 128, True), (256, 256, True), (32, 256, False)):
             result = subprocess.run([args.spmv.resolve(), "-eon_gpu", "-eon_gpu_sell", "-eon_gpu_sell_c", str(c),
-                                     "-eon_gpu_sell_sigma", str(sigma)], text=True, capture_output=True, timeout=90)
+                                     "-eon_gpu_sell_sigma", str(sigma), "-eon_gpu_sell_share_columns",
+                                     str(share).lower()], text=True, capture_output=True, timeout=90)
             checks = rows(result.stdout, "spmv_check ")
             mixed = [r for r in checks if r["format"] == "sell_c_sigma" and int(r["columns"]) == 131072]
             require(result.returncode == 0 and len(checks) == 12 and len(mixed) == 3 and all(
-                    0 < int(r["narrow_slots"]) < int(r["slots"]) and int(r["column_bytes"]) < 4*int(r["slots"])
+                    0 < int(r["narrow_slots"]) < int(r["column_slots"]) and int(r["column_bytes"]) < 4*int(r["slots"])
+                    and int(r["share_columns"]) == share and (not share or c < 16 or int(r["shared_blocks"]) == 1)
                     for r in mixed) and all(
                     float(r["relative_inf"]) < 1.e-11 and float(r["selected_relative_inf"]) < 1.e-11 for r in checks),
                     f"CSR/SELL operator test failed: {result.stdout} {result.stderr}")
-            print(f"sell rectangular c={c} sigma={sigma} refresh=ok max_relative_inf="
+            print(f"sell rectangular c={c} sigma={sigma} share={share} refresh=ok max_relative_inf="
                   f"{max(float(r['relative_inf']) for r in checks):.6g}", flush=True)
 
     tube = work / "tube"
@@ -134,7 +137,11 @@ def verify(args, work):
             ("vms", case, 1, 2), ("vms_mpi", case, 2, 1),
             ("vms_sell", case, 1, 2), ("vms_sell_mpi", case, 2, 1)]
     if args.extended:
+        mixed = work / "mixed"
+        subprocess.run([sys.executable, CASES / "fsi/generate_mixed_tube.py", "--output", mixed,
+                        "--kind", "hybrid", "--wall", "3", "--steps", "2"], check=True)
         jobs = [("vms_mpi4", case, 4, 2), ("vms_restart", case, 2, 2), ("vms_bjacobi", case, 2, 1),
+                ("vms_hybrid", mixed / "case.json", 1, 2), ("vms_hybrid_mpi", mixed / "case.json", 2, 2),
                 ("gamg", elastic, 2, 1), ("rigid", CASES / "fsi/rigid.yaml", 2, 1)]
     for name, path, ranks, steps in jobs:
         is_fsi = name != "fluid"
@@ -170,11 +177,15 @@ def verify(args, work):
         layouts = rows(log, "gpu_sparse ")
         require(len(layouts) == len(rows(log, "gpu_solve ")), "Missing sparse storage counts")
         for r in layouts:
+            require(int(r["share_columns"]) == sliced, "Incorrect SELL column sharing option")
             for prefix in ("", "pc_"):
                 slots = int(r[prefix + "slots"])
                 narrow = int(r[prefix + "narrow_slots"])
                 size = int(r[prefix + "column_bytes"])
-                require(0 <= narrow <= slots and 4*slots - 2*narrow <= size <= 4*slots
+                indices = int(r[prefix + "column_slots"])
+                shared = int(r[prefix + "shared_blocks"])
+                require(0 <= narrow <= indices <= slots and 4*indices - 2*narrow <= size <= 4*slots
+                        and 0 <= shared <= int(r[prefix + "blocks"]) and bool(shared) == (indices < slots)
                         and (sliced or narrow == 0), "Wrong sparse column storage")
         if sliced:
             require(all(r["format"] == "sell_c_sigma" and int(r["c"]) == c and int(r["sigma"]) == sigma
@@ -182,7 +193,8 @@ def verify(args, work):
                                 for p in ("", "pc_")) for r in layouts), "Wrong SELL layout")
             if vms:
                 require(any(int(r["permuted_rows"]) > 0 and int(r["pc_permuted_rows"]) > 0
-                            and int(r["narrow_slots"]) > 0 and int(r["pc_narrow_slots"]) > 0 for r in layouts)
+                            and int(r["narrow_slots"]) > 0 and int(r["pc_narrow_slots"]) > 0
+                            and int(r["shared_blocks"]) > 0 and int(r["pc_shared_blocks"]) > 0 for r in layouts)
                         and all(int(r["pc_blocks"]) >= 2 for r in layouts), "Missing SELL permutation in Schur")
         else:
             require(all(r["format"] == "csr" and r["nnz"] == r["slots"] and r["pc_nnz"] == r["pc_slots"]
@@ -197,6 +209,12 @@ def verify(args, work):
                 for key in ("position", "velocity", "fluid_force", "body_balance", "power_balance")),
                 "Rigid motion or force history mismatch")
         if vms:
+            if name.startswith("vms_hybrid"):
+                volume = rows(log, "gpu_fsi_volume ")
+                for mode in ("0", "1"):
+                    events = [r for r in volume if r["tangent"] == mode]
+                    require(sum(int(r["cells"]) for r in events) > sum(int(r["mapped_cells"]) for r in events) > 0,
+                            "Missing native tet or mapped cells in the GPU Schur solve")
             history = rows(log, "fsi_step=")
             require(len(history) == steps and all(float(r["accepted_dt"]) == .002
                     and abs(float(r["stage_body_balance"])) < 1.e-9

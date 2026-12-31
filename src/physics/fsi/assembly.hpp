@@ -1,6 +1,7 @@
 #pragma once
 #include "assembly_events.hpp"
 #include "assembly_plan.hpp"
+#include "coo_tiles.hpp"
 #include "boundary.hpp"
 #include "state.hpp"
 #include "rcr_coupling.hpp"
@@ -19,6 +20,7 @@ struct FsiExecutionOptions {
     gpu::Options gpu;
     PetscBool direct_vms=PETSC_FALSE,high_order=PETSC_FALSE;
     PetscBool finite_difference=PETSC_FALSE,coo=PETSC_FALSE,coo_runs=PETSC_TRUE,residual_coo=PETSC_TRUE;
+    PetscBool coo_tiles=PETSC_FALSE;
     PetscBool matrix_free=PETSC_FALSE,reduced_pc=PETSC_FALSE,partial_assembly=PETSC_FALSE;
     PetscBool action_simd=PETSC_FALSE,action_overlap=PETSC_FALSE,overlap=PETSC_FALSE;
     PetscBool assembly_report=PETSC_FALSE,step_timing=PETSC_FALSE,verify_projection_action=PETSC_FALSE;
@@ -60,6 +62,7 @@ struct FsiAssemblyWorkspace {
     // different workers on separate cache lines, even for residual-only calls.
     struct alignas(64) WorkerScratch {std::vector<double> residual,tangent;};
     std::vector<WorkerScratch> workers;
+    FsiCooTiles tiles;
     std::size_t batch_stride=0;
     // Uninitialized padding is never read. Only successful worker batches
     // publish cell.active.dofs() residuals and its square tangent per slot.

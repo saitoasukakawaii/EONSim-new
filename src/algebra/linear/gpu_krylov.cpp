@@ -437,14 +437,18 @@ public:
                 EONSIM_PETSC(PetscSynchronizedPrintf(team.comm,
                     "gpu_sparse rank=%d format=%s c=%d sigma=%d nnz=%llu slots=%llu permuted_rows=%llu blocks=%llu "
                     "pc_nnz=%llu pc_slots=%llu pc_permuted_rows=%llu pc_blocks=%llu "
-                    "narrow_slots=%llu column_bytes=%llu pc_narrow_slots=%llu pc_column_bytes=%llu\n",
+                    "narrow_slots=%llu column_bytes=%llu pc_narrow_slots=%llu pc_column_bytes=%llu "
+                    "share_columns=%d column_slots=%llu shared_blocks=%llu pc_column_slots=%llu pc_shared_blocks=%llu\n",
                     rank,team.sell.height?"sell_c_sigma":"csr",team.sell.height,team.sell.sigma,
                     static_cast<unsigned long long>(root.nnz),static_cast<unsigned long long>(root.slots),
                     static_cast<unsigned long long>(root.permuted),static_cast<unsigned long long>(root.blocks),
                     static_cast<unsigned long long>(blocks.nnz),static_cast<unsigned long long>(blocks.slots),
                     static_cast<unsigned long long>(blocks.permuted),static_cast<unsigned long long>(blocks.blocks),
                     static_cast<unsigned long long>(root.narrow_slots),static_cast<unsigned long long>(root.column_bytes),
-                    static_cast<unsigned long long>(blocks.narrow_slots),static_cast<unsigned long long>(blocks.column_bytes)));
+                    static_cast<unsigned long long>(blocks.narrow_slots),static_cast<unsigned long long>(blocks.column_bytes),
+                    int(team.sell.share),static_cast<unsigned long long>(root.column_slots),
+                    static_cast<unsigned long long>(root.shared_blocks),static_cast<unsigned long long>(blocks.column_slots),
+                    static_cast<unsigned long long>(blocks.shared_blocks)));
             }
             EONSIM_PETSC(PetscSynchronizedPrintf(team.comm,
                 "gpu_solve rank=%d device=%d method=%s operator=%s restart=%d pc=%s pc_path=%s rows=%d "

@@ -39,6 +39,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         flag("-fsi_fd_tangent",o.finite_difference);
         flag("-fsi_coo",o.coo);
         flag("-fsi_coo_runs",o.coo_runs);
+        flag("-fsi_coo_tiles",o.coo_tiles);
         flag("-fsi_residual_coo",o.residual_coo);
         flag("-fsi_assembly_report",o.assembly_report);
         flag("-fsi_step_timing",o.step_timing);
@@ -74,6 +75,14 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
                     "regular Tet, elastic ALE and pressure loading without inlet velocity, RCR or wall supports");
         }
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_threads",&o.threads,nullptr));
+        if(o.coo_tiles) {
+            PetscInt nest=0;
+            EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fsi_matnest",&nest,nullptr));
+            if(nest==5||!o.coo||!o.coo_runs||!o.residual_coo||o.threads<2||o.overlap||
+               mesh.reference_projection||o.matrix_free||o.finite_difference)
+                throw std::runtime_error("-fsi_coo_tiles needs threaded assembled analytic COO runs and "
+                    "residual COO without overlap, reference projection or native MatNest");
+        }
         char approximation[32]{},mode[32]{};
         EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_plan_schur_approx",approximation,sizeof(approximation),nullptr));
         o.pcd=std::string(approximation)=="pcd";
@@ -97,7 +106,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     });
     const std::int64_t local[]{
         !f.initial_field_file.empty(),static_cast<int>(f.solid_law),
-        o.direct_vms,o.finite_difference,o.coo,o.coo_runs,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
+        o.direct_vms,o.finite_difference,o.coo,o.coo_runs,o.coo_tiles,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
         o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
         o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,static_cast<int>(o.batch_failure),
         o.pcd,snes_mf,snes_mf_operator,mesh.general3d,o.high_order,mesh.reference_projection,f.elastic,config.inspect,
@@ -228,7 +237,12 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
         // Use the widest actual cell and retain bounded, disjoint worker slots.
         for(const auto& cell:assembly_plan.cells)
             batch_stride=std::max(batch_stride,static_cast<std::size_t>(cell.active.dofs()));
-        const auto slots=std::min(batch_size,assembly_plan.cells.size());
+        const auto slots=std::min(options.coo_tiles?FsiCooTiles::tile:batch_size,assembly_plan.cells.size());
+        if(options.coo_tiles) fsi_output_detail::output_stage(comm,"FSI COO tiles",[&] {
+            if(!assembly_plan.run_scatter)
+                throw std::runtime_error("FSI COO tiles require a compact run map");
+            tiles.build(assembly_plan.cells,assembly_plan.runs,batch_stride,workers.size());
+        });
         // C++17 new[] without () leaves scalar storage untouched. Static
         // worker copies provide the first useful writes, allowing first-touch
         // page placement where the OS and thread affinity support it.
@@ -257,8 +271,18 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
             static_cast<unsigned long long>(assembly_plan.runs.size()),map_bytes};
         unsigned long long totals[6]{};
         MPI_Reduce(contribution_counts,totals,6,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
+        if(options.coo_tiles) {
+            const unsigned long long local[]{static_cast<unsigned long long>(assembly_plan.cells.size()),
+                static_cast<unsigned long long>(tiles.spans.size()),
+                tiles.spans.size()*sizeof(FsiCooTiles::Span)+tiles.offsets.size()*sizeof(std::size_t)};
+            unsigned long long global[3]{};
+            MPI_Reduce(local,global,3,MPI_UNSIGNED_LONG_LONG,MPI_SUM,0,comm);
+            EONSIM_PETSC(PetscPrintf(comm,"fsi_coo_tiles workers=%d tile=%zu cells=%llu runs=%llu map_bytes=%llu\n",
+                int(options.threads),FsiCooTiles::tile,global[0],global[1],global[2]));
+        }
         EONSIM_PETSC(PetscPrintf(comm,"fsi_execution_plan residual_coo=%d residual_value_bytes=%llu residual_value_bytes_max=%llu threads_requested=%d batch_cells=%zu coo_contributions=%llu coo_scatter_bytes=%llu aij_block_cells=%llu aij_dense_fallback_cells=%llu coo_runs=%d coo_segments=%llu coo_map_bytes=%llu\n",
-            int(options.residual_coo),total,maximum,int(options.threads),options.threads>1?batch_size:std::size_t(1),totals[0],totals[1],totals[2],totals[3],
+            int(options.residual_coo),total,maximum,int(options.threads),
+            options.coo_tiles?FsiCooTiles::tile:(options.threads>1?batch_size:std::size_t(1)),totals[0],totals[1],totals[2],totals[3],
             int(assembly_plan.run_scatter),totals[4],totals[5]));
     }
     events.register_for_log_view();
@@ -267,7 +291,7 @@ FsiAssemblyWorkspace::FsiAssemblyWorkspace(MPI_Comm comm,const MeshPartition& me
 void FsiAssemblyWorkspace::inject_batch_failure(const FsiExecutionOptions& options,std::size_t begin) {
 
     batch_failure_injected=true;
-    batch_failure_batch=begin/batch_size;
+    batch_failure_batch=begin/(options.coo_tiles?FsiCooTiles::tile:batch_size);
 #ifdef _OPENMP
     batch_failure_thread=omp_get_thread_num(); batch_failure_team=omp_get_num_threads();
 #else
