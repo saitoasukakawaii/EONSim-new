@@ -144,8 +144,9 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
         frozen.reserve(patches_.size());
     });
 
-    auto outlets=detail::fixed_outlets(comm_,local_to_global_,ports,parameters.dt);
-    if(tensor_) tensor_->begin_step(parameters.dt,constraints);
+    std::vector<int> tags;
+    auto outlets=detail::fixed_outlets(comm_,local_to_global_,ports,parameters.dt,&tags);
+    if(tensor_) tensor_->begin_step(parameters.dt,constraints,prescribed,tags,outlets);
     NonlinearAssemblyPhases phases;
     phases.prepare_jacobian_action=[&](const std::vector<double>& x) {
         // A P refresh may already have built these coefficients. A lagged

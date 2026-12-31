@@ -1,5 +1,6 @@
 #pragma once
 #include "nurbs_block_pc.hpp"
+#include "nurbs_impedance.hpp"
 
 namespace eonsim::iga::detail {
 
@@ -9,12 +10,15 @@ class TensorPc {
 public:
     TensorPc(MPI_Comm comm,const AlgebraLayout& layout,const std::vector<LocalFsiPatch>& pairs,
              const std::vector<std::vector<PetscInt>>& rows,bool blocks);
-    void begin_step(double dt,const std::vector<PetscInt>& constraints);
+    void begin_step(double dt,const std::vector<PetscInt>& constraints,const std::vector<double>& prescribed,
+                    const std::vector<int>& tags,std::vector<FixedOutlet>& outlets);
     void install(KSP ksp);
     void report(FsiStepResult& result) const;
 private:
     struct Shell;
     std::unique_ptr<Q1BlockPc> blocks_;
+    ImpedancePc impedance_;
+    std::vector<PetscInt> rigid_seams_;
     void transfer(Vec in,Vec out,bool dual);
     void assemble(Vec dest);
     static PetscErrorCode apply(PC shell,Vec in,Vec out);

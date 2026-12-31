@@ -9,6 +9,8 @@ class FixedOutlet {
 public:
     FixedOutlet(const LocalFsiRcr&,const std::vector<PetscInt>& global,double dt);
     void add(const std::vector<double>& x,Vec result,bool tangent);
+    int tag() const { return tag_; }
+    void insert_column(Vec column);
     FsiRcrSample observe(const std::vector<double>& x) const;
 private:
     double flow(const std::vector<double>& x) const;
@@ -19,5 +21,6 @@ private:
 };
 
 std::vector<FixedOutlet> fixed_outlets(MPI_Comm,const std::vector<PetscInt>& global,
-                                       const std::vector<LocalFsiRcr>&,double dt);
+                                       const std::vector<LocalFsiRcr>&,double dt,
+                                       std::vector<int>* ordered_tags=nullptr);
 } // namespace eonsim::iga::detail

@@ -49,13 +49,21 @@ void FixedOutlet::add(const std::vector<double>& x,Vec result,bool tangent) {
     EONSIM_PETSC(VecSetValues(result,static_cast<PetscInt>(rows_.size()),rows_.data(),work_.data(),ADD_VALUES));
 }
 
+void FixedOutlet::insert_column(Vec column) {
+    const auto scale=std::sqrt(impedance_);
+    for(std::size_t i=0;i<work_.size();++i) work_[i]=weights_[i]*scale;
+    EONSIM_PETSC(VecSetValues(column,static_cast<PetscInt>(rows_.size()),rows_.data(),work_.data(),ADD_VALUES));
+}
+
 FsiRcrSample FixedOutlet::observe(const std::vector<double>& x) const {
     const double q=flow(x);
     return {tag_,q,std::fma(impedance_,q,offset_),std::fma(capacitive_,q,offset_)};
 }
 
 std::vector<FixedOutlet> fixed_outlets(MPI_Comm comm,const std::vector<PetscInt>& global,
-                                       const std::vector<LocalFsiRcr>& ports,double dt) {
+                                       const std::vector<LocalFsiRcr>& ports,double dt,
+                                       std::vector<int>* ordered_tags) {
+    if(ordered_tags) ordered_tags->clear();
     std::vector<FixedOutlet> result;
     std::vector<int> local;
     collective::local_stage(comm,"Prepare fixed NURBS RCR outlets",[&] {
@@ -88,6 +96,7 @@ std::vector<FixedOutlet> fixed_outlets(MPI_Comm comm,const std::vector<PetscInt>
     std::sort(tags.begin(),tags.end());
     if(std::adjacent_find(tags.begin(),tags.end())!=tags.end())
         throw std::runtime_error("Each fixed NURBS RCR tag must be integrated exactly once");
+    if(ordered_tags) *ordered_tags=std::move(tags);
     return result;
 }
 } // namespace eonsim::iga::detail

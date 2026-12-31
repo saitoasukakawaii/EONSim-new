@@ -1,4 +1,5 @@
 #include "eonsim/rcr_port_pc.hpp"
+#include "rcr_dense.hpp"
 #include "eonsim/pressure_schur_pc.hpp"
 #include "eonsim/monolithic_fsi_mg.hpp"
 #include "eonsim/interface_patch_pc.hpp"
@@ -43,9 +44,9 @@ struct PortState {
     std::vector<PetscOwner<Vec,VecDestroy>> columns,rows,responses;
     std::vector<Vec> response_handles;
     std::vector<const PetscScalar*> response_arrays;
-    std::vector<PetscScalar> local_gram,global_gram,lu,row_scale,column_scale;
+    std::vector<PetscScalar> local_gram,global_gram;
     std::vector<PetscScalar> local_rhs,port_rhs,negative_solution;
-    std::vector<PetscInt> pivots;
+    RcrDenseFactor dense;
     std::function<void(KSP,Mat,PcSchurUpdates*)> configure;
     RcrPortPcStats stats;
 
@@ -137,7 +138,7 @@ struct PortState {
         if(plan_report) report=PETSC_TRUE;
         const auto square=static_cast<std::size_t>(count)*count;
         local_gram.resize(2*square+1); global_gram.resize(2*square+1);
-        lu.resize(square); row_scale.resize(count); column_scale.resize(count); pivots.resize(count);
+        dense.resize(count);
         local_rhs.resize(count+1); port_rhs.resize(count+1); negative_solution.resize(count);
         columns.resize(count); rows.resize(count); responses.resize(count);
         response_handles.resize(count); response_arrays.resize(count);
@@ -154,77 +155,6 @@ struct PortState {
         const PetscErrorCode failure_error=pc?PCGetFailedReason(pc,&failure):PETSC_ERR_ARG_WRONGSTATE;
         return error==PETSC_SUCCESS&&reason_error==PETSC_SUCCESS&&pc_error==PETSC_SUCCESS&&
             failure_error==PETSC_SUCCESS&&reason>0&&failure==PC_NOERROR;
-    }
-
-    void factor() {
-        const auto square=static_cast<std::size_t>(count)*count;
-        const double tolerance=64*std::numeric_limits<double>::epsilon()*std::max<PetscInt>(1,count);
-        for(PetscInt i=0;i<count;++i) {
-            row_scale[i]=0;
-            double accumulation_scale=0;
-            for(PetscInt j=0;j<count;++j) {
-                const auto index=static_cast<std::size_t>(i)*count+j;
-                row_scale[i]=std::max(row_scale[i],std::abs(global_gram[index]));
-                accumulation_scale=std::max(accumulation_scale,global_gram[square+index]);
-            }
-            if(!std::isfinite(row_scale[i])||!std::isfinite(accumulation_scale)||
-               !(row_scale[i]>tolerance*accumulation_scale))
-                throw LinearSolveFailure("RCR port Schur is singular, nonfinite or cancelled at working precision");
-        }
-        for(PetscInt j=0;j<count;++j) {
-            column_scale[j]=0;
-            for(PetscInt i=0;i<count;++i)
-                column_scale[j]=std::max(column_scale[j],std::abs(global_gram[static_cast<std::size_t>(i)*count+j]/row_scale[i]));
-            if(!std::isfinite(column_scale[j])||!(column_scale[j]>0))
-                throw LinearSolveFailure("RCR port Schur has an empty or nonfinite column");
-        }
-        for(PetscInt i=0;i<count;++i) for(PetscInt j=0;j<count;++j)
-            lu[static_cast<std::size_t>(i)*count+j]=(global_gram[static_cast<std::size_t>(i)*count+j]/row_scale[i])/column_scale[j];
-        // One port uses a scalar denominator; the common scaled storage also
-        // avoids overflow in q=g/S for widely differing port impedances.
-        for(PetscInt k=0;k<count;++k) {
-            PetscInt pivot=k;
-            for(PetscInt i=k+1;i<count;++i)
-                if(std::abs(lu[static_cast<std::size_t>(i)*count+k])>std::abs(lu[static_cast<std::size_t>(pivot)*count+k])) pivot=i;
-            pivots[k]=pivot;
-            const double value=lu[static_cast<std::size_t>(pivot)*count+k];
-            if(!std::isfinite(value)||std::abs(value)<=tolerance)
-                throw LinearSolveFailure("RCR port Schur has a singular or ill-conditioned dense pivot");
-            if(pivot!=k) for(PetscInt j=0;j<count;++j)
-                std::swap(lu[static_cast<std::size_t>(k)*count+j],lu[static_cast<std::size_t>(pivot)*count+j]);
-            for(PetscInt i=k+1;i<count;++i) {
-                auto& multiplier=lu[static_cast<std::size_t>(i)*count+k];
-                multiplier/=lu[static_cast<std::size_t>(k)*count+k];
-                for(PetscInt j=k+1;j<count;++j)
-                    lu[static_cast<std::size_t>(i)*count+j]-=multiplier*lu[static_cast<std::size_t>(k)*count+j];
-            }
-        }
-        if(!std::all_of(lu.begin(),lu.end(),[](double value){return std::isfinite(value);}))
-            throw LinearSolveFailure("Nonfinite RCR port Schur factor");
-    }
-
-    bool solve_ports() {
-        for(PetscInt i=0;i<count;++i) port_rhs[i]/=row_scale[i];
-        // Later factorization pivots also swap earlier L multipliers. Apply
-        // the complete recorded row permutation before forward substitution.
-        for(PetscInt k=0;k<count;++k)
-            if(pivots[k]!=k) std::swap(port_rhs[k],port_rhs[pivots[k]]);
-        for(PetscInt k=0;k<count;++k) {
-            for(PetscInt i=k+1;i<count;++i)
-                port_rhs[i]-=lu[static_cast<std::size_t>(i)*count+k]*port_rhs[k];
-        }
-        for(PetscInt i=count;i-->0;) {
-            for(PetscInt j=i+1;j<count;++j)
-                port_rhs[i]-=lu[static_cast<std::size_t>(i)*count+j]*port_rhs[j];
-            port_rhs[i]/=lu[static_cast<std::size_t>(i)*count+i];
-        }
-        bool finite=true;
-        for(PetscInt i=0;i<count;++i) {
-            port_rhs[i]/=column_scale[i];
-            negative_solution[i]=-port_rhs[i];
-            finite=finite&&std::isfinite(port_rhs[i]);
-        }
-        return finite;
     }
 
     void refresh(Mat full) {
@@ -312,7 +242,7 @@ struct PortState {
         ++stats.setup_reductions;
         if(global_gram.back()!=0)
             throw LinearSolveFailure("RCR port bulk response failed or produced nonfinite coefficients");
-        factor();
+        dense.factor(global_gram);
         if(owner) EONSIM_PETSC(PCSetFailedReason(owner,PC_NOERROR));
         ready=true; ++stats.rebuilds;
         if(report) EONSIM_PETSC(PetscPrintf(comm,
@@ -356,7 +286,7 @@ struct PortState {
         local_rhs.back()=valid?0.:1.;
         PetscCallMPI(MPI_Allreduce(local_rhs.data(),port_rhs.data(),static_cast<int>(local_rhs.size()),MPIU_SCALAR,MPI_SUM,comm));
         ++stats.applications; ++stats.apply_reductions;
-        if(port_rhs.back()!=0||!solve_ports()) {
+        if(port_rhs.back()!=0||!dense.solve(port_rhs,negative_solution)) {
             PetscCall(PCSetFailedReason(pc,PC_SUBPC_ERROR));
             PetscCall(VecSet(output,PETSC_INFINITY));
             PetscFunctionReturn(PETSC_SUCCESS);

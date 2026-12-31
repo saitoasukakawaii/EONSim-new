@@ -54,6 +54,9 @@ struct FsiStepResult {
     /// Local costs of the Q1 block PC only, excluding both tensor transfers.
     PetscInt q1_full_products=0,q1_row_products=0;
     double q1_setup_seconds=0.,q1_apply_seconds=0.;
+    /// Port responses rebuilt per PC refresh, applications per Krylov vector.
+    /// Q1 product counts include the response solves used to build the update.
+    PetscInt rcr_pc_updates=0,rcr_pc_applications=0,rcr_pc_responses=0;
 };
 
 /** Collective on a borrowed communicator. Layout and connectivity are fixed
@@ -70,6 +73,9 @@ struct FsiStepResult {
  * The wall momentum block owns the common fluid-solid velocity.
  * By default block_mg caches row submatrices. To save storage and perform
  * full residual products instead, set -nurbs_q1_full_residual true at creation.
+ * In tensor and block_mg modes fixed outlets enable the coupled low-rank
+ * PC correction. Set -nurbs_rcr_pc false to disable only the correction.
+ * A common velocity between a rigid patch and a wall must be clamped.
  * Destroy before PetscFinalize. A rank may own no patches.
  */
 class FsiSolver {

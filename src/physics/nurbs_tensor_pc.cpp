@@ -63,6 +63,7 @@ TensorPc::TensorPc(MPI_Comm comm,const AlgebraLayout& layout,
     // An owner can have zero producing patches. Sum each field's incidences
     // there and reject any common coefficient with inconsistent semantics.
     Q1BlockPc::Rows fields;
+    std::vector<double> fluid_tags(owned_);
     for(int f=0;f<Q1BlockPc::count;++f) {
         {
             Write tags(local_.get());
@@ -83,8 +84,18 @@ TensorPc::TensorPc(MPI_Comm comm,const AlgebraLayout& layout,
             const Read tags(work_.get());
             for(PetscInt i=0;i<owned_;++i) {
                 if(tags.data[i]==0.) continue;
-                if(tags.data[i]!=multiplicity_[i])
-                    throw std::invalid_argument("Incompatible NURBS field identification");
+                if(tags.data[i]!=multiplicity_[i]) {
+                    // A rigid branch roof can touch the coupled wall along
+                    // a clamped edge. Their velocity slots are the same
+                    // physical coefficient, assigned once to the wall.
+                    if(f==Q1BlockPc::fluid) {
+                        fluid_tags[i]=tags.data[i];
+                        continue;
+                    }
+                    if(f!=Q1BlockPc::solid || tags.data[i]+fluid_tags[i]!=multiplicity_[i])
+                        throw std::invalid_argument("Incompatible NURBS field identification");
+                    rigid_seams_.push_back(i);
+                }
                 fields[f].push_back(begin_+i);
             }
         });
@@ -94,21 +105,29 @@ TensorPc::TensorPc(MPI_Comm comm,const AlgebraLayout& layout,
 
 void TensorPc::report(FsiStepResult& result) const {
     result.tensor_pc_applications=calls_;
+    impedance_.report(result);
     if(calls_ && blocks_) blocks_->report(result);
 }
 
-void TensorPc::begin_step(double dt,const std::vector<PetscInt>& constraints) {
+void TensorPc::begin_step(double dt,const std::vector<PetscInt>& constraints,
+                          const std::vector<double>& prescribed,const std::vector<int>& tags,
+                          std::vector<FixedOutlet>& outlets) {
     collective::local_stage(comm_,"Prepare tensor Greville transfer",[&] {
         if(!(dt>0.) || !std::isfinite(dt)) throw std::invalid_argument("Invalid FSI time step");
         std::fill(constrained_.begin(),constrained_.end(),0);
-        for(auto row:constraints) {
+        if(constraints.size()!=prescribed.size()) throw std::invalid_argument("Incorrect constraint count");
+        for(std::size_t k=0;k<constraints.size();++k) {
+            const auto row=constraints[k];
             if(row<begin_ || row>=begin_+owned_) throw std::invalid_argument("Nonowned constraint");
-            constrained_[row-begin_]=1;
+            constrained_[row-begin_]=prescribed[k]==0.?1:2;
         }
+        for(auto i:rigid_seams_) if(constrained_[i]!=1)
+            throw std::invalid_argument("A rigid NURBS roof and elastic wall need a clamped seam");
         for(PetscInt i=0;i<owned_;++i)
             if(!constrained_[i] && !(multiplicity_[i]>0.))
                 throw std::invalid_argument("No tensor patch covers a free row");
     });
+    impedance_.begin_step(comm_,work_.get(),constrained_,tags,outlets);
     if(blocks_) blocks_->begin_step();
     calls_=0;
     dt_=dt;
@@ -168,6 +187,7 @@ struct TensorPc::Shell {
         Mat p=nullptr;
         PetscCall(PCShellGetContext(pc,&ctx));
         PetscCall(PCGetOperators(pc,nullptr,&p));
+        ctx->state->impedance_.invalidate();
         if(ctx->state->blocks_) {
             const auto err=ctx->state->blocks_->setup(p,ctx->state->constrained_);
             if(err) PetscCall(PCSetFailedReason(pc,PC_SUBPC_ERROR));
@@ -185,15 +205,8 @@ struct TensorPc::Shell {
         }
         return PETSC_SUCCESS;
     }
-};
-
-PetscErrorCode TensorPc::apply(PC pc,Vec in,Vec out) {
-    Shell* ctx=nullptr;
-    PetscCall(PCShellGetContext(pc,&ctx));
-    auto& op=*ctx->state;
-    const PC inner=ctx->inner.get();
-    PetscCall(PCSetFailedReason(pc,PC_NOERROR));
-    try {
+    PetscErrorCode volume(PC pc,Vec in,Vec out) {
+        auto& op=*state;
         op.transfer(in,op.rhs_.get(),true);
         int failed=0;
         if(op.blocks_) {
@@ -201,19 +214,35 @@ PetscErrorCode TensorPc::apply(PC pc,Vec in,Vec out) {
             PetscCall(PCGetOperators(pc,nullptr,&p));
             failed=op.blocks_->apply(p,op.rhs_.get(),op.solution_.get())!=PETSC_SUCCESS;
         } else {
-            const auto err=PCApply(inner,op.rhs_.get(),op.solution_.get());
+            const auto err=PCApply(inner.get(),op.rhs_.get(),op.solution_.get());
             PCFailedReason reason=PC_NOERROR;
-            const auto query=PCGetFailedReason(inner,&reason);
+            const auto query=PCGetFailedReason(inner.get(),&reason);
             // A rank-local ILU failure must stop every rank before the next scatter.
             failed=err||query||reason!=PC_NOERROR;
             PetscCallMPI(MPI_Allreduce(MPI_IN_PLACE,&failed,1,MPI_INT,MPI_MAX,op.comm_));
         }
-        if(failed) {
-            PetscCall(PCSetFailedReason(pc,PC_SUBPC_ERROR));
-            PetscCall(VecSet(out,PETSC_INFINITY));
-            return PETSC_SUCCESS;
-        }
+        if(failed) return PETSC_ERR_LIB;
         op.transfer(op.solution_.get(),out,false);
+        return PETSC_SUCCESS;
+    }
+};
+
+PetscErrorCode TensorPc::apply(PC pc,Vec in,Vec out) {
+    Shell* ctx=nullptr;
+    PetscCall(PCShellGetContext(pc,&ctx));
+    auto& op=*ctx->state;
+    auto& rcr=op.impedance_;
+    PetscCall(PCSetFailedReason(pc,PC_NOERROR));
+    try {
+        // Lazy preparation also covers a new time step where PETSc keeps
+        // the old volume PC. Recompute all responses if P or dt changes.
+        if(rcr.enabled() && !rcr.ready()) {
+            for(PetscInt i=0;i<rcr.size();++i)
+                EONSIM_PETSC(ctx->volume(pc,rcr.column(i),rcr.response(i)));
+            rcr.factor();
+        }
+        EONSIM_PETSC(ctx->volume(pc,in,out));
+        if(rcr.enabled()) rcr.correct(out);
         // Keep physical identity rows independent of the auxiliary solve.
         const Read src(in);
         Write dst(out);
