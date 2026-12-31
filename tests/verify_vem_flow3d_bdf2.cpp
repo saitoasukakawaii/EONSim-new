@@ -1,5 +1,6 @@
 #include "eonsim/vem_flow3d_transient2.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -129,6 +130,55 @@ void refine(int rank) {
     }
 }
 
+// No exact FSI solution is assumed. Compare states at one physical time
+// on successive 3:5 time grids, keeping the two polyhedra and wall fixed.
+void refine_vessel(int rank) {
+    Problem p;
+    p.mesh=tube(8,2,1,3,false);
+    p.vessel=vessel(1,.15,3,1.1,2,4);
+    p.viscosity=.15;
+    p.bdf2=true;
+    p.tolerance=1e-10;
+    p.linear_tolerance=1e-12;
+    constexpr double end=.16;
+    p.boundary=[](Point x,double t)->Point {
+        return {0,0,(1-x[0]*x[0]-x[1]*x[1])*(x[2]==0?.3:.1)*t*t*t/(end*end)};
+    };
+    std::array<Vector,4> old;
+    std::array<double,4> previous{};
+    for(int n:{4,8,16,32}) {
+        p.steps=n;
+        p.step_sizes.resize(n);
+        for(int i=0;i<n;++i) p.step_sizes[i]=(i%2?1.25:.75)*end/n;
+        const auto r=solve_quadratic_transient(MPI_COMM_WORLD,p);
+        history(p,r);
+        const auto& h=r.history.back();
+        std::array<Vector,4> now{h.wall_displacement,h.wall_velocity,{},{}};
+        for(const auto& a:r.projections) {
+            now[2].insert(now[2].end(),a.velocity.begin(),a.velocity.end());
+            now[3].insert(now[3].end(),a.pressure.begin(),a.pressure.end());
+        }
+        if(n>4) {
+            std::array<double,4> diff{};
+            for(int j=0;j<4;++j) {
+                check(now[j].size()==old[j].size(),"Changed vessel layout during time refinement");
+                for(std::size_t i=0;i<old[j].size();++i)
+                    diff[j]=std::max(diff[j],std::abs(old[j][i]-now[j][i]));
+            }
+            MPI_Allreduce(MPI_IN_PLACE,diff.data(),4,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
+            if(!rank) std::cout<<"BDF2 vessel steps="<<n<<" delta_d="<<diff[0]
+                <<" delta_v="<<diff[1]<<" delta_u="<<diff[2]<<" delta_p="<<diff[3]<<std::endl;
+            for(int j=0;j<4;++j) {
+                check(diff[j]>0&&std::isfinite(diff[j]),"Missing vessel response during refinement");
+                if(n>=16) check(previous[j]>(n==16?2.8:3.2)*diff[j]&&previous[j]<5*diff[j],
+                                "Unexpected BDF2 vessel self-convergence rate");
+            }
+            previous=diff;
+        }
+        old=std::move(now);
+    }
+}
+
 void schedules(int rank) {
     auto p=problem();
     p.steps=2;
@@ -168,6 +218,7 @@ int main(int argc,char** argv) {
         stretch(rank,false);
         stretch(rank,true);
         refine(rank);
+        refine_vessel(rank);
     } catch(const std::exception& e) {
         if(!rank) std::cerr<<e.what()<<'\n';
         status=1;
