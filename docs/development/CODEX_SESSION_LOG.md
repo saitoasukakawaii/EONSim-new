@@ -365,6 +365,12 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 随动算子 MPI 验证
+
+`6de581c` 的 [#248 Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52939606566) 通过 7/7，PETSc 3.23.7。翘曲双块转动前后 2 进程 GAMG 均有 21 次 MatShell 作用，幅值 0.03864918114 m。双块接触的串行组装与双进程 GAMG 解合力均为 40.48328707 N，最大约束误差 6.08e−13。
+
+`6b7eb1b` 增加[随动算子 MPI 复现命令和数据](../../benchmarks/vem3d/normal_action.md#随动法向强扩展)。预试时发现只改变压力不能避免几何项相消，移走预试可执行文件后该轮的下一次 MPI 启动失败，整轮数据弃用。改用交替刚度并重新编译，原有三种模式用 4³ 双进程冒烟，随动两种模式正式测量共 16 组，全部通过虚功、范数和适用的积分对照。最大 120³ 用给定仿射态，1/2/4/8 进程的中位时间为 7.89/5.63/3.69/6.81 s。单机 Open MPI 5.0.7、g++ 14.2、`-O3 -DNDEBUG`。未测多节点、非均匀大网格完整积分或全局求解耗时。
+
 ## 2026-12-31 | SFVEM 随动面法向
 
 基于 `fef442e`。`889913c` 为随动运动学和受限谱，`7b7a575` 为分布式约化残量与切线，`56b79ff` 为转动与接触测试，`4e9c038` 加入极小面修正和预条件器复用回归。见[随动法向推导](../../website/drafts/vem3d-follower-face.md)。
