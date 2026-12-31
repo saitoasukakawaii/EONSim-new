@@ -15,11 +15,12 @@ void expect(MPI_Comm comm,bool ok,const char* message) {
         throw std::runtime_error(message);
 }
 
-void verify_split(MPI_Comm comm,int rank,int size) {
+void verify_split(MPI_Comm comm,int rank,int size,PressurePC mode) {
     // Only one rank contributes local terms. Pressure IDs all belong to the
     // last process on two ranks. A repeated request crosses the partition.
     constexpr int velocity=96,n=velocity+4;
-    auto session=make_petsc_fieldsplit_solver();
+    auto stats=std::make_shared<FieldSplitStats>();
+    auto session=make_petsc_fieldsplit_solver(mode,stats);
     for(int pass=0;pass<3;++pass) {
         std::vector<Entry> p;
         std::vector<int> ids;
@@ -32,7 +33,9 @@ void verify_split(MPI_Comm comm,int rank,int size) {
                 if(i+1<velocity) p.push_back({i,i+1,-1.});
             }
             for(int i=velocity;i<n;++i) {
-                int j=12*(i-velocity);
+                // Overlapping pairs give the inner solve a tridiagonal
+                // SELFP with an essential off-diagonal contribution.
+                int j=(mode==PressurePC::jacobi?12:1)*(i-velocity);
                 p.push_back({i,j,1.});
                 p.push_back({j,i,1.});
                 p.push_back({i,j+1,-1.});
@@ -53,8 +56,10 @@ void verify_split(MPI_Comm comm,int rank,int size) {
         std::vector<double> exact;
         for(int id:ids) exact.push_back(1.+id*.01+pass);
         const auto b=apply(exact);
+        const auto previous=stats->pressure_iterations;
         const auto u=session(comm,n,velocity,apply,p,b,ids,1e-10);
         bool ok=calls>1&&u.iterations>0&&u.residual<=1e-10&&u.values.size()==ids.size();
+        ok=ok&&(mode==PressurePC::jacobi?stats->pressure_iterations==0:stats->pressure_iterations>previous);
         for(std::size_t i=0;i<ids.size();++i) ok=ok&&std::abs(u.values[i]-exact[i])<1e-8;
         expect(comm,ok,"FieldSplit shell action, halo scatter or COO refresh");
         bool rejected=false;
@@ -62,8 +67,70 @@ void verify_split(MPI_Comm comm,int rank,int size) {
             try { session(comm,n,rank?velocity:-1,apply,p,b,ids,1e-10); }
             catch(const std::runtime_error&) { rejected=true; }
             expect(comm,rejected,"Invalid FieldSplit partition was accepted");
+            rejected=false;
+            const auto bad_mode=size==1?static_cast<PressurePC>(-1):
+                (rank?PressurePC::gmres:PressurePC::jacobi);
+            try { make_petsc_fieldsplit_solver(bad_mode)(comm,n,velocity,apply,p,b,ids,1e-10); }
+            catch(const std::runtime_error&) { rejected=true; }
+            expect(comm,rejected,"Inconsistent pressure mode was accepted");
         }
     }
+}
+
+void verify_vessel(MPI_Comm comm,int rank) {
+    Problem p;
+    p.mesh=tube(8,2,1,3,true);
+    p.vessel=vessel(1,.15,3,1.1,2,4);
+    p.dt=.04;
+    p.steps=3;
+    p.bdf2=true;
+    p.step_sizes={.04,.032,.048};
+    p.viscosity=.15;
+    p.linear_tolerance=1e-11;
+    p.boundary=[](Point x,double t)->Point {
+        return {0,0,(1-x[0]*x[0]-x[1]*x[1])*(x[2]==0?.3*t:.1*t)};
+    };
+    const auto stats=std::make_shared<FieldSplitStats>();
+    const auto ref=solve_quadratic_transient(comm,p,make_petsc_fieldsplit_solver());
+    const auto alt=solve_quadratic_transient(comm,p,make_petsc_fieldsplit_solver(PressurePC::gmres,stats));
+    expect(comm,ref.history.size()==3&&alt.history.size()==3&&stats->pressure_iterations>0&&
+           ref.projections.size()==alt.projections.size(),"Missing nested pressure solve");
+    int outer_jacobi=0,outer_gmres=0;
+    double error=0,time=0,div=0;
+    bool valid=true;
+    auto compare=[&](const auto& a,const auto& b) {
+        if(a.size()!=b.size()) { valid=false; return; }
+        for(std::size_t k=0;k<a.size();++k) {
+            valid=valid&&std::isfinite(a[k])&&std::isfinite(b[k]);
+            error=std::max(error,std::abs(a[k]-b[k]));
+        }
+    };
+    for(std::size_t i=0;i<alt.history.size();++i) {
+        const auto& a=ref.history[i];
+        const auto& b=alt.history[i];
+        time+=p.step_sizes[i];
+        for(const auto* h:{&a,&b}) {
+            expect(comm,h->krylov_iterations>0&&h->jacobian_actions>0&&h->residual<=p.tolerance&&
+                   h->divergence_l2<=p.tolerance&&std::abs(h->time-time)<1e-13&&h->bdf2==(i>0)&&
+                   h->wall_strain_energy>1e-10&&h->power_defect<1e-10&&h->gcl<1e-10&&
+                   std::abs(h->grid_power_defect)<1e-9,"FieldSplit BDF2 vessel diagnostics");
+            div=std::max(div,h->divergence_l2);
+        }
+        outer_jacobi+=a.krylov_iterations;
+        outer_gmres+=b.krylov_iterations;
+        compare(a.wall_displacement,b.wall_displacement);
+        compare(a.wall_velocity,b.wall_velocity);
+        compare(a.fluid_on_wall,b.fluid_on_wall);
+    }
+    for(std::size_t i=0;i<alt.projections.size();++i) {
+        compare(ref.projections[i].velocity,alt.projections[i].velocity);
+        compare(ref.projections[i].pressure,alt.projections[i].pressure);
+    }
+    MPI_Allreduce(MPI_IN_PLACE,&error,1,MPI_DOUBLE,MPI_MAX,comm);
+    if(!rank) std::cout<<"FieldSplit BDF2 vessel jacobi_outer="<<outer_jacobi
+        <<" gmres_outer="<<outer_gmres<<" pressure_inner="<<stats->pressure_iterations
+        <<" max_difference="<<error<<" div_L2="<<div<<std::endl;
+    expect(comm,valid&&error<1e-8,"P2 vessel pressure preconditioner changed the solution");
 }
 
 void verify_ale(MPI_Comm comm,int rank) {
@@ -96,8 +163,10 @@ void verify_ale(MPI_Comm comm,int rank) {
 }
 
 void verify(MPI_Comm comm,int rank,int size) {
-    verify_split(comm,rank,size);
+    verify_split(comm,rank,size,PressurePC::jacobi);
+    verify_split(comm,rank,size,PressurePC::gmres);
     verify_ale(comm,rank);
+    verify_vessel(comm,rank);
     // One global row. The last rank submits the matrix and requests two
     // values. Rank zero owns the row but, for multiple ranks, requests none.
     std::vector<Entry> A;

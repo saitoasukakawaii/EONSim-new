@@ -1,0 +1,178 @@
+#include "eonsim/vem_flow3d_transient2.hpp"
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+
+namespace {
+using namespace eonsim::flow3d;
+
+void check(bool ok,const char* why) {
+    int failed=!ok;
+    MPI_Allreduce(MPI_IN_PLACE,&failed,1,MPI_INT,MPI_MAX,MPI_COMM_WORLD);
+    if(failed) throw std::runtime_error(why);
+}
+
+Problem problem() {
+    Problem p;
+    p.bdf2=true;
+    p.density=.5;
+    p.viscosity=.2;
+    p.linear_tolerance=1e-11;
+    p.mesh=box(2,2,2);
+    for(auto& x:p.mesh.vertices) if(x==Point{.5,.5,.5}) x={.57,.45,.54};
+    return p;
+}
+
+void history(const Problem& p,const QuadraticResult& r) {
+    check(int(r.history.size())==p.steps&&r.local.size()==r.projections.size(),"BDF2 result layout");
+    double time=0;
+    for(int i=0;i<p.steps;++i) {
+        const double dt=p.step_sizes.empty()?p.dt:p.step_sizes[i];
+        time+=dt;
+        const auto& h=r.history[i];
+        check(std::abs(h.time-time)<1e-13&&h.step_size==dt&&h.bdf2==(i>0)&&
+              (h.bdf2?h.be_dissipation==0:h.be_dissipation==h.fluid_time_remainder)&&
+              h.residual<=p.tolerance&&
+              h.divergence_l2<=p.tolerance&&h.gcl<1e-11&&std::abs(h.grid_power_defect)<1e-10&&
+              std::abs(h.energy_residual)<1e-8,"BDF2 startup, accepted time, divergence or power");
+    }
+}
+
+void stretch(int rank,bool shear) {
+    auto p=problem();
+    if(shear) p.mesh=box(2,2,2);
+    p.step_sizes={.025,.05,.03,.045,.02};
+    p.steps=int(p.step_sizes.size());
+    // Transverse shear on a regular stretched box has zero (w.grad)u.
+    // Add a varying pressure gradient so the linear solve remains active.
+    p.initial=p.boundary=[shear](Point x,double)->Point {
+        return shear?Point{x[1],0,0}:Point{.125,-.25,.5};
+    };
+    if(shear) p.force=[](Point,double t)->Point{return {1+t,.4*(1+t),.2*(1+t)};};
+    p.motion=[](Point x,double t) {
+        if(x[0]==.57) x[1]+=.2*std::sin(3*t);
+        x[2]*=1+.3*t+.7*t*t;
+        return x;
+    };
+    const auto r=solve_quadratic_transient(MPI_COMM_WORLD,p);
+    history(p,r);
+    double error=0;
+    for(const auto& h:r.history) {
+        // The swept volume rate is exact on a quadratic after BE startup.
+        const double t=h.time,V=1+.3*t+.7*t*t,rate=.3+(h.bdf2?1.4:.7)*t;
+        const double e=shear?p.density/6:.5*p.density*21./64.;
+        check(std::abs(h.volume-V)<1e-11&&std::abs(h.kinetic_energy-e*V)<1e-10&&
+              std::abs(h.mesh_boundary_power-e*rate)<1e-10&&std::abs(h.mass_change_power-e*rate)<1e-10&&
+              std::abs(h.energy_rate-e*rate)<1e-10&&std::abs(h.mesh_power)<1e-10&&
+              (!shear||(h.krylov_iterations>0&&std::abs(h.viscous_dissipation-p.viscosity*V)<1e-10)),
+              "BDF2 swept history, energy rate or shear work");
+    }
+    const double t=r.history.back().time,V=r.history.back().volume;
+    for(std::size_t k=0;k<r.local.size();++k) {
+        const auto& c=r.local[k];
+        for(std::size_t i=0;i<c.positions.size();++i) {
+            const auto x=c.positions[i],v=p.boundary(x,t),u=c.velocity[i];
+            const double pressure=shear?(1+t)*(x[0]-.5+.4*(x[1]-.5)+.2*(x[2]-.5*V)):0.;
+            error=std::max({error,std::hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2]),
+                            std::abs(r.projections[k].pressure_at(x)-pressure)});
+        }
+    }
+    MPI_Allreduce(MPI_IN_PLACE,&error,1,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
+    check(error<1e-8,"BDF2 stretched mesh velocity or pressure changed");
+    if(!rank) std::cout<<"BDF2 stretch shear="<<shear<<" error="<<error<<std::endl;
+}
+
+void refine(int rank) {
+    auto p=problem();
+    constexpr double end=.24;
+    // At fixed X=x-.4t the exact velocity is cubic in time. Its spatial
+    // trace is P2, allowing the time error to be isolated at fixed resolution.
+    p.motion=[](Point x,double t){x[0]+=.4*t;return x;};
+    p.initial=p.boundary=[](Point x,double t)->Point {
+        const double a=1+t*t*t,X=x[0]-.4*t;
+        return {a*x[1]*x[1],a*x[2]*x[2],a*X*X};
+    };
+    p.force=[rho=p.density,mu=p.viscosity](Point x,double t)->Point {
+        const double a=1+t*t*t,b=3*t*t,X=x[0]-.4*t,y=x[1],z=x[2];
+        return {rho*(b*y*y+2*a*a*y*z*z)+a*(1-2*mu),
+                rho*(b*z*z+2*a*a*z*X*X)+a*(-2-2*mu),
+                rho*(b*X*X+2*a*X*(a*y*y-.4))+a*(.3-2*mu)};
+    };
+    double previous[2]{};
+    for(int steps:{4,8,16}) {
+        p.steps=steps;
+        p.step_sizes.resize(steps);
+        for(int i=0;i<steps;++i) p.step_sizes[i]=(i%2?1.25:.75)*end/steps;
+        const auto r=solve_quadratic_transient(MPI_COMM_WORLD,p);
+        history(p,r);
+        double error[2]{};
+        for(std::size_t k=0;k<r.local.size();++k) {
+            const auto& c=r.local[k];
+            const auto& q=r.projections[k];
+            for(std::size_t i=0;i<c.positions.size();++i) {
+                const auto x=c.positions[i],u=p.boundary(x,end);
+                const double pressure=(1+end*end*end)*(x[0]-.4*end-.5-2*(x[1]-.5)+.3*(x[2]-.5));
+                for(int d=0;d<3;++d) error[0]=std::max(error[0],std::abs(c.velocity[i][d]-u[d]));
+                error[1]=std::max(error[1],std::abs(q.pressure_at(x)-pressure));
+            }
+        }
+        MPI_Allreduce(MPI_IN_PLACE,error,2,MPI_DOUBLE,MPI_MAX,MPI_COMM_WORLD);
+        if(!rank) std::cout<<"BDF2 steps="<<steps<<" trace_error="<<error[0]
+                           <<" pressure_error="<<error[1]<<std::endl;
+        for(int k=0;k<2;++k) {
+            check(error[k]>0&&std::isfinite(error[k]),"Degenerate BDF2 refinement test");
+            if(steps>4) check(previous[k]>3.2*error[k]&&previous[k]<4.8*error[k],
+                              "Expected second-order BDF2 convergence");
+            previous[k]=error[k];
+        }
+    }
+}
+
+void schedules(int rank) {
+    auto p=problem();
+    p.steps=2;
+    p.dt=.02;
+    history(p,solve_quadratic_transient(MPI_COMM_WORLD,p));
+    p.dt=0;
+    auto reject=[&](const Vector& sizes) {
+        p.step_sizes=sizes;
+        bool rejected=false;
+        try {solve_quadratic_transient(MPI_COMM_WORLD,p);}
+        catch(const std::exception&) {rejected=true;}
+        check(rejected,"Invalid BDF2 step schedule accepted");
+    };
+    reject({.02});
+    reject({.02,0});
+    reject({.02,-.01});
+    reject({.02,.041});
+    reject({.02,1e-25});
+    reject({.02,std::numeric_limits<double>::quiet_NaN()});
+    int ranks=1;
+    MPI_Comm_size(MPI_COMM_WORLD,&ranks);
+    if(ranks>1) {
+        // Each rank has valid data locally, yet the global grids differ.
+        reject({.02,rank?.02:.03});
+        p.bdf2=rank==0;
+        reject({.02,.03});
+    }
+}
+} // namespace
+
+int main(int argc,char** argv) {
+    MPI_Init(&argc,&argv);
+    int rank=0,status=0;
+    MPI_Comm_rank(MPI_COMM_WORLD,&rank);
+    try {
+        schedules(rank);
+        stretch(rank,false);
+        stretch(rank,true);
+        refine(rank);
+    } catch(const std::exception& e) {
+        if(!rank) std::cerr<<e.what()<<'\n';
+        status=1;
+    }
+    MPI_Finalize();
+    return status;
+}

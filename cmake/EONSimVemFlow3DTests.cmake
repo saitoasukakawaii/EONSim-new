@@ -26,7 +26,7 @@ add_executable(verify_vem_flow3d_robust tests/verify_vem_flow3d_robust.cpp)
 target_link_libraries(verify_vem_flow3d_robust PRIVATE EONSim::flow3d)
 eonsim_flow3d_mpi_test(vem_flow3d_robust_mpi2 verify_vem_flow3d_robust 2)
 
-foreach(part IN ITEMS transient2 vessel2)
+foreach(part IN ITEMS transient2 vessel2 bdf2)
     add_executable(verify_vem_flow3d_${part} tests/verify_vem_flow3d_${part}.cpp)
     target_link_libraries(verify_vem_flow3d_${part} PRIVATE EONSim::flow3d)
     eonsim_flow3d_mpi_test(vem_flow3d_${part}_mpi2 verify_vem_flow3d_${part} 2)

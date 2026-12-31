@@ -9,7 +9,10 @@ namespace eonsim::flow3d {
 using BlockSolver2=std::function<Update(MPI_Comm,int,int,const Action&,
     const std::vector<Entry>&,const std::vector<Term>&,const Face&,double)>;
 
-/// P2/P1 backward Euler with a prescribed ALE map or a clamped solid vessel.
+/// P2/P1 backward Euler or variable-step BDF2 with a prescribed ALE map or a clamped solid vessel.
+/// With bdf2, BE starts the history. An optional step_sizes schedule
+/// specifies all accepted intervals in place of dt. No history is advanced
+/// by trial residuals, line search or shape derivatives.
 /// Uses symmetric strain, direct projected advection and balanced mesh flux.
 /// Initial data must have discretely solenoidal interpolated traces. Both
 /// initial and accepted states use zero internal divergence moments.
