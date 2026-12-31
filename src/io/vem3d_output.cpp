@@ -127,7 +127,7 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
         history<<std::setprecision(17)
                <<"step,time,iterations,residual,min_J,strain_energy,kinetic_energy,contact_energy,"
                  "contact_force,active_nodes,linear_iterations,domain_rejections,"
-                 "friction_force,friction_dissipation,sliding_nodes,matrix_free_actions,diagonal_updates\n";
+                 "friction_force,friction_dissipation,sliding_nodes,matrix_free_actions,diagonal_updates,pressure_dofs,volume_constraint\n";
     });
     // Store only the history and file names on rank zero, never the global solution.
     // Write the indices after all ranks have closed the data of every accepted frame.
@@ -136,7 +136,7 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
                          <<s.strain<<','<<s.kinetic<<','<<s.contact_energy<<','<<s.contact_force<<','
                          <<s.active_nodes<<','<<s.linear_iterations<<','<<s.rejections<<','
                          <<s.friction_force<<','<<s.friction_dissipation<<','<<s.sliding_nodes<<','
-                         <<s.matrix_free_actions<<','<<s.diagonal_updates<<'\n';
+                         <<s.matrix_free_actions<<','<<s.diagonal_updates<<','<<s.pressure_dofs<<','<<s.volume_constraint<<'\n';
         if(s.index!=o.steps&&(!o.output_interval||s.index%o.output_interval)) return;
         auto path=output;
         if(s.index!=o.steps)
@@ -158,7 +158,7 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
             pvd<<"</Collection></VTKFile>\n";
             pvd.close();
         }
-        std::cout<<"vem3d ranks="<<ranks<<" dofs="<<problem.mesh.layout.global<<" steps="<<last.index
+        std::cout<<"vem3d ranks="<<ranks<<" dofs="<<problem.mesh.layout.global+last.pressure_dofs<<" steps="<<last.index
                  <<" residual="<<last.residual<<" min_J="<<last.min_j<<" contact_force="<<last.contact_force<<'\n';
     });
 }

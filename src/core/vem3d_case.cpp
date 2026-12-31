@@ -332,12 +332,16 @@ Material material(const Y& entry,const Options& options) {
     m.law=laws.at(model);
     m.young=number(entry["young"]);
     m.poisson=number(entry["poisson"]);
-    require(m.young>0&&m.poisson>-1&&m.poisson<.5,"Invalid Young modulus or Poisson ratio");
+    if(options.incompressible)
+        require(m.young>0&&m.poisson==.5,"incompressible requires positive young and poisson = 0.5");
+    else require(m.young>0&&m.poisson>-1&&m.poisson<.5,"Invalid Young modulus or Poisson ratio");
     if(entry["density"]) m.density=number(entry["density"]);
     require((!options.dt&&!entry["density"])||m.density>0,"Positive density required for dynamics");
     if(options.mixed_pressure) {
         require(m.law==SolidLaw::linear||has_split_volume(m.law),
                 "mixed_pressure requires linear, split Neo-Hookean, Mooney-Rivlin or a fiber law");
+    }
+    if(options.mixed_pressure&&!options.incompressible) {
         const double bulk=m.young/(3*(1-2*m.poisson));
         require(bulk>0&&std::isfinite(bulk),"mixed_pressure requires a finite positive bulk modulus");
     }
@@ -378,7 +382,7 @@ double read_materials(const Y& y,Options& o,Mesh& mesh) {
 
 void parse(const Y& y,Options& o,Mesh& mesh) {
     keys(y,{"points","cells","formulation","model","young","poisson","density","material_parameters",
-            "max_order","mixed_pressure","matrix_free","matrix_free_pc",
+            "max_order","mixed_pressure","incompressible","pressure_pin","matrix_free","matrix_free_pc",
             "materials","cell_materials","steps","dt","max_iterations",
             "dirichlet","velocity","loads","body","traction","contact","output_interval"});
     if(y["formulation"]) {
@@ -394,6 +398,16 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
     }
     if(y["mixed_pressure"]) o.mixed_pressure=y["mixed_pressure"].as<bool>();
     if(y["matrix_free"]) o.matrix_free=y["matrix_free"].as<bool>();
+    if(y["incompressible"]) o.incompressible=y["incompressible"].as<bool>();
+    if(o.incompressible) {
+        require(!y["mixed_pressure"]||o.mixed_pressure,"incompressible requires mixed_pressure");
+        require(!o.matrix_free&&!y["dt"]&&!y["contact"],"incompressible requires assembled statics without contact");
+        o.mixed_pressure=true;
+    }
+    if(y["pressure_pin"]) {
+        o.pressure_pin=y["pressure_pin"].as<int>(-1);
+        require(o.incompressible&&o.pressure_pin>=0,"pressure_pin requires incompressible and a cell ID");
+    }
     require(!o.mixed_pressure||o.formulation!=Formulation::standard,"mixed_pressure requires SFVEM");
     if(y["matrix_free_pc"]) {
         require(o.matrix_free,"matrix_free_pc requires matrix_free");
@@ -414,6 +428,7 @@ void parse(const Y& y,Options& o,Mesh& mesh) {
     const Y points=list(y,"points",true),cells=list(y,"cells",true);
     require(points.size()<=std::numeric_limits<int>::max()/3&&cells.size()<=std::numeric_limits<int>::max(),
             "Mesh exceeds supported index range");
+    require(o.pressure_pin<0||std::size_t(o.pressure_pin)<cells.size(),"pressure_pin outside mesh");
     for(const auto& p:points) mesh.nodes.push_back(Node{triple(p)});
     for(const auto& cell:cells) mesh.cells.push_back(cell.as<std::vector<Face>>());
     const double density=read_materials(y,o,mesh);

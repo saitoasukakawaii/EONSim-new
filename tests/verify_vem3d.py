@@ -578,6 +578,74 @@ def sfvem_star(launch):
     print(f"sfvem_star ranks=2 strain={row['strain_energy']:.10g} actions={row['matrix_free_actions']:g}", flush=True)
 
 
+def incompressible(launch, work):
+    # The two free lateral faces determine the hydrostatic datum.
+    source = CASES / "sfvem_incompressible.yaml"
+    small = work / "incompressible_linear.yaml"
+    small.write_text(source.read_text().replace("nhk_quad", "linear"))
+    for case in (source, small):
+        for ranks in (1, 2):
+            path = launch(case, ranks)
+            rows = history(path, 3, 0)
+            frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
+            require(len(frames) == 3, "missing incompressible frame")
+            snapshots = {}
+            for step, (row, frame) in enumerate(zip(rows, frames), 1):
+                load = 60*step
+                require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1.e-10,
+                        "missing independent pressure or volume conservation")
+                if case == small:
+                    axial, lateral = load/1200, -load/2400
+                    sigma, energy = load, load*axial
+                else:
+                    lo, hi = 1., 2.
+                    for _ in range(60):
+                        stretch = .5*(lo+hi)
+                        if 400*(stretch-stretch**-2) < load:
+                            lo = stretch
+                        else:
+                            hi = stretch
+                    axial, lateral = stretch-1, stretch**(-.5)-1
+                    sigma = stretch*load
+                    energy = 400*(stretch**2+2/stretch-3)
+                j = (1+axial)*(1+lateral)**2
+                energies(row, j, energy)
+                nodes, elements = fields(path.parent/frame.get("file"), ranks, 2, order=2,
+                                         pressures=[-sigma/3]*2)
+                cell_check(elements, j, xx=sigma)
+                for i, (x, y, z) in enumerate(mesh(2)[0]):
+                    node_check(nodes, i, (axial*x, lateral*y, lateral*z),
+                               reaction=(-load/4 if x == 0 else 0, 0, 0))
+                snapshots[step] = nodes, elements
+            if ranks == 1:
+                ref = rows, snapshots
+            else:
+                compare(ref, (rows, snapshots))
+            print(f"{case.stem} ranks={ranks} p={-sigma/3:.9g} energy={row['strain_energy']:.9g} "
+                  f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
+
+    # Closed ends: internal pressure difference supported by a mid-plane
+    # load. The right cell fixes the arbitrary constant. Reject a boundary
+    # motion violating the equation removed by this gauge.
+    points, cells = mesh(2)
+    fixed = [[i, d, 0] for i, (x, _, _) in enumerate(points) for d in range(3) if x != 1 or d]
+    problem = dict(points=points, cells=cells, dirichlet=fixed, young=1200, poisson=.5, model="linear",
+                   formulation="sfvem", incompressible=True, pressure_pin=1,
+                   loads=[[i, 5, 0, 0] for i in range(4, 8)])
+    gauge = work / "pressure_gauge.yaml"
+    gauge.write_text(json.dumps(problem))
+    path = launch(gauge, 2)
+    row, = history(path, 1, 0)
+    energies(row, 1, 0)
+    fields(path, 2, 2, order=2, pressures=[-20, 0])
+    for bc in fixed:
+        if bc[0] >= 8 and bc[1] == 0:
+            bc[2] = .01
+    bad = work / "pressure_incompatible.yaml"
+    bad.write_text(json.dumps(problem))
+    launch(bad, 2, "volume constraint")
+
+
 def sfvem_refinement(launch, work):
     # u=(a*|X|^2,0,0) on the unit cube. lambda=mu=480 Pa, hence
     # -div(sigma)=-2*a*(lambda+4*mu)*e_x. Dirichlet data on all six sides.
@@ -859,6 +927,8 @@ def rejections(launch, work):
         ("fixed_order", dict(formulation="sfvem", max_order=3), 1, "max_order"),
         ("standard_mixed", dict(model="linear", mixed_pressure=True), 1, "mixed_pressure"),
         ("bad_mixed_law", dict(formulation="sfvem", mixed_pressure=True), 1, "mixed_pressure"),
+        ("bad_incompressible", dict(formulation="sfvem", incompressible=True), 1, "poisson"),
+        ("unsupported_pin", dict(pressure_pin=1), 1, "pressure_pin"),
         ("standard_shell", dict(matrix_free=True), 1, "matrix_free"),
         ("pc_without_shell", dict(formulation="sfvem", matrix_free_pc="jacobi"), 1, "matrix_free_pc"),
         ("bad_shell_pc", dict(formulation="sfvem", matrix_free=True, matrix_free_pc="lu"), 1, "matrix_free_pc"),
@@ -957,6 +1027,7 @@ def main():
         sfvem_mixed(launch, work)
         sfvem_octagon(launch, work)
         sfvem_star(launch)
+        incompressible(launch, work)
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)
