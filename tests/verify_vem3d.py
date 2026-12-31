@@ -144,7 +144,7 @@ def topology(piece, gids, ids, cells, points, star=False):
 
 
 def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_minima=None,
-           order=0, pressures=None, stretches=None, original_points=None, boundary=False):
+           order=0, pressures=None, stretches=None, original_points=None, fan_minima=None):
     points, cells = shape if isinstance(shape, tuple) else mesh(shape)
     grid = ET.parse(path).find("PUnstructuredGrid")
     for name, dtype in (("material_id", "Int32"), ("J_min", "Float64"),
@@ -152,8 +152,9 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
                         ("fiber_stretch", "Float64"), ("sheet_stretch", "Float64")):
         require(grid.find(f"PCellData/PDataArray[@Name='{name}'][@type='{dtype}']") is not None,
                 f"missing PVTU {name}")
-    has_boundary = grid.find("PCellData/PDataArray[@Name='J_boundary'][@type='Float64']") is not None
-    require(has_boundary == boundary, "unexpected PVTU boundary volume fields")
+    for name in ("J_boundary", "J_fan_min"):
+        present = grid.find(f"PCellData/PDataArray[@Name='{name}'][@type='Float64']") is not None
+        require(present == (fan_minima is not None), f"unexpected PVTU schema for {name}")
     if original_points is not None:
         require(grid.find("PPointData/PDataArray[@Name='internal_face_node'][@type='Int32']") is not None,
                 "missing PVTU internal_face_node")
@@ -192,8 +193,9 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
                 for actual, other in zip(value, nodes[gid]):
                     close(actual, other, f"{src} shared node {gid}", 1e-11)
             nodes[gid] = value
-        if boundary:
+        if fan_minima is not None:
             close(array(piece, "CellData", "J_boundary", m), [1]*m, f"{src} closed volumes", 1e-10)
+            close(array(piece, "CellData", "J_fan_min", m), [fan_minima[i] for i in ids], f"{src} fan minima")
         jac = array(piece, "CellData", "J", m)
         minima = array(piece, "CellData", "J_min", m)
         if sampled_minima is not None:
@@ -211,10 +213,11 @@ def fields(path, ranks, shape, materials=None, expected_minima=None, sampled_min
     return nodes, elements
 
 
-def history(path, steps, dt, matrix_free=False, jacobi=False, allow_idle=False):
+def history(path, steps, dt, matrix_free=False, jacobi=False, allow_idle=False, boundary=False):
     with path.with_suffix(".csv").open(newline="") as f:
         rows = [{key: float(v) for key, v in r.items()} for r in csv.DictReader(f)]
     require(len(rows) == steps, f"{path} expects {steps} accepted steps")
+    require(("min_J_fan" in rows[0]) == boundary, f"{path} unexpected CSV schema for min_J_fan")
     for i, row in enumerate(rows, 1):
         require(all(map(math.isfinite, row.values())), f"nonfinite CSV step {i}")
         close((row["step"], row["time"]), (i, i*dt if dt else i/steps), "step/time", 1e-13)
@@ -1006,6 +1009,10 @@ def boundary_volume(launch, work):
     shell.write_text(source.read_text()+"\nmatrix_free: true\nmatrix_free_pc: gamg\n")
     overlapped = work / "boundary_overlap.yaml"
     overlapped.write_text(shell.read_text()+"matrix_free_overlap: true\n")
+    # At step 3 the first full Newton update gives 0.42197446 on
+    # rank zero. The converged minimum is 0.42254179. Force a retry.
+    retry = work / "boundary_retry.yaml"
+    retry.write_text(overlapped.read_text().replace("min_fan_jacobian: 0.0", "min_fan_jacobian: 0.42225"))
     points, faces = mesh(2)
     shape = enriched_mesh([(x, 2*y, 2*z) if x == 2 else (x, y, z) for x, y, z in points], faces)
 
@@ -1018,17 +1025,23 @@ def boundary_volume(launch, work):
         (.105288624249, 275.237739345, -34.028007863, 108.199398298, .785537226814, 1.000008432652, .405867846),
         (.141538987240, 425.722980627, -47.941270016, 244.760854791, .683812198217, 1.000020376222, .432127519),
     ]
-    for case, ranks, pin in ((source, 1, 0), (pinned, 1, 1), (shell, 2, 0), (overlapped, 2, 0)):
+    # Independent ratios of signed tetrahedron volumes from the cell vertex
+    # mean to each face-center fan, including the moving interior node.
+    fan = [(.834228644022, .953111272288), (.630692540807, .914023747197), (.422541791917, .887419621716)]
+    for case, ranks, pin in ((source, 1, 0), (pinned, 1, 1), (shell, 2, 0), (overlapped, 2, 0), (retry, 2, 0)):
+        overlap = case in (overlapped, retry)
         spectra, reports = [], []
         path = launch(case, ranks, spectra=spectra if ranks == 1 else None, reports=reports,
                       options=("-ksp_rtol", "1e-12") if ranks == 2 else ())
-        rows = history(path, 3, 0, matrix_free=ranks == 2)
+        rows = history(path, 3, 0, matrix_free=ranks == 2, boundary=True)
         frames = ET.parse(path.with_suffix(".pvd")).findall("Collection/DataSet")
         require(len(frames) == len(reports) == 3 and all(int(s["dofs"]) == 39 for s in reports),
                 "boundary volume fields and algebraic size")
+        if case == retry:
+            require(rows[-1]["domain_rejections"] > 0, "fan floor did not trigger collective backtracking")
         if ranks == 2:
             for stats in reports:
-                expected_count = int(stats["matrix_free_actions"]) if case == overlapped else 0
+                expected_count = int(stats["matrix_free_actions"]) if overlap else 0
                 require(int(stats["matrix_free_overlapped_actions"]) == expected_count, "boundary overlap count")
             require(all(int(s["gamg_block_size"]) == 1 and int(s["pressure_mass"]) == 1
                         and int(s["gamg_modes"]) > 0 for s in reports), "boundary GAMG blocks")
@@ -1043,10 +1056,11 @@ def boundary_volume(launch, work):
                         and int(s["extra_null"]) == 0, "lost hydrostatic gauge on curved patch")
                 close([float(s["beta"])], [beta], "boundary pressure beta", 1e-6)
             require(row["pressure_dofs"] == 2 and row["volume_constraint"] < 1e-10, "geometric volume error")
+            close([row["min_J_fan"]], [min(fan[step-1])], "minimum fan Jacobian")
             energies(row, minimum, energy)
             pressures = [-jump, 0] if pin else [0, jump]
             nodes, cells = fields(path.parent/frame.get("file"), ranks, shape, order=2, pressures=pressures,
-                                  sampled_minima={}, original_points=12, boundary=True)
+                                  sampled_minima={}, original_points=12, fan_minima=fan[step-1])
             close([cells[0][0], cells[1][0]], [1, mean], "projected cell Jacobians")
             for cid, (_, *stress) in cells.items():
                 close([sum(stress[::4])], [-3*pressures[cid]], "mean pressure stress")
@@ -1063,9 +1077,46 @@ def boundary_volume(launch, work):
             reference = rows, states
         elif ranks == 2:
             compare(reference, (rows, states))
-        print(f"boundary_volume ranks={ranks} overlap={int(case == overlapped)} pin={pin} q={q:.10g} J={cells[1][0]:.12g} "
+        print(f"boundary_volume ranks={ranks} overlap={int(overlap)} pin={pin} q={q:.10g} J={cells[1][0]:.12g} "
+              f"fan_min={rows[-1]['min_J_fan']:.9g} rejected={rows[-1]['domain_rejections']:g} "
               f"actions={sum(r['matrix_free_actions'] for r in rows):g} "
               f"max_constraint={max(r['volume_constraint'] for r in rows):.3g}", flush=True)
+
+
+def boundary_fold(launch, work):
+    # A stationary tetrahedron shares a triangular face with a pyramid.
+    # Opposite x shifts preserve the signed base area. At shift 1/4 the
+    # base edges 1-2 and 3-0 intersect at (0,1/11,0), with positive sampled J.
+    points = [(0, 0, 0), (.125, 0, 0), (1, 1, 0), (0, 1, 0), (.25, .5, 1), (-1, 0, 0)]
+    cells = [[[3, 0, 4], [5, 0, 3], [5, 3, 4], [5, 4, 0]],
+             [[0, 1, 2, 3], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]]]
+
+    def case(name, shift, **options):
+        # The independent volume constraints determine the two free components.
+        u = [ZERO, (-shift, 0, 0), (shift, 0, 0), ZERO, ZERO, ZERO]
+        fixed = [[i, d, v] for i, row in enumerate(u) for d, v in enumerate(row) if (i, d) not in ((4, 2), (5, 0))]
+        path = work / f"fan_{name}.yaml"
+        path.write_text(json.dumps(dict(model="nhk_quad", young=1200, poisson=.5, incompressible=True,
+                                        formulation="sfvem_adaptive", boundary_volume=True, points=points,
+                                        cells=cells, dirichlet=fixed, **options)))
+        return path
+
+    # Without a threshold the negative minimum remains visible. The minimum
+    # occurs on the second rank, so the CSV also exercises the global reduction.
+    output = launch(case("diagnostic", .25), 2)
+    row, = history(output, 1, 0, boundary=True)
+    close([row["min_J"], row["min_J_fan"]], [.170309635153, -1], "self-intersecting base")
+    _, elements = fields(output, 2, (points, cells), order=1, pressures=[0, -9.080173190508],
+                         expected_minima=[1, .170309635153], fan_minima=[1, -1])
+    close([elements[i][0] for i in range(2)], [1, 1], "folded patch projected volumes")
+
+    # A strictly positive floor must also reject a valid but compressed fan
+    # (minimum 1/2). A rejected initial Dirichlet state publishes no frames.
+    shell = dict(matrix_free=True, matrix_free_pc="gamg", matrix_free_overlap=True)
+    for path, ranks in ((case("fold", .25, min_fan_jacobian=0, **shell), 2),
+                        (case("floor", .0625, min_fan_jacobian=.75), 1)):
+        output = launch(path, ranks, (f"origin_rank={ranks-1}: VEM3D cell 1:", "boundary fan Jacobian"))
+        require(not any(work.glob(output.stem+"*")), f"{path.stem} emitted rejected state")
 
 
 def enriched_shear(launch, work, executable):
@@ -1583,6 +1634,12 @@ def rejections(launch, work):
          "boundary_volume requires finite-strain materials"),
         ("boundary_compressible", dict(formulation="sfvem_adaptive", boundary_volume=True), 1,
          "boundary_volume requires incompressible and sfvem_adaptive"),
+        ("fan_without_volume", dict(formulation="sfvem_adaptive", model="nhk_quad", incompressible=True,
+                                    poisson=.5, min_fan_jacobian=0), 1, "min_fan_jacobian"),
+        ("fan_negative", dict(formulation="sfvem_adaptive", model="nhk_quad", incompressible=True,
+                              poisson=.5, boundary_volume=True, min_fan_jacobian=-1), 1, "min_fan_jacobian"),
+        ("fan_one", dict(formulation="sfvem_adaptive", model="nhk_quad", incompressible=True,
+                         poisson=.5, boundary_volume=True, min_fan_jacobian=1), 1, "min_fan_jacobian"),
         ("follower_linear", dict(model="linear", formulation="sfvem_adaptive", poisson=.5,
                                  incompressible=True, enrich_internal_faces="follower"), 2,
          "follower requires finite-strain materials"),
@@ -1663,7 +1720,9 @@ def main():
             result = subprocess.run(cmd, cwd=work, text=True, timeout=45,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             if error:
-                require(result.returncode > 0 and "eonsim-vem3d:" in result.stdout and error in result.stdout
+                messages = (error,) if isinstance(error, str) else error
+                require(result.returncode > 0 and "eonsim-vem3d:" in result.stdout
+                        and all(message in result.stdout for message in messages)
                         and not output.exists(), f"expected {case.stem} rejection: {result.stdout}")
                 print(f"rejected {case.stem} ranks={ranks}", flush=True)
             else:
@@ -1709,6 +1768,7 @@ def main():
         follower_turn(launch, work, args.executable.resolve())
         follower_patch(launch, work)
         boundary_volume(launch, work)
+        boundary_fold(launch, work)
         sfvem_refinement(launch, work)
         compressed_shaft(launch, work)
         rejections(launch, work)

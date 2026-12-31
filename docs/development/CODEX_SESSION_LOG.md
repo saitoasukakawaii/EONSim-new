@@ -394,6 +394,15 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 局部折叠与等容验证
+
+基于 `c73c033`。`5e6e2de` 复用边界通量叉积计算扇体积比，`719d23e` 增加读入、单元场和全局最小值，`63a1123` 补充压力谱、试步回退与等容加密验证。见[推导与复现](../../website/drafts/vem3d-boundary-fan.md)。
+
+- 原检查漏掉底面自交的四棱锥。两个顶点的反向位移使有向底面积保持不变，压力残量为 0，最小投影 J 为 0.170310，最小扇体积比为 −1。仅用总体积或提高材料积分采样要求都无法直接检验分片边界。阈值作用于还原后的当前构形，方向向量不参与判定。
+- 本机 g++ 14.2、C++17、`-O2 -DNDEBUG -Wall -Wextra -Wpedantic`。局部源码副本初编缺少新主线的 `thermoelastic_material.hpp`，补齐同版本头文件后通过。`g++ -std=c++17 -O2 -DNDEBUG -Iinclude tests/verify_vem3d_element.cpp src/physics/vem3d_element.cpp src/physics/hyperelastic.cpp -o unit && ./unit`（实际分对象编译链接）。鞍点作用最大缩放误差 1.832e−14 以内。折叠、塌边、刚体转动、强翘曲和压力谱拒绝测试通过。`python3 -m py_compile tests/verify_vem3d.py` 和 `git diff --check` 通过。
+- 用 Open MPI 5.0.7 的独立辅助驱动检查实际分区、单元和输出。单进程压力基准 1、双进程基准 0 的三步剪切均得到末态最小比 0.422541792。双进程四棱锥的最小值来自 rank 1。临时驱动采用稠密 Newton 或解析平衡，未使用 PETSc。真实 PETSc 3.23.7 Release 的双进程 MatShell、GAMG、通信重叠及回退由本次 PR 的 `vem3d_solid` 检查。未运行 Debug、GPU 或多节点验证。
+- 单进程[等容构形基准及命令](../../benchmarks/vem3d/feasible_trace.md)在 8、27、64、512 单元上通过，修正后最大单元相对体积误差 1.37e−15 以内。前三档常压零模各 1 个，额外零模 0 个，β 为 0.307367–0.431837。512 单元超过稠密谱限制，仅验证几何和体积。
+
 ## 2026-12-31 | SFVEM 几何体积与通信重叠
 
 基于 `cd50e3d`。`2e39888` 增加独立 MPI 基准两阶段通信，`9b99baa` 为几何体积及切线，`7cb8d1d` 为输入输出与剪切算例，`a42100d` 接入 MatShell 分阶段回调。`4c17831` 修复新增测试中 3×3 剪切梯度多写一个零的编译错误。见[算法推导和测试命令](../../website/drafts/vem3d-boundary-volume.md)。

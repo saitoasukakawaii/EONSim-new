@@ -51,7 +51,10 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s,int added
     field("sheet_stretch",1,s.sheet_stretch,nc);
     field("J",1,s.jacobian,nc);
     field("J_min",1,s.min_jacobian,nc);
-    if(boundary) field("J_boundary",1,s.boundary_jacobian,nc);
+    if(boundary) {
+        field("J_boundary",1,s.boundary_jacobian,nc);
+        field("J_fan_min",1,s.min_fan_jacobian,nc);
+    }
     field("cauchy",9,s.cauchy,9*nc);
     writer.markup("</CellData><Points>\n");
     writer.array<double>("Float64","Points",3,3*np,[&](auto emit){
@@ -111,7 +114,8 @@ void index(const fs::path& path,int ranks,int added,bool boundary) {
         <<"<PDataArray type=\"Float64\" Name=\"sheet_stretch\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J_min\"/>\n";
-    if(boundary) out<<"<PDataArray type=\"Float64\" Name=\"J_boundary\"/>\n";
+    if(boundary) out<<"<PDataArray type=\"Float64\" Name=\"J_boundary\"/>\n"
+                      "<PDataArray type=\"Float64\" Name=\"J_fan_min\"/>\n";
     out<<"<PDataArray type=\"Float64\" Name=\"cauchy\" NumberOfComponents=\"9\"/>\n"
         <<"</PCellData><PPoints><PDataArray type=\"Float64\" NumberOfComponents=\"3\"/></PPoints>\n";
     for(int r=0;r<ranks;++r) out<<"<Piece Source=\""<<xml_escape(piece(path,r).filename().string())<<"\"/>\n";
@@ -136,16 +140,21 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
         history<<std::setprecision(17)
                <<"step,time,iterations,residual,min_J,strain_energy,kinetic_energy,contact_energy,"
                  "contact_force,active_nodes,linear_iterations,domain_rejections,"
-                 "friction_force,friction_dissipation,sliding_nodes,matrix_free_actions,diagonal_updates,pressure_dofs,volume_constraint\n";
+                 "friction_force,friction_dissipation,sliding_nodes,matrix_free_actions,diagonal_updates,pressure_dofs,volume_constraint"
+               <<(o.boundary_volume?",min_J_fan\n":"\n");
     });
     // Store only the history and file names on rank zero, never the global solution.
     // Write the indices after all ranks have closed the data of every accepted frame.
     const auto last=solve(comm,problem,[&](const Step& s) {
-        if(!rank) history<<s.index<<','<<s.time<<','<<s.iterations<<','<<s.residual<<','<<s.min_j<<','
-                         <<s.strain<<','<<s.kinetic<<','<<s.contact_energy<<','<<s.contact_force<<','
-                         <<s.active_nodes<<','<<s.linear_iterations<<','<<s.rejections<<','
-                         <<s.friction_force<<','<<s.friction_dissipation<<','<<s.sliding_nodes<<','
-                         <<s.matrix_free_actions<<','<<s.diagonal_updates<<','<<s.pressure_dofs<<','<<s.volume_constraint<<'\n';
+        if(!rank) {
+            history<<s.index<<','<<s.time<<','<<s.iterations<<','<<s.residual<<','<<s.min_j<<','
+                   <<s.strain<<','<<s.kinetic<<','<<s.contact_energy<<','<<s.contact_force<<','
+                   <<s.active_nodes<<','<<s.linear_iterations<<','<<s.rejections<<','
+                   <<s.friction_force<<','<<s.friction_dissipation<<','<<s.sliding_nodes<<','
+                   <<s.matrix_free_actions<<','<<s.diagonal_updates<<','<<s.pressure_dofs<<','<<s.volume_constraint;
+            if(o.boundary_volume) history<<','<<s.min_j_fan;
+            history<<'\n';
+        }
         if(o.pressure_history) {
             const auto diag=case_pressure_spectrum(problem,s.displacement);
             std::ostringstream line;
