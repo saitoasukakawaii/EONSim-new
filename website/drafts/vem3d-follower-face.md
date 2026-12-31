@@ -57,3 +57,7 @@ python3 tests/verify_vem3d_interfaces.py --executable "$exe" --mpiexec mpiexec
 ```
 
 测试范围与结果见[会话记录](../../docs/development/CODEX_SESSION_LOG.md)及该次 PR 的 Release 记录。上述有限组数据不能保证任意非仿射网格族的 β 一致有下界。面严重翘曲或接近折叠时还需检查各步的体积约束、最小 Jacobian 以及与三分量解的偏差。
+
+## 为什么强扩展基准要交替刚度
+
+若给定均匀仿射剪切且各单元材料相同，内面两侧偏应力牵引抵消。即使让压力逐单元变化，留下的力也平行于当前法向。由于 $n^T Dn=0$，在 $q=0$ 的基态中该压力差对几何项没有贡献。`6b7eb1b` 采用两种交替刚度，保留切向力。此时几何项的虚功为 $2v_q r_c^TDn[v_u]$，可独立于转置回散核验。[测量与复现](../../benchmarks/vem3d/normal_action.md#随动法向强扩展)覆盖单机 1、2、4、8 个 MPI 进程。
