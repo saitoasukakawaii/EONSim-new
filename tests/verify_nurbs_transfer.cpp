@@ -175,6 +175,65 @@ double inverse(const FsiPatch& patch) {
     return worst;
 }
 
+// In a core block no face is a structural wall. Even the w-max layer
+// must have independent mesh rows and move relative to the fluid.
+double core_tangent(const FsiPatch& patch) {
+    const auto nf=patch.fluid_controls(),mesh=4*nf,n=patch.size();
+    check(n==7*nf && patch.trace_controls()==0,"Core layout");
+    auto history=patch.rest();
+    FsiParameters p;
+    p.vms=true;
+    p.solid_density=p.young=0.; // Unused in an ALE fluid block.
+    Vector x(n),v(n);
+    for(Index i=0;i<n;++i) {
+        history.state[i]=.001*std::cos(.22*i);
+        x[i]=.004*std::sin(.37*i);
+        v[i]=std::cos(.74*i);
+    }
+    const auto next=patch.advance(p,history,x);
+    check(next.displacement.empty() && next.state==x,"Unexpected core history");
+    const auto frozen=patch.linearize(p,history,x);
+    auto derivative=[&](const Vector& d) {
+        constexpr double h=1.e-6;
+        auto plus=x,minus=x;
+        for(Index i=0;i<n;++i) { plus[i]+=h*d[i]; minus[i]-=h*d[i]; }
+        const auto rp=patch.residual(p,history,plus),rm=patch.residual(p,history,minus);
+        const auto y=frozen.apply(d);
+        double err=0.,norm=0.;
+        for(Index i=0;i<n;++i) {
+            const auto e=(rp[i]-rm[i])/(2*h)-y[i];
+            err+=e*e;
+            norm+=y[i]*y[i];
+        }
+        check(norm>0. && err<1.e-14*norm,"Core ALE directional derivative");
+        return std::sqrt(err/norm);
+    };
+    const auto mixed=derivative(v);
+    v.assign(n,0.);
+    v.back()=1.;
+    const auto motion=frozen.apply(v);
+    check(motion.back()>0. && std::any_of(motion.begin(),motion.begin()+mesh,
+          [](double y){return std::abs(y)>1.e-10;}),"Missing w-max mesh row or fluid coupling");
+    const auto edge=derivative(v);
+    std::fill(v.begin()+mesh,v.end(),1.);
+    const auto rigid=frozen.apply(v);
+    for(Index i=mesh;i<n;++i) check(std::abs(rigid[i])<1.e-13,"Rigid core translation");
+
+    // On an affine trilinear block at rest Q1 also gives an independent Jv.
+    auto box=linear(false);
+    std::fill(box.weights.begin(),box.weights.end(),1.);
+    const FsiPatch core(box);
+    const auto old=core.rest();
+    const auto j=core.linearize(p,old,old.state);
+    const auto g=core.low_order_pattern();
+    Vector d(core.size());
+    for(Index i=0;i<d.size();++i) d[i]=std::sin(.53*i);
+    const auto y=j.apply(d),z=product(g,j.low_order_values(g),d);
+    for(Index i=0;i<d.size();++i)
+        check(std::abs(y[i]-z[i])<2.e-12*(1.+std::abs(y[i])),"Core Q1 action");
+    return std::max(mixed,edge);
+}
+
 // Grow only one cubic axis. Dense axis factors would exhibit quadratic growth.
 Index storage(Index n) {
     auto volume=[&](bool solid) {
@@ -256,7 +315,11 @@ int main() {
     auto f=curved(false),s=curved(true);
     // Unequal nonzero spans on both sides of a simple cubic knot.
     f.knots[1][7]=s.knots[1][7]=.4375;
-    const auto base=inverse(FsiPatch(f,s));
+    const FsiPatch core(f),coupled(f,s);
+    check(core.fluid_controls()==f.control.size() && coupled.fluid_controls()==f.control.size()
+          && coupled.trace_controls()==27,"Fluid or interface control count");
+    const auto tangent=core_tangent(core);
+    const auto base=std::max(inverse(core),inverse(coupled));
     for(auto& w:f.weights) w=std::ldexp(w,200);
     for(auto& w:s.weights) w=std::ldexp(w,-200);
     const auto scaled=inverse(FsiPatch(f,s));
@@ -264,5 +327,6 @@ int main() {
     check(small>0 && large>small && large<8*small,"Greville inverse factor storage growth");
     std::cout<<"Greville transfer max absolute coefficient error="<<error
              <<" max scaled inverse and Q1 error="<<std::max(base,scaled)
+             <<" core relative Jv error="<<tangent
              <<" factor bytes="<<small<<"/"<<large<<'\n';
 }

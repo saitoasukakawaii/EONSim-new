@@ -33,7 +33,7 @@ void graph(const PatchPair& g,Row emit) {
         neighbors(g.fluid.shape,a,[&](Index b){append(4*b,4);});
         const auto fluid_count=count;
         if(a>=g.inner)
-            neighbors(g.solid.shape,a-g.inner,[&](Index b){
+            neighbors(g.solid->shape,a-g.inner,[&](Index b){
                 if(b>=g.nt) append(g.velocity(b),3);
             });
         for(int i=0;i<3;++i) emit(columns.data(),count);
@@ -49,7 +49,7 @@ void graph(const PatchPair& g,Row emit) {
         finish();
     }
     for(Index a=g.nt;a<g.ns;++a) {
-        neighbors(g.solid.shape,a,[&](Index b){append(g.velocity(b),3);});
+        neighbors(g.solid->shape,a,[&](Index b){append(g.velocity(b),3);});
         for(int i=0;i<3;++i) emit(columns.data(),count);
         count=0;
     }
@@ -289,7 +289,7 @@ void solid_cell(const Frozen& data,const Cell& cell,Assembly& out) {
     double block[8][8][3][3]{};
     for(int q=0;q<8;++q) {
         const auto s=cell.sample[q];
-        const auto& ref=g.solid.maps[s];
+        const auto& ref=g.solid->maps[s];
         const double dv=measure*ref.det;
         Vec3 grad[8];
         double n[8];
@@ -331,7 +331,8 @@ LowOrderPattern FsiPatch::low_order_pattern() const {
 std::vector<double> FsiLinearization::low_order_values(const LowOrderPattern& pattern) const {
     detail::Assembly out(pattern,*data_->pair);
     detail::cells(data_->pair->fluid,[&](const auto& cell){detail::fluid_cell(*data_,cell,out);});
-    detail::cells(data_->pair->solid,[&](const auto& cell){detail::solid_cell(*data_,cell,out);});
+    if(data_->pair->solid)
+        detail::cells(*data_->pair->solid,[&](const auto& cell){detail::solid_cell(*data_,cell,out);});
     for(double v:out.values)
         if(!std::isfinite(v)) throw StepRejected("Nonfinite NURBS low-order preconditioner");
     return std::move(out.values);

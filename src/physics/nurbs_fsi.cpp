@@ -16,11 +16,12 @@ struct Motion {
         if(!old) return;
         fluid.resize(g.nf);
         solid.resize(g.ns);
-        for(double a:{p.dt,p.fluid_density,p.viscosity,p.solid_density,p.young,p.mesh_stiffness})
+        for(double a:{p.dt,p.fluid_density,p.viscosity,p.mesh_stiffness})
             if(!(a>0) || !std::isfinite(a)) throw std::invalid_argument("Invalid NURBS coefficients");
-        if(!(p.poisson>-1 && p.poisson<.5) ||
-           (p.law!=SolidLaw::neo_hookean && !is_split_nhk(p.law)))
-            throw std::invalid_argument("Invalid NURBS solid law or Poisson ratio");
+        if(g.solid && (!(p.solid_density>0) || !std::isfinite(p.solid_density) ||
+                       !(p.young>0) || !std::isfinite(p.young) || !(p.poisson>-1 && p.poisson<.5) ||
+                       (p.law!=SolidLaw::neo_hookean && !is_split_nhk(p.law))))
+            throw std::invalid_argument("Invalid NURBS solid coefficients or law");
         if(old->state.size()!=g.n || old->displacement.size()!=g.ns || !finite(old->state))
             throw std::invalid_argument("Invalid NURBS history");
         for(const auto& d:old->displacement) for(double v:d)
@@ -29,8 +30,8 @@ struct Motion {
             solid[b][i]=old->displacement[b][i]+p.dt*x[g.velocity(b)+i];
         for(std::size_t a=0;a<g.inner;++a) for(int i=0;i<3;++i)
             fluid[a][i]=x[g.mesh(a)+i];
-        std::copy_n(solid.begin(),g.nt,fluid.begin()+g.inner);
-        if(!g.fluid.orientation.positive(fluid) || !g.solid.orientation.positive(solid))
+        if(g.solid) std::copy_n(solid.begin(),g.nt,fluid.begin()+g.inner);
+        if(!g.fluid.orientation.positive(fluid) || (g.solid && !g.solid->orientation.positive(solid)))
             throw StepRejected("Uncertified NURBS trial orientation");
     }
 };
@@ -242,7 +243,7 @@ void solid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
                  Frozen* setup,const Frozen* base) {
     std::size_t start=0;
     std::vector<Matrix<double>> grad;
-    for(const auto& span:g.solid.spans) {
+    for(const auto& span:g.solid->spans) {
         const auto n=span.weights().size();
         grad.resize(n);
         if(setup) w.scaling[0].resize(n);
@@ -260,7 +261,7 @@ void solid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
             for(std::size_t q=0;q<n;++q) w.flux[i][q]={w.values[q].value,{}};
         }
         for(std::size_t q=0;q<n;++q) {
-            const auto& ref=g.solid.maps[start+q];
+            const auto& ref=g.solid->maps[start+q];
             const double weight=span.weights()[q]*ref.det;
             Tensor h{},stress{};
             for(int i=0;i<3;++i) for(int j=0;j<3;++j) for(int a=0;a<3;++a)
@@ -295,14 +296,17 @@ void evaluate(const PatchPair& g,const FsiParameters& p,const FsiHistory* old,co
     Motion motion(g,p,x,old);
     Work workspace;
     fluid_terms<action>(g,p,old,x,motion,workspace,result,setup,base);
-    solid_terms<action>(g,p,old,x,motion,workspace,result,setup,base);
+    if(g.solid) solid_terms<action>(g,p,old,x,motion,workspace,result,setup,base);
     if(!finite(result)) throw StepRejected("Nonfinite NURBS FSI integral");
 }
 } // namespace
 } // namespace detail
 
+FsiPatch::FsiPatch(const Patch& f):pair_(std::make_shared<detail::PatchPair>(f)) {}
 FsiPatch::FsiPatch(const Patch& f,const Patch& s):pair_(std::make_shared<detail::PatchPair>(f,s)) {}
 std::size_t FsiPatch::size() const { return pair_->n; }
+std::size_t FsiPatch::fluid_controls() const { return pair_->nf; }
+std::size_t FsiPatch::trace_controls() const { return pair_->nt; }
 FsiHistory FsiPatch::rest() const {
     return {std::vector<double>(size()),std::vector<detail::Vec3>(pair_->ns)};
 }

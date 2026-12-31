@@ -71,10 +71,10 @@ GrevilleTransfer FsiPatch::greville_transfer(double dt) const {
     GrevilleTransfer out;
     out.graph.offsets.reserve(g.n+1);
     out.graph.offsets.push_back(0);
-    const Collocation fluid(g.fluid),solid(g.solid);
+    const Collocation fluid(g.fluid);
     fluid.append(out,0,g.nf,g.nf,4,[](Index a){return 4*a;});
     fluid.append(out,0,g.inner,g.inner,3,[&](Index a){return g.mesh(a);},dt);
-    solid.append(out,g.nt,g.ns,g.ns,3,[&](Index b){return g.velocity(b);});
+    if(g.solid) Collocation(*g.solid).append(out,g.nt,g.ns,g.ns,3,[&](Index b){return g.velocity(b);});
     return out;
 }
 } // namespace eonsim::iga

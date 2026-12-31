@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <type_traits>
 #include <utility>
 
@@ -81,9 +82,10 @@ template<bool fluid> struct Volume {
 
 struct PatchPair {
     Volume<true> fluid;
-    Volume<false> solid;
+    std::optional<Volume<false>> solid;
     std::size_t nf,ns,nt,inner,n;
-    PatchPair(const Patch& f,const Patch& s):fluid(f),solid(s),nf(f.control.size()),
+    explicit PatchPair(const Patch& f):fluid(f),nf(f.control.size()),ns(0),nt(0),inner(nf),n(7*nf) {}
+    PatchPair(const Patch& f,const Patch& s):fluid(f),solid(std::in_place,s),nf(f.control.size()),
         ns(s.control.size()),nt(fluid.shape[0]*fluid.shape[1]),inner(nf-nt),n(4*nf+3*inner+3*(ns-nt)) {
         for(int axis=0;axis<2;++axis)
             if(f.degree[axis]!=s.degree[axis] || f.knots[axis]!=s.knots[axis])
@@ -119,7 +121,7 @@ struct Frozen {
     std::vector<M94TangentFactors> material;
     Frozen(std::shared_ptr<const PatchPair> g,const FsiParameters& params)
         :pair(std::move(g)),p(params),scale(pair->n),residual(pair->n),
-         flow(pair->fluid.reference.size()),material(pair->solid.maps.size()) {}
+         flow(pair->fluid.reference.size()),material(pair->solid?pair->solid->maps.size():0) {}
 };
 
 inline Tensor piola_action(const M94TangentFactors& c,const Tensor& h) {

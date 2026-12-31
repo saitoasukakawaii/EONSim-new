@@ -62,12 +62,18 @@ private:
  * a < nf-nt (ALE displacement), then 4*nf + 3*(nf-nt) + 3*(b-nt) + i for
  * b >= nt (solid velocity). Solid controls b < nt share velocity and momentum
  * with fluid a = nf-nt+b. Their displacement is recovered from solid history.
+ * A fluid-only core has nt=0. All nf mesh displacements are independent,
+ * including those at w-max. Share them with adjacent fluid patches by layout.
  * Raw local contributions only. Apply loads and physical Dirichlet rows outside.
  */
 class FsiPatch {
 public:
+    /// ALE fluid volume with no structural wall and no kinematic elimination.
+    explicit FsiPatch(const Patch& fluid);
     FsiPatch(const Patch& fluid,const Patch& solid);
     std::size_t size() const;
+    std::size_t fluid_controls() const;
+    std::size_t trace_controls() const;
     FsiHistory rest() const;
     /// A coefficient couples only to adjacent controls on the same volume
     /// and through shared wall rows. Reuse the graph across time steps.

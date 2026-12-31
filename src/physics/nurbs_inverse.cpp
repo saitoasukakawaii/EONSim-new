@@ -142,11 +142,10 @@ struct Grid {
         }
     }
 
-    template<bool transpose>
+    template<bool transpose,Index width>
     void solve(double* x,double* trace=nullptr,double factor=0.) const {
         const Index start=trace && first?1:0;
         const Index layers=axes[2].band.size()-(trace?1:0);
-        const Index width=trace?3:4;
         const Index size=width*nt*layers;
         auto scale=[&](bool inverse_weight) {
             for(Index i=0;i<nt*layers;++i) {
@@ -180,21 +179,24 @@ struct Grid {
 } // namespace detail::greville
 
 struct GrevilleInverse::Data {
-    detail::greville::Grid fluid,solid;
+    detail::greville::Grid fluid;
+    std::optional<detail::greville::Grid> solid;
     std::size_t trace,mesh,bulk,n;
     explicit Data(const detail::PatchPair& g)
-        :fluid(g.fluid),solid(g.solid),trace(g.velocity(0)),mesh(g.mesh(0)),bulk(g.mesh(g.inner)),n(g.n) {}
+        :fluid(g.fluid),trace(4*g.inner),mesh(g.mesh(0)),bulk(g.mesh(g.inner)),n(g.n) {
+        if(g.solid) solid.emplace(*g.solid);
+    }
 
     template<bool transpose>
     void solve(std::vector<double>& x,double dt) const {
         const auto finite=[](double v){return std::isfinite(v);};
         if(x.size()!=n || !std::all_of(x.begin(),x.end(),finite))
             throw std::invalid_argument("Invalid Greville inverse vector");
-        auto* wall=x.data()+trace;
-        if constexpr(!transpose) fluid.solve<false>(x.data());
-        solid.solve<transpose>(x.data()+bulk,wall,1.);
-        fluid.solve<transpose>(x.data()+mesh,wall,dt);
-        if constexpr(transpose) fluid.solve<true>(x.data());
+        auto* wall=solid?x.data()+trace:nullptr;
+        if constexpr(!transpose) fluid.solve<false,4>(x.data());
+        if(solid) solid->solve<transpose,3>(x.data()+bulk,wall,1.);
+        fluid.solve<transpose,3>(x.data()+mesh,wall,dt);
+        if constexpr(transpose) fluid.solve<true,4>(x.data());
         if(!std::all_of(x.begin(),x.end(),finite))
             throw std::runtime_error("Nonfinite Greville inverse result");
     }
@@ -203,7 +205,7 @@ struct GrevilleInverse::Data {
 GrevilleInverse::GrevilleInverse(const FsiPatch& patch):data_(std::make_shared<Data>(*patch.pair_)) {}
 
 std::size_t GrevilleInverse::storage_bytes() const {
-    return data_->fluid.bytes()+data_->solid.bytes();
+    return data_->fluid.bytes()+(data_->solid?data_->solid->bytes():0);
 }
 
 void GrevilleInverse::apply(std::vector<double>& x,double dt) const {
