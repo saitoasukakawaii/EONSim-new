@@ -108,7 +108,12 @@ void Context::apply_constraints(Vec r,Mat j) {
         }
         EONSIM_PETSC(VecRestoreArray(r,&entries));
     }
-    if(j) EONSIM_PETSC(MatZeroRows(j,constraints.size(),constraints.data(),1,nullptr,nullptr));
+    if(j&&pc_diagonal) {
+        PetscScalar* entries;
+        EONSIM_PETSC(VecGetArray(pc_diagonal,&entries));
+        for(auto row:constraints) entries[row-layout.begin]=1.;
+        EONSIM_PETSC(VecRestoreArray(pc_diagonal,&entries));
+    } else if(j) EONSIM_PETSC(MatZeroRows(j,constraints.size(),constraints.data(),1,nullptr,nullptr));
 }
 
 void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual) {
@@ -126,7 +131,13 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
     std::fill_n(residual,layout.owned,0.);
     EONSIM_PETSC(VecRestoreArrayWrite(r,&residual));
     if(residual_coo_values) std::fill(residual_coo_values->begin(),residual_coo_values->end(),0.);
-    if(j) {
+    const bool diagonal=j&&pc_diagonal;
+    if(diagonal) {
+        PetscScalar* entries;
+        EONSIM_PETSC(VecGetArrayWrite(pc_diagonal,&entries));
+        std::fill_n(entries,layout.owned,0.);
+        EONSIM_PETSC(VecRestoreArrayWrite(pc_diagonal,&entries));
+    } else if(j) {
         if(coo_values) std::fill(coo_values->begin(),coo_values->end(),0.);
         else EONSIM_PETSC(MatZeroEntries(j));
     }
@@ -172,7 +183,10 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
     } else {
         local_values(x,values);
         ghost_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-ghost_begin).count();
-        call_local(assemble);
+        if(diagonal) call_local([&](const auto& state,Vec residual,Mat) {
+            phases->residual_and_diagonal(state,residual,pc_diagonal);
+        });
+        else call_local(assemble);
     }
     const auto sync_begin=std::chrono::steady_clock::now();
     collective::check(comm,MPI_Allreduce(&failed,&any_failed,1,MPI_INT,MPI_MAX,comm));
@@ -183,9 +197,11 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
         // Independent Vec/Mat stashes can communicate concurrently. Keep
         // the same Begin/End order on every rank, including rejected trials.
         EONSIM_PETSC(VecAssemblyBegin(r));
-        if(j&&!coo_values) EONSIM_PETSC(MatAssemblyBegin(j,MAT_FINAL_ASSEMBLY));
+        if(diagonal) EONSIM_PETSC(VecAssemblyBegin(pc_diagonal));
+        else if(j&&!coo_values) EONSIM_PETSC(MatAssemblyBegin(j,MAT_FINAL_ASSEMBLY));
         EONSIM_PETSC(VecAssemblyEnd(r));
-        if(j&&!coo_values) EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
+        if(diagonal) EONSIM_PETSC(VecAssemblyEnd(pc_diagonal));
+        else if(j&&!coo_values) EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
     } else {
         if(!any_failed&&publish_residual) {
             // A line search may supply its own VecDuplicate of the residual;
@@ -224,6 +240,12 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
         throw std::runtime_error(error);
     }
     if(constrain) apply_constraints(publish_residual?r:nullptr,(lazy||split)?nullptr:j);
+    if(diagonal) {
+        // Advance the shell state only after successful reduction and constraints.
+        // PETSc's Jacobi setup must see a new diagonal at every requested refresh.
+        EONSIM_PETSC(MatAssemblyBegin(j,MAT_FINAL_ASSEMBLY));
+        EONSIM_PETSC(MatAssemblyEnd(j,MAT_FINAL_ASSEMBLY));
+    }
     if(j&&phases&&phases->after_jacobian) phases->after_jacobian(values,j);
     const auto end=std::chrono::steady_clock::now();
     // These phase totals cover only evaluations that completed successfully, like assembly_seconds.
@@ -238,7 +260,8 @@ void Context::evaluate(Vec x, Vec r, Mat j, bool constrain,bool publish_residual
         if(progress->profiling()) (j?jacobian_seconds:residual_seconds)+=elapsed;
         progress->stage("nonlinear solve");
     }
-    if(j) ++jacobian_assemblies;
+    if(diagonal) ++diagonal_updates;
+    else if(j) ++jacobian_assemblies;
 }
 
 PetscErrorCode function(SNES snes,Vec x,Vec r,void* pointer)

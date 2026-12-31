@@ -70,7 +70,7 @@ NonlinearSystem::Workspace::Workspace(MPI_Comm comm,const AlgebraLayout& layout,
     config.progress=nullptr; // Never retain a caller's observer across solves.
 }
 
-void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free) {
+void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l,Vec r,Mat j,bool use_matrix_free,bool diagonal_pc) {
     matrix_free=use_matrix_free;
     gpu_options=gpu::options(comm);
     if(gpu_options.enabled&&matrix_free)
@@ -102,8 +102,12 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     EONSIM_PETSC(SNESSetConvergenceTest(snes.get(),convergence,&callbacks,nullptr));
     KSP ksp; PC pc;
     EONSIM_PETSC(SNESGetKSP(snes.get(),&ksp)); EONSIM_PETSC(KSPGetPC(ksp,&pc));
-    EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY)); EONSIM_PETSC(PCSetType(pc,PCLU));
-    EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERSUPERLU_DIST));
+    if(diagonal_pc) {
+        EONSIM_PETSC(PCSetType(pc,PCJACOBI));
+    } else {
+        EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY)); EONSIM_PETSC(PCSetType(pc,PCLU));
+        EONSIM_PETSC(PCFactorSetMatSolverType(pc,MATSOLVERSUPERLU_DIST));
+    }
     if(matrix_free||gpu_options.enabled) {
         EONSIM_PETSC(KSPSetType(ksp,KSPFGMRES));
         EONSIM_PETSC(KSPSetTolerances(ksp,1e-9,1e-13,PETSC_DEFAULT,500));
@@ -137,6 +141,8 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
                       fsi_sweep,!fsi_sweep};
     int flags[20]{};
     collective::check(comm,MPI_Allreduce(mode,flags,20,MPI_INT,MPI_MAX,comm));
+    if(diagonal_pc&&(flags[1]||flags[3]||flags[5]))
+        throw std::runtime_error("Vector jacobi does not support assembled or split PC recipes");
     if(flags[18]&&(flags[19]||flags[17]||flags[6]))
         throw std::runtime_error("-schur_fsi_sweep requires -schur_pc -schur_local_ilu on all ranks");
     if(flags[16]&&(flags[17]||flags[6]||flags[11]))
@@ -347,6 +353,16 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
             PetscBool found=PETSC_FALSE;
             EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,option,&found));
             incompatible=static_cast<PetscBool>(incompatible||found);
+        }
+        if(diagonal_pc) {
+            char variant[32]{};
+            PetscBool specified=PETSC_FALSE,scale=PETSC_FALSE;
+            EONSIM_PETSC(KSPGetDiagonalScale(ksp,&scale));
+            EONSIM_PETSC(PetscOptionsGetString(nullptr,nullptr,"-pc_jacobi_type",variant,sizeof(variant),&specified));
+            int invalid=!type||std::strcmp(type,PCJACOBI)||(specified&&std::strcmp(variant,"diagonal"))||
+                permutation||scale,any_invalid=0;
+            collective::check(comm,MPI_Allreduce(&invalid,&any_invalid,1,MPI_INT,MPI_MAX,comm));
+            if(any_invalid) throw std::runtime_error("Vector jacobi requires -pc_type jacobi without row sums, KSP scaling or matrix permutation");
         }
         int bad=incompatible||jacobian_lag!=1||preconditioner_lag!=1||reuse_preconditioner||eisenstat_walker,any=0;
         collective::check(comm,MPI_Allreduce(&bad,&any,1,MPI_INT,MPI_MAX,comm));
