@@ -2,6 +2,8 @@
 
 ## 2026-12-31 | 高阶 NURBS 的低阶预条件与壁面传递
 
+**脉冲算例的正交化复核** 8c694300 的 [PETSc 3.23.7 Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52916293563) 通过 227 项，失败 1 项，跳过 0 项。单、双进程制造解与变步长盖板通过。单进程 `nurbs_pulse` 在 Jacobi 基线达到 1200 步时报告残量 1.2521e-12 并返回 DIVERGED_ITS。用下述临时驱动的 465 行首步、首个 Newton 点复查，执行 `python3 pcbench/orth.py`，在自由行上固定右对角缩放，分别做一遍和两遍经典 Gram-Schmidt。第 136 维时，基向量 Gram 矩阵相对单位阵的 Frobenius 差为 50.08 和 6.30e-15，重算线性残量为 1.52e-7 和 4.86e-12，目标 1.45e-11。该实验检查失正交机制，与 PETSc 的失败迭代分开记录。[889d0876](https://github.com/saitoasukakawaii/EONSim-new/commit/889d08769f870f9138792ff63e740a8c20c5044c) 对此算例的三种 P 统一加 `-ksp_gmres_cgs_refinement_type refine_always`。保留真实残量核验、迭代上限、全部容差和应用默认配置。复测见 PR 的最新收据。
+
 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 基于 ecd8d8ea。cbd9cbc3 增加三线性稀疏近似，[6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 引入有理 Greville 传递。沿用精确的矩阵自由高阶 Jv，单独按需刷新 P。流体冻结相对输运速度和稳定化系数，保留速度压力耦合、SUPG/PSPG、散度控制及混合黏性导数。固体取冻结的材料切线。P 省略网格向流体的反馈及额外 VMS 交叉项。按高阶参数空间邻近积分点取几何与物理数据，避免将控制网当作有效六面体网格。
 
 直接在控制系数上使用 Q1 使两组曲管的迭代都增多。加入有理配点后发现对称使用同一传递会破坏刚体平移。内层网格配点仍受壁面基支撑，试函数列须计入 Δt 乘壁速。网格测试函数保持零界面迹，避免引入人工反力。补上这项后，两组试算的网格平移残量最大绝对值从 1.43e-2 降至 7.66e-17 以内。
