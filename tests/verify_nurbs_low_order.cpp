@@ -193,6 +193,15 @@ void curved(int rule) {
     for(std::size_t i=0;i<x.size();++i) x[i]=.006*std::cos(.94*i);
     const auto frozen=pair.linearize(p,old,x);
     const auto values=frozen.low_order_values(g);
+    // Norms from the preceding step stay fixed for both Newton and Q1.
+    auto fixed=p,lagged=p;
+    fixed.stabilization_dt=.25;
+    lagged.lagged_flow=FsiFlowNorms{64.,1.};
+    const auto ref_op=pair.linearize(fixed,old,x),op=pair.linearize(lagged,old,x);
+    check(ref_op.residual()==op.residual() && ref_op.apply(x)==op.apply(x),
+          "Lagged metric changed Newton action");
+    const auto q1=op.low_order_values(g);
+    check(q1!=values && q1==ref_op.low_order_values(g),"Q1 used inconsistent lagged metric time");
     // Independent three-stage application with a nonsymmetric trial/test
     // transfer. A change of dt reuses the graph but changes the mesh lift.
     for(double dt:{p.dt,.19}) {

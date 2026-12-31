@@ -107,6 +107,17 @@ void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config,Fs
     FsiParameters p;
     p.viscosity=.8; p.fluid_density=1.2; p.solid_density=1.7; p.young=20.;
     std::vector<double> initial(layout.local_to_global.size()),prescribed(constraints.size());
+    const bool use_flow=mode==FsiPreconditioner::block_mg;
+    if(use_flow && ranks==2) {
+        // A startup step and a conventional one have identical h but only
+        // the former requests a collective at the end of the solve.
+        if(rank==0) p.lagged_flow.emplace();
+        bool rejected=false;
+        try { (void)solver.solve(p,accepted,config,initial,constraints,prescribed); }
+        catch(const std::invalid_argument&) { rejected=true; }
+        require(rejected,"Inconsistent lagged flow request accepted");
+    }
+    if(use_flow) p.lagged_flow.emplace();
     double peak=0.;
     for(const auto& [dt,drive]:{std::pair{.1,.25},std::pair{.07,.45},std::pair{.12,-.12}}) {
         p.dt=dt;
@@ -115,6 +126,23 @@ void driven_cover(MPI_Comm comm,int rank,int ranks,const SolverConfig& config,Fs
         require((step.tensor_pc_applications>0)==(mode==FsiPreconditioner::tensor||mode==FsiPreconditioner::block_mg),
                 "Incorrect tensor PC use on a variable time step");
         const auto& x=step.nonlinear.values;
+        require(step.next_flow.has_value()==use_flow,"Incorrect flow history mode");
+        if(use_flow) {
+            double exact[2]={};
+            if(rank==0) {
+                // Quadratic Bernstein mass on a unit slab with shear (J=1).
+                const auto mass=[](double u,double v,double w) {
+                    return (6*u*u+4*v*v+6*w*w+6*u*v+2*u*w+6*v*w)/30.;
+                };
+                const auto rate=[&](int i){return (x.at(i)-initial.at(i))/dt;};
+                exact[0]=mass(rate(0),rate(4),rate(8));
+                exact[1]=mass(x[0],x[4]-rate(15),0.);
+            }
+            MPI_Bcast(exact,2,MPI_DOUBLE,0,comm);
+            require(std::abs(step.next_flow->acceleration2-exact[0])<1.e-11 &&
+                    std::abs(step.next_flow->relative2-exact[1])<1.e-12,"Incorrect global ALE integrals");
+            p.lagged_flow=step.next_flow;
+        }
         if(rank==0) {
             // Exact thickness integrals of the Bernstein mass and viscous
             // terms, plus the cover's consistent mass and simple shear stress.

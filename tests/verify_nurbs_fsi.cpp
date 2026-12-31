@@ -141,6 +141,67 @@ Patch slab(bool solid) {
     return p;
 }
 
+void flow_time_scale() {
+    const auto f=slab(false);
+    const FsiPatch pair(f,slab(true));
+    constexpr int nt=16,nf=3*nt;
+    FsiParameters p;
+    p.dt=.125;
+    p.lagged_flow=FsiFlowNorms{};
+    check(p.metric_time_step()==p.dt,"Wrong metric time at rest");
+    // Height changes from 1.25 to 1.25+dt. In reference z the normal
+    // velocity changes from 0 to 2-z and the mesh speed is z, including
+    // the shared trace. A common tangential boost cancels in both norms.
+    FsiFlowNorms flow{1.,1.};
+    for(double boost:{0.,3.}) {
+        p.fluid_density=1.+boost;
+        auto old=pair.rest();
+        auto x=old.state;
+        for(auto& d:old.displacement) d[2]=.25;
+        for(int a=0;a<nf;++a) {
+            const double z=f.control[a][2];
+            old.state[4*a]=x[4*a]=boost;
+            x[4*a+2]=2.-z;
+            const int row=4*nf+3*a;
+            if(a<nf-nt) {
+                old.state[row+2]=.25*z;
+                x[row]=p.dt*boost;
+                x[row+2]=(.25+p.dt)*z;
+            } else {
+                x[row]=boost;
+                x[row+2]=1.;
+            }
+        }
+        pair.advance(p,old,x,&flow);
+        const double volume=1.25+p.dt;
+        check(std::abs(flow.acceleration2*p.dt*p.dt-volume*7./3.)<1.e-12 &&
+              std::abs(flow.relative2-volume*4./3.)<1.e-12,"Incorrect current-volume ALE norms");
+        p.lagged_flow=flow;
+        check(std::abs(p.metric_time_step()-4.*p.dt/std::sqrt(7.))<1.e-13,"Wrong lagged metric time");
+    }
+    const FsiPatch core(f);
+    auto steady=core.rest();
+    for(int a=0;a<nf;++a) steady.state[4*a]=1.;
+    core.advance(p,steady,steady.state,&flow);
+    p.lagged_flow=flow;
+    check(flow.acceleration2==0. && std::abs(flow.relative2-1.)<1.e-12 &&
+          p.metric_time_step()==std::numeric_limits<double>::infinity(),"Wrong steady flow limit");
+    const auto action=core.linearize(p,steady,steady.state).apply(steady.state);
+    for(double v:action) check(std::isfinite(v),"Nonfinite steady flow action");
+    core.advance(p,steady,core.rest().state,&flow);
+    p.lagged_flow=flow;
+    check(flow.acceleration2>0. && flow.relative2==0. && p.metric_time_step()==p.dt,
+          "Wrong metric time after stopping");
+    p.stabilization_dt=.5;
+    reject<std::invalid_argument>([&]{core.linearize(p,steady,steady.state);});
+    p.stabilization_dt=0.;
+    for(double bad:{-1.,std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN()})
+        for(auto norms:{FsiFlowNorms{bad,1.},FsiFlowNorms{1.,bad}}) {
+            p.lagged_flow=norms;
+            reject<std::invalid_argument>([&]{core.linearize(p,steady,steady.state);});
+        }
+}
+
 // Plane Couette flow with a moving lower wall and a clamped elastic cover.
 // Test in the laterally uniform subspace (sum the rows of each layer).
 // No load or wall velocity is prescribed on the FSI interface.
@@ -189,6 +250,7 @@ double shear_history() {
 
 int main() {
     const auto error=std::max(tangent_check(0),tangent_check(4));
+    flow_time_scale();
     const auto response=shear_history();
     std::cout<<"NURBS FSI max relative Jv error="<<error<<" peak shear velocity="<<response<<'\n';
 }

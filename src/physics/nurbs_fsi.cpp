@@ -16,7 +16,8 @@ struct Motion {
         if(!old) return;
         fluid.resize(g.nf);
         solid.resize(g.ns);
-        for(double a:{p.dt,p.metric_time_step(),p.fluid_density,p.viscosity,p.mesh_stiffness})
+        (void)p.metric_time_step();
+        for(double a:{p.dt,p.fluid_density,p.viscosity,p.mesh_stiffness})
             if(!(a>0) || !std::isfinite(a)) throw std::invalid_argument("Invalid NURBS coefficients");
         if(g.solid && (!(p.solid_density>0) || !std::isfinite(p.solid_density) ||
                        !(p.young>0) || !std::isfinite(p.young) || !(p.poisson>-1 && p.poisson<.5) ||
@@ -62,6 +63,51 @@ struct Work {
         }
     }
 };
+
+// On the common trace the BE mesh velocity is the fluid velocity. Avoid
+// recovering it by subtracting two nearly identical displacements.
+double relative(const PatchPair& g,const FsiParameters& p,const FsiHistory* old,
+                const Vector& x,std::size_t a,int i) {
+    if(a>=g.inner) return 0.;
+    const auto slot=g.mesh(a)+i;
+    return x[4*a+i]-(x[slot]-(old?old->state[slot]:0.))/p.dt;
+}
+
+// One first-derivative sweep after convergence only. Use the current
+// quadrature map and the actual step that produced this velocity field.
+// No Hessian, fluid density, solid volume or per-control norm enters omega.
+FsiFlowNorms measure(const PatchPair& g,const FsiParameters& p,const FsiHistory& old,
+                     const Vector& x,const Motion& motion) {
+    Work w;
+    std::vector<Matrix<double>> jac;
+    std::vector<FsiFlowNorms> squares;
+    std::size_t start=0;
+    FsiFlowNorms result;
+    for(const auto& span:g.fluid.spans) {
+        const auto n=span.weights().size();
+        jac.resize(n);
+        squares.assign(n,{});
+        for(int i=0;i<3;++i) {
+            w.gather(span,[&](auto a){return motion.fluid[a][i];});
+            for(std::size_t q=0;q<n;++q)
+                for(int j=0;j<3;++j)
+                    jac[q][i][j]=g.fluid.reference[start+q].jac[i][j]+w.values[q].grad[j];
+            w.gather(span,[&](auto a){return (x[4*a+i]-old.state[4*a+i])/p.dt;});
+            for(std::size_t q=0;q<n;++q) squares[q].acceleration2+=w.values[q].value*w.values[q].value;
+            w.gather(span,[&](auto a){return relative(g,p,&old,x,a,i);});
+            for(std::size_t q=0;q<n;++q) squares[q].relative2+=w.values[q].value*w.values[q].value;
+        }
+        for(std::size_t q=0;q<n;++q) {
+            const double dv=span.weights()[q]*Map<double>(jac[q]).det;
+            result.acceleration2+=dv*squares[q].acceleration2;
+            result.relative2+=dv*squares[q].relative2;
+        }
+        start+=n;
+    }
+    if(!std::isfinite(result.acceleration2)||!std::isfinite(result.relative2))
+        throw StepRejected("Nonfinite ALE flow integral");
+    return result;
+}
 
 struct LawData {
     FluidParameters fluid;
@@ -177,10 +223,7 @@ void fluid_terms(const PatchPair& g,const FsiParameters& p,const FsiHistory* old
                 return (x[4*a+i]-(old?old->state[4*a+i]:0.))*(p.fluid_density/p.dt);
             });
             for(std::size_t q=0;q<n;++q) points[q].acceleration[i]=w.values[q].value;
-            w.gather(span,[&](auto a){
-                if(a>=g.inner) return 0.; // w_m == u_f on the interface, also for increments
-                return x[4*a+i]-(x[g.mesh(a)+i]-(old?old->state[g.mesh(a)+i]:0.))/p.dt;
-            });
+            w.gather(span,[&](auto a){return relative(g,p,old,x,a,i);});
             for(std::size_t q=0;q<n;++q) points[q].relative[i]=w.values[q].value;
             w.gather(span,[&](auto a){
                 if constexpr(action) return a<g.inner?x[g.mesh(a)+i]:p.dt*x[4*a+i];
@@ -302,6 +345,23 @@ void evaluate(const PatchPair& g,const FsiParameters& p,const FsiHistory* old,co
 } // namespace
 } // namespace detail
 
+double FsiParameters::metric_time_step() const {
+    if(!(dt>0.) || !std::isfinite(dt) || !(stabilization_dt>=0.) || !std::isfinite(stabilization_dt))
+        throw std::invalid_argument("Invalid NURBS time scale");
+    if(!lagged_flow) return stabilization_dt==0. ? dt : stabilization_dt;
+    if(stabilization_dt!=0.)
+        throw std::invalid_argument("Choose lagged flow or prescribed stabilization time");
+    const auto [a,u]=*lagged_flow;
+    if(!(a>=0.) || !(u>=0.) || !std::isfinite(a) || !std::isfinite(u))
+        throw std::invalid_argument("Invalid NURBS flow norms");
+    // Jia & Esmaily (2023), Eq. 10. The existing law uses (2/h)^2.
+    if(u==0.) return dt;
+    if(a==0.) return std::numeric_limits<double>::infinity();
+    const double h=2.*std::sqrt(u)/std::sqrt(a);
+    if(!(h>0.) || !std::isfinite(h)) throw std::invalid_argument("Invalid NURBS metric time");
+    return h;
+}
+
 FsiPatch::FsiPatch(const Patch& f,int rule)
     :pair_(std::make_shared<detail::PatchPair>(f,rule)) {}
 FsiPatch::FsiPatch(const Patch& f,const Patch& s,int rule)
@@ -329,8 +389,9 @@ FsiLinearization FsiPatch::linearize(const FsiParameters& p,const FsiHistory& ol
 }
 
 FsiHistory FsiPatch::advance(const FsiParameters& p,const FsiHistory& old,
-                             const std::vector<double>& accepted) const {
+                             const std::vector<double>& accepted,FsiFlowNorms* flow) const {
     detail::Motion motion(*pair_,p,accepted,&old);
+    if(flow) *flow=detail::measure(*pair_,p,old,accepted,motion);
     return {accepted,std::move(motion.solid)};
 }
 

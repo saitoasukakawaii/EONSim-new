@@ -133,7 +133,10 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
 {
     std::vector<double> load,local,frozen_state;
     std::vector<FsiLinearization> frozen;
+    const bool measure=parameters.lagged_flow.has_value();
+    double metric=0.;
     collective::local_stage(comm_,"NURBS FSI step inputs",[&] {
+        metric=parameters.metric_time_step();
         if(accepted.size()!=patches_.size()||(!owned_load.empty()&&owned_load.size()!=static_cast<std::size_t>(owned_)))
             throw std::invalid_argument("NURBS FSI history count or owner load size mismatch");
         load.reserve(owned_load.size());
@@ -143,6 +146,14 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
         }
         frozen.reserve(patches_.size());
     });
+
+    // Include empty ranks. All must enter the same post-solve reduction and
+    // freeze the same time scales, including the steady limit h = infinity.
+    const double mode=measure?1.:0.;
+    double bounds[]={mode,-mode,metric,-metric,parameters.dt,-parameters.dt};
+    collective::check(comm_,MPI_Allreduce(MPI_IN_PLACE,bounds,6,MPI_DOUBLE,MPI_MAX,comm_));
+    if(bounds[0]!=-bounds[1] || bounds[2]!=-bounds[3] || bounds[4]!=-bounds[5])
+        throw std::invalid_argument("Inconsistent NURBS time scales or flow mode across ranks");
 
     std::vector<int> tags;
     auto outlets=detail::fixed_outlets(comm_,local_to_global_,ports,parameters.dt,&tags);
@@ -212,14 +223,24 @@ FsiStepResult FsiSolver::solve(const FsiParameters& parameters,const std::vector
     FsiStepResult result;
     result.nonlinear=system_->solve(config,initial,constraints,prescribed,assemble,phases);
     if(tensor_) tensor_->report(result);
+    double integrals[2]={};
     collective::trial_stage<StepRejected>(comm_,"NURBS FSI accepted state",[&] {
         for(const auto& outlet:outlets) result.next_ports.push_back(outlet.observe(result.nonlinear.values));
         result.next.reserve(patches_.size());
         for(std::size_t k=0;k<patches_.size();++k) {
             gather(patches_[k],result.nonlinear.values,local);
-            result.next.push_back(patches_[k].patch.advance(parameters,accepted[k],local));
+            FsiFlowNorms part;
+            result.next.push_back(patches_[k].patch.advance(parameters,accepted[k],local,measure?&part:nullptr));
+            integrals[0]+=part.acceleration2;
+            integrals[1]+=part.relative2;
         }
     });
+    if(measure) {
+        collective::check(comm_,MPI_Allreduce(MPI_IN_PLACE,integrals,2,MPI_DOUBLE,MPI_SUM,comm_));
+        if(!std::isfinite(integrals[0])||!std::isfinite(integrals[1]))
+            throw StepRejected("Global ALE flow integral overflow");
+        result.next_flow=FsiFlowNorms{integrals[0],integrals[1]};
+    }
     return result;
 }
 

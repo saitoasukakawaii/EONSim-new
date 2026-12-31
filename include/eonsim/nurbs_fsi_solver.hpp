@@ -57,6 +57,8 @@ struct FsiStepResult {
     /// Port responses rebuilt per PC refresh, applications per Krylov vector.
     /// Q1 product counts include the response solves used to build the update.
     PetscInt rcr_pc_updates=0,rcr_pc_applications=0,rcr_pc_responses=0;
+    /// Global integrals for the next step, present only in lagged-flow mode.
+    std::optional<FsiFlowNorms> next_flow{};
 };
 
 /** Collective on a borrowed communicator. Layout and connectivity are fixed
@@ -89,8 +91,10 @@ public:
      * external load per owned row, already summed across patches, in owner order.
      * The residual subtracts this load once, before replacing constraint rows.
      * Fixed RCR outlets are condensed into the residual and exact Jv. They do
-     * not add a dense graph to the approximate volume PC. Commit next and
-     * next_ports only after accepting the step. No input history is changed.
+     * not add a dense graph to the approximate volume PC. For flow-based
+     * stabilization set parameters.lagged_flow.emplace() at startup on all
+     * ranks. Commit next, next_ports and parameters.lagged_flow = next_flow
+     * together only on acceptance. No input history is changed.
      */
     FsiStepResult solve(const FsiParameters& parameters,const std::vector<FsiHistory>& accepted,
                         const SolverConfig& config,const std::vector<double>& initial,

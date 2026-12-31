@@ -3,8 +3,15 @@
 #include "eonsim/hyperelastic.hpp"
 #include "eonsim/nurbs.hpp"
 #include <memory>
+#include <optional>
 
 namespace eonsim::iga {
+
+/// Add squared L2 norms over disjoint fluid volumes, before taking their
+/// ratio. Acceleration is the unweighted ALE time derivative of velocity.
+struct FsiFlowNorms {
+    double acceleration2=0.,relative2=0.;
+};
 
 /// Backward Euler, SI units. SUPG/PSPG with a current-map metric, optional VMS.
 /// mesh_stiffness multiplies the reference harmonic extension only.
@@ -13,10 +20,14 @@ struct FsiParameters {
     double young=10, poisson=.3, mesh_stiffness=1;
     bool vms=false;
     /// Time scale h in the 4/h^2 term of SUPG/PSPG and grad-div only.
-    /// Zero follows dt. A positive value is prescribed, fixed within Newton.
+    /// Zero follows dt unless lagged_flow is set. A positive value is prescribed, fixed within Newton.
     double stabilization_dt=0.;
-    double metric_time_step() const { return stabilization_dt==0. ? dt : stabilization_dt; }
     SolidLaw law=SolidLaw::neo_hookean; ///< Also nhk_m94, nhk_st91 or nhk_quad.
+    /// Set to FsiFlowNorms{} on startup and to the previous accepted global
+    /// norms thereafter. Mutually exclusive with a prescribed stabilization_dt.
+    std::optional<FsiFlowNorms> lagged_flow{};
+    /// Infinite for steady flow with nonzero relative velocity (zero frequency).
+    double metric_time_step() const;
 };
 
 struct FsiHistory {
@@ -93,8 +104,9 @@ public:
     FsiLinearization linearize(const FsiParameters&,const FsiHistory&,
                                const std::vector<double>& trial) const;
     /// Build a new history only after global acceptance. Never modifies its inputs.
+    /// If requested, overwrite flow with this patch's current-domain integrals.
     FsiHistory advance(const FsiParameters&,const FsiHistory&,
-                       const std::vector<double>& accepted) const;
+                       const std::vector<double>& accepted,FsiFlowNorms* flow=nullptr) const;
 private:
     friend class GrevillePreconditioner;
     friend class GrevilleInverse;
