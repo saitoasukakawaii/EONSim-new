@@ -6,6 +6,7 @@
 #include "eonsim/vem3d_element.hpp"
 
 #include <array>
+#include <map>
 #include <vector>
 
 namespace eonsim::vem3d {
@@ -25,17 +26,27 @@ struct Candidate {
     std::vector<Face> masters;
 };
 
+/// 参考构形中的分区材料。密度仅用于输入阶段的质量集总。
+struct Material {
+    SolidLaw law=SolidLaw::neo_hookean;
+    double young=0,poisson=0,density=0;  ///< Pa、无量纲、kg/m³。
+    SolidCoefficients coefficients{};
+};
+
 /// 根进程输入。单元和接触候选均使用从零起始的原始全局节点编号。
 struct Mesh {
     std::vector<Node> nodes;
     std::vector<std::vector<Face>> cells;
     std::vector<Candidate> contacts;
+    std::vector<Material> materials; ///< 与 cell_materials 同为空时使用 Options 中的均匀材料。
+    std::vector<int> cell_materials; ///< 与 cells 同序，值为 materials 的零基下标。
 };
 
 struct Cell {
     int id=0;                       ///< 从零起始的原始单元编号。
     std::vector<int> nodes;         ///< 按原始节点编号升序排列，值是 Partition::nodes 的下标。
     std::vector<Face> faces;        ///< 各面环索引指向本单元的 nodes，保留输入面序和绕向。
+    int material_id=0;              ///< 输入材料编号，分区后保持不变。均匀材料使用 0。
 };
 
 struct Partition {
@@ -45,6 +56,7 @@ struct Partition {
     AlgebraLayout layout;           ///< 按自由度计数，local_to_global[3*i+c] 对应本地节点 i 的分量 c。
     int cell_nodes=0;               ///< 本地单元使用的节点前缀长度，含全部 owned，用于网格输出。
     std::vector<Candidate> contacts; ///< 仅在从节点 owner 上保存。所有编号均为本地 nodes 的下标。
+    std::map<int,Material> materials; ///< 仅包含本分区单元所用的材料表条目。
 };
 
 /**

@@ -9,6 +9,8 @@
 
 namespace {
 using eonsim::SolidLaw;
+using eonsim::SolidCoefficients;
+using eonsim::VolumeLaw;
 using namespace eonsim::vem3d;
 using Points=std::vector<Vec3>;
 using Faces=std::vector<Face>;
@@ -17,7 +19,7 @@ const Points prism{{0,0,0},{3,0,0},{3,1,0},{1,2,0},{0,2,0},
                    {.5,-.25,2},{3.5,-.25,2},{3.5,.75,2},{1.5,1.75,2},{.5,1.75,2}};
 const Faces rings{{0,1,2,3,4},{8,7,6,5,9},{0,5,6,1},{1,2,7,6},{2,3,8,7},{4,9,8,3},{4,0,5,9}};
 constexpr double E=28,nu=.25;
-double value_error=0,work_error=0,tangent_error=0;
+double value_error=0,work_error=0,tangent_error=0,action_error=0,diagonal_error=0;
 
 void near(double actual,double expected,const char* label,double& worst=value_error,double tol=2e-11) {
     const double error=std::abs(actual-expected)/std::max(1.0,std::abs(expected));
@@ -98,17 +100,45 @@ Points rotate(const Points& u) {
     return out;
 }
 
-void response(SolidLaw law) {
-    const auto g=project(prism,rings);
+void check_diagonal(const Response& r,const std::vector<double>& diagonal) {
+    const auto m=r.force.size();
+    if(diagonal.size()!=m||r.tangent.size()!=m*m) throw std::runtime_error("SFVEM diagonal dimensions");
+    for(std::size_t i=0;i<m;++i)
+        near(diagonal[i],r.tangent[i*m+i],"SFVEM diagonal vs assembled",diagonal_error);
+}
+
+void response(const Projection& g,SolidLaw law,const SolidCoefficients& p={}) {
     Points u(prism.size());
+    const auto sample=[&](const Points& displacement,bool tangent=false) {
+        return evaluate(g,displacement,E,nu,law,tangent,p);
+    };
+    const auto initial=sample(u);
+    near(initial.energy,0,"reference energy");
+    near(initial.pressure,0,"reference pressure");
+    for(double f:initial.force)near(f,0,"reference force");
+    for(double s:initial.cauchy)near(s,0,"reference stress");
     for(std::size_t a=0;a<u.size();++a) {
         const auto& x=prism[a];
         u[a]={.1*x[0]+.2*x[1],-.05*x[1]-.1*x[2],.2*x[2]};
     }
-    const auto affine=evaluate(g,u,E,nu,law,true);
+    const auto affine=sample(u,true);
     near(affine.jacobian,1.1*.95*1.2,"affine Jacobian");
-    if(law==SolidLaw::neo_hookean) {
-        const auto ref=eonsim::neo_hookean({1.1,.2,0,0,.95,-.1,0,0,1.2},E,nu);
+    const auto stretch=[](const Vec3& n) {
+        return std::hypot(1.1*n[0]+.2*n[1],.95*n[1]-.1*n[2],1.2*n[2]);
+    };
+    near(affine.fiber_stretch,stretch(p.fiber),"affine fiber stretch");
+    near(affine.sheet_stretch,stretch(p.sheet),"affine sheet stretch");
+    if(law!=SolidLaw::linear) {
+        const std::array<double,9> F{1.1,.2,0,0,.95,-.1,0,0,1.2};
+        const auto ref=[&] {
+            switch(law) {
+                case SolidLaw::neo_hookean: return eonsim::neo_hookean(F,E,nu);
+                case SolidLaw::nhk_st91: return eonsim::nhk_st91(F,E,nu);
+                case SolidLaw::nhk_m94: return eonsim::nhk_m94(F,E,nu);
+                case SolidLaw::nhk_quad: return eonsim::nhk_quad(F,E,nu);
+                default: return eonsim::passive_solid(F,E,nu,law,p);
+            }
+        }();
         near(affine.energy,g.volume*ref.energy,"affine energy");
         for(int i=0;i<9;++i)near(affine.cauchy[i],ref.cauchy[i],"affine stress");
         for(std::size_t a=0;a<u.size();++a)for(int i=0;i<3;++i) {
@@ -119,19 +149,47 @@ void response(SolidLaw law) {
     }
     u[2][1]+=.09;
     u[5][2]-=.04;
-    const auto r=evaluate(g,u,E,nu,law,true);
+    const auto r=sample(u,true);
     const auto m=3*u.size();
     if(r.tangent.size()!=m*m||r.force.size()!=m)throw std::runtime_error("VEM response dimensions");
     if(law!=SolidLaw::linear) {
-        const auto rigid=evaluate(g,rotate(Points(u.size())),E,nu,law,false);
+        const auto rigid=sample(rotate(Points(u.size())));
         near(rigid.energy,0,"finite rotation energy");
         for(double f:rigid.force)near(f,0,"finite rotation force");
-        const auto q=evaluate(g,rotate(u),E,nu,law,false);
+        const auto q=sample(rotate(u));
         near(r.energy,q.energy,"superposed rotation energy");
+        near(r.pressure,q.pressure,"superposed rotation pressure");
+        near(r.fiber_stretch,q.fiber_stretch,"superposed rotation fiber stretch");
+        near(r.sheet_stretch,q.sheet_stretch,"superposed rotation sheet stretch");
+        const int perm[3]={1,0,2},sign[3]={-1,1,1};
+        for(int i=0;i<3;++i)for(int j=0;j<3;++j)
+            near(q.cauchy[3*i+j],sign[i]*sign[j]*r.cauchy[3*perm[i]+perm[j]],"rotated stress");
         for(std::size_t a=0;a<m;a+=3) {
             near(q.force[a],-r.force[a+1],"rotated force x");
             near(q.force[a+1],r.force[a],"rotated force y");
             near(q.force[a+2],r.force[a+2],"rotated force z");
+        }
+    }
+    if(g.quadratic) {
+        std::vector<double> force;
+        check_diagonal(r,tangent_diagonal(g,u,E,nu,law,p,&force));
+        for(std::size_t i=0;i<m;++i) near(force.at(i),r.force[i],"SFVEM force with diagonal");
+        if(law!=SolidLaw::linear) {
+            // A superposed quarter turn exchanges the x and y diagonal entries.
+            const auto rotated=tangent_diagonal(g,rotate(u),E,nu,law,p);
+            constexpr int perm[3]={1,0,2};
+            for(std::size_t a=0;a<m;a+=3) for(int i=0;i<3;++i) {
+                const auto j=a+perm[i];
+                near(rotated.at(a+i),r.tangent[j*m+j],"rotated SFVEM diagonal",diagonal_error);
+            }
+        }
+        Points v(u.size());
+        for(std::size_t j=0;j<m;++j) v[j/3][j%3]=std::sin(1.3*j+.17);
+        const auto action=apply_tangent(g,u,v,E,nu,law,p);
+        for(std::size_t i=0;i<m;++i) {
+            double kv=0;
+            for(std::size_t j=0;j<m;++j) kv+=r.tangent[i*m+j]*v[j/3][j%3];
+            near(action.at(i),kv,"SFVEM action vs assembled",action_error,1.e-10);
         }
     }
     // Differentiate every energy and force component at a non-affine state.
@@ -140,16 +198,58 @@ void response(SolidLaw law) {
         auto plus=u,minus=u;
         plus[j/3][j%3]+=step;
         minus[j/3][j%3]-=step;
-        const auto p=evaluate(g,plus,E,nu,law,false),q=evaluate(g,minus,E,nu,law,false);
-        if(!p.tangent.empty())throw std::runtime_error("Unexpected VEM tangent");
-        near((p.energy-q.energy)/(2*step),r.force[j],"energy derivative",work_error,5e-8);
+        const auto high=sample(plus),low=sample(minus);
+        if(!high.tangent.empty())throw std::runtime_error("Unexpected VEM tangent");
+        near((high.energy-low.energy)/(2*step),r.force[j],"energy derivative",work_error,5e-8);
         for(std::size_t i=0;i<m;++i) {
             near(r.tangent[i*m+j],r.tangent[j*m+i],"tangent symmetry");
-            near((p.force[i]-q.force[i])/(2*step),r.tangent[i*m+j],"force derivative",tangent_error,5e-8);
+            near((high.force[i]-low.force[i])/(2*step),r.tangent[i*m+j],"force derivative",tangent_error,5e-8);
         }
     }
     for(std::size_t i=0;i<u.size();++i)u[i]={0,0,-2*prism[i][2]};
-    rejects<std::domain_error>([&]{evaluate(g,u,E,nu,law,false);});
+    rejects<std::domain_error>([&]{sample(u);});
+    if(g.quadratic) {
+        auto force=r.force;
+        rejects<std::domain_error>([&]{tangent_diagonal(g,u,E,nu,law,p,&force);});
+        if(force!=r.force) throw std::runtime_error("Rejected SFVEM diagonal overwrote force");
+    }
+}
+
+void materials(const Projection& g) {
+    for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::nhk_st91,
+                  SolidLaw::nhk_quad,SolidLaw::stvk,SolidLaw::modified_stvk}) {
+        if(g.mixed_pressure&&(law==SolidLaw::neo_hookean||law==SolidLaw::stvk||law==SolidLaw::modified_stvk))
+            rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,law,false);});
+        else response(g,law);
+    }
+    SolidCoefficients mr;
+    mr.c1=3; mr.c2=1.5;
+    response(g,SolidLaw::mooney_rivlin,mr);
+
+    SolidCoefficients hgo;
+    hgo.volume=VolumeLaw::quad;
+    hgo.fiber={.8,.6,0}; hgo.sheet={.8,-.6,0};
+    hgo.a4=2; hgo.b4=1.4; hgo.a6=3; hgo.b6=1.2; hgo.kappa=.12;
+    response(g,SolidLaw::hgo,hgo);
+    response(g,SolidLaw::hgo_ma,hgo);
+
+    SolidCoefficients cardiac;
+    cardiac.volume=VolumeLaw::m94;
+    cardiac.fiber={.8,.6,0}; cardiac.sheet={-.6,.8,0};
+    cardiac.c=1.2; cardiac.bf=2.3; cardiac.bs=1.4; cardiac.bfs=1.5;
+    response(g,SolidLaw::guccione,cardiac);
+    cardiac.a=2; cardiac.b=1.5; cardiac.afs=.6; cardiac.k=8;
+    cardiac.a4f=3; cardiac.b4f=1.2; cardiac.a4s=1.7; cardiac.b4s=1.3;
+    response(g,SolidLaw::ho,cardiac);
+    response(g,SolidLaw::ho_ma,cardiac);
+
+    cardiac.sheet=cardiac.fiber;
+    rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,SolidLaw::ho,false,cardiac);});
+    hgo.kappa=.4;
+    rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,SolidLaw::hgo,false,hgo);});
+    // Trial dilation F=2I overflows the unsplit HGO fiber exponent.
+    hgo.kappa=.12; hgo.b4=100;
+    rejects<std::domain_error>([&]{evaluate(g,prism,E,nu,SolidLaw::hgo_ma,true,hgo);});
 }
 
 void stabilization() {
@@ -161,6 +261,235 @@ void stabilization() {
     const double alpha=2*E/(1+nu);
     near(r.energy,.5*alpha*.08,"checkerboard energy");
     for(int i=0;i<8;++i)near(r.force[3*i],alpha*u[i][0],"checkerboard restoring force");
+}
+
+void sfvem_tetrahedron() {
+    const auto g=project({{0,0,0},{1,0,0},{0,1,0},{0,0,1}},
+                         {{0,1,2},{1,2,3},{0,2,3},{1,0,3}},Formulation::sfvem);
+    const Points u{{0,0,0},{.1,0,0},{.2,-.05,0},{0,-.1,.2}};
+    const auto tet=project({{0,0,0},{1,0,0},{0,1,0},{0,0,1}},
+                      {{0,1,2},{1,2,3},{0,2,3},{1,0,3}},Formulation::sfvem_adaptive);
+    if(tet.order!=1) throw std::runtime_error("Expected tetrahedron P1 gradient");
+    const auto r=evaluate(g,u,E,nu,SolidLaw::neo_hookean,true);
+    const auto ref=eonsim::neo_hookean({1.1,.2,0,0,.95,-.1,0,0,1.2},E,nu);
+    const Points grad{{-1,-1,-1},{1,0,0},{0,1,0},{0,0,1}};
+    near(r.energy,ref.energy/6,"SFVEM P1 energy");
+    near(r.min_jacobian,ref.jacobian,"SFVEM P1 minimum J");
+    for(int a=0;a<12;++a) {
+        double force=0;
+        for(int j=0;j<3;++j)force+=grad[a/3][j]*ref.first_piola[3*(a%3)+j]/6;
+        near(r.force[a],force,"SFVEM P1 force");
+        for(int b=0;b<12;++b) {
+            double k=0;
+            for(int j=0;j<3;++j)for(int l=0;l<3;++l)
+                k+=grad[a/3][j]*ref.tangent[9*(3*(a%3)+j)+3*(b%3)+l]*grad[b/3][l]/6;
+            near(r.tangent[12*a+b],k,"SFVEM P1 stiffness");
+        }
+    }
+}
+
+void sfvem_rigid_modes(const Points& x,const Projection& g) {
+    auto k=evaluate(g,Points(8),E,nu,SolidLaw::linear,true).tangent;
+    // Every row must annihilate the three translations and three rotations.
+    for(int row=0;row<24;++row)for(int i=0;i<3;++i) {
+        const int j=(i+1)%3,l=(i+2)%3;
+        double translation=0,rotation=0;
+        for(int a=0;a<8;++a) {
+            const auto* entry=&k[24*row+3*a];
+            translation+=entry[i];
+            rotation+=entry[l]*x[a][j]-entry[j]*x[a][l];
+        }
+        near(translation,0,"SFVEM rigid translation");
+        near(rotation,0,"SFVEM rigid rotation");
+    }
+    // Pin 0:xyz, 1:yz and 3:z. Any seventh null mode would also give
+    // a zero pivot after these six independent rank-one updates.
+    for(int d:{0,1,2,4,5,11})k[24*d+d]+=E;
+    for(int i=0;i<24;++i)for(int j=0;j<=i;++j) {
+        double& pivot=k[24*i+j];
+        for(int l=0;l<j;++l)pivot-=k[24*i+l]*k[24*j+l];
+        if(i==j) {
+            if(!(pivot>1.e-10*E))throw std::runtime_error("SFVEM spurious cube mode");
+            pivot=std::sqrt(pivot);
+        } else pivot/=k[24*j+j];
+    }
+}
+
+void sfvem_cube() {
+    const Points x{{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},
+                   {-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
+    const auto g=project(x,{{0,1,2,3},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}},
+                         Formulation::sfvem);
+    sfvem_rigid_modes(x,g);
+    constexpr double a=.1,mu=E/(2*(1+nu)),lambda=2*mu*nu/(1-2*nu);
+    Points u(8);
+    // The xyz mode is invisible to both constant and linear gradient
+    // projection. On x=1 the fan trace is sign(yz)*min(|y|,|z|).
+    // Its yz moment is 8/15, so the projected x derivative is (6/5)yz.
+    for(int i=0;i<8;++i)u[i]={a*x[i][0]*x[i][1]*x[i][2],0,0};
+    const auto hourglass=evaluate(g,u,E,nu,SolidLaw::linear,false);
+    near(hourglass.energy,16./25*a*a*(lambda+4*mu),"SFVEM xyz energy");
+    // Pairwise products have exact projected gradients on this cube.
+    for(int i=0;i<8;++i)u[i]={-a*x[i][1]*x[i][2],a*x[i][0]*x[i][2],0};
+    const auto twist=evaluate(g,u,E,nu,SolidLaw::linear,false);
+    near(twist.energy,8./3*mu*a*a,"SFVEM torsion energy");
+    near(twist.jacobian,1+a*a/3,"SFVEM mean J");
+    for(int i=0;i<8;++i)u[i]={0,0,a*x[i][0]*x[i][1]};
+    const auto shear=evaluate(g,u,E,nu,SolidLaw::neo_hookean,false);
+    near(shear.cauchy[8],2*mu*a*a/3,"SFVEM mean Cauchy stress");
+    // J=1+c*y has unit mean for any c. A local inversion must still
+    // reject the entire trial, including a residual-only evaluation.
+    for(int i=0;i<8;++i)u[i]={a*x[i][0]*x[i][1],0,0};
+    const auto bend=evaluate(g,u,E,nu,SolidLaw::neo_hookean,false);
+    near(bend.jacobian,1,"SFVEM bending mean J");
+    if(!(bend.min_jacobian<.99&&bend.min_jacobian>=.9-1.e-12))
+        throw std::runtime_error("SFVEM minimum J not resolved");
+    for(int i=0;i<8;++i)u[i][0]=4*x[i][0]*x[i][1];
+    rejects<std::domain_error>([&]{evaluate(g,u,E,nu,SolidLaw::neo_hookean,false);});
+}
+
+void sfvem_rank_defect() {
+    // The octagonal prism admits an alternating mode orthogonal to the
+    // quadratic flux moments. For 24 vertices even 60 strain moments
+    // cannot span 3*n-6 modes. Both geometries are valid convex prisms.
+    for(int n:{8,12}) {
+        Points vertices;
+        Faces faces(2);
+        for(int layer=0;layer<2;++layer)for(int i=0;i<n;++i) {
+            const double t=2*std::acos(-1.)*i/n;
+            vertices.push_back({std::cos(t),std::sin(t),double(layer)});
+            faces[layer].push_back(layer*n+i);
+        }
+        for(int i=0;i<n;++i) {
+            const int j=(i+1)%n;
+            faces.push_back({i,j,n+j,n+i});
+        }
+        near(project(vertices,faces).volume,.5*n*std::sin(2*std::acos(-1.)/n),"regular prism volume");
+        rejects([&]{project(vertices,faces,Formulation::sfvem);});
+        rejects([&]{project(vertices,faces,Formulation::sfvem_adaptive,n/2-1,true);});
+        const auto a=project(vertices,faces,Formulation::sfvem_adaptive,6,true);
+        if(a.order!=n/2) throw std::runtime_error("Unexpected regular prism order");
+        Points twist;
+        for(const auto& x:vertices) twist.push_back({0.,0.,.01*x[0]});
+        const auto r=evaluate(a,twist,E,nu,SolidLaw::linear,true);
+        check_diagonal(r,tangent_diagonal(a,twist,E,nu,SolidLaw::linear));
+        near(r.energy,.5*a.volume*E/(2*(1+nu))*1.e-4,"adaptive prism shear");
+        near(r.jacobian,1.,"adaptive prism shear J");
+        near(r.pressure,0.,"adaptive prism shear pressure");
+        const auto kv=apply_tangent(a,twist,twist,E,nu,SolidLaw::linear);
+        for(std::size_t i=0;i<kv.size();++i) near(kv[i],r.force[i],"linear adaptive action");
+        if(n==8) {
+            // Non-affine P4 compression makes the condensed pressure curvature
+            // dominate the diagonal near incompressibility.
+            twist.back()[2]-=.03;
+            check_diagonal(evaluate(a,twist,E,.4999,SolidLaw::nhk_m94,true),
+                           tangent_diagonal(a,twist,E,.4999,SolidLaw::nhk_m94));
+        }
+    }
+}
+
+void mixed_projection() {
+    const auto g=project(prism,rings,Formulation::sfvem_adaptive,6,true);
+    materials(g);
+    rejects<std::invalid_argument>([&]{apply_tangent(g,prism,Points(3),E,nu,SolidLaw::linear);});
+    rejects<std::invalid_argument>([&]{project(prism,rings,Formulation::standard,6,true);});
+    rejects<std::invalid_argument>([&]{project(prism,rings,Formulation::sfvem_adaptive,0);});
+    // The pressure equation must use mean(J-1), not det(mean F)-1.
+    // On [-1,1]^3, u=(a*x*z,b*y*z,0) yields J=(1+a*z)(1+b*z).
+    const Points x{{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},
+                   {-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
+    const Faces faces{{0,1,2,3},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}};
+    const auto cube=project(x,faces,Formulation::sfvem_adaptive,6,true);
+    if(cube.order!=2) throw std::runtime_error("Unexpected adaptive cube order");
+    sfvem_rigid_modes(x,cube);
+    constexpr double a=.2,b=-.1,bulk=E/(3*(1-2*nu));
+    Points u;
+    for(const auto& v:x) u.push_back({a*v[0]*v[2],b*v[1]*v[2],0.});
+    const auto r=evaluate(cube,u,E,nu,SolidLaw::nhk_quad,true);
+    near(r.jacobian,1+a*b/3,"mean J of non-affine compression");
+    near(r.pressure,-bulk*a*b/3,"P0 pressure from mean volume change");
+    const auto pointwise=project(x,faces,Formulation::sfvem);
+    const auto ref=evaluate(pointwise,u,E,nu,SolidLaw::nhk_quad,false);
+    const double variance=(a+b)*(a+b)/3+4*a*a*b*b/45;
+    near(ref.energy-r.energy,.5*bulk*cube.volume*variance,"condensed volume energy");
+    // Switching U at fixed displacement changes only V*U(mean J). The
+    // full-invariant HGO-MA fibers carry normal stress even at fixed p.
+    SolidCoefficients c;
+    c.fiber={1,0,0}; c.sheet={0,1,0};
+    c.a4=2; c.b4=1.4; c.a6=3; c.b6=1.2;
+    const double v=a*b/3,J=1+v;
+    const double quad=.5*bulk*v*v;
+    c.volume=VolumeLaw::quad;
+    const auto fiber=evaluate(cube,u,E,nu,SolidLaw::hgo_ma,false,c);
+    const auto local=evaluate(pointwise,u,E,nu,SolidLaw::hgo_ma,false,c);
+    near(fiber.pressure,-bulk*v,"HGO-MA quad pressure");
+    near(local.energy-fiber.energy,.5*bulk*cube.volume*variance,"HGO-MA volume variance");
+    // U' is linear for quad, so averaging the full Cauchy stress must
+    // preserve the fiber trace as well as the deviatoric components.
+    for(int i=0;i<9;++i) near(fiber.cauchy[i],local.cauchy[i],"HGO-MA mean stress");
+    const auto check_volume=[&](SolidLaw law,VolumeLaw volume,double energy,double pressure) {
+        c.volume=volume;
+        const auto matrix=evaluate(cube,u,E,nu,law,false);
+        const auto tissue=evaluate(cube,u,E,nu,SolidLaw::hgo_ma,false,c);
+        near(matrix.pressure,pressure,"mixed nHK pressure");
+        near(tissue.pressure,pressure,"mixed HGO-MA pressure");
+        near(matrix.energy-r.energy,cube.volume*(energy-quad),"mixed nHK volume difference");
+        near(tissue.energy-fiber.energy,cube.volume*(energy-quad),"mixed HGO-MA volume difference");
+        for(int i=0;i<9;++i)
+            near(tissue.cauchy[i]-fiber.cauchy[i],i%4==0?fiber.pressure-pressure:0.,"HGO-MA stress shift");
+    };
+    check_volume(SolidLaw::nhk_m94,VolumeLaw::m94,bulk*(v-std::log1p(v)),-bulk*v/J);
+    check_volume(SolidLaw::nhk_st91,VolumeLaw::st91,.25*bulk*(J*J-1-2*std::log1p(v)),-.5*bulk*(J-1/J));
+    // u_z = a*x*y gives |F e_x| = sqrt(1+a^2*y^2) and similarly for e_y.
+    // The rule integrates y^2 and y^4 exactly. Bound the next Taylor term
+    // using y^6 <= y^4. Both |mean F e_x| and RMS lie outside this interval.
+    for(std::size_t i=0;i<u.size();++i) u[i]={0,0,a*x[i][0]*x[i][1]};
+    const auto shear=evaluate(cube,u,E,nu,SolidLaw::hgo_ma,false,c);
+    constexpr double a2=a*a,lower=1+a2/6-a2*a2/40,upper=lower+a2*a2*a2/80;
+    for(double length:{shear.fiber_stretch,shear.sheet_stretch})
+        if(!(length>lower&&length<upper)) throw std::runtime_error("Expected mean physical stretch");
+    // Tiny changes survive even when 1+H rounds to the identity.
+    for(std::size_t i=0;i<u.size();++i) u[i]={1.e-18*x[i][0],0,0};
+    for(auto law:{SolidLaw::nhk_quad,SolidLaw::nhk_m94,SolidLaw::nhk_st91}) {
+        const auto tiny=evaluate(cube,u,E,.49999,law,false);
+        near(tiny.pressure/1.e-18,-E/(3*(1-2*.49999)),"sub-ulp pressure");
+    }
+}
+
+void star_geometry() {
+    // Unit-height L prism, with a 1-by-1 notch in a 3-by-3 square.
+    Points x{{0,0,0},{3,0,0},{3,2,0},{2,2,0},{2,3,0},{0,3,0}};
+    Faces f{{0,1,2,3,4,5},{11,10,9,8,7,6}};
+    for(int a=0;a<6;++a) {
+        const int b=(a+1)%6;
+        x.push_back({x[a][0],x[a][1],1.});
+        f.push_back({a,b,b+6,a+6});
+    }
+    rejects([&]{project(x,f);});
+    const auto star=Formulation::sfvem_adaptive;
+    const auto g=project(x,f,star,6,true);
+    const auto pre=cell_geometry(x,f,star);
+    near(g.volume,8,"star volume");
+    Vec3 first{};
+    for(int a=0;a<12;++a) {
+        near(g.weights[a],pre.weights[a],"star mass agreement");
+        for(int i=0;i<3;++i) first[i]+=x[a][i]*g.weights[a];
+    }
+    near(first[0],11,"star first x moment");
+    near(first[1],11,"star first y moment");
+    near(first[2],4,"star first z moment");
+    // Deepening the notch moves the vertex mean outside the kernel.
+    auto deep=x;
+    for(auto& a:deep) for(double& v:a) if(v==2) v=1;
+    rejects([&]{project(deep,f,star);});
+    // All edge sectors of this regular star polygon point the same
+    // way, but its boundary winds twice. Reject overlapping sectors.
+    auto crossed=prism;
+    for(int a=0;a<10;++a) {
+        const double t=4*std::acos(-1.)*(a%5)/5;
+        crossed[a]={std::cos(t),std::sin(t),double(a/5)};
+    }
+    rejects([&]{cell_geometry(crossed,rings,star);});
 }
 
 void invalid_geometry() {
@@ -186,6 +515,7 @@ void invalid_geometry() {
     x[6][0]=std::numeric_limits<double>::infinity();
     rejects([&]{project(x,rings);});
     const auto g=project(prism,rings);
+    rejects<std::invalid_argument>([&]{tangent_diagonal(g,prism,E,nu,SolidLaw::linear);});
     rejects<std::invalid_argument>([&]{evaluate(g,prism,E,.5,SolidLaw::stvk,false);});
     rejects<std::invalid_argument>([&]{evaluate(g,prism,E,nu,SolidLaw::mooney_rivlin,false);});
 }
@@ -196,10 +526,16 @@ int main() {
     try {
         geometry();
         stabilization();
-        for(auto law:{SolidLaw::linear,SolidLaw::neo_hookean,SolidLaw::nhk_m94,SolidLaw::stvk})response(law);
+        materials(project(prism,rings));
+        materials(project(prism,rings,Formulation::sfvem));
+        mixed_projection();
+        sfvem_tetrahedron();
+        sfvem_cube();
+        sfvem_rank_defect();
+        star_geometry();
         invalid_geometry();
         std::cout<<"VEM3D max scaled errors: values="<<value_error<<" work="<<work_error
-                 <<" tangent="<<tangent_error<<'\n';
+                 <<" tangent="<<tangent_error<<" action="<<action_error<<" diagonal="<<diagonal_error<<'\n';
         return 0;
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';

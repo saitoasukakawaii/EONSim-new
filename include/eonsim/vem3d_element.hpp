@@ -5,6 +5,7 @@
 
 #include "eonsim/hyperelastic.hpp"
 #include <array>
+#include <memory>
 #include <vector>
 
 namespace eonsim::vem3d {
@@ -12,31 +13,53 @@ namespace eonsim::vem3d {
 using Vec3=std::array<double,3>;
 using Face=std::vector<int>;
 
+/// 均采用顶点位移。sfvem 固定 P2，sfvem_adaptive 按单元投影秩选择梯度阶次。
+enum class Formulation { standard, sfvem, sfvem_adaptive };
+struct QuadraticProjection;
+
 /// 所有量按调用方提供的顶点、面及面内顶点顺序返回。几何可跨时间步复用。
-struct Projection {
+struct CellGeometry {
     double volume=0;                                ///< 正参考体积（m³）。
     std::vector<Vec3> gradient;                      ///< 各节点基函数的平均参考梯度（1/m）。
     std::vector<double> weights;                     ///< 正体积权重（m³），乘密度即集总质量。
     std::vector<std::vector<double>> face_weights;   ///< 面环顶点的面积积分权重（m²）。
     std::vector<Vec3> normals;                       ///< 参考构形中各面的外单位法向。
     std::vector<bool> reverse;                       ///< 输入面环需反转才能按右手定则朝外。
+};
+
+/// 只计算几何和载荷权重。预分区阶段不构建高阶矩或执行投影秩检查。
+CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                           Formulation formulation);
+
+struct Projection : CellGeometry {
+    int order=0;                                    ///< 梯度多项式次数，standard 为 0。
+    bool mixed_pressure=false;                      ///< 在单元内静态凝聚一个常压力自由度。
+    std::shared_ptr<const QuadraticProjection> quadratic; ///< 仅 sfvem 预计算，跨 Newton 迭代只读。
     std::vector<double> complement;                  ///< 行主序 n×n 的 I-P，P 为标量仿射投影。
 };
 
 /**
- * @brief 计算凸多面体的一阶投影。面积与体积权重均精确积分一次多项式。
+ * @brief 计算多面体的一阶位移投影。面积与体积权重均精确积分一次多项式。
  * @ingroup mhpc_numerics
  * @param[in] vertices 参考构形 XYZ 坐标（m）。
  * @param[in] faces 各面为从零编号的局部顶点环，可独立选择绕向，末尾不重复首点。
  * @pre 闭合凸多面体，面为平面凸多边形。共线分段必须在邻面中同步出现。
- * @throws std::runtime_error 无效或数值退化的几何、拓扑。
+ * sfvem_adaptive 还允许单元与各平面分别以其顶点均值为严格星心的凹多面体。
+ * @param[in] formulation sfvem 要求投影应变算子的数值秩为 3n−6，n 为顶点数。
+ * @param[in] max_order 自适应梯度的阶次上限，范围 1–6。
+ * @param[in] mixed_pressure 仅限两种 SFVEM。检查非常数模态的偏应变与常数应变的组合秩。
+ * @throws std::runtime_error 无效或数值退化的几何、拓扑、矩矩阵或投影秩不足。
  */
-Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces);
+Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                   Formulation formulation=Formulation::standard,int max_order=6,bool mixed_pressure=false);
 
 struct Response {
     double energy=0;                     ///< 含稳定项的单元总应变能（J）。
-    double jacobian=1;                   ///< 投影变形梯度的行列式。
-    std::array<double,9> cauchy{};         ///< 行主序的材料 Cauchy 应力（Pa）。
+    double pressure=0;                   ///< 混合离散的单元压力（Pa，压缩为正），纯位移时为 0。
+    double fiber_stretch=0,sheet_stretch=0; ///< 参考体积平均的 |F f₀|、|F s₀|，无方向时均为 0。
+    double jacobian=1;                   ///< 投影变形梯度行列式的参考体积平均值。
+    double min_jacobian=1;               ///< 各积分点 J 的最小值。
+    std::array<double,9> cauchy{};         ///< 参考体积平均材料 Cauchy 应力，行主序（Pa）。
     std::vector<double> force;             ///< 内力 dW/du（N），每个顶点依次为 x,y,z。
     std::vector<double> tangent;           ///< d(force)/du（N/m），行主序，未请求时为空。
 };
@@ -46,10 +69,29 @@ struct Response {
  * @ingroup mhpc_numerics
  * @pre geometry 为未修改的 project 结果，位移（m）与输入顶点同序。
  * young 为正的杨氏模量（Pa），poisson 在 (-1,0.5) 内。
- * 支持 neo_hookean、nhk_m94、stvk 及小应变 linear。
- * @throws std::domain_error 投影 J 非正或试算响应不可表示，可缩步重试。
+ * 支持小应变 linear、Neo-Hookean 及其三种体积拆分、StVK 及其修改型、
+ * Mooney-Rivlin、HGO、HGO-MA、Guccione、HO 和 HO-MA。
+ * @param[in] coefficients 参数化材料与固体 FEM 共用的系数，纤维方向取参考构形。
+ * @note 混合模式支持 linear、三种分裂 NHK 和参数化材料，恢复压缩为正的 P0 压力。
+ * @note standard 使用 young/(1+poisson) 作为稳定模量，sfvem 无附加稳定项。
+ * @throws std::invalid_argument 材料参数或输入尺寸无效。
+ * @throws std::domain_error 任一积分点的投影 J 非正或试算响应不可表示，可缩步重试。
  */
 Response evaluate(const Projection& geometry,const std::vector<Vec3>& displacement,
-                  double young,double poisson,SolidLaw law,bool tangent);
+                  double young,double poisson,SolidLaw law,bool tangent,
+                  const SolidCoefficients& coefficients={});
+
+/// SFVEM 冻结构形的精确切线作用，方向为每个局部顶点的位移增量。
+/// 结果顺序同 Response::force，不构造单元刚度矩阵，包含凝聚压力的变化。
+std::vector<double> apply_tangent(const Projection& geometry,const std::vector<Vec3>& displacement,
+                                  const std::vector<Vec3>& direction,double young,double poisson,
+                                  SolidLaw law,const SolidCoefficients& coefficients={});
+
+/// 仅限 SFVEM。返回与 evaluate 一致的精确刚度对角（N/m），顺序同 Response::force。
+/// 直接收缩各积分点的本构切线并计入压力凝聚，不形成单元矩阵，不含惯性及约束行替换。
+/// 若提供 force，在求值成功后同时写出该状态的内力（N），省去第二次积分。
+std::vector<double> tangent_diagonal(const Projection& geometry,const std::vector<Vec3>& displacement,
+                                     double young,double poisson,SolidLaw law,
+                                     const SolidCoefficients& coefficients={},std::vector<double>* force=nullptr);
 
 } // namespace eonsim::vem3d

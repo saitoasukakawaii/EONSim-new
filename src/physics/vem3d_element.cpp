@@ -6,8 +6,24 @@
 #include <map>
 #include <numeric>
 #include <stdexcept>
+#include <utility>
 
 namespace eonsim::vem3d {
+
+// Only the selected gradient modes and the integration geometry survive setup.
+// No per-quadrature-point material tensors are cached.
+struct QuadraticProjection {
+    int order=0;
+    std::array<Vec3,3> axes{};
+    struct Cone {
+        Vec3 center,a,b; // face center and two edge endpoints in scaled coordinates
+        double fraction; // volume fraction of the tetrahedron with apex at the origin
+    };
+    std::vector<std::vector<double>> lower;
+    std::vector<std::vector<Vec3>> mode;
+    std::vector<Cone> cones;
+};
+
 namespace {
 using Tensor=std::array<double,9>;
 constexpr double tol=128*std::numeric_limits<double>::epsilon();
@@ -31,14 +47,15 @@ double length(const Vec3& x) {
 
 struct Facet {
     Vec3 normal{};
-    double area=0,height=0;
+    double area=0,height=0,solid_angle=0;
     bool reverse=false;
     std::vector<double> weights;
 };
 
 // Normalize a face using only its own vertices. Canonical traversal gives
 // adjacent cells the same quadrature even with unrelated local numbering.
-Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>& offset,double h) {
+Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>& offset,double h,
+            bool allow_star) {
     const auto m=face.size();
     if(m<3||m>x.size())throw std::runtime_error("Invalid VEM face length");
     std::vector<bool> on_face(x.size());
@@ -72,8 +89,10 @@ Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>&
     auto& normal=result.normal;
     add(normal,1/area,area_vector);
 
-    // A face is convex and simple if each directed edge supports every
-    // vertex on its inner side. Collinear subdivisions are admissible.
+    // The adaptive trace only requires each sector to have positive
+    // area and the fan to wind exactly once around the vertex mean.
+    // Non-adaptive formulations retain the strict convexity checks.
+    double sweep=0;
     std::vector<Vec3> inward(m);
     result.weights.assign(m,result.area/(3*m));
     for(std::size_t i=0;i<m;++i) {
@@ -83,7 +102,12 @@ Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>&
         const double len=length(edge);
         if(!(len>tol))throw std::runtime_error("Short VEM face edge");
         add(inward[i],1/len,cross(normal,edge));
-        for(const auto& p:y)if(dot(inward[i],difference(p,y[i])) < -tol)
+        if(allow_star) {
+            const auto a=difference(y[i],center),b=difference(y[j],center);
+            const double sine=dot(normal,cross(a,b));
+            if(!(sine>tol*len)) throw std::runtime_error("Face mean outside strict VEM star kernel");
+            sweep+=std::atan2(sine,dot(a,b));
+        } else for(const auto& p:y) if(dot(inward[i],difference(p,y[i])) < -tol)
             throw std::runtime_error("Nonconvex or crossed VEM face");
         // The facet-mean condition of the enhanced trace space uses these
         // affine-exact nodal weights. A fan gives the moments only, without
@@ -92,45 +116,386 @@ Facet facet(const std::vector<Vec3>& x,const Face& face,const std::vector<Vec3>&
         result.weights[slot(i)]+=portion;
         result.weights[slot(j)]+=portion;
     }
+    if(allow_star&&!(std::abs(sweep-2*std::acos(-1.))<1.e-9))
+        throw std::runtime_error("Overlapping VEM face fan");
     const double signed_height=dot(offset[base],normal);
     result.height=std::abs(signed_height);
     if(!(result.height>tol*h))throw std::runtime_error("Degenerate VEM polyhedron height");
     result.reverse=backwards!=(signed_height<0);
     if(signed_height<0)for(double& v:normal)v=-v;
+    if(allow_star) {
+        // Radial projection of the closed, consistently oriented mesh
+        // must cover the unit sphere once. Each fan triangle contributes
+        // its unsigned solid angle at the cell's vertex mean.
+        const auto unit=[](Vec3 a) {
+            const auto r=length(a);
+            if(!(r>0)) throw std::runtime_error("Degenerate VEM ray");
+            for(double& d:a) d/=r;
+            return a;
+        };
+        Vec3 mid=offset[base];
+        add(mid,scale,center);
+        const auto c=unit(mid);
+        for(std::size_t i=0;i<m;++i) {
+            const auto a=unit(offset[face[i]]),b=unit(offset[face[(i+1)%m]]);
+            result.solid_angle+=2*std::atan2(std::abs(dot(c,cross(a,b))),1+dot(c,a)+dot(a,b)+dot(b,c));
+        }
+    }
     for(std::size_t k=0;k<x.size();++k)if(!on_face[k]) {
         auto p=difference(x[k],x[base]);
         const double distance=dot(normal,p);
-        if(distance>tol*h)throw std::runtime_error("Nonconvex VEM polyhedron");
-        if(distance>=-tol*h) {
+        if(!allow_star&&distance>tol*h)throw std::runtime_error("Nonconvex VEM polyhedron");
+        if(std::abs(distance)<=tol*h) {
             // A planar hull facet may itself be subdivided. A vertex on a
             // subface or edge must then occur explicitly in that face ring.
             for(double& v:p)v/=scale;
-            bool inside=true;
-            for(std::size_t i=0;i<m;++i)
-                if(dot(inward[i],difference(p,y[i])) < -tol)inside=false;
+            bool inside=!allow_star;
+            for(std::size_t i=0;i<m;++i) {
+                const bool inward_of_edge=dot(inward[i],difference(p,y[i]))>=-tol;
+                if(!allow_star) inside=inside&&inward_of_edge;
+                else if(inward_of_edge) {
+                    const auto a=difference(y[i],center),b=difference(y[(i+1)%m],center);
+                    const auto v=difference(p,center);
+                    const double sign=signed_height<0?-1.:1.;
+                    if(sign*dot(normal,cross(a,v))>=-tol&&sign*dot(normal,cross(v,b))>=-tol)
+                        inside=true;
+                }
+            }
             if(inside)throw std::runtime_error("Unlisted vertex on VEM face");
         }
     }
     return result;
 }
 
-HyperelasticResponse material(const Tensor& h,double young,double nu,SolidLaw law,bool tangent) {
-    Tensor f=h;
-    for(int i=0;i<3;++i)f[4*i]+=1;
+constexpr int highest_order=6;
+
+std::size_t polynomial_size(int p) {
+    return (p+1)*(p+2)*(p+3)/6;
+}
+
+struct GaussPoint { double x,w; };
+
+// Unit-interval Gauss-Legendre rules. Only p+1 and p+2 are needed for
+// Duffy integration at orders p >= 3. Build once, not once per cone.
+const std::vector<GaussPoint>& gauss(int count) {
+    static const auto rules=[] {
+        std::array<std::vector<GaussPoint>,highest_order+3> result;
+        for(int n=4;n<=highest_order+2;++n) {
+            result[n].resize(n);
+            for(int i=0;i<(n+1)/2;++i) {
+                double x=std::cos(std::acos(-1.)*(i+.75)/(n+.5));
+                for(int it=0;;++it) {
+                    double prev=1,value=x;
+                    for(int k=2;k<=n;++k) {
+                        const double next=((2*k-1)*x*value-(k-1)*prev)/k;
+                        prev=value;
+                        value=next;
+                    }
+                    const double d=n*(prev-x*value)/(1-x*x);
+                    const double dx=value/d;
+                    if(std::abs(dx)<4*std::numeric_limits<double>::epsilon()) {
+                        const double w=1/((1-x*x)*d*d);
+                        result[n][i]={.5*(1-x),w};
+                        result[n][n-1-i]={.5*(1+x),w};
+                        break;
+                    }
+                    if(it==20) throw std::runtime_error("SFVEM quadrature construction failed");
+                    x-=dx;
+                }
+            }
+        }
+        return result;
+    }();
+    return rules[count];
+}
+
+// Normalized area weights on a triangle with vertex values at the
+// face center and consecutive boundary nodes. Degree 2p is exact.
+template<class Visit>
+void triangle(int order,Visit visit) {
+    const auto& rule=gauss(order+1);
+    for(const auto& s:rule) for(const auto& t:rule)
+        visit(1-s.x,s.x*(1-t.x),s.x*t.x,2*s.x*s.w*t.w);
+}
+
+template<class Visit>
+void integrate(const QuadraticProjection::Cone& cone,int order,Visit visit) {
+    if(order>2) {
+        // Radial Jacobian r^2. This product rule exactly integrates
+        // degree 2p, requires no table of high-order tetrahedron rules,
+        // and is invariant under swapping the two edge endpoints.
+        const auto& radial=gauss(order+2);
+        triangle(order,[&](double u,double v,double w,double weight) {
+            Vec3 p{};
+            add(p,u,cone.center); add(p,v,cone.a); add(p,w,cone.b);
+            for(const auto& r:radial) {
+                Vec3 x{};
+                add(x,r.x,p);
+                visit(x,3*cone.fraction*weight*r.x*r.x*r.w);
+            }
+        });
+        return;
+    }
+    // Keep the original positive, symmetric degree-five rule for P1/P2.
+    const auto orbit=[&](std::array<double,4> l,double w) {
+        do {
+            Vec3 x{};
+            add(x,l[1],cone.center);
+            add(x,l[2],cone.a);
+            add(x,l[3],cone.b);
+            visit(x,cone.fraction*w);
+        } while(std::next_permutation(l.begin(),l.end()));
+    };
+    constexpr double a=.31088591926330061,b=.092735250310891226,c=.04550370412564965;
+    orbit({1-3*a,a,a,a},.11268792571801585);
+    orbit({b,b,b,1-3*b},.07349304311636195);
+    orbit({c,c,.5-c,.5-c},.04254602077708147);
+}
+
+// Whiten high-order monomials in the vertex covariance metric. This
+// changes coordinates in Pp only, never the physical normal or gradient.
+void prepare_axes(QuadraticProjection& data,const std::vector<Vec3>& x) {
+    auto& axes=data.axes;
+    for(int i=0;i<3;++i) {
+        axes[i][i]=1;
+        for(int pass=0;pass<2;++pass) for(int j=0;j<i;++j) {
+            double c=0;
+            for(const auto& a:x) c+=dot(axes[i],a)*dot(axes[j],a);
+            add(axes[i],-c/x.size(),axes[j]);
+        }
+        double norm=0;
+        for(const auto& a:x) {
+            const double v=dot(axes[i],a);
+            norm+=v*v;
+        }
+        norm=std::sqrt(norm/x.size());
+        if(!(norm>tol&&std::isfinite(norm))) throw std::runtime_error("Degenerate SFVEM axes");
+        for(auto& d:axes[i]) d/=norm;
+    }
+}
+
+void monomials(const QuadraticProjection& data,Vec3 x,std::vector<double>& q) {
+    if(data.order>2) x={dot(data.axes[0],x),dot(data.axes[1],x),dot(data.axes[2],x)};
+    q.resize(data.mode.size());
+    q[0]=1;
+    for(int i=0;i<3;++i) q[1+i]=x[i];
+    if(data.order==1) return;
+    for(int i=0;i<3;++i) {
+        q[4+i]=x[i]*x[i];
+        q[7+i]=x[i]*x[(i+1)%3];
+    }
+    if(data.order==2) return;
+    double power[3][highest_order+1];
+    for(int i=0;i<3;++i) {
+        power[i][0]=1;
+        for(int j=1;j<=data.order;++j) power[i][j]=x[i]*power[i][j-1];
+    }
+    std::size_t k=10;
+    for(int d=3;d<=data.order;++d) for(int i=0;i<=d;++i) for(int j=0;j<=d-i;++j)
+        q[k++]=power[0][i]*power[1][j]*power[2][d-i-j];
+}
+
+void orthonormal(const QuadraticProjection& data,const Vec3& point,std::vector<double>& phi) {
+    monomials(data,point,phi);
+    for(std::size_t k=0;k<phi.size();++k) {
+        for(std::size_t j=0;j<k;++j) phi[k]-=data.lower[k][j]*phi[j];
+        phi[k]/=data.lower[k][k];
+    }
+}
+
+// Check the material-independent symmetrized gradient before any solve.
+// Six strains in each orthonormal mode, one column per nodal DoF.
+// Pivot and reorthogonalize the columns directly to avoid squaring the
+// condition number in a stiffness-based test.
+bool full_strain_rank(const QuadraticProjection& q,bool mixed_pressure) {
+    using Column=std::vector<double>;
+    const auto n=q.mode.front().size();
+    std::vector<Column> columns(3*n,Column(6*q.mode.size()));
+    for(std::size_t a=0;a<n;++a) for(int i=0;i<3;++i) {
+        auto& col=columns[3*a+i];
+        for(std::size_t k=0;k<q.mode.size();++k) {
+            const auto& g=q.mode[k][a];
+            col[6*k+i]=g[i];
+            // A condensed P0 pressure sees only the constant divergence.
+            if(mixed_pressure&&k>0) for(int j=0;j<3;++j) col[6*k+j]-=g[i]/3;
+            for(int j=0;j<3;++j) if(j!=i)
+                col[6*k+3+(3-i-j)]=g[j]/std::sqrt(2.);
+        }
+    }
+    const auto inner=[](const Column& a,const Column& b) {
+        return std::inner_product(a.begin(),a.end(),b.begin(),0.);
+    };
+    double largest=0;
+    for(std::size_t k=0;k<columns.size();++k) {
+        std::size_t pivot=k;
+        double best=0;
+        for(std::size_t j=k;j<columns.size();++j) {
+            const double norm=inner(columns[j],columns[j]);
+            if(norm>best) { best=norm; pivot=j; }
+        }
+        if(k==0) largest=best;
+        if(!(best>1.e-20*largest)) {
+            if(k>3*n-6) throw std::runtime_error("SFVEM strain projection lost rigid modes");
+            return k==3*n-6;
+        }
+        std::swap(columns[k],columns[pivot]);
+        auto& unit=columns[k];
+        for(auto& value:unit) value/=std::sqrt(best);
+        for(std::size_t j=k+1;j<columns.size();++j) for(int pass=0;pass<2;++pass) {
+            const double factor=inner(unit,columns[j]);
+            for(std::size_t r=0;r<unit.size();++r) columns[j][r]-=factor*unit[r];
+        }
+    }
+    throw std::runtime_error("SFVEM strain projection lost rigid modes");
+}
+
+// L2 gradient projection following Xu & Wriggers (2024), Sec. 4.2, with
+// a conforming piecewise-linear face trace. The center value is the
+// arithmetic mean of the face DoFs. This retains mixed moments on quads.
+// At order p the enhanced space imposes (u-Pi u,v)_E=0 for v in P_(p-1).
+// Since grad q lies in that space for q in Pp, integration by parts gives
+// (grad u-grad Pi u,q)_E = integral_boundary (u-Pi u) q n.
+std::shared_ptr<const QuadraticProjection> gradient_projection(
+        const Projection& g,const std::vector<Vec3>& x,const std::vector<Face>& faces,double h,int order) {
+    const auto n=x.size();
+    auto data=std::make_shared<QuadraticProjection>();
+    auto& mode=data->mode;
+    auto& L=data->lower;
+    data->order=order;
+    if(order>2) prepare_axes(*data,x);
+    const auto m=polynomial_size(order);
+    mode.resize(m,std::vector<Vec3>(n));
+    L.resize(m);
+    for(std::size_t k=0;k<m;++k) L[k].resize(k+1);
+    std::vector<double> q(m);
+    const double scaled_volume=g.volume/h/h/h;
+    std::vector<Vec3> trace(m);
+    for(std::size_t f=0;f<faces.size();++f) {
+        const auto& face=faces[f];
+        const auto& normal=g.normals[f];
+        Vec3 center{};
+        std::vector<double> center_residual(n);
+        for(int i:face) {
+            add(center,1./face.size(),x[i]);
+            if(order<=2) for(std::size_t j=0;j<n;++j) center_residual[j]+=g.complement[i*n+j]/face.size();
+        }
+        for(std::size_t i=0;i<face.size();++i) {
+            const int a=face[i],b=face[(i+1)%face.size()];
+            const double area=.5*length(cross(difference(x[a],center),difference(x[b],center)));
+            const double fraction=area*std::abs(dot(center,normal))/(3*scaled_volume);
+            if(!(fraction>0&&std::isfinite(fraction))) throw std::runtime_error("Invalid SFVEM cone");
+            data->cones.push_back({center,x[a],x[b],fraction});
+            const auto volume_moment=[&](double weight) {
+                for(std::size_t k=0;k<m;++k) for(std::size_t l=0;l<=k;++l)
+                    L[k][l]+=weight*q[k]*q[l];
+            };
+            std::fill(trace.begin(),trace.end(),Vec3{});
+            const auto face_point=[&](double u,double v,double w,double weight) {
+                Vec3 point{};
+                add(point,u,center); add(point,v,x[a]); add(point,w,x[b]);
+                monomials(*data,point,q);
+                if(order>2) {
+                    // A homogeneous monomial of degree d integrates radially
+                    // with factor 3/(3+d). Accumulate the angular part once.
+                    volume_moment(fraction*weight);
+                    for(std::size_t k=1;k<m;++k) add(trace[k],weight*q[k],{u,v,w});
+                    return;
+                }
+                for(std::size_t j=0;j<n;++j) {
+                    const double r=u*center_residual[j]+v*g.complement[a*n+j]+w*g.complement[b*n+j];
+                    const double factor=(area/scaled_volume)*weight*r;
+                    for(std::size_t k=1;k<m;++k) add(mode[k][j],factor*q[k],normal);
+                }
+            };
+            if(order>2) {
+                triangle(order,face_point);
+                for(std::size_t k=1;k<m;++k) {
+                    const auto& t=trace[k];
+                    for(int j:face) add(mode[k][j],(area/scaled_volume)*t[0]/face.size(),normal);
+                    add(mode[k][a],(area/scaled_volume)*t[1],normal);
+                    add(mode[k][b],(area/scaled_volume)*t[2],normal);
+                }
+            }
+            else {
+                integrate(data->cones.back(),order,[&](const Vec3& point,double weight) {
+                    monomials(*data,point,q);
+                    volume_moment(weight);
+                });
+                // Original cubic triangle rule, exact for P2 times P1.
+                face_point(1./3,1./3,1./3,-27./48);
+                face_point(.6,.2,.2,25./48);
+                face_point(.2,.6,.2,25./48);
+                face_point(.2,.2,.6,25./48);
+            }
+        }
+    }
+    if(order>2) {
+        std::vector<int> degree(m);
+        for(int d=1;d<=order;++d)
+            std::fill(degree.begin()+polynomial_size(d-1),degree.begin()+polynomial_size(d),d);
+        for(std::size_t k=0;k<m;++k) for(std::size_t l=0;l<=k;++l)
+            L[k][l]*=3./(3+degree[k]+degree[l]);
+    }
+    if(!(std::abs(L[0][0]-1)<1.e-11)) throw std::runtime_error("Invalid SFVEM volume quadrature");
+    L[0][0]=1;
+    // G = <q q^T> = L L^T, phi=L^{-1}q. The residual is orthogonal
+    // to constants. Restore the known mean gradient after the solve.
+    for(std::size_t k=1;k<L.size();++k) {
+        const double scale=L[k][k];
+        for(std::size_t j=0;j<=k;++j) {
+            double d=L[k][j];
+            for(std::size_t l=0;l<j;++l) d-=L[k][l]*L[j][l];
+            if(k==j) {
+                if(!(d>tol*scale)) throw std::runtime_error("Ill-conditioned SFVEM moment matrix");
+                L[k][k]=std::sqrt(d);
+            } else L[k][j]=d/L[j][j];
+        }
+        for(std::size_t a=0;a<n;++a) {
+            auto& v=mode[k][a];
+            for(std::size_t j=1;j<k;++j) add(v,-L[k][j],mode[j][a]);
+            for(double& d:v) d/=L[k][k];
+        }
+    }
+    for(std::size_t k=1;k<m;++k) {
+        // R=I-Pi is idempotent. Delay multiplication by R^T until
+        // after the high-order moment solve, then repeat once to remove
+        // affine roundoff amplified in thin cells. Keep the original
+        // low-order assembly above for bitwise reproducibility.
+        if(order>2) for(int pass=0;pass<2;++pass) {
+            std::vector<Vec3> residual(n);
+            for(std::size_t i=0;i<n;++i) for(std::size_t j=0;j<n;++j)
+                add(residual[j],g.complement[i*n+j],mode[k][i]);
+            mode[k]=std::move(residual);
+        }
+        Vec3 sum{};
+        Tensor moment{};
+        for(std::size_t a=0;a<n;++a) {
+            const auto& v=mode[k][a];
+            add(sum,1.,v);
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j) moment[3*i+j]+=x[a][i]*v[j];
+        }
+        if(!(length(sum)<1.e-10)||!std::all_of(moment.begin(),moment.end(),
+                [](double d){return std::abs(d)<1.e-10;}))
+            throw std::runtime_error("Inconsistent SFVEM affine projection");
+    }
+    mode[0]=g.gradient;
+    for(auto& d:mode[0]) for(double& t:d) t*=h;
+    if(!full_strain_rank(*data,g.mixed_pressure)) return {};
+    for(auto& row:mode) for(auto& d:row) for(double& t:d) t/=h;
+    return data;
+}
+
+double checked_jacobian(const Tensor& f) {
     const double j=f[0]*(f[4]*f[8]-f[5]*f[7])-f[1]*(f[3]*f[8]-f[5]*f[6])
                   +f[2]*(f[3]*f[7]-f[4]*f[6]);
     if(!(j>0)||!std::isfinite(j))throw std::domain_error("Invalid projected VEM Jacobian");
-    try {
-        if(law==SolidLaw::neo_hookean)return neo_hookean(f,young,nu,tangent);
-        if(law==SolidLaw::nhk_m94)return nhk_m94_from_displacement_gradient(h,young,nu,tangent);
-        if(law==SolidLaw::stvk)return passive_solid_from_gradient(h,young,nu,law,{},tangent);
-    } catch(const StepRejected& error) {
-        throw std::domain_error(error.what());
-    }
-    if(law!=SolidLaw::linear)throw std::invalid_argument("Unsupported VEM solid material");
+    return j;
+}
+
+HyperelasticResponse linear_material(const Tensor& h,double young,double nu,bool tangent,
+                                     bool deviatoric=false) {
     HyperelasticResponse r;
-    r.jacobian=j;
-    const double mu=young/(2*(1+nu)),lambda=2*mu*nu/(1-2*nu);
+    const double mu=young/(2*(1+nu)),lambda=deviatoric?-2*mu/3:2*mu*nu/(1-2*nu);
     const double volumetric=lambda*(h[0]+h[4]+h[8]);
     for(int i=0;i<3;++i)for(int a=0;a<3;++a) {
         const int row=3*i+a;
@@ -146,17 +511,281 @@ HyperelasticResponse material(const Tensor& h,double young,double nu,SolidLaw la
     return r;
 }
 
-} // namespace
+HyperelasticResponse material(const Tensor& h,double young,double nu,SolidLaw law,bool tangent,
+                              const SolidCoefficients& coefficients) {
+    Tensor f=h;
+    for(int i=0;i<3;++i)f[4*i]+=1;
+    const double j=checked_jacobian(f);
+    try {
+        if(law==SolidLaw::neo_hookean)return neo_hookean(f,young,nu,tangent);
+        if(is_split_nhk(law))return split_nhk_from_displacement_gradient(h,young,nu,law,tangent);
+        if(is_passive_solid(law))return passive_solid_from_gradient(h,young,nu,law,coefficients,tangent);
+    } catch(const StepRejected& error) {
+        throw std::domain_error(error.what());
+    }
+    if(law!=SolidLaw::linear)throw std::invalid_argument("Unsupported VEM solid material");
+    auto r=linear_material(h,young,nu,tangent);
+    r.jacobian=j;
+    return r;
+}
 
-Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces) {
+enum class TangentStorage { none, full, diagonal };
+
+void accumulate(Response& out,const HyperelasticResponse& r,const std::vector<Vec3>& grad,
+                double weight,TangentStorage storage) {
+    const auto n=grad.size(),m=3*n;
+    out.energy+=weight*r.energy;
+    for(std::size_t a=0;a<n;++a) for(int i=0;i<3;++i) {
+        for(int j=0;j<3;++j) out.force[3*a+i]+=weight*r.first_piola[3*i+j]*grad[a][j];
+        if(storage==TangentStorage::none) continue;
+        // The shared dP/dF already includes the geometric contribution.
+        if(storage==TangentStorage::diagonal) {
+            // Only row/column (a,i) is needed: grad_a^T (dP_i/dF_i) grad_a.
+            Vec3 row{};
+            for(int j=0;j<3;++j) for(int l=0;l<3;++l)
+                row[l]+=grad[a][j]*r.tangent[9*(3*i+j)+3*i+l];
+            out.tangent[3*a+i]+=weight*dot(row,grad[a]);
+            continue;
+        }
+        Tensor row{};
+        for(int j=0;j<3;++j) for(int l=0;l<9;++l)
+            row[l]+=grad[a][j]*r.tangent[9*(3*i+j)+l];
+        for(std::size_t b=0;b<n;++b) for(int k=0;k<3;++k) {
+            double value=0;
+            for(int l=0;l<3;++l) value+=row[3*k+l]*grad[b][l];
+            out.tangent[(3*a+i)*m+3*b+k]+=weight*value;
+        }
+    }
+}
+
+// Report the current length of each reference unit vector. The physical
+// stretch is not the isochoric invariant used by some material laws.
+// Average lengths at the material points, not the deformation gradient.
+void add_stretches(Response& out,const Tensor& h,SolidLaw law,const SolidCoefficients& c,double w) {
+    if(!uses_solid_coefficients(law)||law==SolidLaw::mooney_rivlin) return;
+    const auto stretch=[&](const Vec3& a) {
+        Vec3 current=a;
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) current[i]+=h[3*i+j]*a[j];
+        return length(current);
+    };
+    out.fiber_stretch+=w*stretch(c.fiber);
+    out.sheet_stretch+=w*stretch(c.sheet);
+}
+
+void check_response(const Response& r) {
+    const auto finite=[](double x){return std::isfinite(x);};
+    if(!finite(r.energy)||!finite(r.pressure)||!finite(r.jacobian)||!finite(r.min_jacobian)||
+       !finite(r.fiber_stretch)||!finite(r.sheet_stretch)||
+       !std::all_of(r.cauchy.begin(),r.cauchy.end(),finite)||
+       !std::all_of(r.force.begin(),r.force.end(),finite)||
+       !std::all_of(r.tangent.begin(),r.tangent.end(),finite))
+        throw std::domain_error("Non-finite VEM trial response");
+}
+
+using Modes=std::vector<Tensor>;
+
+Modes gradient_modes(const QuadraticProjection& q,const std::vector<Vec3>& u) {
+    Modes H(q.mode.size());
+    for(std::size_t a=1;a<u.size();++a) {
+        const auto du=difference(u[a],u.front());
+        for(std::size_t k=0;k<H.size();++k)
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j) H[k][3*i+j]+=du[i]*q.mode[k][a][j];
+    }
+    return H;
+}
+
+Tensor reconstruct(const Modes& H,const std::vector<double>& phi) {
+    Tensor h{};
+    for(std::size_t k=0;k<H.size();++k)
+        for(int i=0;i<9;++i) h[i]+=phi[k]*H[k][i];
+    return h;
+}
+
+template<class Visit>
+void samples(const QuadraticProjection& q,const Modes& H,Visit visit) {
+    std::vector<double> phi(q.mode.size());
+    for(const auto& cone:q.cones) integrate(cone,q.order,[&](const Vec3& point,double w) {
+        orthonormal(q,point,phi);
+        visit(reconstruct(H,phi),phi,w);
+    });
+}
+
+// d(det F)/dF, applied to the shape gradients without an inverse.
+Tensor cofactor(Tensor f) {
+    for(int i=0;i<3;++i) f[4*i]+=1;
+    Tensor cof{};
+    for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+        const int a=(i+1)%3,b=(i+2)%3,c=(j+1)%3,d=(j+2)%3;
+        cof[3*i+j]=f[3*a+c]*f[3*b+d]-f[3*a+d]*f[3*b+c];
+    }
+    return cof;
+}
+
+void scatter(std::vector<double>& force,const Tensor& flux,const std::vector<Vec3>& grad,double w) {
+    for(std::size_t a=0;a<grad.size();++a) for(int i=0;i<3;++i)
+        for(int j=0;j<3;++j) force[3*a+i]+=w*flux[3*i+j]*grad[a][j];
+}
+
+// Eliminate one pressure and one dilation per cell. The finite-strain
+// potential per reference volume is <W_material> + U(t) - p*(<J> - t).
+// Stationarity gives t=<J>, p=-U'(t). Fiber terms stay pointwise,
+// including full-invariant HGO-MA and HO-MA. For small strains only
+// the zero mode keeps its bulk stiffness.
+Response projected_response(const Projection& g,const std::vector<Vec3>& u,double young,
+                            double nu,SolidLaw law,TangentStorage storage,const SolidCoefficients& coeff,
+                            const std::vector<Vec3>* direction=nullptr) {
+    const auto& q=*g.quadratic;
+    const auto n=u.size(),m=3*n;
+    if(q.mode.empty()||q.mode.front().size()!=n) throw std::invalid_argument("Inconsistent SFVEM projection");
+    const bool linear=law==SolidLaw::linear,mixed=g.mixed_pressure;
+    const bool tangent=storage!=TangentStorage::none,diagonal=storage==TangentStorage::diagonal;
+    if(mixed&&!linear&&!has_split_volume(law))
+        throw std::invalid_argument("mixed_pressure requires linear or a split volumetric energy");
+    const double bulk=young/(3*(1-2*nu));
+    double curvature=bulk;
+    if(mixed&&!(bulk>0&&std::isfinite(bulk))) throw std::invalid_argument("Invalid SFVEM bulk modulus");
+    Response out;
+    out.force.resize(m);
+    if(tangent) out.tangent.resize(diagonal?m:m*m);
+    // The linear operator is state independent. An action only needs
+    // its modal strains; the residual already checked the frozen J.
+    const auto H=gradient_modes(q,linear&&direction?*direction:u);
+    if(linear) {
+        for(std::size_t k=0;k<H.size();++k) {
+            const auto r=linear_material(H[k],young,nu,tangent,mixed&&k!=0);
+            if(direction) scatter(out.force,r.first_piola,q.mode[k],g.volume);
+            else accumulate(out,r,q.mode[k],g.volume,storage);
+            if(k==0) out.cauchy=r.cauchy;
+        }
+        if(direction) {
+            check_response(out);
+            return out;
+        }
+        if(mixed) out.pressure=-bulk*(H[0][0]+H[0][4]+H[0][8]);
+    } else if(mixed) {
+        long double change=0;
+        samples(q,H,[&](const Tensor& h,const auto&,double w) {
+            change+=w*deformation_volume_change(h);
+        });
+        try {
+            const double mean=static_cast<double>(change);
+            const auto volume=condensed_volume(mean,bulk,law,coeff);
+            curvature=volume.curvature;
+            out.pressure=volume.pressure;
+            // The pointwise fixed-pressure energy already includes -p*(J-1).
+            out.energy=g.volume*(volume.energy+out.pressure*mean);
+        } catch(const StepRejected& error) {
+            throw std::domain_error(error.what());
+        }
+    }
+    out.jacobian=0;
+    out.min_jacobian=std::numeric_limits<double>::infinity();
+    const auto dH=direction?gradient_modes(q,*direction):Modes{};
+    Modes stress_action(dH.size());
+    std::vector<Vec3> grad(linear||(!mixed&&direction)?0:n);
+    std::vector<double> coupling;
+    if(mixed&&!linear&&(tangent||direction)) coupling.resize(m);
+    samples(q,H,[&](const Tensor& h,const std::vector<double>& phi,double w) {
+        double j=0;
+        if(linear) {
+            auto f=h;
+            for(int i=0;i<3;++i) f[4*i]+=1;
+            j=checked_jacobian(f);
+        } else {
+            HyperelasticResponse r;
+            const bool single_lane=direction&&is_passive_solid(law);
+            if(single_lane) {
+                auto f=h;
+                for(int i=0;i<3;++i) f[4*i]+=1;
+                j=checked_jacobian(f);
+            } else if(mixed) {
+                try {
+                    r=is_split_nhk(law)
+                        ? mixed_nhk_from_displacement_gradient(h,young,nu,out.pressure,tangent||direction)
+                        : mixed_passive_solid_from_gradient(h,young,nu,law,coeff,out.pressure,tangent);
+                } catch(const StepRejected& error) {
+                    throw std::domain_error(error.what());
+                }
+                j=r.jacobian;
+            } else {
+                r=material(h,young,nu,law,tangent||direction,coeff);
+                j=r.jacobian;
+            }
+            if(!grad.empty()) {
+                for(std::size_t a=0;a<n;++a) {
+                    grad[a]={};
+                    for(std::size_t k=0;k<phi.size();++k) add(grad[a],phi[k],q.mode[k][a]);
+                }
+            }
+            if(!coupling.empty()) scatter(coupling,cofactor(h),grad,w);
+            if(direction) {
+                // Contract the material tangent with one direction at
+                // the physical point. Scatter its modal moments only once.
+                const Tensor dh=reconstruct(dH,phi);
+                Tensor dp{};
+                if(single_lane) {
+                    try {
+                        dp=mixed?mixed_passive_solid_action(h,dh,young,nu,law,coeff,out.pressure)
+                                :passive_solid_action(h,dh,young,nu,law,coeff);
+                    } catch(const StepRejected& error) {
+                        throw std::domain_error(error.what());
+                    }
+                } else {
+                    for(int i=0;i<9;++i) for(int l=0;l<9;++l) dp[i]+=r.tangent[9*i+l]*dh[l];
+                }
+                for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
+                    stress_action[k][i]+=w*phi[k]*dp[i];
+            } else {
+                accumulate(out,r,grad,g.volume*w,storage);
+                if(!diagonal) {
+                    add_stretches(out,h,law,coeff,w);
+                    for(int i=0;i<9;++i) out.cauchy[i]+=w*r.cauchy[i];
+                }
+            }
+        }
+        out.jacobian+=w*j;
+        out.min_jacobian=std::min(out.min_jacobian,j);
+    });
+    for(std::size_t k=0;k<stress_action.size();++k)
+        scatter(out.force,stress_action[k],q.mode[k],g.volume);
+    // Exact Schur correction: V U''(mean J) b b^T, b = d<J-1>/du. An action
+    // requires a single element dot product and no dense element matrix.
+    if(!coupling.empty()) {
+        if(direction) {
+            double dv=0;
+            for(std::size_t i=0;i<m;++i) dv+=coupling[i]*(*direction)[i/3][i%3];
+            for(std::size_t i=0;i<m;++i) out.force[i]+=g.volume*curvature*coupling[i]*dv;
+        } else if(diagonal) {
+            for(std::size_t i=0;i<m;++i)
+                out.tangent[i]+=g.volume*curvature*coupling[i]*coupling[i];
+        } else {
+            for(std::size_t i=0;i<m;++i) for(std::size_t j=0;j<m;++j)
+                out.tangent[i*m+j]+=g.volume*curvature*coupling[i]*coupling[j];
+        }
+    }
+    check_response(out);
+    return out;
+}
+
+void validate_state(const Projection& g,const std::vector<Vec3>& displacement,double young,double poisson) {
+    const auto n=g.gradient.size();
+    if(n<4||n>std::vector<double>().max_size()/9/n||displacement.size()!=n||
+       g.complement.size()!=n*n||!(g.volume>0)||!std::isfinite(g.volume))
+        throw std::invalid_argument("Invalid VEM projection or displacement size");
+    if(!(young>0&&std::isfinite(young)&&poisson>-1&&poisson<0.5))
+        throw std::invalid_argument("Invalid VEM elastic constants");
+}
+
+void build_geometry(CellGeometry& g,const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                    bool adaptive,std::vector<Vec3>& offset,double& h) {
     const auto n=vertices.size();
     if(n<4||faces.size()<4||n>std::vector<double>().max_size()/9/n)
         throw std::runtime_error("Invalid VEM polyhedron size");
-    // Shift before forming any moments. The vertex mean lies strictly
-    // inside a full-dimensional convex polyhedron.
-    std::vector<Vec3> offset(n);
+    // Shift before forming any moments. The vertex mean is the
+    // integration apex and must see the entire boundary.
+    offset.resize(n);
     Vec3 mean{};
-    double h=0;
+    h=0;
     for(std::size_t i=0;i<n;++i) {
         offset[i]=difference(vertices[i],vertices.front());
         const double r=length(offset[i]);
@@ -170,13 +799,14 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
             if(length(difference(vertices[i],vertices[j]))<=tol*h)
                 throw std::runtime_error("Coincident VEM vertices");
     }
-    Projection g;
+    double solid_angle=0;
     g.gradient.resize(n);
     g.weights.resize(n);
     std::map<std::pair<int,int>,int> edges;
     std::vector<bool> used(n);
     for(const auto& face:faces) {
-        auto f=facet(vertices,face,offset,h);
+        auto f=facet(vertices,face,offset,h,adaptive);
+        solid_angle+=f.solid_angle;
         g.volume+=f.area*f.height/3;
         for(std::size_t i=0;i<face.size();++i) {
             const int a=face[i],b=face[(i+1)%face.size()];
@@ -201,6 +831,8 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
         throw std::runtime_error("Invalid VEM polyhedron topology");
     for(const auto& edge:edges)if(edge.second)
         throw std::runtime_error("Open VEM polyhedron");
+    if(adaptive&&!(std::abs(solid_angle-4*std::acos(-1.))<1.e-8))
+        throw std::runtime_error("Invalid VEM star decomposition");
     for(std::size_t i=0;i<n;++i) {
         g.weights[i]+=g.volume/(4*n);
         for(double& value:g.gradient[i])value/=g.volume;
@@ -209,28 +841,79 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
     // surface integral reproduces all three Cartesian derivatives.
     Vec3 sum{};
     Tensor moments{};
-    g.complement.resize(n*n);
     for(std::size_t i=0;i<n;++i) {
         add(sum,1,g.gradient[i]);
         for(int a=0;a<3;++a)for(int b=0;b<3;++b)
             moments[3*a+b]+=offset[i][a]*g.gradient[i][b];
-        for(std::size_t j=0;j<n;++j)
-            g.complement[i*n+j]=(i==j?1.0:0.0)-1.0/n-dot(offset[i],g.gradient[j]);
     }
     if(!(length(sum)*h<1e-10))throw std::runtime_error("Inconsistent VEM constant projection");
     for(int k=0;k<9;++k)if(!(std::abs(moments[k]-(k%4==0?1:0))<1e-10))
         throw std::runtime_error("Inconsistent VEM affine projection");
+}
+
+} // namespace
+
+CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                           Formulation formulation) {
+    CellGeometry g;
+    std::vector<Vec3> offset;
+    double h=0;
+    build_geometry(g,vertices,faces,formulation==Formulation::sfvem_adaptive,offset,h);
+    return g;
+}
+
+Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                   Formulation formulation,int max_order,bool mixed_pressure) {
+    const auto n=vertices.size();
+    if(n<4||faces.size()<4||n>std::vector<double>().max_size()/9/n)
+        throw std::runtime_error("Invalid VEM polyhedron size");
+    const bool adaptive=formulation==Formulation::sfvem_adaptive;
+    if(formulation!=Formulation::standard&&formulation!=Formulation::sfvem&&!adaptive)
+        throw std::invalid_argument("Unknown VEM formulation");
+    if(mixed_pressure&&formulation==Formulation::standard)
+        throw std::invalid_argument("Mixed pressure requires SFVEM");
+    if(adaptive&&(max_order<1||max_order>highest_order))
+        throw std::invalid_argument("Adaptive SFVEM max_order must be in [1,6]");
+    const int limit=adaptive?max_order:2;
+    const auto capacity=[&](int order) {
+        const auto m=polynomial_size(order);
+        return mixed_pressure?5*m+1:6*m;
+    };
+    if(formulation==Formulation::sfvem&&3*n-6>capacity(2))
+        throw std::runtime_error("SFVEM P2 strain projection has insufficient rank for this vertex count");
+    if(adaptive&&3*n-6>capacity(limit))
+        throw std::runtime_error("SFVEM strain projection rank insufficient at requested order");
+    Projection g;
+    std::vector<Vec3> offset;
+    double h=0;
+    build_geometry(g,vertices,faces,adaptive,offset,h);
+    g.complement.resize(n*n);
+    for(std::size_t i=0;i<n;++i)
+        for(std::size_t j=0;j<n;++j)
+            g.complement[i*n+j]=(i==j?1.0:0.0)-1.0/n-dot(offset[i],g.gradient[j]);
+    g.mixed_pressure=mixed_pressure;
+    if(formulation!=Formulation::standard) {
+        for(auto& a:offset) for(auto& value:a) value/=h;
+        for(int p=adaptive?1:2;p<=limit;++p) {
+            if(3*n-6>capacity(p)) continue;
+            g.quadratic=gradient_projection(g,offset,faces,h,p);
+            if(g.quadratic) {
+                g.order=p;
+                break;
+            }
+        }
+        if(!g.quadratic) throw std::runtime_error(adaptive?"SFVEM strain projection has insufficient rank":
+                                                 "SFVEM P2 strain projection has incorrect rank");
+    }
     return g;
 }
 
 Response evaluate(const Projection& g,const std::vector<Vec3>& displacement,double young,
-                  double poisson,SolidLaw law,bool tangent) {
+                  double poisson,SolidLaw law,bool tangent,const SolidCoefficients& coefficients) {
     const auto n=g.gradient.size(),m=3*n;
-    if(n<4||n>std::vector<double>().max_size()/9/n||displacement.size()!=n||
-       g.complement.size()!=n*n||!(g.volume>0)||!std::isfinite(g.volume))
-        throw std::invalid_argument("Invalid VEM projection or displacement size");
-    if(!(young>0&&std::isfinite(young)&&poisson>-1&&poisson<0.5))
-        throw std::invalid_argument("Invalid VEM elastic constants");
+    validate_state(g,displacement,young,poisson);
+    if(g.quadratic) return projected_response(g,displacement,young,poisson,law,
+                                tangent?TangentStorage::full:TangentStorage::none,coefficients);
     Tensor h{};
     std::vector<Vec3> residual(n);
     for(std::size_t a=0;a<n;++a) {
@@ -238,16 +921,18 @@ Response evaluate(const Projection& g,const std::vector<Vec3>& displacement,doub
         for(int i=0;i<3;++i)for(int j=0;j<3;++j)h[3*i+j]+=u[i]*g.gradient[a][j];
         for(std::size_t b=0;b<n;++b)add(residual[b],g.complement[b*n+a],u);
     }
-    const auto r=material(h,young,poisson,law,tangent);
+    const auto r=material(h,young,poisson,law,tangent,coefficients);
     Response result;
     result.energy=g.volume*r.energy;
-    result.jacobian=r.jacobian;
+    result.jacobian=result.min_jacobian=r.jacobian;
     result.cauchy=r.cauchy;
+    add_stretches(result,h,law,coefficients,1.);
     result.force.resize(m);
     if(tangent)result.tangent.resize(m*m);
     // R=I-P annihilates all affine displacements, including QX-X+c.
     // Under a superposed rotation Ru rotates as a vector. Its squared norm
-    // is objective and the reference scale 2 mu V^(1/3) has units N/m.
+    // is objective. E/(1+nu) sets the stabilization scale even when the
+    // physical shear response is specified by independent tissue parameters.
     const double alpha=young/(1+poisson)*std::cbrt(g.volume);
     for(std::size_t a=0;a<n;++a) {
         result.energy+=0.5*alpha*dot(residual[a],residual[a]);
@@ -269,11 +954,26 @@ Response evaluate(const Projection& g,const std::vector<Vec3>& displacement,doub
             }
         }
     }
-    const auto finite=[](double value){return std::isfinite(value);};
-    if(!finite(result.energy)||!std::all_of(result.cauchy.begin(),result.cauchy.end(),finite)||
-       !std::all_of(result.force.begin(),result.force.end(),finite)||
-       !std::all_of(result.tangent.begin(),result.tangent.end(),finite))
-        throw std::domain_error("Non-finite VEM trial response");
+    check_response(result);
     return result;
+}
+
+std::vector<double> apply_tangent(const Projection& g,const std::vector<Vec3>& u,
+                                  const std::vector<Vec3>& direction,double young,double poisson,
+                                  SolidLaw law,const SolidCoefficients& coefficients) {
+    validate_state(g,u,young,poisson);
+    if(!g.quadratic||direction.size()!=u.size())
+        throw std::invalid_argument("Expected an SFVEM projection and a full nodal direction");
+    return projected_response(g,u,young,poisson,law,TangentStorage::none,coefficients,&direction).force;
+}
+
+std::vector<double> tangent_diagonal(const Projection& g,const std::vector<Vec3>& u,
+                                     double young,double poisson,SolidLaw law,
+                                     const SolidCoefficients& coefficients,std::vector<double>* force) {
+    validate_state(g,u,young,poisson);
+    if(!g.quadratic) throw std::invalid_argument("Expected an SFVEM projection");
+    auto r=projected_response(g,u,young,poisson,law,TangentStorage::diagonal,coefficients);
+    if(force) *force=std::move(r.force);
+    return std::move(r.tangent);
 }
 } // namespace eonsim::vem3d

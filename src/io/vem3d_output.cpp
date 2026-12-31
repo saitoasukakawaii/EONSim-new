@@ -38,7 +38,15 @@ void write_piece(const fs::path& path,const Partition& m,const Step& s) {
     for(int i=0;i<5;++i) field(names[i],3,*fields[i],3*np);
     writer.markup("</PointData><CellData>\n");
     writer.array<int>("Int32","GlobalId",1,nc,[&](auto emit){for(const auto& e:m.cells) emit(e.id);});
+    writer.array<int>("Int32","material_id",1,nc,[&](auto emit){for(const auto& e:m.cells) emit(e.material_id);});
+    writer.array<int>("Int32","projection_order",1,nc,[&](auto emit){
+        for(int order:s.projection_order) emit(order);
+    });
+    field("pressure",1,s.pressure,nc);
+    field("fiber_stretch",1,s.fiber_stretch,nc);
+    field("sheet_stretch",1,s.sheet_stretch,nc);
     field("J",1,s.jacobian,nc);
+    field("J_min",1,s.min_jacobian,nc);
     field("cauchy",9,s.cauchy,9*nc);
     writer.markup("</CellData><Points>\n");
     writer.array<double>("Float64","Points",3,3*np,[&](auto emit){
@@ -90,7 +98,13 @@ void index(const fs::path& path,int ranks) {
     for(const auto* name:names)
         out<<"<PDataArray type=\"Float64\" Name=\""<<name<<"\" NumberOfComponents=\"3\"/>\n";
     out<<"</PPointData><PCellData>\n<PDataArray type=\"Int32\" Name=\"GlobalId\"/>\n"
+        <<"<PDataArray type=\"Int32\" Name=\"material_id\"/>\n"
+        <<"<PDataArray type=\"Int32\" Name=\"projection_order\"/>\n"
+        <<"<PDataArray type=\"Float64\" Name=\"pressure\"/>\n"
+        <<"<PDataArray type=\"Float64\" Name=\"fiber_stretch\"/>\n"
+        <<"<PDataArray type=\"Float64\" Name=\"sheet_stretch\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"J\"/>\n"
+        <<"<PDataArray type=\"Float64\" Name=\"J_min\"/>\n"
         <<"<PDataArray type=\"Float64\" Name=\"cauchy\" NumberOfComponents=\"9\"/>\n"
         <<"</PCellData><PPoints><PDataArray type=\"Float64\" NumberOfComponents=\"3\"/></PPoints>\n";
     for(int r=0;r<ranks;++r) out<<"<Piece Source=\""<<xml_escape(piece(path,r).filename().string())<<"\"/>\n";
@@ -113,7 +127,7 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
         history<<std::setprecision(17)
                <<"step,time,iterations,residual,min_J,strain_energy,kinetic_energy,contact_energy,"
                  "contact_force,active_nodes,linear_iterations,domain_rejections,"
-                 "friction_force,friction_dissipation,sliding_nodes\n";
+                 "friction_force,friction_dissipation,sliding_nodes,matrix_free_actions,diagonal_updates\n";
     });
     // Store only the history and file names on rank zero, never the global solution.
     // Write the indices after all ranks have closed the data of every accepted frame.
@@ -121,7 +135,8 @@ void run(MPI_Comm comm,const Problem& problem,const std::filesystem::path& outpu
         if(!rank) history<<s.index<<','<<s.time<<','<<s.iterations<<','<<s.residual<<','<<s.min_j<<','
                          <<s.strain<<','<<s.kinetic<<','<<s.contact_energy<<','<<s.contact_force<<','
                          <<s.active_nodes<<','<<s.linear_iterations<<','<<s.rejections<<','
-                         <<s.friction_force<<','<<s.friction_dissipation<<','<<s.sliding_nodes<<'\n';
+                         <<s.friction_force<<','<<s.friction_dissipation<<','<<s.sliding_nodes<<','
+                         <<s.matrix_free_actions<<','<<s.diagonal_updates<<'\n';
         if(s.index!=o.steps&&(!o.output_interval||s.index%o.output_interval)) return;
         auto path=output;
         if(s.index!=o.steps)

@@ -451,6 +451,91 @@ python3 tests/verify_case_schema.py --exe "$PWD"/build/release/eonsim --mpiexec 
 
 `build/release/solid_verification/` 中 `arc_arc.csv` 与 `arc-mf_arc.csv` 的 10 步载荷因子最大差为 2.78e−17。组装路径相对弧长误差最大 4.45e−14 以内，反力与解析值差小于 5e−15 N。设置 `-snes_max_it 3` 触发 3 次缩弧并接受 10 步。非零指定位移、牵引和随动压力组合的 PETSc 有限差分最大相对 Frobenius 差为 1.75e−9 以内。HGO 第 6 步 λ 为 1.18810844，直接静力对照逐节点误差小于 2e−10。未运行全量、Debug、历史依赖和多节点性能测试。
 
+## 2026-12-31 | SFVEM 向量 Jacobi
+
+基于 `5373045`。`26e69c7` 增加单元切线对角和内力同步计算。`af08907` 增加 PETSc 向量 Jacobi。`2a85883` 接入静力、Newmark、YAML 和回归。原 MatShell 只替代 A，仍在系统构造时分配 AIJ 并对 P 插入完整单元矩阵。现在在构造时选择存储，用 Vec 归并共享行，约束后刷新独立 P shell 的状态，避免只改向量导致复用旧的 Jacobi 缩放。见[推导](../../website/drafts/vem3d-vector-jacobi.md)。
+
+本地 GCC 14.2.0 单进程运行以下命令。单元回归通过，最大缩放误差为对角 3.38e−15、切线作用 2.03e−14、虚功 9.77e−9、切线差分 1.33e−8。
+
+```bash
+g++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_diag
+../verify_diag
+python3 -B tests/verify_vem3d.py --help
+git diff --check
+```
+
+本地缺少 PETSc。在仓库外运行 `cd ../scratch_jacobi && bash compile.sh && UCX_VFS_ENABLE=n python3 -B test.py`，用临时 Newton-PCG 驱动核对正式单元、分区和输出。Open MPI 5.0.7 双进程纤维三步共 9 次刷新，四进程含两个空分区的 Newmark 四步共 4 次。该临时驱动不验证 PETSc。双 MatShell、刷新间隔和求解器报告以 PR 的 PETSc 3.23.7 Release 回归为准。
+
+## 2026-12-31 | 混合 SFVEM 纤维材料
+
+基于 `8b278ff`。`f893329` 扩展固定压力材料核。`fc11739` 接入 SFVEM、单方向本构导数和 VTU/PVTU。`d0d53e6` 增加回归和算例。原凝聚式把曲率固定为 K，直接套用到 M94、ST91 会在平均 J 偏离 1 时给出错误切线。改为在当前平均体积比计算 U″，固定压力时保留余子式导数。用单元非仿射变形区分平均伸长、平均梯度和均方根，见[推导](../../website/drafts/vem3d-mixed-fiber-pressure.md)。
+
+本地 GCC 14.2.0 单进程运行以下命令，通过。最大缩放误差为数值 9.37e−14、虚功 9.77e−9、切线 1.33e−8、切线作用 2.03e−14。
+
+```bash
+g++ -O2 -DNDEBUG -std=c++17 -Iinclude -Wall -Wextra -Wpedantic tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_sfvem_fibers
+../verify_sfvem_fibers
+python3 -B tests/verify_vem3d.py --help
+git diff --check
+```
+
+本地没有 PETSc。另在仓库外用临时 Newton-CG 驱动和 Open MPI 5.0.7 调用实际读入、单元、分区和输出代码，运行 `cd ../sf_fiber_tmp && UCX_VFS_ENABLE=n python3 -B test.py`。1 进程组装及 2 进程方向作用的三步双层解析对照通过，压力为 −223.713831 和 −169.526324 Pa，后者调用 18 次，末步残量 4.25e−12。临时驱动不进入仓库。正式 PETSc 3.23.7 MatShell 与共享本构的验证以本次 PR 的数值 CI 为准，本地未运行。
+
+## 2026-12-31 | 自适应混合 SFVEM
+
+基于 `c9ecfab`。`f7f4f1e` 增加固定压力等容 nHK 响应，`a975ce5` 增加自适应梯度、P₀ 压力凝聚和单元切线作用，`a5544eb` 注册 MatShell、Newmark 与字段输出，`0ccea84` 接入严格星形几何。算法推导和失效模式见[草稿](../../website/drafts/vem3d-mixed-adaptive-action.md)。
+
+固定 P₂ 在正八棱柱上秩亏。直接沿用纯位移的秩条件还会高估混合空间中可用的体积模态。改为仅对常数模态保留完整应变，其他模态投影到偏应变空间后再检查秩。高阶缩放试验中，旋转薄棱柱的仿射检查对舍入误差敏感。三阶以上改为先积三角形节点矩，再解正交模态并重新投影仿射补空间。极薄单元仍可能被拒绝。根进程的质量和载荷预处理改用相同的面扇检查，避免先按凸面条件拒绝合法凹单元。
+
+本地 GCC 14.2.0 的复现命令如下。
+
+```bash
+g++ -O2 -DNDEBUG -std=c++17 -Iinclude -Wall -Wextra -Wpedantic tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_sfvem_adaptive
+../verify_sfvem_adaptive
+```
+
+单元回归通过。最大缩放误差分别为数值 9.36654e−14、能量导数 9.76931e−9、切线 1.33072e−8、Jv 与组装乘积 2.06501e−14。覆盖 13 种纯位移本构和两种混合本构，正八棱柱选 P₄，正十二棱柱选 P₆。临时 Open MPI 5.0.7 驱动调用单元核，双立方体 1、2 进程稠密参考解最大位移差 5.93e−15 m，凹棱柱 2 进程压力 40 Pa，正八棱柱 2 进程非线性压缩压力 200 Pa。该局部核对不代替正式 PETSc 求解。
+
+正式回归由本分支 PETSc 3.23.7 Release 选测运行。重跑 `ctest --preset release -R '^vem3d_(element|solid)$' -V`，检查 `matrix_free_actions`、分片输出和空分区。未执行 Debug、旧版本兼容和大型并行性能试验。
+
+## 2026-12-31 | 三维固体 SFVEM
+
+实现 `c75c896` 已随 [#237](https://github.com/saitoasukakawaii/EONSim-new/pull/237) 合入 `14b8d5b`。两者 Git tree 一致。参考 VEMHub 收录的三维线弹性和超弹性投影。仅删除一阶投影的稳定项会遗漏立方体 xyz 模式，整面一次投影也会消去该模式的混合面矩。选用分片线性三角扇计算二次通量矩，另以应变矩阵的数值秩检验闭合性。正八棱柱虽满足维数上限仍秩亏。此变体的假设、参考论文和推导见[算法草稿](../../website/drafts/vem3d-stabilization-free.md)。
+
+本地 GCC 14.2.0 运行以下单元测试。
+
+```bash
+g++ -O2 -DNDEBUG -std=c++17 -Iinclude -Wall -Wextra -Wpedantic tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_sfvem3d_element
+../verify_sfvem3d_element
+```
+
+合并测试的最大缩放误差分别为数值 8.32317e−14、能量导数 9.76931e−9、切线 7.49594e−9。检查四面体 P1 等价、立方体六个刚体模态和混合矩、变形后局部 J 非正但均值为正的拒绝路径、棱柱的秩及 HGO-MA 方向导数。
+
+[PETSc 3.23.7 Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52914758953) 执行 `scripts/cloud/run.sh '3.23.7' 'release' explicit .cloud build/ci/plan.json`。核对 `evidence/ctest.log`，7/7 通过，CTest 用时 9.57 s。`sfvem_twist` 在 1、2 进程末态均为 0.2 J，最小 J 为 1.00000129412。`sfvem_fiber_layers` 在 2 进程的两层伸长比为 1.0946999 和 1.05497513。该记录只覆盖 `c75c896`，未执行全量、Debug 和旧版本兼容检查。
+
+后续 `9f1b66f` 在 `tests/verify_vem3d.py` 中增加 `sfvem_shear` 和仅一个进程拥有秩亏单元的拒绝用例。对解析位移直接调用 `project` 和 `evaluate`，两单元能量 1.6、6.4 J，平均法向应力 3.2、12.8 Pa，自由节点内力与 YAML 载荷一致。正式求解由后续 PR 的 `vem3d_solid` 检查，可用 `ctest --preset release -R '^vem3d_solid$' -V` 重跑。
+
+同一后续分支补入 `sfvem_refinement`。用 `14b8d5b` 的单元核组装，SciPy 1.17.0 的 `spsolve` 在自由子块独立求解。三层网格的自由节点相对位移误差为 0.0058146281、0.0018462323、0.00044788414，分片常应力相对 L² 误差为 0.25234675、0.12686126、0.06370333。独立求解用于核对测试参考值。双进程 PETSc 的复现命令同上。位移指标只在自由节点取样，不能据此认定连续位移 L² 收敛阶。
+
+## 2026-12-31 | 三维 VEM 分区材料
+
+基于 `31c8ceb`。单元 `1ee48b3`、材料表和 MPI 分发 `d83b849`、附加验证 `0460aa9`。原先装配与应力恢复分别读取同一套全局参数，集总质量也只乘单一密度。现按单元预绑定材料，共享节点从各入射单元分别累加。材料表随分区去重，均匀输入保留旧路径。每项本构的能量、应力和切线均复用现有材料核，线弹性沿用 VEM 原公式。
+
+本地 GCC 14.2.0 的单元检查命令如下。
+
+```bash
+g++ -O2 -DNDEBUG -std=c++17 -Iinclude -Wall -Wextra -Wpedantic tests/verify_vem3d_element.cpp src/physics/{vem3d_element,hyperelastic}.cpp -o ../verify_vem3d_element
+../verify_vem3d_element
+```
+
+13 种材料通过。数值、能量导数、切线最大缩放误差分别为 4.57e−14、9.77e−9、2.14e−9。用独立两自由度加速度递推交叉检查双层杆的离散模态参考值，第 4 步界面位移 0.00131430352 m，端部 0.00887767775 m。
+
+本地缺少 PETSc 和开发头。临时检查用 yaml-cpp 0.8.0 与 Open MPI 5.0.7 运行库、对应版本头文件及仅供类型声明的 PETSc 占位头。以下为工作区临时命令，辅助程序不纳入仓库，未调用 PETSc。使用 `bash deps/read_case/run.sh` 与 `bash deps/read_case/run_hgo.sh`，各以 `mpiexec --oversubscribe -n 1/2/4` 分别核查输入、分区和给定位移的响应。双层杆总质量 8 kg、应变能 1 J、应力 40 Pa，原拉伸案例 225 Pa。空分区、节点归属和 7 类非法输入检查通过。等容 HGO-MA 测试应力最大绝对偏差 1.14e−13 Pa。
+
+`bash deps/read_case/compile_fiber.sh && bash deps/read_case/run_fiber.sh` 用两进程和真实单元内力、切线在两个截面位移组成的子空间迭代。40、80、120 Pa 各 4 次更新，末态伸长比 1.094699900 与 1.054975131，能量 9.042139402 J。与 `tests/verify_vem3d.py` 中独立二分解相比，三步侧向反力最大绝对偏差 2.31e−14 N。驱动与输出在本地只做语法检查。完整 PETSc 回归可按[手册](VEM3D.md)运行 `ctest --preset release -R '^vem3d_.*$' -V`。未做多节点性能测试。
+
+GitHub [Release 选测 52912252803](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52912252803) 对 `3ed7335` 与主线的测试合并版本 `caf3665` 执行 `scripts/cloud/run.sh 3.23.7 release explicit .cloud build/ci/plan.json`。核对 `evidence/ctest.log`，两项二维及五项三维 VEM 测试全部通过，无复用。双层杆 1、2 进程终态静力应变能 1 J、动态应变能 0.1152729562 J。两进程纤维层伸长比 1.0946999 和 1.05497513，异质双体接触峰值合力 129.411765 N。VTU/PVTU 材料编号读回与输入一致。
+
 ## 2026-12-22 | 三维 VEM 摩擦接触与并行验证
 
 `61d85bc` 引入库仑摩擦、可变形体间接触、自接触、分布式接触图和规则块基准。`b483075` 加入自由超弹性双体碰撞及逐步独立验收。原有固体 FEM 驱动未改。接触点由从节点拥有者处理，主面可以在其它进程。开口时显式保留后续闭合用的矩阵条目。罚穿透使简单的重心反力分配留下切向力偶，用重心梯度给主面增加法向力矩补偿。切向历史只随已接受的时间步提交。整体投影 J 为正不能排除主面局部折叠，因此还检查扇区朝向。持续粘滑跨非邻接面及搜索位移越界会拒绝试算或该步。

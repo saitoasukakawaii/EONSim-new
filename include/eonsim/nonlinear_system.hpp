@@ -32,6 +32,7 @@ struct NonlinearResult {
     double pc_monitor_seconds=0; ///< Rank-local diagonal/row-sum sampling and collective policy time.
     bool initial_jacobian_deferred=false; ///< 已配置会话将起点 Jacobian 交给首个正常 SNES 回调。
     PetscInt matrix_free_actions=0,assembled_pc_reuses=0;
+    PetscInt diagonal_updates=0; ///< Successful vector-only preconditioner refreshes, not matrix assemblies.
     double matrix_free_seconds=0; ///< Rank-local exact directional application, including ghost/assembly.
     PetscInt matrix_free_preparations=0,matrix_free_overlapped_actions=0;
     double matrix_free_overlap_seconds=0,matrix_free_ghost_seconds=0;
@@ -63,7 +64,7 @@ struct NonlinearAssemblyPhases {
      */
     std::function<void(const std::vector<double>&,Mat)> after_jacobian;
     /** Optional exact J(state)*direction. Supplying this on every rank selects
-     * a MatShell operator with the ordinary assembled matrix used only as P.
+     * a MatShell operator. P uses the assembled tangent unless vector Jacobi is selected.
      * Both arrays follow layout owned+ghost order. Insert local contributions
      * into result with ADD_VALUES; do not assemble, communicate, or commit history.
      * The driver performs ghost exchange, failure propagation and identity
@@ -93,6 +94,12 @@ struct NonlinearAssemblyPhases {
     // Opt in at the driver boundary. These identify the remaining time map and
     // essential lifting in addition to preconditioner_context and prescribed.
     std::optional<std::array<double,5>> prediction_context;
+    /** Vector Jacobi only. On a P refresh replace the ordinary assembly callback.
+     * Add local residual and exact diagonal contributions to the two Vecs,
+     * respectively, without assembly, constraints, communication or history changes.
+     * The driver sums remote contributions and imposes unit constraint diagonals.
+     */
+    std::function<void(const std::vector<double>&,Vec,Vec)> residual_and_diagonal;
 };
 /** 固定代数布局的非线性存储，复用 ghost Vec、AIJ 图和本地试算缓冲。
  * 构造复制本地 layout；分区、有效编号、字段或稀疏图改变时须重新构造。
@@ -102,14 +109,18 @@ struct NonlinearAssemblyPhases {
  */
 class NonlinearSystem {
 public:
+    enum class Storage { assembled, vector_jacobi };
     /** Consume an optional assembled AIJ pattern, without duplicating its graph.
      * Supply it on all ranks or none. Its communicator, row/column ownership and
      * global sizes must match layout; all later entries (including constraint
      * diagonals) must already exist. Numeric values are cleared before assembly.
      * Without a pattern, use layout.diagonal/off_diagonal preallocation as before.
+     * vector_jacobi instead stores one distributed Vec for P, with no AIJ.
+     * Requires jacobian_action and residual_and_diagonal on all ranks.
+     * Incompatible with a pattern, COO, split assembly and block solves.
      */
     NonlinearSystem(MPI_Comm communicator,const AlgebraLayout& layout,
-                    PetscOwner<Mat,MatDestroy> pattern={});
+                    PetscOwner<Mat,MatDestroy> pattern={},Storage storage=Storage::assembled);
     ~NonlinearSystem();
     /** Collective, once before solving. Decorate the configured PC of each
      * new matrix-free KSP session. The callback owns its data for this
@@ -229,6 +240,7 @@ private:
     MPI_Comm communicator_;
     const AlgebraLayout layout_;
     PetscOwner<Vec,VecDestroy> solution_,residual_,scratch_;
+    PetscOwner<Vec,VecDestroy> pc_diagonal_; ///< Outlives its borrowing MatShell.
     PetscOwner<Mat,MatDestroy> matrix_;
     std::vector<double> local_trial_;
     bool coo_enabled_=false,residual_coo_enabled_=false,solve_started_=false,solving_=false;

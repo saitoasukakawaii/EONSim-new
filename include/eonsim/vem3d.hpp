@@ -15,11 +15,17 @@ struct Plane {
 };
 
 struct Options {
-    SolidLaw law=SolidLaw::neo_hookean;
+    SolidLaw law=SolidLaw::neo_hookean; ///< law、young、poisson、coefficients 用于均匀材料。
     double young=0,poisson=0,dt=0;   ///< Pa、无量纲、秒。dt=0 表示比例静力加载。
     Plane contact;
     int steps=1,max_iterations=40,output_interval=0;
     double search_distance=0;       ///< 正值启用可变形主面，给出两侧总运动上限 (m)。
+    SolidCoefficients coefficients{};
+    Formulation formulation=Formulation::standard; ///< 全网格采用同一梯度投影。
+    int max_order=6;               ///< sfvem_adaptive 的逐单元投影阶数上限，范围 1 至 6。
+    bool mixed_pressure=false;     ///< SFVEM 内部静力凝聚单元常压力，要求有限体积模量。
+    bool matrix_free=false;        ///< 无接触 SFVEM 使用精确 Jacobian 作用。
+    bool jacobi=false;             ///< 仅限 matrix_free。true 只计算并归约切线对角，默认保留组装 P。
 };
 
 struct Problem {
@@ -37,7 +43,14 @@ struct Step {
     double friction_force=0,friction_dissipation=0; ///< 从节点切向力模之和 (N)，本步耗散 (J)。
     // 分区局部顺序（含 ghost），节点场按 XYZ 排列，约束以外的反力为零。
     std::vector<double> displacement,velocity,acceleration,reaction,contact;
-    std::vector<double> jacobian,cauchy; ///< 单元 J 及行主序的 3×3 应力 (Pa)。
+    std::vector<double> jacobian,cauchy; ///< 参考体积平均 J 及行主序的 3×3 应力 (Pa)。
+    std::vector<double> min_jacobian;    ///< 各单元参考积分点上的最小 J。
+    std::vector<int> projection_order;   ///< 各单元的实际梯度投影阶数。
+    std::vector<double> pressure;        ///< 凝聚压力（Pa），受压为正，未启用时为零。
+    PetscInt matrix_free_actions=0;       ///< 本步实际调用的矩阵自由 Jacobian 作用次数。
+    PetscInt diagonal_updates=0;         ///< 本步成功刷新分布式 Jacobi 对角的次数。
+    /// 各单元按参考体积平均的物理伸长 |F f₀| 和 |F s₀|，无纤维时为零。
+    std::vector<double> fiber_stretch,sheet_stretch;
 };
 
 /// 集体调用。仅 rank 0 解析和校验 YAML，返回各进程自己的单元、节点和代数布局。

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <limits>
 #include <numeric>
+#include <set>
 #include <stdexcept>
 
 namespace eonsim::vem3d {
@@ -44,10 +45,30 @@ void unique_sorted(std::vector<int>& v) {
     v.erase(std::unique(v.begin(),v.end()),v.end());
 }
 
+// Use the same member order on both sides of the typed MPI streams.
+// Only the unique materials used by a rank travel with its cell slice.
+template<class M,class Visit>
+void material_values(M& m,Visit visit) {
+    visit(m.young); visit(m.poisson); visit(m.density);
+    if(!uses_solid_coefficients(m.law)) return;
+    auto& p=m.coefficients;
+    for(auto& x:p.fiber) visit(x);
+    for(auto& x:p.sheet) visit(x);
+    visit(p.c1); visit(p.c2);
+    visit(p.a4); visit(p.b4); visit(p.a6); visit(p.b6); visit(p.kappa);
+    visit(p.c); visit(p.bf); visit(p.bs); visit(p.bfs);
+    visit(p.a); visit(p.b); visit(p.a4f); visit(p.b4f); visit(p.a4s); visit(p.b4s);
+    visit(p.afs); visit(p.k);
+}
+
 void pack(const Mesh& mesh,int ranks,Stream<int>& topology,Stream<double>& state) {
     const int nn=checked_count(mesh.nodes.size()),ne=checked_count(mesh.cells.size());
     if(nn==0||ne==0||nn>std::numeric_limits<PetscInt>::max()/3)
         throw std::runtime_error("Invalid VEM3D mesh size or PETSc index overflow");
+
+    if(mesh.materials.empty()!=mesh.cell_materials.empty()||
+       (!mesh.materials.empty()&&mesh.cell_materials.size()!=mesh.cells.size()))
+        throw std::runtime_error("Invalid VEM3D cell_materials size");
 
     // Contiguous, balanced cell ranges. A master may be needed on a rank
     // preceding its owner, so number all owners before packing any ghosts.
@@ -129,6 +150,17 @@ void pack(const Mesh& mesh,int ranks,Stream<int>& topology,Stream<double>& state
 
         t.insert(t.end(),{nn,begin[rank],owned,checked_count(ids.size()),first[rank+1]-first[rank],
                           cell_nodes,checked_count(assigned[rank].size())});
+        std::set<int> used;
+        if(!mesh.materials.empty()) for(int e=first[rank];e<first[rank+1];++e)
+            used.insert(mesh.cell_materials[e]);
+        t.push_back(checked_count(used.size()));
+        for(int id:used) {
+            if(id<0||std::size_t(id)>=mesh.materials.size())
+                throw std::runtime_error("Invalid VEM3D material ID");
+            const auto& m=mesh.materials[id];
+            t.insert(t.end(),{id,static_cast<int>(m.law),static_cast<int>(m.coefficients.volume)});
+            material_values(m,[&](double x){s.push_back(x);});
+        }
         for(int i:ids) {
             const auto& node=mesh.nodes[i];
             t.insert(t.end(),{i,algebra[i],node.contact_master});
@@ -152,6 +184,7 @@ void pack(const Mesh& mesh,int ranks,Stream<int>& topology,Stream<double>& state
         for(int e=first[rank];e<first[rank+1];++e) {
             const auto& v=blocks[e];
             t.insert(t.end(),{e,checked_count(v.size()),checked_count(mesh.cells[e].size())});
+            if(!used.empty()) t.push_back(mesh.cell_materials[e]);
             for(int i:v)t.push_back(local[i]);
             for(const auto& f:mesh.cells[e]) {
                 t.push_back(checked_count(f.size()));
@@ -181,6 +214,13 @@ void unpack(Partition& p,const std::vector<int>& topology,const std::vector<doub
     const int owned=*t++,n=*t++,ne=*t++;
     p.cell_nodes=*t++;
     p.contacts.resize(*t++);
+    const int materials=*t++;
+    for(int i=0;i<materials;++i) {
+        auto& m=p.materials[*t++];
+        m.law=static_cast<SolidLaw>(*t++);
+        m.coefficients.volume=static_cast<VolumeLaw>(*t++);
+        material_values(m,[&](double& x){x=*s++;});
+    }
     layout.owned=3*PetscInt(owned);
     layout.local_to_global.resize(3*std::size_t(n));
     auto& displacement=layout.fields["displacement"];
@@ -217,6 +257,7 @@ void unpack(Partition& p,const std::vector<int>& topology,const std::vector<doub
         cell.id=*t++;
         cell.nodes.resize(*t++);
         cell.faces.resize(*t++);
+        if(materials) cell.material_id=*t++;
         for(int& i:cell.nodes)i=*t++;
         read_faces(cell.faces);
     }
@@ -225,6 +266,7 @@ void unpack(Partition& p,const std::vector<int>& topology,const std::vector<doub
         c.masters.resize(*t++);
         read_faces(c.masters);
     }
+    if(t!=topology.end()||s!=state.end()) throw std::runtime_error("Inconsistent VEM3D partition stream");
 }
 
 } // namespace
