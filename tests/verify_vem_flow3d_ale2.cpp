@@ -1,6 +1,8 @@
 #include "eonsim/vem_flow3d_ale2.hpp"
+#include "eonsim/vem_flow3d_rcr.hpp"
 
 #include <cmath>
+#include <complex>
 #include <iostream>
 #include <limits>
 #include <numeric>
@@ -24,6 +26,56 @@ double dot(const Vector& a,const Vector& b) {
 }
 constexpr double dt=.125;
 const Point shift{-.25,.125,.0625};
+
+void windkessel() {
+    const RCR model{1.5,4.,.2,3.,-.5};
+    const auto be=flow_time(dt);
+    const auto first=rcr_step(model,be,model.initial);
+    const auto decay=first.state(0.);
+    check(decay.capacitor,model.initial/(1+dt/(model.distal*model.compliance)),"RCR BE decay");
+    check(decay.energy_rate+decay.loss+decay.time_remainder,0,"RCR closed port work");
+    check(first.state(.5).pressure-first.state(-.5).pressure,first.impedance,"RCR port tangent");
+    check(first.state(0.).capacitor,decay.capacitor,"RCR trial history mutation");
+
+    // Prescribe an exact quadratic capacitor history and derive Q analytically.
+    const auto s=[](double t){return -.25-.5*t+1.5*t*t;};
+    for(double prev:{dt/2,dt,2*dt}) {
+        const auto step=rcr_step(model,flow_time(dt,prev),s(-dt),s(-dt-prev));
+        const double flow=-.5*model.compliance+s(0)/model.distal;
+        const auto trial=step.state(flow);
+        check(trial.capacitor,s(0),"RCR BDF2 quadratic history");
+        check(trial.pressure,model.reference+s(0)+model.proximal*flow,"RCR reverse flow");
+        check(trial.energy,.5*model.compliance*s(0)*s(0),"RCR energy");
+        check(trial.loss,model.proximal*flow*flow+s(0)*s(0)/model.distal,"RCR loss");
+        check(trial.energy_rate+trial.loss+trial.time_remainder,
+              (trial.pressure-model.reference)*flow,"RCR BDF2 work");
+    }
+
+    // Compare against the BDF2 frequency response, including phase, over
+    // 20 periods. Initialize both accepted values on the periodic orbit.
+    const double angle=std::acos(-1.)/16;
+    const auto z=std::polar(1.,-angle);
+    const auto gain=1./(1./model.distal+model.compliance*(3.-4.*z+z*z)/(2*dt));
+    double older=std::real(gain*z),old=std::real(gain);
+    for(int i=1;i<=20*32;++i) {
+        const auto phase=std::polar(1.,i*angle);
+        const auto a=rcr_step(model,flow_time(dt,dt),old,older).state(phase.real());
+        check(a.pressure,model.reference+std::real((model.proximal+gain)*phase),"RCR impedance");
+        check(a.energy_rate+a.loss+a.time_remainder,
+              (a.pressure-model.reference)*phase.real(),"RCR periodic work");
+        older=old;
+        old=a.capacitor;
+    }
+
+    const auto inf=std::numeric_limits<double>::infinity();
+    for(const auto& invalid:{RCR{0,1,1},RCR{1,-1,1},RCR{1,1,0},RCR{1,inf,1},
+                             RCR{1,1,1,inf},RCR{1,1,1,0,inf}})
+        rejects([&]{rcr_step(invalid,be,0);});
+    rejects([&]{rcr_step(model,be,inf);});
+    rejects([&]{rcr_step(model,flow_time(dt,dt),0,inf);});
+    rejects([&]{first.state(std::numeric_limits<double>::max());});
+    rejects([&]{first.state(std::numeric_limits<double>::quiet_NaN());});
+}
 
 void verify(const Element& old,const Element& now,bool translation) {
     const auto a=quadratic(old),b=quadratic(now);
@@ -188,6 +240,7 @@ void accelerate(const std::vector<Point>& x,const std::vector<Face>& f) {
 
 int main() {
     try {
+        windkessel();
         quintic_flux();
         std::vector<Point> x{{0,0,0},{2,0,0},{2,1,0},{0,1,0},{0,0,1},{2,0,1},{2,1,1.2},{0,1,1}};
         const std::vector<Face> f{{0,1,2,3},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}};
@@ -207,7 +260,7 @@ int main() {
         history(old,deformed,translated,dt/2);
         history(deformed,old,old,2*dt);
         history(old,translated,deformed,dt);
-        std::cout<<"P2 ALE BE and BDF2 work, swept flux, acceleration and deformed fan checks passed\n";
+        std::cout<<"P2 ALE BE and BDF2 work, swept flux, acceleration, deformed fan and RCR checks passed\n";
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';
         return 1;
