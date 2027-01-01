@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2027-01-01 | FSI 分块近零空间
+
+提交 e3037520 增加 `-pc_plan_fsi_near_nullspace true`，c35593ad 解决压力 Schur 预条件矩阵重建时模态丢失的问题。独立速度、压力和结构块分别使用 3、1、6 个候选，网格按分量 Laplace 或弹性算子选择 3 或 6 个。保留现有默认值和压力参考。见[选项及适用范围](FSI_FIELD_NEAR_NULLSPACE.md)与[验证记录](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
 
 [b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 在后向欧拉矩阵自由切线中复用流速和网格速度的插值，残量纯值通道省去导数。[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 为 Q1 固体子块增加可选的固定次数残量校正。[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 支持分开细化主管壁厚、支管壁厚与支管轴向，保留原有两级联合网格。[a7245da1](https://github.com/saitoasukakawaii/EONSim-new/commit/a7245da1d0937b1d37929de8edaf4646225e1afa) 另加开口横向独立插结，并用刚度差直接检查三块面板的静力响应。

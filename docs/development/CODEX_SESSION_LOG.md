@@ -1,5 +1,27 @@
 # EONSim Codex Session Log
 
+## 2027-01-01 | FSI 分块近零空间及压力 Schur 刷新
+
+服务器验证以 2e9e4292 为基线，初版 7066cf40，修正后代码 0303c8a4521153561e970ce7bc1b04e60666ae95。独立提交至主线评审时移除 #253 的离线预测依赖，基线 63732916，代码提交 e3037520 和 c35593ad083555babef06d3863aa581f8d6d6b7b。两个阶段涉及的 9 个实现与测试文件分别与原提交完全一致。[使用说明](FSI_FIELD_NEAR_NULLSPACE.md)列出模型选择、分量约束、端口处理和日志判读。服务器目录 `~/workspace/fsi-near-FAe53P`，GCC 11.5、Open MPI 4.1.8、PETSc 3.23.7、Release，OpenMP 和 BLAS 均为单线程。服务器的 9 个相关文件与本机提交逐个核对 SHA-256 一致。最终 `out/verify_pc_plan` 的 SHA-256 为 `6d8335fe81932f456835dbbc2e833b7a612db3df7ea01b85edd03028f2483874`。
+
+Slurm 作业 2869 通过 `cmake --build out --target verify_pc_plan eonsim_fem -j24` 编译，首次 `ctest --test-dir out -R '^pc_plan_mpi(1|2|4)$' -V --timeout 180` 在三种进程数下均报告矩阵刷新后缺少近零空间，见 `verify-2869.log`。PETSc 的 FieldSplit SELFP 更新时替换了显式压力预条件矩阵，新矩阵没有继承近零空间。修正在 PETSc 原生 Schur 预条件矩阵构造结束后、子块建层前恢复压力模态。保留原来的数值判据。
+
+服务器低优先级增量编译和复验使用以下命令。MPI 进程共享一个核，仅检查正确性。
+
+```bash
+source ../fsi4-motion-v1/env.sh
+nice -n 19 cmake --build out --target verify_pc_plan -j1
+nice -n 19 timeout 25 out/verify_pc_plan -pc_test_fsi_near_only -pc_plan_report
+for r in 2 4; do
+  timeout 45 nice -n 19 mpiexec --bind-to none --mca mpi_yield_when_idle 1 -n "$r" taskset -c 0 out/verify_pc_plan -pc_test_fsi_near_only -pc_plan_report
+done
+for r in 1 2 4; do
+  timeout 60 nice -n 19 mpiexec --bind-to none --mca mpi_yield_when_idle 1 -n "$r" taskset -c 0 out/verify_pc_plan
+done
+```
+
+专项 `refresh-run.log`、`near-2.log`、`near-4.log` 及完整 `full-1.log`、`full-2.log`、`full-4.log` 全部通过。后者包含预期的错误输入诊断，退出状态见 `full.status`。按速度、压力、固体、网格顺序，Laplace 网格保留 3、1、6、3 个模态，弹性网格保留 3、1、6、6 个，重合点退化情形保留 3、1、3、3 个。验证覆盖分布式正交性、受限物理场的张成空间、压力端口掩码、矩阵刷新及已知解的真残差。本次仅验证合成分块系统，未启动患者模型的三维求解或性能对比。
+
 ## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
 
 [b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 在剪切流中加入共速平移方向，用两个步长核对惯性合力及 ALE 反力。[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 用三行固体块的显式 Jacobi 递推检查两种残量实现、数值重建与进程选项一致性。[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 增加三级厚度二分及两级支管轴向二分。复用历史 0054abe1 的粗、细两级对照作为问题背景。此前两个方向同时改变，单从两级位移之差无法识别壁厚影响。

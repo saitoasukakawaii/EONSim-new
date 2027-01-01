@@ -67,6 +67,7 @@ BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix);
 
 struct PlanOptions {
     int solid_modes=0;
+    bool fsi_near_nullspace=false;
     int choice=0,velocity_solver=1,pressure_approx=1;
     bool nodal_trace=false;
     bool ports=false,patch=false,local_velocity=false,nodal_upper=false,nodal_correction=false,nodal_structure=false,rigid_modes=false;
