@@ -20,6 +20,11 @@ struct PcBlock {
     int solid_modes=0;
     std::vector<std::array<double,6>> solid_candidates;
     std::vector<unsigned char> solid_interface;
+    // Opt-in field-local interpolation hints in the reduced leaf's actual row order.
+    // Component 3 marks an auxiliary port, outside the nodal pressure space.
+    int near_modes=0;
+    std::vector<unsigned char> near_components;
+    std::vector<std::array<double,3>> near_coordinates;
     bool monolithic_mg=false;
     std::vector<DofKey> monolithic_semantics;
     std::vector<std::array<double,3>> monolithic_coordinates;

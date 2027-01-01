@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2027-01-01 | FSI 分块近零空间
+
+提交 e3037520 增加 `-pc_plan_fsi_near_nullspace true`，c35593ad 解决压力 Schur 预条件矩阵重建时模态丢失的问题。独立速度、压力和结构块分别使用 3、1、6 个候选，网格按分量 Laplace 或弹性算子选择 3 或 6 个。保留现有默认值和压力参考。见[选项及适用范围](FSI_FIELD_NEAR_NULLSPACE.md)与[验证记录](CODEX_SESSION_LOG.md)。
+
 ## 2027-01-01 | 全状态 1D 外推与 POD 残差
 
 [相位预测与模态覆盖率](FSI_POD_CYCLE.md)已完成四例验证。先封存首周期预测，再比较后两周期的 64 组流固状态。3 个流速模态和 2 个壁面联合模态没有降低平均预测误差。补充最大秩检查同样无净收益。生产重启流程保持不变。

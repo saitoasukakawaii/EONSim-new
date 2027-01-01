@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2027-01-01 | FSI 子块插值空间
+
+[算法草稿](../../website/drafts/fsi-field-near-nullspace.md)记录分量 Laplace 与弹性网格近零空间的差别、界面消元后在有效行上构造旋转场的方法，以及压力常数、出口附加变量和 Schur 预条件矩阵更新的处理。实现 c35593ad，验证范围见[会话记录](../development/CODEX_SESSION_LOG.md)。未发布，暂无患者网格性能结论。
+
 ## 2027-01-01 | POD 训练与跨周期预测
 
 [算法草稿](../../website/drafts/fsi-pod-cycle.md)说明如何区分首周期训练能量、跨周期可投影能量与回归预测效果。基线 63732916 加工作区，验证见[复现命令](../development/FSI_POD_CYCLE.md)及[会话记录](../development/CODEX_SESSION_LOG.md)。未验证实际重启收益，草稿未公开。
