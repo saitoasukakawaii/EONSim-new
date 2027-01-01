@@ -4,6 +4,46 @@
 
 提交 e3037520 增加 `-pc_plan_fsi_near_nullspace true`，c35593ad 解决压力 Schur 预条件矩阵重建时模态丢失的问题。独立速度、压力和结构块分别使用 3、1、6 个候选，网格按分量 Laplace 或弹性算子选择 3 或 6 个。保留现有默认值和压力参考。见[选项及适用范围](FSI_FIELD_NEAR_NULLSPACE.md)与[验证记录](CODEX_SESSION_LOG.md)。
 
+## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
+
+[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 在后向欧拉矩阵自由切线中复用流速和网格速度的插值，残量纯值通道省去导数。[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 为 Q1 固体子块增加可选的固定次数残量校正。[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 支持分开细化主管壁厚、支管壁厚与支管轴向，保留原有两级联合网格。[a7245da1](https://github.com/saitoasukakawaii/EONSim-new/commit/a7245da1d0937b1d37929de8edaf4646225e1afa) 另加开口横向独立插结，并用刚度差直接检查三块面板的静力响应。
+
+## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
+
+[b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 增加可选的 ALE 全域流动频率。残量、矩阵自由切线和 Q1 使用同一个滞后值。[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 在合成弓的三条支管各接一块实体侧壁，纳入扫掠体积与逐相位检查。默认保留原有稳定化和刚性支管。
+
+## 2026-12-31 | 分离稳定化时间尺度
+
+[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 增加可选的稳定化时间尺度，在高阶残量、方向作用与 Q1 系数中一致使用。默认仍取当前时间步。
+
+## 2026-12-31 | 弓部分支联合细化与体积平衡
+
+[c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 支持高阶流体及 ALE 的矩形张量求积，Q1 辅助空间同步定位冻结点。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 对三支管、主管和实体壁同步二分，新增 12208 行脉动试验，弓顶改用固定位置的有理插值。八周期回归独立检查周期性和相对体积差，详见[试验记录](CODEX_SESSION_LOG.md)。
+
+## 2026-12-31 | NURBS 三方向细化和四出口脉动
+
+[b76585bd](https://github.com/saitoasukakawaii/EONSim-new/commit/b76585bd5e5a53f53307e6cc886bc7483182306e) 在张量和分块 Q1 预条件外侧加入多端口 Woodbury 修正。[c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 新增保形的周向、轴向和径向联合细化，三分支弓及含容积核对的[八周期试验](../../tests/verify_nurbs_cycles.cpp)。分支和外弯开口所在壁面固定，其余三侧管壁变形。
+
+## 2026-12-31 | 弓部轴向细化、Q1 行块和固定 RCR 出口
+
+[d58fc682](https://github.com/saitoasukakawaii/EONSim-new/commit/d58fc6828c85d11ef7dfff6381a1d7b528f80890) 在有理体块内按轴插结，同步延拓标量控制量。[36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b) 实现 Q1 分场行乘、固定 NURBS 面的定向通量积分和隐式 RCR 阻抗作用。新增 4 档弓部轴向网格和 1/2/4 进程入口。[复现与限制](CODEX_SESSION_LOG.md)。
+
+## 2026-12-31 | Q1 分块多重网格与完整管腔
+
+[6237d5fd](https://github.com/saitoasukakawaii/EONSim-new/commit/6237d5fdb7ddc1d2143aa14b822b3ed4ab4c3db0) 支持无固体配对的流体 ALE 体块。[7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93) 在张量逆传递之间加入流体、含共享速度的固体、压力 Schur 和网格四块校正，保留原始 MatShell。新增五个流体体块、四个壁体块的[合成弓算例](../../tests/verify_nurbs_aorta.cpp)。[复现与证据范围](CODEX_SESSION_LOG.md)。
+
+## 2026-12-31 | NURBS 预条件的张量逆传递
+
+[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 实现有理 Greville 逐轴求逆，[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 接入分布式 PETSc。构造 FsiSolver 时选用 `FsiPreconditioner::tensor`。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 复用 #243 的向量 Jacobi 存储，支持不创建 AIJ 的对角缩放。三档独立脉冲管试算保留显式投影的迭代次数，完整 P 的 CSR 与逆因子数组少用 73%–80% 存储。[算例、约束边界与峰值内存](CODEX_SESSION_LOG.md)。
+
+## 2026-12-31 | NURBS 单体 FSI 稀疏预条件
+
+[6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 增加 Q1 及 Greville 投影两种可选 P，保留精确矩阵自由 Jv 和默认对角缩放。五项本地 C++ 检查通过，独立四步曲管驱动的迭代和存储见[会话日志](CODEX_SESSION_LOG.md)。原生 PETSc 增加脉冲管及变步长盖板回归，执行状态见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。
+
+## 2026-12-31 | NURBS 体单元与矩阵自由单体 FSI
+
+474a9634 加入一至三次三维 NURBS、整段局部正向检查、共形 BE/ALE 流固残量、精确方向作用及 PETSc 求解接口。三项本地数值检查通过，[测试和边界](CODEX_SESSION_LOG.md)已记录。入口为 C++ 接口，现有 YAML 路径保持不变。
+
 ## 2026-12-28 | FSI 运动初态
 
 [Womersley 与壁面运动](FSI_INITIAL_MOTION.md)支持匹配双域的同相位初始速度、壁面和 ALE 加速度以及检查点签名。4 套网格的 1D 校准、初场、128 核两步试跑已验证。长期周期性留待正式计算完成后检查。

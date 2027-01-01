@@ -1,5 +1,75 @@
 # Included from the root directory: keep CTest names, working paths and target scope unchanged.
     enable_testing()
+    foreach(test IN ITEMS nurbs nurbs_orientation)
+        add_executable(verify_${test} tests/verify_${test}.cpp)
+        target_link_libraries(verify_${test} PRIVATE EONSim::geometry)
+        add_test(NAME ${test} COMMAND verify_${test})
+        set_tests_properties(${test} PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    endforeach()
+    foreach(test IN ITEMS nurbs_fsi nurbs_low_order nurbs_transfer nurbs_port nurbs_branched)
+        add_executable(verify_${test} tests/verify_${test}.cpp)
+        target_link_libraries(verify_${test} PRIVATE EONSim::kernels)
+        add_test(NAME ${test} COMMAND verify_${test})
+        set_tests_properties(${test} PROPERTIES TIMEOUT 60 LABELS "core;rank-1")
+    endforeach()
+    add_executable(verify_nurbs_pulse tests/verify_nurbs_pulse.cpp)
+    target_link_libraries(verify_nurbs_pulse PRIVATE EONSim::physics)
+    add_test(NAME nurbs_pulse COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" 1
+        ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_nurbs_pulse> ${MPIEXEC_POSTFLAGS})
+    set_tests_properties(nurbs_pulse PROPERTIES TIMEOUT 120 LABELS "core;rank-1"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_executable(verify_nurbs_aorta tests/verify_nurbs_aorta.cpp)
+    target_link_libraries(verify_nurbs_aorta PRIVATE EONSim::physics)
+    add_executable(verify_nurbs_fsi_solver tests/verify_nurbs_fsi_solver.cpp)
+    target_link_libraries(verify_nurbs_fsi_solver PRIVATE EONSim::physics)
+    foreach(ranks IN ITEMS 1 2)
+        add_test(NAME nurbs_aorta_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_nurbs_aorta> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(nurbs_aorta_mpi${ranks} PROPERTIES TIMEOUT 180 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+        add_test(NAME nurbs_fsi_solver_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_nurbs_fsi_solver> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(nurbs_fsi_solver_mpi${ranks} PROPERTIES TIMEOUT 90 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endforeach()
+    function(eonsim_arch_test name ranks level)
+        add_test(NAME ${name} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_nurbs_aorta> ${MPIEXEC_POSTFLAGS}
+            -nurbs_aorta_level ${level} ${ARGN})
+        set_tests_properties(${name} PROPERTIES TIMEOUT 240 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endfunction()
+    eonsim_arch_test(nurbs_aorta_rcr_mpi2 2 0 -nurbs_aorta_rcr true)
+    eonsim_arch_test(nurbs_aorta_h1_mpi2 2 1)
+    eonsim_arch_test(nurbs_aorta_h2_mpi2 2 2)
+    eonsim_arch_test(nurbs_aorta_h3_mpi2 2 3)
+    eonsim_arch_test(nurbs_aorta_full_h2_mpi2 2 2 -nurbs_q1_full_residual true)
+    eonsim_arch_test(nurbs_aorta_h2_mpi4 4 2)
+    eonsim_arch_test(nurbs_aorta_joint_mpi2 2 1 -nurbs_aorta_cross_level 1 -nurbs_aorta_rcr true)
+    eonsim_arch_test(nurbs_aorta_joint_h2_mpi2 2 2 -nurbs_aorta_cross_level 1 -nurbs_aorta_rcr true)
+    add_executable(verify_nurbs_cycles tests/verify_nurbs_cycles.cpp)
+    target_link_libraries(verify_nurbs_cycles PRIVATE EONSim::physics)
+    function(eonsim_cycle_test name ranks cycles phases)
+        add_test(NAME ${name} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_nurbs_cycles> ${MPIEXEC_POSTFLAGS}
+            -nurbs_cycles ${cycles} -nurbs_steps_per_cycle ${phases} ${ARGN})
+        set_tests_properties(${name} PROPERTIES TIMEOUT 600 PROCESSORS ${ranks}
+            LABELS "core;rank-${ranks}" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    endfunction()
+    eonsim_cycle_test(nurbs_cycles_mpi2 2 8 16 -nurbs_require_periodic true
+        -nurbs_fluid_gauss 4 -nurbs_volume_tol 0.001)
+    eonsim_cycle_test(nurbs_cycles_elastic_mpi2 2 2 16 -nurbs_elastic_branches true
+        -nurbs_flow_frequency true -nurbs_fluid_gauss 4)
+    # Unequal thickness meshes with an independently split branch axis.
+    eonsim_cycle_test(nurbs_cycles_layers_mpi2 2 2 4 -nurbs_elastic_branches true
+        -nurbs_flow_frequency true -nurbs_fluid_gauss 4 -nurbs_cycle_dt 0.25
+        -nurbs_trunk_wall_level 1 -nurbs_panel_level 2 -nurbs_branch_axial_level 1
+        -nurbs_mouth_level 1 -nurbs_solid_sweeps 2)
+    eonsim_cycle_test(nurbs_cycles_mpi4 4 2 16)
+    # Short pulse on the bisected junctions. Keep dt fixed. Periodicity is
+    # checked separately above on the longer T=4 waveform.
+    eonsim_cycle_test(nurbs_cycles_joint_mpi2 2 2 4 -nurbs_branch_level 1
+        -nurbs_cycle_dt 0.25 -nurbs_fluid_gauss 4)
     if(EONSIM_VERIFY_LOCKED_RUNTIME)
         add_executable(verify_runtime tests/verify_runtime.cpp)
         target_link_libraries(verify_runtime PRIVATE PETSc::PETSc MPI::MPI_CXX)

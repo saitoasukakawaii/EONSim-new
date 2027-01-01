@@ -4,6 +4,46 @@
 
 [算法草稿](../../website/drafts/fsi-field-near-nullspace.md)记录分量 Laplace 与弹性网格近零空间的差别、界面消元后在有效行上构造旋转场的方法，以及压力常数、出口附加变量和 Schur 预条件矩阵更新的处理。实现 c35593ad，验证范围见[会话记录](../development/CODEX_SESSION_LOG.md)。未发布，暂无患者网格性能结论。
 
+## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
+
+[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 复用张量收缩，[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 在 Q1 固体块内做固定次数的预条件 Richardson 校正，[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 将薄壁离散的厚度与面内方向分开考察。见[推导和适用范围](../../website/drafts/nurbs-matrix-free-fsi.md)。参考 [张量积求和分解](https://doi.org/10.1016/j.cma.2014.12.013)及 [Leonetti 等关于厚度和插值锁定的分析](https://doi.org/10.1016/j.cma.2017.11.025)。当前仍用三维超弹性实体与原有求积，未采用壳体应变修正。[a7245da1](https://github.com/saitoasukakawaii/EONSim-new/commit/a7245da1d0937b1d37929de8edaf4646225e1afa) 用同一参考态两次矩阵自由方向作用之差消去惯性和流体贡献，核对开口面板柔度。
+
+## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
+
+[b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 参考 [Jia 与 Esmaily，式 10](https://doi.org/10.1038/s41598-023-46316-4)，按当前流体域积分 ALE 加速度与相对速度的模平方，用后向欧拉差商及前一步接受值构造频率。[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 在[三分支试验](../../website/drafts/nurbs-matrix-free-fsi.md)中跟踪三块可动支管壁及四个定截面出口。面板为合成验证几何，未作患者标定。
+
+## 2026-12-31 | 分离稳定化时间尺度
+
+[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 参考 [Jia 与 Esmaily](https://doi.org/10.1038/s41598-023-46316-4) 关于时间细化同时改变流体稳定化项的分析，提供固定尺度对照。当前由调用方指定，尚未从速度及加速度全域范数动态计算。详见[离散定义](../../website/drafts/nurbs-matrix-free-fsi.md)。
+
+## 2026-12-31 | 有理体积分与离散体积平衡
+
+[c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 在不改变控制网的条件下增加求积点。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 在开口两侧共享相同的二分迹，用独立面通量和扫掠体积作核对。三点积分下连续方程常数检验函数的总残量接近零，但在同一离散解上用每轴九点积分复算，散度积分为流入体积的 −0.7164%。[矩形张量实现和参考文献](../../website/drafts/nurbs-matrix-free-fsi.md)与[两种时间步的复核](../development/CODEX_SESSION_LOG.md)。
+
+## 2026-12-31 | 多出口低秩修正与周期验证
+
+[文献与推导](../../website/drafts/nurbs-matrix-free-fsi.md)记录 [b76585bd](https://github.com/saitoasukakawaii/EONSim-new/commit/b76585bd5e5a53f53307e6cc886bc7483182306e) 的端口矩阵和 [c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 的几何、周期重放及流量核对。端口阻抗各自独立，体内的逆作用使响应相互耦合。相邻周期变化、给定流量下的电容压力周期解和流体体积平衡分别报告。
+
+## 2026-12-31 | NURBS 保形细化、行限制和 RCR 功率
+
+[推导、文献和调用](../../website/drafts/nurbs-matrix-free-fsi.md)对应 [36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b)。限制残量时只减少行，保留所有列。固定出口使用同一个通量向量求流量并分配牵引。应先跨面汇总再求阻抗响应，否则会遗漏不同端面之间的导数。早期近零弓顶信号不能代表整段壁面的运动。
+
+## 2026-12-31 | 低阶多重网格与共享界面的归属
+
+[7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93) 的[实现与文献](../../website/drafts/nurbs-matrix-free-fsi.md)把流固界面速度归到固体动量块，压力近似保留两侧对角逆的贡献。逐场重算 Q1 残量可复用原耦合图，代价是每次预条件额外五次低阶矩阵向量积。仅层数和小算例残量不能说明迭代与网格无关。
+
+## 2026-12-31 | 分解 Greville 传递
+
+[原理和文献](../../website/drafts/nurbs-matrix-free-fsi.md)补充有理对角缩放、逐轴 LU、界面消元和多块对偶权重。[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 和 [a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 的[算子及内存对照](../development/CODEX_SESSION_LOG.md)区分显式投影图、低阶图与进程峰值。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 另提供仅存缩放向量的模式。
+
+## 2026-12-31 | 高阶系数到低阶节点的有理传递
+
+[6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 在[矩阵自由切线草稿](../../website/drafts/nurbs-matrix-free-fsi.md)补入 Q1 辅助算子、两种传递和刚体平移诊断。[数值记录](../development/CODEX_SESSION_LOG.md)列出四步曲管的迭代与 CSR 存储。
+
+## 2026-12-31 | NURBS 体单元与矩阵自由单体 FSI
+
+[三维 NURBS 流固耦合中的矩阵自由切线](../../website/drafts/nurbs-matrix-free-fsi.md)记录曲率修正、界面消元、方向作用和几何检查。源码 474a9634，[验证记录](../development/CODEX_SESSION_LOG.md)区分局部数值证据与分布式测试。
+
 ## 2026-12-28 | Womersley 与界面运动
 
 [运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。

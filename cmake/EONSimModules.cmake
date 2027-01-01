@@ -57,6 +57,8 @@ eonsim_module(runtime SOURCES
 
 # Local geometry and kernels do not acquire PETSc, MPI, YAML, HDF5 or METIS.
 eonsim_module(geometry SOURCES
+    src/fem/nurbs.cpp
+    src/fem/nurbs_orientation.cpp
     src/fem/vem.cpp
     src/fem/scalar_element.cpp
     src/fem/scalar_p2_space.cpp
@@ -149,6 +151,12 @@ eonsim_module(kernels SOURCES
     src/physics/fluid_element.cpp
     src/physics/hex_fluid_element.cpp
     src/physics/fsi_element.cpp
+    src/physics/nurbs_fsi.cpp
+    src/physics/nurbs_port.cpp
+    src/physics/nurbs_low_order.cpp
+    src/physics/nurbs_transfer.cpp
+    src/physics/nurbs_projection.cpp
+    src/physics/nurbs_inverse.cpp
     src/physics/fsi/mapped_element.cpp
     src/physics/hyperelastic.cpp
     src/physics/solid_element.cpp
@@ -178,6 +186,11 @@ eonsim_module(physics SOURCES
     src/physics/fsi_pressure_operators.cpp
     src/physics/fsi_diagnostics.cpp
     src/physics/fsi.cpp
+    src/physics/nurbs_fsi_solver.cpp
+    src/physics/nurbs_tensor_pc.cpp
+    src/physics/nurbs_block_pc.cpp
+    src/physics/nurbs_rcr.cpp
+    src/physics/nurbs_impedance.cpp
     src/physics/fsi_output.cpp
     src/physics/fsi/assembly_plan.cpp
     src/physics/fsi/assembly_workspace.cpp

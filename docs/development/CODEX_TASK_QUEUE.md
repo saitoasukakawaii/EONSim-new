@@ -4,6 +4,30 @@
 
 分块近零空间与压力矩阵刷新已在 c35593ad 上通过 1、2、4 进程专项和完整 `verify_pc_plan` 回归。后续若评估性能，固定几何、矩阵、时间步、KSP 容差和 PC 类型，逐块比较 GAMG 建层、粗层规模、应用开销和外迭代。另行评估 BoomerAMG 的节点分组和插值设置，不以模态维数推断加速比。
 
+## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
+
+[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 将实体厚度与支管轴向从联合细化中分开。以 8×16 步、四点流体求积和相同频率模式为基线，分别跟踪三处面板的位移波形和四个端口的流量。[a7245da1](https://github.com/saitoasukakawaii/EONSim-new/commit/a7245da1d0937b1d37929de8edaf4646225e1afa) 已加入开口与面板横向控制及独立静力柔度检查。后续应检查面内两方向同时加密后的柔度收敛与根部约束影响，再扩展到整圈弹性壁。用 [7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 的独立计数比较增加固体校正的成本，性能判断须包含阻抗响应构造及完整时间步。
+
+## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
+
+[b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 与 [fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 可分别开关流动频率和支管侧壁。下一步在相同的四点求积、周期和 RCR 条件下，对照不同步数与两级空间网格的分流、端压及支管位移，分别报告相邻周期变化和体积收支。要扩展到整圈管壁，还需处理开口周围的实体连接及可动根部。
+
+## 2026-12-31 | 三分支 NURBS 弓
+
+[c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f) 已接通三处开口及四个独立 RCR 终端，另在无分支弓做三向细化。[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 已把三方向二分延伸到分支并启用四点流体积分。[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 提供独立设置稳定化时间尺度的对照。后续还要检验随解更新的全域频率估计、近壁分辨率和分流误差。分支全弹性壁和开口周围连续实体壁仍待实现。
+
+## 2026-12-31 | NURBS 弓形与出口
+
+[36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b) 已接入固定多面出口和分场低阶残量。后续要分清空间离散与波传播初始阶段的影响，细化径向、周向和壁厚，覆盖压力波到达末端后的流量和壁位移。保持通量与材料一致并对比时间步。移动出口还需法向面积导数。三分支与患者标定仍开放。
+
+## 2026-12-31 | NURBS 多体块与分块多重网格
+
+[7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93) 已接入低阶四场预条件及无分支主动脉弓的单、双进程回归。后续保持相同入口通量和收敛准则，在多档细化上分别量化层级构造、低阶残量乘法、传递和 Jv，检查内存及迭代随进程数和刚度比的变化。患者三分支几何、出口阻抗和周期验证仍待完成。
+
+## 2026-12-31 | NURBS 体单元与矩阵自由单体 FSI
+
+[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 已完成逐轴逆传递、分布式 Q1 预条件组合及三档独立脉冲管对照。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 增加向量 Jacobi 的独立入口。原生验证见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。下一步在多体块曲管上分开测量跨进程传递、Q1 近似求解和精确 Jv 的开销，再评估多层 Q1 求解器。
+
 ## 2026-12-28 | 1D 周期到运动壁面
 
 已完成四例的中心线、带支撑标定、运动初场和启动检查。本次交付边界为提交四个独立三周期作业，后续可由各目录的 three.json 核查实际周期性。

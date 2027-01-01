@@ -207,6 +207,13 @@ void NonlinearSystem::set_jacobian_coo(const std::vector<PetscInt>& rows,const s
     EONSIM_PETSC(MatSetOption(matrix_.get(),MAT_NEW_NONZERO_ALLOCATION_ERR,PETSC_TRUE));
     coo_enabled_=true;
 }
+void NonlinearSystem::set_matrix_free_pc_wrapper(std::function<void(KSP)> install)
+{
+    int invalid=storage_!=Storage::assembled||solve_started_||pc_wrapper_||!install;
+    collective::check(communicator_,MPI_Allreduce(MPI_IN_PLACE,&invalid,1,MPI_INT,MPI_MAX,communicator_));
+    if(invalid) throw std::invalid_argument("Register one matrix-free PC wrapper with assembled P before the first solve");
+    pc_wrapper_=std::move(install);
+}
 void NonlinearSystem::set_residual_coo(const std::vector<PetscInt>& rows)
 {
     const auto limit=static_cast<std::uintmax_t>(std::numeric_limits<PetscCount>::max());
@@ -232,6 +239,7 @@ NonlinearResult NonlinearSystem::solve_blocks(const SolverConfig& config,
     if(split_only_) throw std::runtime_error("M5 requires the monolithic FSI Newton solve");
     if(gpu::options(communicator_).enabled) throw std::runtime_error("-eon_gpu requires a monolithic Newton solve");
     if(solving_) throw std::runtime_error("NonlinearSystem is not reentrant");
+    if(pc_wrapper_) throw std::runtime_error("A matrix-free PC wrapper requires a monolithic Newton solve");
     solving_=true; solve_started_=true;
     struct Scope { bool& active; ~Scope() { active=false; } } scope{solving_};
     workspace_.reset();
@@ -441,6 +449,8 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
     if(global[9]) throw std::runtime_error("-nonlinear_matrix_free_pc_interval requires a matrix-free Jacobian action");
     if(global[10]&&global[11]) throw std::runtime_error("Matrix-free action phases must agree on every rank");
     if(global[12]&&global[13]) throw std::runtime_error("Matrix-free preparation must agree on every rank");
+    if(pc_wrapper_&&!phases.jacobian_action)
+        throw std::runtime_error("A matrix-free PC wrapper requires a Jacobian action");
     const bool solver_reused=!global[1];
     if(!solver_reused) {
         workspace_.reset();
@@ -669,13 +679,20 @@ NonlinearResult NonlinearSystem::solve(const SolverConfig& config,
             context.defer_root=!observe;
         }
     }
+    // A zero initial residual may defer the inner recipe beyond the first
+    // solve. Wrap it exactly once, after its final KSPSetFromOptions.
+    const bool configure_outer=!workspace.outer_configured&&(!(schur||semantic)||workspace.pc_configured);
+    if(pc_wrapper_&&configure_outer) {
+        pc_wrapper_(ksp);
+        EONSIM_PETSC(KSPGetPC(ksp,&pc));
+    }
     if(workspace.linear_policy.deflation_capacity) {
         configure_deflated_fgmres(ksp,workspace.linear_policy.deflation_capacity);
         EONSIM_PETSC(KSPGetPC(ksp,&pc));
     }
     // A stationary first step may defer all FieldSplit setup. Install only
     // after its final KSPSetFromOptions, otherwise it would undo our method.
-    if(!workspace.outer_configured&&(!(schur||semantic)||workspace.pc_configured)) {
+    if(configure_outer) {
         configure_outer_fgmres(ksp,workspace.verify_true_residual&&!workspace.matrix_free&&
             !diagnostics.postsolve_gate&&!workspace.linear_policy.deflation_capacity,
             workspace.linear_policy.bipn_fields,workspace.linear_policy.base_rtol);

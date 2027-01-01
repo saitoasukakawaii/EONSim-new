@@ -22,6 +22,214 @@ done
 
 专项 `refresh-run.log`、`near-2.log`、`near-4.log` 及完整 `full-1.log`、`full-2.log`、`full-4.log` 全部通过。后者包含预期的错误输入诊断，退出状态见 `full.status`。按速度、压力、固体、网格顺序，Laplace 网格保留 3、1、6、3 个模态，弹性网格保留 3、1、6、6 个，重合点退化情形保留 3、1、3、3 个。验证覆盖分布式正交性、受限物理场的张成空间、压力端口掩码、矩阵刷新及已知解的真残差。本次仅验证合成分块系统，未启动患者模型的三维求解或性能对比。
 
+## 2026-12-31 | 复用矩阵自由插值与独立壁厚细化
+
+[b5044cc1](https://github.com/saitoasukakawaii/EONSim-new/commit/b5044cc1ad7ac6fd4667e811055073763ae49537) 在剪切流中加入共速平移方向，用两个步长核对惯性合力及 ALE 反力。[7044992c](https://github.com/saitoasukakawaii/EONSim-new/commit/7044992cb62d10216515532139430697e0461d83) 用三行固体块的显式 Jacobi 递推检查两种残量实现、数值重建与进程选项一致性。[4dbab72c](https://github.com/saitoasukakawaii/EONSim-new/commit/4dbab72cb8ea5a8a3828268f960c40e9c606f6f4) 增加三级厚度二分及两级支管轴向二分。复用历史 0054abe1 的粗、细两级对照作为问题背景。此前两个方向同时改变，单从两级位移之差无法识别壁厚影响。
+
+GCC 14.2，C++17，单进程 Release，复用未改源文件的 PIC 对象。执行方式如下。
+
+```sh
+flags="-Iinclude -std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror"
+g++ $flags tests/verify_nurbs.cpp src/fem/nurbs.cpp -o /tmp/verify_nurbs && /tmp/verify_nurbs
+for name in fsi low_order transfer branched; do
+  g++ $flags tests/verify_nurbs_${name}.cpp src/fem/{nurbs,nurbs_orientation}.cpp \
+    src/physics/{nurbs_fsi,nurbs_low_order,nurbs_projection,nurbs_transfer,nurbs_inverse,nurbs_port,hyperelastic}.cpp \
+    -o /tmp/verify_nurbs_${name} && /tmp/verify_nurbs_${name}
+done
+```
+
+纯值插值、转置及二阶导数测试最大缩放误差 1.14e−13。四种本构的最大 Jv 相对误差 5.43e−10，Q1 仿射作用误差 5.44e−16 以内，逆传递及 Q1 缩放误差低于 9.28e−15。分支测试覆盖四组原始布局及五组额外组合，含两个厚度轴各八层、支管轴向四段的 8338 行网格。以历史 3844 行脉动试验的第八步进行局部 A/B 检查，八个体块共 6552 个未合并槽位，残量逐项相同，Jv 最大绝对差 2.23e−16 以内。共享执行环境计时波动较大，不据此推断整步加速。
+
+[a7245da1](https://github.com/saitoasukakawaii/EONSim-new/commit/a7245da1d0937b1d37929de8edaf4646225e1afa) 补充 `-nurbs_mouth_level`。使用上面的 branched 命令连接新物理核后，13 组网格及 4×3 个面板柔度校验通过。独立参考取初始面板控制网及齐次权重，按方向进行 B 样条插结。SciPy BSpline 直接求导，按三维小应变各向同性本构组装，四边位移固定，稀疏直接求解。实体积分 3×3×2，内表面单位法向压载积分 9×9。参考参数 E=200，ν=0.3。矩阵自由双模量差与独立中心位移最大绝对差低于 1.3e−15。四组分别为基准、仅二分厚度、仅二分支管流向、仅二分面板横向。基准上只二分面板横向时，静力柔度增加 78.69%–79.97%。该指标不等同于脉动 FSI 位移。以相同周期设置分别运行 `-nurbs_mouth_level 0` 和 `1`，其余独立等级均置零，可对照流固算例。
+
+下面的并行测试由 PR 的 PETSc 3.23.7 Release 运行，结果见对应 CI 记录。未在本地运行 PETSc，未运行手动 Debug 或 3.19.6。
+
+```sh
+ctest --test-dir build -R '^nurbs_(fsi_solver_mpi[12]|cycles_layers_mpi2)$' --output-on-failure
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_cycles 8 -nurbs_steps_per_cycle 16 \
+  -nurbs_elastic_branches true -nurbs_flow_frequency true -nurbs_fluid_gauss 4 \
+  -nurbs_trunk_wall_level 0 -nurbs_panel_level 1 -nurbs_branch_axial_level 0 -nurbs_phase_trace true
+```
+
+## 2026-12-31 | ALE 流动频率与三支管弹性侧壁
+
+[b217b69e](https://github.com/saitoasukakawaii/EONSim-new/commit/b217b69efe2813321d6927a7fd00ee2726f5aa14) 新增当前构形体积分及全局归约，检查变步长剪切层精确质量、无体块进程和模式冲突。[fa38b7e7](https://github.com/saitoasukakawaii/EONSim-new/commit/fa38b7e712fd641a6c3c637352ea5111bdeb5651) 新增支管面板、端部钳固、体积收支和联合回归。GCC 14.2.0 单进程 C++17 的局部测试命令如下。
+
+```sh
+for name in fsi low_order branched; do
+  g++ -std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror -Iinclude \
+    tests/verify_nurbs_${name}.cpp src/fem/{nurbs,nurbs_orientation}.cpp \
+    src/physics/{nurbs_fsi,nurbs_low_order,nurbs_projection,nurbs_transfer,nurbs_inverse,nurbs_port,hyperelastic}.cpp \
+    -o /tmp/verify_nurbs_${name} && /tmp/verify_nurbs_${name}
+done
+```
+
+复用上述源文件的 PIC 对象，三个测试均通过。四种本构 Jv 最大相对误差 5.43e-10，Q1 仿射作用最大缩放误差 5.44e-16 以内。移动体积解析积分覆盖共速平移、稳态与停止，固定和滞后模式在相同频率下核对残量、方向作用和 Q1。粗、细两级刚性支管为 3817、12208 行，开启面板为 3844、12388 行。检查支管根部几何对合、受约束边、两侧导数及自由 ALE、固体和流体行响应。
+
+本地另用原生 C++ 物理核和单进程 SciPy GMRES、Q1 LU、四出口修正探索脉动。在粗网格、四点求积、16 步每周期、弹性支管和动态频率下，前两周期重算自由行最大绝对残量 2.29e-12，第二周期相对体积差 −3.19e-4，端口变化 0.827，仍在启动。PETSc 3.23.7 Release 的实际并行结果以本次 PR 检查为准。未运行旧版本兼容测试。短测与延长试验命令如下。
+
+```sh
+ctest --test-dir build -R '^nurbs_(fsi_solver_mpi[12]|cycles_elastic_mpi2)$' --output-on-failure
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_cycles 8 -nurbs_steps_per_cycle 16 \
+  -nurbs_elastic_branches true -nurbs_flow_frequency true -nurbs_fluid_gauss 4 -nurbs_phase_trace true
+```
+
+## 2026-12-31 | 分离稳定化时间尺度
+
+[78ebd2a6](https://github.com/saitoasukakawaii/EONSim-new/commit/78ebd2a620d08702b038acf547c848612c4a764e) 在三分支试验中比较时间步影响。对每个步数分别省略和启用 `-nurbs_stabilization_dt 0.25`，维持无量纲周期 4。参数 0.25 取自 16 步基准，目的是固定稳定化项做受控试验，并未标定其物理最优值。原生 C++17 四种本构方向导数最大相对误差低于 5.43e-10，Q1 仿射作用最大缩放误差低于 5.44e-16。检查零值回退、非有限或负值拒绝、同一速度下壁位移积分不变。
+
+```sh
+for steps in 16 32 64; do
+  mpiexec -n 2 build/verify_nurbs_cycles -nurbs_cycles 8 -nurbs_steps_per_cycle "$steps" -nurbs_fluid_gauss 4 -nurbs_stabilization_dt 0.25 -nurbs_require_periodic true
+done
+```
+
+## 2026-12-31 | 三分支弓的联合细化与求积对照
+
+[c4169202](https://github.com/saitoasukakawaii/EONSim-new/commit/c41692028f75215fec7563fd6261585e52f1b21f) 扩展矩形张量积，[346aced2](https://github.com/saitoasukakawaii/EONSim-new/commit/346aced22756f2f3ecfdda3ab55f7f83715833f1) 同步二分三分支弓和实体壁。两级共 3817 和 12208 行，分别约束 966 和 2232 行。入口单位峰值流量 1.57181298452，三支管端面面积 0.409656、0.215046、0.275456。开口控制网从 3×3 变为 4×4。两级均检查主管、支管和实体厚度插结，接缝、口面和双侧方向导数。控制量到物理位置的变换使弓顶位移输出始终对应 (0,0,2)，与原始单个控制量的读数有区别。
+
+独立复核使用相同的 C++ 高阶残量及方向作用、自由行 Q1 SuperLU、四列阻抗修正和 SciPy 右预条件 GMRES。下表取粗网格第 8 周期。体积差指净流入减去管腔容积增量，再除以流入体积，有正负号。两种时间步均维持周期 4。
+
+| 流体每轴点数 | 步/周期 | 相对体积差 | 降主动脉平均流量 | 分支 1 | 分支 2 | 分支 3 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 16 | +0.71915% | 0.01758955 | 0.00304327 | 0.00129013 | 0.00147508 |
+| 4 | 16 | −0.03327% | 0.01752160 | 0.00316733 | 0.00134891 | 0.00153773 |
+| 3 | 32 | +0.52919% | 0.01844337 | 0.00263535 | 0.00109843 | 0.00126321 |
+| 4 | 32 | −0.02933% | 0.01826079 | 0.00279713 | 0.00117064 | 0.00134415 |
+
+四点积分两档时间步均在第 7 周期首次满足 0.5% 周期判据。第 8 周期端口最大变化 0.09733% 和 0.11141%，固定流量重放压力误差 0.02455% 和 0.03312%，最大自由行残量均不超过 2.29e-12。步长减半仍会改变分支平均流量，不能判定时间步无关。下列命令运行 PETSc 分块多重网格版，独立数据仅供交叉检查。
+
+```sh
+cmake --build build --target verify_nurbs verify_nurbs_fsi verify_nurbs_low_order verify_nurbs_branched verify_nurbs_cycles
+ctest --test-dir build -R '^nurbs_(branched|cycles)' --output-on-failure
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_fluid_gauss 4 -nurbs_cycles 8 -nurbs_steps_per_cycle 32 -nurbs_volume_tol 0.001 -nurbs_require_periodic true
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_fluid_gauss 4 -nurbs_branch_level 1 -nurbs_cycles 2 -nurbs_steps_per_cycle 16 -nurbs_phase_trace true
+```
+
+未设时间步时取 4 除以每周期步数。显式 `-nurbs_cycle_dt` 覆盖该规则。双进程八周期测试使用四点积分和 0.1% 的末周期体积差限值。四进程保留默认积分。联合细化的 CI 短测用每周期 4 步、步长 0.25 验证耦合，周期为 1，不参与上表的时间收敛对照。
+
+## 2026-12-31 | 三方向细化、阻抗修正与八周期验证
+
+[b76585bd](https://github.com/saitoasukakawaii/EONSim-new/commit/b76585bd5e5a53f53307e6cc886bc7483182306e) 和 [c716e00d](https://github.com/saitoasukakawaii/EONSim-new/commit/c716e00d74503ef34f775f46a1a0b5a974c6a73f)。本地 C++17 Release 的 verify_nurbs_branched 检查分支方向、几何和导数，3817 行中固定 966 行。12 种无分支细化组合的入口有向面积绝对值为 π，单位峰值流量 1.57181298452。相同 C++ 高阶物理核、自由行 Q1 SuperLU、SciPy 右预条件 GMRES 独立求解，自然出口两个时间步，1575、5200、23772 行的第二步入口中心压力分别为 0.24240197、0.21114270、0.20003194，弓顶内壁位移分别为 −1.42437e-5、−2.29369e-6、−9.82345e-8。最大自由残量二范数低于 9.82e-14。尚未得到壁响应的网格无关解。
+
+四端口独立试算采用相同物理核、张量变换、四列低秩更新及自由行 Q1 LU，128 个状态在 2 和 4 进程重放的最大自由行残量低于 2.35e-12。第 8 周期平均流入 0.0235772，降主动脉及三分支平均流出分别为 0.0175895、0.00304327、0.00129013、0.00147508。进出口差约占流入 0.760%，扣除端点间管腔容积变化后仍为 0.719%。这些是无量纲离散问题的复核。原生 PETSc 运行结果见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。
+
+```sh
+cmake --build build --target verify_nurbs_fsi_solver verify_nurbs_aorta verify_nurbs_branched verify_nurbs_cycles
+ctest --test-dir build -R '^nurbs_(fsi_solver|aorta_joint|branched|cycles)' --output-on-failure
+mpiexec -n 2 build/verify_nurbs_cycles -nurbs_cycles 8 -nurbs_steps_per_cycle 16 -nurbs_cycle_dt 0.25 -nurbs_require_periodic true
+```
+
+## 2026-12-31 | 主动脉弓的细化敏感性和固定端口
+
+[d58fc682](https://github.com/saitoasukakawaii/EONSim-new/commit/d58fc6828c85d11ef7dfff6381a1d7b528f80890) 与 [36d964f6](https://github.com/saitoasukakawaii/EONSim-new/commit/36d964f6eb86ec8f860bfc0b804b2de3276cd11b)。GCC 14、C++17、-O3 -DNDEBUG，verify_nurbs 的张量、转置、几何和延拓最大归一误差 9.15e-14 以内。verify_nurbs_port 的仿射体、圆柱与五面端口检查最大绝对误差 1.43e-14 以内。独立 SciPy GMRES 以同一物理核、自由行 Q1 LU 和相对容差 1e-9 求解。自然出口第二步入口压力在 1575、2275、3675、6475 行上分别为 0.242402、0.206227、0.189948、0.195533，弓顶位移接近零且变号。粗层固定 RCR 两步流量为 −1.20857e-5 和 −1.23121e-5。以这些离散状态作 1/2/4 进程重放，四档网格和两种出口的 24 组检查最大自由残量低于 2.44e-14。重放只复核分片与残量，PETSc 执行结果见 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236)。
+
+```sh
+cmake --build build --target verify_nurbs verify_nurbs_port verify_nurbs_aorta verify_nurbs_fsi_solver
+ctest --test-dir build -R '^nurbs($|_port|_aorta_|_fsi_solver_)' --output-on-failure
+```
+
+同一内存预算下的基线可在 `verify_nurbs_aorta` 设 `-nurbs_aorta_level 2 -nurbs_q1_full_residual true`。默认缓存四个行块，比较计数、最大进程耗时和全状态。固定 RCR 用 `-nurbs_aorta_rcr true`。无量纲脉冲只有两步，不用于临床或网格无关性推断。
+
+## 2026-12-31 | Q1 分块预条件与五块流体弓
+
+[6237d5fd](https://github.com/saitoasukakawaii/EONSim-new/commit/6237d5fdb7ddc1d2143aa14b822b3ed4ab4c3db0) 与 [7ec28709](https://github.com/saitoasukakawaii/EONSim-new/commit/7ec2870934ea4117637bd03c1778405c467afa93)。GCC 14、C++17、-O3 -DNDEBUG，分别链接张量核、几何认证、流固、传递、投影、逆变换、低阶装配和材料对象运行 verify_nurbs_transfer、verify_nurbs_fsi、verify_nurbs_low_order。纯流体 ALE 核心块中心差分 Jv 最大相对差 1.43e-9，共形双体 5.43e-10，仿射 Q1 作用最大归一差 8.20e-16。独立 SciPy GMRES 对同一离散问题以自由行 Q1 直接分解作预条件，两个载荷步各 3 次 Newton，入口中心无量纲压力 0.2002229492、0.2424019713，弓顶内壁 z 位移 −7.897898512e-6、−1.424365375e-5。双进程重放核对共享行和反力。这些数据只作离散回归参考。
+
+PETSc Release 增量复现命令见下。核实四个场的自由残量、约束反力、逐步接受的位移、真实线性残量检查、实际层数以及相对串行张量 LU 的全状态差异。原生执行记录以 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 对应提交的 Core numerical validation 为准。
+
+```sh
+cmake --build build --target verify_nurbs_transfer verify_nurbs_fsi_solver verify_nurbs_aorta
+ctest --test-dir build -R '^nurbs_(transfer|fsi_solver_mpi[12]|aorta_mpi[12])$' --output-on-failure
+```
+
+## 2026-12-31 | 把 Greville 逆传递移到低阶预条件的两侧
+
+同步主线 f5d134aa 时，两侧均在 solve_blocks 入口新增限制。0cb5422a 保留矩阵自由 PC 包装器和向量 Jacobi 的两项检查。[269a3b4b](https://github.com/saitoasukakawaii/EONSim-new/commit/269a3b4be5d2d270d16f1e6d934bf53dd8b49da4) 通过 `FsiPreconditioner::vector_jacobi` 复用主线 `Storage::vector_jacobi`。求解器在冻结数据更新时把原有场缩放累加到分布式 Vec，沿用原物理行和真实残量约束，不创建预条件 AIJ。场缩放是 P 的对角量，不等于 J 的精确对角。跨进程及脉冲算例要求向量更新次数为正、矩阵装配次数为零，并比较历史与反力。
+
+基于 67806f56。[70ecc8a9](https://github.com/saitoasukakawaii/EONSim-new/commit/70ecc8a949dbec893c26b3980e66c02fac4e95ea) 在各轴用半带宽 2 的一维 LU 求解 Greville 插值，保留三维权重和配点分母两个对角因子。[a9de8c55](https://github.com/saitoasukakawaii/EONSim-new/commit/a9de8c559d64ef24196a00f84571ae35ac233a9a) 把逆转置、原 PETSc Q1 预条件和试函数逆传递串联。高阶 Jv、物理残量和接受条件不变。Q1 仍需装配。默认对角模式保持不变。
+
+上轮显式投影需要存储更宽的图和分解填充。改为分开求逆时有三个容易漏掉的条件。第一，任意 NURBS 权重未必能按方向拆分。第二，试增量必须扣除壁速在网格内部点的贡献，转置端只能回传真实固体载荷。第三，共享面上先平均原变量还是先分配对偶量会改变结果。实现采用配对的计数权重，约束分量在变换前后投影，最后恢复单位行。任意内部约束下只作为近似 P 使用。
+
+### 执行证据
+
+GCC 14.2，C++17、-O3 -DNDEBUG、单进程。复用同一工作区未改动的 6 个 PIC 对象（下文编译命令），新增或重编以下对象。
+
+```bash
+flags="-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude"
+for k in nurbs_transfer nurbs_inverse; do
+    g++ $flags -fPIC -c src/physics/$k.cpp -o ../build/$k.pic.o
+done
+g++ $flags tests/verify_nurbs_transfer.cpp ../build/*.pic.o -o ../build/verify_nurbs_inverse_test
+../build/verify_nurbs_inverse_test
+```
+
+通过。两种时间步的投影算子消去、逆变换往返和对偶验证最大缩放误差 9.28e-15 以内。临时驱动 `/tmp/verify_inverse_all` 对四个方向次数的 81 组组合做了额外复核，正向和转置误差均小于 2.34e-15。测试含重复结点及非可分权重。正权重归一化后若下溢为零则拒绝。
+
+同一工作区父目录临时驱动执行 `bash bench2/build.sh && bash bench2/campaign.sh`、`python3 bench2/table.py`。NumPy 2.3.5、SciPy 1.17.0，单线程，固定 CPU 4，SuperLU 求自由行系统，右 GMRES 的相对、绝对容差 1e-10、1e-14，重启长度为自由行数。四步脉冲，12 次 Newton 更新，每项三次独立进程中位数。下表每对数均按显式投影 → 分方向求逆排列。
+
+| 总行 / 自由行 | 迭代 | 完整 CSR 与逆因子 (B) | 末次自由行 LU 与置换 (B) | 峰值 RSS (MiB) | 建图、装配、分解 (s) | PC 应用累计 (s) | 全程 (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 465 / 221 | 407 → 407 | 1314128 → 352888 | 333160 → 205900 | 53.92 → 50.84 | 0.144 → 0.045 | 0.021 → 0.043 | 0.441 → 0.363 |
+| 1023 / 587 | 473 → 473 | 4149056 → 839656 | 1877260 → 823192 | 67.05 → 59.18 | 0.397 → 0.099 | 0.106 → 0.101 | 1.183 → 0.807 |
+| 1767 / 1075 | 528 → 528 | 7195136 → 1488680 | 4642536 → 2319660 | 164.27 → 93.69 | 0.952 → 0.281 | 0.363 → 0.231 | 2.736 → 1.694 |
+
+CSR 计数按双精度及 64 位下标计算，分解方案加上两体的轴向因子、权重和分母，未计其他缓存。RSS 包含 Python、SciPy 及求解器工作区。108 个逆作用与独立样条投影直接解的最大相对二范数误差小于 5.77e-13。状态与位移最大绝对差低于 6.85e-15 和 2.79e-17。最小算例的变换成本超过单次三角回代节省的时间。以上时间只反映独立驱动。不能从这些数据推断多节点性能。
+
+原生重放在 PETSc 3.23.7 Release 运行 `ctest --test-dir <build> -R '^nurbs_(transfer|pulse|fsi_solver_mpi[12])$' -V`。脉冲管默认 465 行，`mpiexec -n 1 <build>/verify_nurbs_pulse -nurbs_pulse_level 3` 为 1767 行。单、双进程检查共享面反力、含空积分进程的变步长盖板和真实 PC 调用。原生检查以 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 对应收据为准。本机未运行 PETSc、Debug 或兼容锁。
+
+## 2026-12-31 | 高阶 NURBS 的低阶预条件与壁面传递
+
+**脉冲算例的正交化复核** 8c694300 的 [PETSc 3.23.7 Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52916293563) 通过 227 项，失败 1 项，跳过 0 项。单、双进程制造解与变步长盖板通过。单进程 `nurbs_pulse` 在 Jacobi 基线达到 1200 步时报告残量 1.2521e-12 并返回 DIVERGED_ITS。用下述临时驱动的 465 行首步、首个 Newton 点复查，执行 `python3 pcbench/orth.py`，在自由行上固定右对角缩放，分别做一遍和两遍经典 Gram-Schmidt。第 136 维时，基向量 Gram 矩阵相对单位阵的 Frobenius 差为 50.08 和 6.30e-15，重算线性残量为 1.52e-7 和 4.86e-12，目标 1.45e-11。该实验检查失正交机制，与 PETSc 的失败迭代分开记录。[889d0876](https://github.com/saitoasukakawaii/EONSim-new/commit/889d08769f870f9138792ff63e740a8c20c5044c) 对此算例的三种 P 统一加 `-ksp_gmres_cgs_refinement_type refine_always`。保留真实残量核验、迭代上限、全部容差和应用默认配置。复测见 PR 的最新收据。
+
+[PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 基于 ecd8d8ea。cbd9cbc3 增加三线性稀疏近似，[6f02f735](https://github.com/saitoasukakawaii/EONSim-new/commit/6f02f735dce065d3214186f54e409fd2532eb5ad) 引入有理 Greville 传递。沿用精确的矩阵自由高阶 Jv，单独按需刷新 P。流体冻结相对输运速度和稳定化系数，保留速度压力耦合、SUPG/PSPG、散度控制及混合黏性导数。固体取冻结的材料切线。P 省略网格向流体的反馈及额外 VMS 交叉项。按高阶参数空间邻近积分点取几何与物理数据，避免将控制网当作有效六面体网格。
+
+直接在控制系数上使用 Q1 使两组曲管的迭代都增多。加入有理配点后发现对称使用同一传递会破坏刚体平移。内层网格配点仍受壁面基支撑，试函数列须计入 Δt 乘壁速。网格测试函数保持零界面迹，避免引入人工反力。补上这项后，两组试算的网格平移残量最大绝对值从 1.43e-2 降至 7.66e-17 以内。
+
+### 本地验证
+
+GCC 14.2，C++17 单进程。用以下命令编译对象，随后分别链接运行。五项通过，张量作用最大缩放误差 9.14521e-14，几何翻转检查通过，Jv 最大相对误差 5.4262e-10，仿射一次体 Q1 最大缩放误差 8.19661e-16，传递系数最大绝对误差 2.22045e-16。另检查非均匀与重复结点、非可分权重、变步长投影、错误几何复用及刚体平移。
+
+```bash
+mkdir -p ../build
+flags="-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude"
+for src in src/fem/{nurbs,nurbs_orientation}.cpp src/physics/{hyperelastic,nurbs_fsi,nurbs_low_order,nurbs_transfer,nurbs_projection}.cpp; do
+    g++ $flags -fPIC -c "$src" -o "../build/$(basename "$src" .cpp).pic.o"
+done
+for t in nurbs nurbs_orientation nurbs_fsi nurbs_low_order nurbs_transfer; do
+    g++ $flags tests/verify_$t.cpp ../build/*.pic.o -o ../build/verify_$t && ../build/verify_$t
+done
+```
+
+另从工作区父目录通过临时驱动 `python3 pcbench/curved.py --levels 0 2 --repeat 1 --production --compare --lift` 调用同一批 C++ 对象。NumPy 2.3.5 与 SciPy 1.17.0，单线程，右预条件 GMRES 在自由行上求解，重启长度为自由行数，相对和绝对容差分别为 1e-10 和 1e-14，核查真实残量。两种稀疏 P 均用 SuperLU。四步入口脉冲从静止开始，轴向插入结点，几何保持不变。两组均每步三次 Newton 更新。
+
+| 缩减未知量 / 自由行 | 对角迭代 | Q1 迭代 | 投影迭代 | Q1 / 投影完整 CSR 槽数 | 投影相对对角最大状态差 / 位移差 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 465 / 221 | 1467 | 1589 | 407 | 21658 / 81900 | 1.59e-12 / 7.90e-14 以内 |
+| 1023 / 587 | 2282 | 2574 | 473 | 51646 / 258804 | 4.12e-12 / 1.43e-14 以内 |
+
+24 次 C++ 投影与 SciPy 独立样条稀疏乘积的最大相对 Frobenius 误差 9.66e-16 以内。完整投影 CSR 约 1.31 / 4.15 MB，按 64 位索引及双精度数值计算，未计入传递、辅助图、PETSc 和分解存储。该比较只度量此处的小例，不能推断多节点加速或内存峰值。
+
+### 原生回归
+
+临时 SciPy 驱动不进入依赖。本机缺少 PETSc 开发环境。仓库中可直接运行的等价物理算例为 [verify_nurbs_pulse.cpp](../../tests/verify_nurbs_pulse.cpp)，在 PETSc 3.23.7 Release 中使用 FGMRES 和 Jacobi 或 LU，显式约束行、绝对容差及停止准则与上述独立驱动有别。默认 465 行，另可运行 `mpiexec -n 1 <build>/verify_nurbs_pulse -nurbs_pulse_level 2`。比较三种 P 的状态、位移历史和重算的自由行残量，迭代次数只记录。单、双进程制造解还比较反力和 P 复用，三步变步长盖板验证独立厚向积分及仅持有方程的进程。使用 `ctest --test-dir <build> -R '^nurbs' --output-on-failure`，本次原生执行结果以 PR 对应的 Release 收据为准。未执行手动 Debug、3.19.6 或患者模型。
+
+## 2026-12-31 | 三维 NURBS 单体 FSI 与精确方向作用
+
+源码 [474a9634](https://github.com/saitoasukakawaii/EONSim-new/commit/474a963494c97d10d2b8ebf22d51b6134a17de2d)，基于 e6aec7aa 开发并同步 31c8cebf。固定拓扑流体核的节点数组及混合二阶导数假设不适用于有理样条。沿用点响应和固体材料，将参数 Hessian 的六个分量及坐标曲率一起拉回。初版在刷新 P 时重复计算残量和检查构形，现将原始残量、冻结系数和缩放合并，方向应用直接读缩减增量。调和网格反力在回传处丢弃。
+
+本地 GCC 14.2.0，C++17，单进程，无 PETSc。以下为等价的独立编译命令，物理核实际先逐个编译对象再链接。
+
+```bash
+flags="-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Iinclude"
+g++ $flags tests/verify_nurbs.cpp src/fem/nurbs.cpp -o /tmp/verify_nurbs && /tmp/verify_nurbs
+g++ $flags tests/verify_nurbs_orientation.cpp src/fem/nurbs.cpp src/fem/nurbs_orientation.cpp -o /tmp/verify_nurbs_orientation && /tmp/verify_nurbs_orientation
+g++ $flags tests/verify_nurbs_fsi.cpp src/fem/nurbs.cpp src/fem/nurbs_orientation.cpp src/physics/nurbs_fsi.cpp src/physics/hyperelastic.cpp -o /tmp/verify_nurbs_fsi && /tmp/verify_nurbs_fsi
+```
+
+三项通过。直接张量展开对照的最大缩放误差 9.14521e-14。全区间检查拒绝端点和高斯点均为正的内部翻转。曲面双域按速度、压力、界面、ALE、固体五组方向和四种材料比较中心差分，最大相对误差 5.4262e-10。合并残量、拒绝试探、切线线性、调和网格刚度隔离及六步剪切流层合力通过，参考峰值壁速 0.0184094 m/s。
+
+本机缺少 PETSc 与 MPI 开发头，未本地运行原生求解器。锁定 Release 环境的选测为 `ctest --test-dir <build> -R '^nurbs' --output-on-failure`，包括 1/2 rank 制造解、共享反力和历史。以 [PR #236](https://github.com/saitoasukakawaii/EONSim-new/pull/236) 对应提交的检查为准。未执行大网格、Debug 或旧版本资格验证。见[算法草稿](../../website/drafts/nurbs-matrix-free-fsi.md)。
+
 ## 2026-12-28 | 运动初场和四套主动脉网络
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
