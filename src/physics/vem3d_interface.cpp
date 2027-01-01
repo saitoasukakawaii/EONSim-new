@@ -120,11 +120,17 @@ Interface::ProjectionHit Interface::search(const Point& point,const std::vector<
     return best;
 }
 
+void Interface::set_equations(std::vector<PetscInt> ids) {
+    if(seeded_||ids.size()!=p_.mesh.layout.local_to_global.size())
+        throw std::invalid_argument("Invalid VEM3D contact equation map");
+    equations_=std::move(ids);
+}
+
 void Interface::seed(Mat matrix) {
     // Final AIJ assembly can discard unused preallocation. Include every
     // possible off-body entry on the first assembly, even across an open gap.
     for(const auto& point:points_) if(point.masters) for(const auto& f:*point.masters) {
-        const auto& ids=p_.mesh.layout.local_to_global;
+        const auto& ids=equations_.empty()?p_.mesh.layout.local_to_global:equations_;
         const auto n=3*(1+f.size());
         dofs_.resize(n);
         for(std::size_t a=0;a<=f.size();++a) {
@@ -151,7 +157,7 @@ void Interface::apply_tangent(const std::vector<double>& current,const std::vect
 
 void Interface::contribute(const std::vector<double>& current,const std::vector<double>& previous,
                            Vec out,double du,Mat jacobian,Vec diagonal,const std::vector<double>* direction) {
-    const auto& ids=p_.mesh.layout.local_to_global;
+    const auto& ids=equations_.empty()?p_.mesh.layout.local_to_global:equations_;
     if(p_.options.search_distance) for(int i=0;i<p_.mesh.layout.owned/3;++i) {
         const auto& n=p_.mesh.nodes[i];
         if(n.contact_master||n.contact_area) for(int k=0;k<3;++k)

@@ -1,0 +1,22 @@
+# Unit channel, u_x = 4 y (1-y) at both ends. Peak speed 1 m/s gives Pe = 10.
+# Heat enters at y=0 and transfers to a 300 K bath at y=1.
+# The outlet and spanwise faces have zero conductive flux.
+mesh: ../poisson/cube.msh
+output: ../../results/fluid/heated_channel.vtu
+fluid:
+  mode: steady
+  density: 1
+  viscosity: 1
+  pressure_drop: 8
+  heat:
+    specific_heat: 1
+    conductivity: 0.1
+    supg: true
+    boundaries:
+      1: {temperature: 300}
+      3: {heat_flux: 1}
+      4: {coefficient: 0.2, ambient_temperature: 300}
+solver:
+  relative_tolerance: 1.e-12
+  absolute_tolerance: 1.e-12
+  maximum_iterations: 100

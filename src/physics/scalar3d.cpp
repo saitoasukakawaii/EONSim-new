@@ -6,6 +6,7 @@
 #include "eonsim/vtu.hpp"
 #include "eonsim/sampled_output.hpp"
 #include "scalar_assembly.hpp"
+#include "scalar3d_boundary.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -17,19 +18,6 @@
 namespace eonsim {
 namespace {
 using scalar_detail::local_stage;
-int resolve_boundary(const MeshPartition& mesh,const std::string& name) {
-    if(!name.empty()&&name.find_first_not_of("0123456789")==std::string::npos) {
-        const auto value=std::stoll(name);
-        if(value>0&&value<=std::numeric_limits<int>::max())return static_cast<int>(value);
-    }
-    int result=0;
-    for(const auto& entry:mesh.physical_names)if(entry.first.first==2&&entry.second==name) {
-        if(result)throw std::runtime_error("Ambiguous scalar 3D boundary name: "+name);
-        result=entry.first.second;
-    }
-    if(!result)throw std::runtime_error("Unknown scalar 3D boundary: "+name);
-    return result;
-}
 ScalarFunction3D manufactured_function(const std::string& name) {
     ScalarFunction3D f;
     if(name.empty())return f;
@@ -93,7 +81,7 @@ void solve_scalar3d(MPI_Comm comm,const MeshPartition& mesh,const Scalar3DConfig
         exact=manufactured_function(config.manufactured);
         for(double value:config.source.polynomial)finite(value,"Non-finite scalar 3D source coefficient");
         for(const auto& bc:config.boundaries) {
-            const int tag=resolve_boundary(mesh,bc.region);
+            const int tag=scalar_detail::resolve_boundary(mesh,bc.region);
             if(!boundaries.emplace(tag,bc).second)throw std::runtime_error("Duplicate scalar 3D boundary tag/name");
             for(double value:bc.value.polynomial)finite(value,"Non-finite scalar 3D boundary coefficient");
             if(bc.type==ScalarBoundary3D::Type::robin&&(!(bc.coefficient>0)||!std::isfinite(bc.coefficient)))

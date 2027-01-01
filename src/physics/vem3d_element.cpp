@@ -6,9 +6,18 @@
 #include <map>
 #include <numeric>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace eonsim::vem3d {
+
+// Outward cycles and reference coordinates for geometric volume constraints.
+struct VolumeBoundary {
+    std::vector<Vec3> x;
+    std::vector<Face> faces;
+    Vec3 mean{}; // relative to x.front()
+    double min_fan_jacobian=-1.;
+};
 
 // Only the selected gradient modes and the integration geometry survive setup.
 // No per-quadrature-point material tensors are cached.
@@ -784,6 +793,153 @@ void validate_state(const Projection& g,const std::vector<Vec3>& displacement,do
         throw std::invalid_argument("Invalid VEM elastic constants");
 }
 
+const QuadraticProjection& incompressible_projection(const Projection& g,const std::vector<Vec3>& u,
+                                                    double pressure,double twice_mu,SolidLaw law) {
+    validate_state(g,u,twice_mu,0.);
+    if(!g.quadratic||!g.mixed_pressure||(law!=SolidLaw::linear&&!has_split_volume(law)))
+        throw std::invalid_argument("Incompressibility requires a mixed SFVEM projection and linear or split material");
+    if(!std::isfinite(pressure)) throw std::domain_error("Nonfinite SFVEM pressure");
+    const auto& q=*g.quadratic;
+    const auto size=3*u.size()+1;
+    if(q.mode.empty()||q.mode.front().size()!=u.size()||size>std::vector<double>().max_size()/size)
+        throw std::invalid_argument("Inconsistent incompressible SFVEM projection");
+    return q;
+}
+
+struct BoundaryFlux {
+    double residual;
+    double min_fan_jacobian;
+};
+
+// Variation of the signed volume enclosed by the deformed boundary.
+// A sector (face mean, i, j) contributes its area vector times the mean
+// velocity of those three points. The face mean has no independent DOF.
+// Use the same rule for B=-DV, assembled -p D²V and its directional action.
+BoundaryFlux boundary_flux(const Projection& g,const std::vector<Vec3>& u,std::vector<double>& B,
+                     double pressure=0.,std::vector<double>* tangent=nullptr,
+                     const std::vector<Vec3>* direction=nullptr,std::vector<double>* action=nullptr) {
+    const auto& boundary=*g.boundary;
+    const auto n=u.size(),size=3*n+1;
+    B.assign(3*n,0.);
+    long double change=0.;
+    double minimum=std::numeric_limits<double>::infinity();
+    Vec3 mean_motion{};
+    for(const auto& v:u) add(mean_motion,1./n,difference(v,u.front()));
+    std::vector<Vec3> x,w,y,d;
+    for(std::size_t f=0;f<boundary.faces.size();++f) {
+        const auto& face=boundary.faces[f];
+        const auto m=face.size();
+        const double inv=1./m;
+        x.resize(m); w.resize(m); y.resize(m);
+        if(direction) d.resize(m);
+        Vec3 xc{},wc{},dc{};
+        // Subtract before averaging. A common translation has no effect
+        // on a closed surface, even for a cell far from the origin.
+        for(std::size_t i=0;i<m;++i) {
+            const auto a=face[i];
+            x[i]=difference(boundary.x[a],boundary.x[face.front()]);
+            w[i]=difference(u[a],u[face.front()]);
+            add(xc,inv,x[i]);
+            add(wc,inv,w[i]);
+            if(direction) {
+                d[i]=difference((*direction)[a],(*direction)[face.front()]);
+                add(dc,inv,d[i]);
+            }
+        }
+        auto motion=difference(u[face.front()],u.front());
+        add(motion,1.,wc);
+        // Rays from the cell vertex mean to this face mean. Use the
+        // lifted physical state, never the Krylov direction.
+        auto ray=difference(boundary.x[face.front()],boundary.x.front());
+        add(ray,1.,xc);
+        add(ray,-1.,boundary.mean);
+        auto current=ray;
+        add(current,1.,difference(motion,mean_motion));
+        for(std::size_t i=0;i<m;++i) {
+            add(x[i],-1.,xc);
+            add(w[i],-1.,wc);
+            y[i]=x[i];
+            add(y[i],1.,w[i]);
+            if(direction) add(d[i],-1.,dc);
+        }
+        Vec3 total{},variation{};
+        for(std::size_t i=0;i<m;++i) {
+            const auto j=(i+1)%m;
+            // Integrate the swept volume from X to X+u. The area vector
+            // is quadratic in the path parameter, so Simpson is exact.
+            auto a=x[i],b=x[j],speed=motion;
+            add(a,.5,w[i]); add(b,.5,w[j]);
+            add(speed,1./3,w[i]); add(speed,1./3,w[j]);
+            const auto area=cross(y[i],y[j]);
+            auto swept=cross(x[i],x[j]);
+            // Six times the oriented tetrahedral volumes. A positive
+            // total can hide a folded sector even when every sampled
+            // projected gradient has positive determinant.
+            const double ref=dot(ray,swept),now=dot(current,area);
+            const double ratio=now/ref;
+            if(!(ref>0.)||!std::isfinite(ratio)||
+               (boundary.min_fan_jacobian>=0.&&
+                (ratio<=boundary.min_fan_jacobian||
+                 now<=tol*std::max(ref,length(current)*length(y[i])*length(y[j])))))
+                throw std::domain_error("Invalid boundary fan Jacobian at local face "+std::to_string(f)+
+                                        " sector "+std::to_string(i)+" ratio="+std::to_string(ratio));
+            minimum=std::min(minimum,ratio);
+            add(swept,4.,cross(a,b)); add(swept,1.,area);
+            change+=dot(speed,swept)/12.;
+            add(total,1.,area);
+            Vec3 delta{};
+            if(direction) {
+                delta=cross(d[i],y[j]);
+                add(delta,1.,cross(y[i],d[j]));
+                add(variation,1.,delta);
+            }
+            for(int id:{face[i],face[j]}) for(int c=0;c<3;++c) {
+                B[3*id+c]-=area[c]/6.;
+                if(direction) (*action)[3*id+c]-=pressure*delta[c]/6.;
+            }
+        }
+        for(int id:face) for(int c=0;c<3;++c) {
+            B[3*id+c]-=inv*total[c]/6.;
+            if(direction) (*action)[3*id+c]-=pressure*inv*variation[c]/6.;
+        }
+        if(!tangent||!pressure) continue;
+        // d(y_i x y_j) = v_i x y_j - v_j x y_i + mean(v) x (y_i-y_j).
+        // Each row receives the two adjacent sectors and the mean of all
+        // sectors. Contract their chords in O(m²) only for assembly.
+        for(std::size_t i=0;i<m;++i) {
+            const auto prev=(i+m-1)%m,next=(i+1)%m;
+            for(std::size_t k=0;k<m;++k) {
+                Vec3 chord{};
+                if(k==prev) add(chord,1.,y[i]);
+                if(k==i) add(chord,1.,difference(y[next],y[prev]));
+                if(k==next) add(chord,-1.,y[i]);
+                add(chord,inv,difference(y[prev],y[next]));
+                add(chord,inv,difference(y[(k+1)%m],y[(k+m-1)%m]));
+                for(int c=0;c<3;++c) {
+                    const int a=(c+1)%3,b=(c+2)%3;
+                    const auto row=(3*face[i]+c)*size+3*face[k];
+                    (*tangent)[row+a]-=pressure*chord[b]/6.;
+                    (*tangent)[row+b]+=pressure*chord[a]/6.;
+                }
+            }
+        }
+    }
+    if(!(g.volume+change>0.)||!std::isfinite(change))
+        throw std::domain_error("Nonpositive or nonfinite deformed boundary volume");
+    return {-static_cast<double>(change),minimum};
+}
+
+void boundary_action(const Projection& g,const std::vector<Vec3>& u,double pressure,
+                     const std::vector<Vec3>& v,double dp,std::vector<double>& action) {
+    std::vector<double> B;
+    boundary_flux(g,u,B,pressure,nullptr,&v,&action);
+    action.back()=0.;
+    for(std::size_t i=0;i<B.size();++i) {
+        action[i]+=dp*B[i];
+        action.back()+=B[i]*v[i/3][i%3];
+    }
+}
+
 void build_geometry(CellGeometry& g,const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                     bool adaptive,std::vector<Vec3>& offset,double& h) {
     const auto n=vertices.size();
@@ -861,6 +1017,94 @@ void build_geometry(CellGeometry& g,const std::vector<Vec3>& vertices,const std:
 
 } // namespace
 
+NormalKinematics::NormalKinematics(const std::vector<Vec3>& x,const std::vector<Vec3>& u,double q)
+    :offset_(q) {
+    const auto m=x.size();
+    if(m<3||m!=u.size()) throw std::invalid_argument("Expected a complete normal face ring");
+    // Difference X and u independently so that large origins and rigid
+    // translations do not contaminate small edge vectors.
+    std::vector<Vec3> y(m);
+    double scale=0.;
+    for(std::size_t i=0;i<m;++i) {
+        y[i]=difference(x[i],x.front());
+        scale=std::max(scale,length(y[i]));
+        const auto du=difference(u[i],u.front());
+        add(y[i],1.,du);
+        add(displacement,1./m,du);
+        scale=std::max(scale,length(y[i]));
+    }
+    add(displacement,1.,u.front());
+    if(!(scale>0.&&std::isfinite(scale))) throw std::domain_error("Invalid normal face scale");
+    for(auto& a:y) for(auto& v:a) v/=scale;
+    Vec3 area{};
+    for(std::size_t i=1;i+1<m;++i) add(area,.5,cross(y[i],y[i+1]));
+    const auto size=length(area);
+    if(!(size>tol&&std::isfinite(size))) throw std::domain_error("Degenerate current normal face");
+    add(normal,1./size,area);
+    add(displacement,q,normal);
+    offset_over_twice_area_=.5*(q/scale)/size/scale;
+    if(!std::isfinite(length(displacement))||!std::isfinite(offset_over_twice_area_))
+        throw std::domain_error("Nonfinite normal face displacement");
+
+    // For the unscaled area vector A, DA[v]/|A| = sum_i v_i x r_i
+    // with r_i = (y_next - y_prev)/(2|A|) in physical units.
+    chords_.resize(m);
+    jacobian.resize(m);
+    for(std::size_t i=0;i<m;++i) {
+        auto& r=chords_[i];
+        add(r,.5/size/scale,difference(y[(i+1)%m],y[(i+m-1)%m]));
+        for(int j=0;j<3;++j) {
+            Vec3 unit{};
+            unit[j]=1.;
+            auto dn=cross(unit,r);
+            add(dn,-dot(normal,dn),normal);
+            for(int a=0;a<3;++a) jacobian[i][3*a+j]=q*dn[a]+(a==j?1./m:0.);
+        }
+    }
+}
+
+Vec3 NormalKinematics::push(const std::vector<Vec3>& du,double dq) const {
+    if(du.empty()||du.size()!=jacobian.size()) throw std::invalid_argument("Invalid normal face increment");
+    Vec3 result{};
+    add(result,dq,normal);
+    for(std::size_t i=0;i<du.size();++i) for(int a=0;a<3;++a) for(int j=0;j<3;++j)
+        result[a]+=jacobian[i][3*a+j]*du[i][j];
+    return result;
+}
+
+double NormalKinematics::pull(const Vec3& force,std::vector<Vec3>& out) const {
+    if(out.empty()||out.size()!=jacobian.size()) throw std::invalid_argument("Invalid normal face load");
+    for(std::size_t i=0;i<out.size();++i) for(int a=0;a<3;++a) for(int j=0;j<3;++j)
+        out[i][j]+=jacobian[i][3*a+j]*force[a];
+    return dot(normal,force);
+}
+
+double NormalKinematics::geometric(const Vec3& force,const std::vector<Vec3>& du,double dq,
+                                    std::vector<Vec3>& out) const {
+    const auto m=chords_.size();
+    if(!m||du.size()!=m||out.size()!=m||&du==&out)
+        throw std::invalid_argument("Invalid normal face Hessian buffers");
+    // Differentiate q r_i x (I - n n^T) force. Both mixed q-corner
+    // derivatives survive at q=0, even though the center is then the mean.
+    Vec3 dn{};
+    for(std::size_t i=1;i<m;++i) add(dn,1.,cross(difference(du[i],du.front()),chords_[i]));
+    const double dilation=dot(normal,dn);
+    add(dn,-dilation,normal);
+    const auto fn=dot(normal,force),dfn=dot(dn,force);
+    auto tangential=force;
+    add(tangential,-fn,normal);
+    Vec3 term{};
+    add(term,dq-offset_*dilation,tangential);
+    add(term,-offset_*dfn,normal);
+    add(term,-offset_*fn,dn);
+    for(std::size_t i=0;i<m;++i) {
+        const auto delta=difference(du[(i+1)%m],du[(i+m-1)%m]);
+        add(out[i],1.,cross(chords_[i],term));
+        add(out[i],offset_over_twice_area_,cross(delta,tangential));
+    }
+    return dfn;
+}
+
 CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
                            Formulation formulation) {
     CellGeometry g;
@@ -870,14 +1114,74 @@ CellGeometry cell_geometry(const std::vector<Vec3>& vertices,const std::vector<F
     return g;
 }
 
+std::vector<Vec3> affine_body_load(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
+                                   const Vec3& value,const std::array<Vec3,3>& gradient,const Vec3& origin) {
+    const auto n=vertices.size();
+    if(n<4||faces.size()<4) throw std::invalid_argument("Invalid VEM body load geometry");
+    // The cell and face means are auxiliary points only. Shift before
+    // averaging so translations of the reference mesh do not spoil volumes.
+    std::vector<Vec3> x(n),b(n),force(n);
+    Vec3 center{},mean{},cell_force{};
+    for(std::size_t i=0;i<n;++i) {
+        x[i]=difference(vertices[i],vertices.front());
+        const auto r=difference(vertices[i],origin);
+        for(int c=0;c<3;++c) {
+            b[i][c]=value[c]+dot(gradient[c],r);
+            if(!std::isfinite(b[i][c])) throw std::invalid_argument("Nonfinite VEM body field");
+        }
+        add(center,1./n,x[i]);
+        add(mean,1./n,b[i]);
+    }
+    for(const auto& face:faces) {
+        const auto m=face.size();
+        if(m<3) throw std::invalid_argument("Invalid VEM body load face");
+        Vec3 mid{},face_mean{},face_force{};
+        for(int id:face) {
+            add(mid,1./m,x.at(id));
+            add(face_mean,1./m,b[id]);
+        }
+        const auto ray=difference(mid,center);
+        for(std::size_t k=0;k<m;++k) {
+            const int i=face[k],j=face[(k+1)%m];
+            const auto area=cross(difference(x[i],mid),difference(x[j],mid));
+            // On T=(center,mid,i,j), integral lambda_a b equals
+            // |T| (sum_b b_b + b_a)/20. No local mass matrix is stored.
+            const double w=std::abs(dot(ray,area))/120.;
+            auto sum=mean;
+            add(sum,1.,face_mean);
+            add(sum,1.,b[i]);
+            add(sum,1.,b[j]);
+            const auto scatter=[&](Vec3& f,const Vec3& a) {
+                add(f,w,sum);
+                add(f,w,a);
+            };
+            scatter(cell_force,mean);
+            scatter(face_force,face_mean);
+            scatter(force[i],b[i]);
+            scatter(force[j],b[j]);
+        }
+        for(int id:face) add(force[id],1./m,face_force);
+    }
+    for(auto& f:force) {
+        add(f,1./n,cell_force);
+        for(double v:f) if(!std::isfinite(v)) throw std::invalid_argument("Nonfinite VEM body load");
+    }
+    return force;
+}
+
 Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& faces,
-                   Formulation formulation,int max_order,bool mixed_pressure) {
+                   Formulation formulation,int max_order,bool mixed_pressure,bool boundary_volume,
+                   double min_fan_jacobian) {
     const auto n=vertices.size();
     if(n<4||faces.size()<4||n>std::vector<double>().max_size()/9/n)
         throw std::runtime_error("Invalid VEM polyhedron size");
     const bool adaptive=formulation==Formulation::sfvem_adaptive;
     if(formulation!=Formulation::standard&&formulation!=Formulation::sfvem&&!adaptive)
         throw std::invalid_argument("Unknown VEM formulation");
+    if(min_fan_jacobian!=-1.&&!(boundary_volume&&min_fan_jacobian>=0.&&min_fan_jacobian<1.))
+        throw std::invalid_argument("min_fan_jacobian requires boundary_volume and a value in [0,1)");
+    if(boundary_volume&&(!mixed_pressure||!adaptive))
+        throw std::invalid_argument("Boundary volume requires mixed adaptive SFVEM");
     if(mixed_pressure&&formulation==Formulation::standard)
         throw std::invalid_argument("Mixed pressure requires SFVEM");
     if(adaptive&&(max_order<1||max_order>highest_order))
@@ -900,6 +1204,16 @@ Projection project(const std::vector<Vec3>& vertices,const std::vector<Face>& fa
         for(std::size_t j=0;j<n;++j)
             g.complement[i*n+j]=(i==j?1.0:0.0)-1.0/n-dot(offset[i],g.gradient[j]);
     g.mixed_pressure=mixed_pressure;
+    if(boundary_volume) {
+        auto boundary=std::make_shared<VolumeBoundary>();
+        boundary->x=vertices;
+        boundary->min_fan_jacobian=min_fan_jacobian;
+        for(const auto& v:vertices) add(boundary->mean,1./n,difference(v,vertices.front()));
+        boundary->faces=faces;
+        for(std::size_t i=0;i<faces.size();++i) if(g.reverse[i])
+            std::reverse(boundary->faces[i].begin(),boundary->faces[i].end());
+        g.boundary=std::move(boundary);
+    }
     if(formulation!=Formulation::standard) {
         for(auto& a:offset) for(auto& value:a) value/=h;
         for(int p=adaptive?1:2;p<=limit;++p) {
@@ -971,15 +1285,9 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
     // The split kernels at zero pressure use only mu=E/(2(1+nu)).
     // Supply (2mu,0) with mu=E/3 exactly, without evaluating K at nu=1/2.
     const double twice_mu=2*(young/3);
-    validate_state(g,u,twice_mu,0.);
+    const auto& q=incompressible_projection(g,u,pressure,twice_mu,law);
     const bool linear=law==SolidLaw::linear;
-    if(!g.quadratic||!g.mixed_pressure||(!linear&&!has_split_volume(law)))
-        throw std::invalid_argument("Incompressibility requires a mixed SFVEM projection and linear or split material");
-    if(!std::isfinite(pressure)) throw std::domain_error("Nonfinite SFVEM pressure");
-    const auto& q=*g.quadratic;
     const auto n=u.size(),m=3*n,size=m+1;
-    if(q.mode.empty()||q.mode.front().size()!=n||size>std::vector<double>().max_size()/size)
-        throw std::invalid_argument("Inconsistent incompressible SFVEM projection");
     Response out;
     out.force.resize(size);
     if(tangent) out.tangent.resize(size*size);
@@ -1001,6 +1309,11 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
         for(std::size_t a=0;a<n;++a) for(int i=0;i<3;++i)
             coupling[3*a+i]=-g.volume*q.mode[0][a][i];
     }
+    // Integrate the constant part analytically, including for very
+    // small shared faces. Retain all nonconstant cofactor moments.
+    const bool projected=!linear&&!g.boundary;
+    const auto uniform=projected?cofactor(H[0]):Tensor{};
+    if(projected) scatter(coupling,uniform,q.mode[0],-g.volume);
     std::vector<Vec3> grad(linear?0:n);
     samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
         double j;
@@ -1017,13 +1330,16 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
                 throw std::domain_error(error.what());
             }
             j=r.jacobian;
-            change+=w*deformation_volume_change(h);
+            if(projected) change+=w*deformation_volume_change(h);
             for(std::size_t a=0;a<n;++a) {
                 grad[a]={};
                 for(std::size_t k=0;k<phi.size();++k) add(grad[a],phi[k],q.mode[k][a]);
             }
-            const auto cof=cofactor(h,pressure,tangent?&r:nullptr);
-            scatter(coupling,cof,grad,-g.volume*w);
+            if(projected) {
+                auto cof=cofactor(h,pressure,tangent?&r:nullptr);
+                for(int j=0;j<9;++j) cof[j]-=uniform[j];
+                scatter(coupling,cof,grad,-g.volume*w);
+            }
             accumulate(out,r,grad,g.volume*w,storage);
             add_stretches(out,h,law,coeff,w);
             for(int i=0;i<9;++i) out.cauchy[i]+=w*r.cauchy[i];
@@ -1034,13 +1350,117 @@ Response evaluate_incompressible(const Projection& g,const std::vector<Vec3>& u,
     // B = -d(int theta)/du. Add B^T p after integrating the material
     // response so even a large pressure does not pollute the strain energy.
     for(int i=0;i<3;++i) out.cauchy[4*i]-=pressure;
-    out.force[m]=-g.volume*static_cast<double>(change);
+    if(g.boundary&&!linear) {
+        const auto flux=boundary_flux(g,u,coupling,pressure,tangent?&out.tangent:nullptr);
+        out.force[m]=flux.residual;
+        out.min_fan_jacobian=flux.min_fan_jacobian;
+    } else out.force[m]=-g.volume*static_cast<double>(change);
     for(std::size_t i=0;i<m;++i) {
         out.force[i]+=pressure*coupling[i];
         if(tangent) out.tangent[i*size+m]=out.tangent[m*size+i]=coupling[i];
     }
     check_response(out);
     return out;
+}
+
+std::vector<double> apply_incompressible_tangent(const Projection& g,const std::vector<Vec3>& u,double pressure,
+                                                const std::vector<Vec3>& direction,double pressure_direction,
+                                                double young,SolidLaw law,const SolidCoefficients& coeff) {
+    const double twice_mu=2*(young/3);
+    const double material_pressure=g.boundary?0.:pressure;
+    const auto& q=incompressible_projection(g,u,pressure,twice_mu,law);
+    if(direction.size()!=u.size()) throw std::invalid_argument("Expected a full nodal direction");
+    if(!std::isfinite(pressure_direction)) throw std::domain_error("Nonfinite SFVEM pressure direction");
+    const auto dH=gradient_modes(q,direction);
+    std::vector<double> action(3*u.size()+1);
+    if(law==SolidLaw::linear) {
+        // The state-independent derivative needs just the direction modes.
+        for(std::size_t k=0;k<dH.size();++k) {
+            auto dp=linear_material(dH[k],twice_mu,0.,false,true).first_piola;
+            if(!k) for(int i=0;i<3;++i) dp[4*i]-=pressure_direction;
+            scatter(action,dp,q.mode[k],g.volume);
+        }
+        action.back()=-g.volume*(dH[0][0]+dH[0][4]+dH[0][8]);
+    } else {
+        const auto H=gradient_modes(q,u);
+        Modes moments(H.size());
+        const auto uniform=g.boundary?Tensor{}:cofactor(H[0]);
+        long double change=0;
+        for(int i=0;i<9;++i) {
+            moments[0][i]=-pressure_direction*uniform[i];
+            change+=uniform[i]*dH[0][i];
+        }
+        samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
+            const auto dh=reconstruct(dH,phi);
+            // The fixed-p constitutive action already includes -p D(cof F)[dh].
+            Tensor dp{};
+            try {
+                if(is_split_nhk(law)) {
+                    const auto r=mixed_nhk_from_displacement_gradient(h,twice_mu,0.,material_pressure,true);
+                    for(int i=0;i<9;++i) for(int j=0;j<9;++j) dp[i]+=r.tangent[9*i+j]*dh[j];
+                } else dp=mixed_passive_solid_action(h,dh,twice_mu,0.,law,coeff,material_pressure);
+            } catch(const StepRejected& error) {
+                throw std::domain_error(error.what());
+            }
+            // Use the same cofactor for both off-diagonal blocks. No pp term.
+            if(!g.boundary) {
+                const auto cof=cofactor(h);
+                for(int i=0;i<9;++i) {
+                    const double variation=cof[i]-uniform[i];
+                    dp[i]-=pressure_direction*variation;
+                    change+=w*variation*dh[i];
+                }
+            }
+            for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
+                moments[k][i]+=w*phi[k]*dp[i];
+        });
+        for(std::size_t k=0;k<moments.size();++k) scatter(action,moments[k],q.mode[k],g.volume);
+        if(g.boundary) boundary_action(g,u,pressure,direction,pressure_direction,action);
+        else action.back()=-g.volume*static_cast<double>(change);
+    }
+    for(double x:action) if(!std::isfinite(x)) throw std::domain_error("Nonfinite SFVEM saddle action");
+    return action;
+}
+
+std::vector<double> apply_affine_incompressible_tangent(const Projection& g,const Tensor& h,
+        double pressure,const std::vector<Vec3>& direction,double pressure_direction,
+        double young,SolidLaw law,const SolidCoefficients& coeff) {
+    if(law==SolidLaw::linear)
+        return apply_incompressible_tangent(g,direction,pressure,direction,pressure_direction,young,law,coeff);
+    const double twice_mu=2*(young/3);
+    const double material_pressure=g.boundary?0.:pressure;
+    const auto& q=incompressible_projection(g,direction,pressure,twice_mu,law);
+    if(!std::isfinite(pressure_direction)) throw std::domain_error("Nonfinite SFVEM pressure direction");
+    // <phi_i phi_j> = delta_ij. At constant F the fixed-pressure material
+    // tangent is shared by all modes. Only phi_0 = 1 couples to P0 pressure.
+    HyperelasticResponse r;
+    try {
+        r=is_split_nhk(law)?mixed_nhk_from_displacement_gradient(h,twice_mu,0.,material_pressure,true)
+            :mixed_passive_solid_from_gradient(h,twice_mu,0.,law,coeff,material_pressure,true);
+    } catch(const StepRejected& error) {
+        throw std::domain_error(error.what());
+    }
+    const auto dH=gradient_modes(q,direction);
+    const auto cof=g.boundary?Tensor{}:cofactor(h);
+    std::vector<double> action(3*direction.size()+1);
+    for(std::size_t k=0;k<dH.size();++k) {
+        Tensor dp{};
+        for(int i=0;i<9;++i) {
+            for(int j=0;j<9;++j) dp[i]+=r.tangent[9*i+j]*dH[k][j];
+            if(!k) dp[i]-=pressure_direction*cof[i];
+        }
+        scatter(action,dp,q.mode[k],g.volume);
+    }
+    if(g.boundary) {
+        std::vector<Vec3> u(direction.size());
+        for(std::size_t a=0;a<u.size();++a) {
+            const auto x=difference(g.boundary->x[a],g.boundary->x.front());
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j) u[a][i]+=h[3*i+j]*x[j];
+        }
+        boundary_action(g,u,pressure,direction,pressure_direction,action);
+    } else action.back()=-g.volume*std::inner_product(cof.begin(),cof.end(),dH[0].begin(),0.);
+    for(double x:action) if(!std::isfinite(x)) throw std::domain_error("Nonfinite SFVEM affine saddle action");
+    return action;
 }
 
 std::vector<double> apply_tangent(const Projection& g,const std::vector<Vec3>& u,
@@ -1061,4 +1481,262 @@ std::vector<double> tangent_diagonal(const Projection& g,const std::vector<Vec3>
     if(force) *force=std::move(r.force);
     return std::move(r.tangent);
 }
+
+namespace {
+// Use exactly the projected F and quadrature of the element pressure
+// equation. Only the derivative of volume is needed, even for fiber laws.
+std::vector<double> volume_row(const Projection& g,const std::vector<Vec3>& u,SolidLaw law,
+                               std::vector<double>& affine_flux) {
+    const auto& q=incompressible_projection(g,u,0.,2.,law);
+    const auto H=gradient_modes(q,u);
+    if(g.boundary) {
+        samples(q,H,[](Tensor f,const auto&,double) {
+            for(int c=0;c<3;++c) f[4*c]+=1.;
+            checked_jacobian(f);
+        });
+        std::vector<double> row;
+        boundary_flux(g,u,row);
+        return row;
+    }
+    Modes moments(H.size());
+    // Only phi_0 has nonzero mean. Integrate a constant cofactor exactly
+    // so quadrature roundoff on large neighbors cannot swamp tiny faces.
+    const auto mean=cofactor(H[0]);
+    moments.front()=mean;
+    // For an affine state the exact face flux involves the constant
+    // gradient only. Roundoff in the higher modes can exceed the flux
+    // tolerance on a very small face next to two large cells. Use this
+    // identity only for the gauge test, comparing L2 norms in the
+    // orthonormal basis. The actual Schur matrix keeps every mode.
+    double uniform=0.,variation=0.;
+    for(double v:H.front()) uniform=std::hypot(uniform,v);
+    for(std::size_t k=1;k<H.size();++k)
+        for(double v:H[k]) variation=std::hypot(variation,v);
+    if(variation<=tol*uniform) {
+        affine_flux.assign(3*u.size(),0.);
+        scatter(affine_flux,mean,q.mode.front(),-g.volume);
+    }
+    samples(q,H,[&](const Tensor& h,const auto& phi,double w) {
+        auto f=h;
+        for(int c=0;c<3;++c) f[4*c]+=1.;
+        checked_jacobian(f);
+        const auto cof=cofactor(h);
+        for(std::size_t k=0;k<phi.size();++k) for(int i=0;i<9;++i)
+            moments[k][i]+=w*phi[k]*(cof[i]-mean[i]);
+    });
+    std::vector<double> row(3*u.size());
+    for(std::size_t k=0;k<H.size();++k) scatter(row,moments[k],q.mode[k],-g.volume);
+    return row;
+}
+} // namespace
+
+PressureSpectrum pressure_spectrum(const std::vector<Vec3>& x,const std::vector<std::vector<Face>>& cells,
+                                   const std::vector<std::array<int,3>>& fixed,Formulation formulation,int max_order,
+                                   const std::vector<Vec3>& displacement,const std::vector<SolidLaw>& laws,
+                                   const std::vector<NormalFace>& normal_faces,bool boundary_volume,
+                                   double min_fan_jacobian) {
+    if(cells.empty()||x.empty()||x.size()!=fixed.size()||formulation==Formulation::standard)
+        throw std::invalid_argument("Pressure spectrum requires a complete SFVEM mesh and constraint masks");
+    if(cells.size()>128||x.size()>8192)
+        throw std::invalid_argument("Dense pressure spectrum limited to 128 cells and 8192 vertices");
+    if((!displacement.empty()||!laws.empty())&&(displacement.size()!=x.size()||laws.size()!=cells.size()))
+        throw std::invalid_argument("Pressure spectrum requires full displacements and one law per cell");
+    PressureSpectrum result;
+    std::vector<int> parent(x.size());
+    std::vector<int> uses(x.size());
+    std::iota(parent.begin(),parent.end(),0);
+    const auto root=[&](int i) {
+        while(parent[i]!=i) {
+            parent[i]=parent[parent[i]];
+            i=parent[i];
+        }
+        return i;
+    };
+
+    // T(u) maps free increments to physical xyz components. Restrict both
+    // the reference metric A0 and the current coupling B(u) to this tangent
+    // space. The curvature of the constraint belongs only in Newton's J.
+    using Row=std::vector<std::pair<int,double>>;
+    std::vector<std::array<Row,3>> transform(x.size());
+    std::vector<int> source;
+    std::vector<const NormalFace*> center(x.size());
+    for(const auto& face:normal_faces) {
+        const int i=face.center;
+        if(i<0||std::size_t(i)>=x.size()||center[i]||fixed[i]!=std::array<int,3>{}||
+           face.corners.size()<3||!(std::abs(length(face.normal)-1.)<1.e-11))
+            throw std::invalid_argument("Invalid normal face for pressure spectrum");
+        center[i]=&face;
+    }
+    for(std::size_t i=0;i<x.size();++i) if(!center[i]) {
+        for(int k=0;k<3;++k) if(!fixed[i][k]) {
+            transform[i][k].emplace_back(source.size(),1.);
+            source.push_back(static_cast<int>(i));
+        }
+    }
+    for(const auto& face:normal_faces) {
+        auto& rows=transform[face.center];
+        auto corners=face.corners;
+        std::sort(corners.begin(),corners.end());
+        if(std::adjacent_find(corners.begin(),corners.end())!=corners.end())
+            throw std::invalid_argument("Repeated normal face corner");
+        for(int i:corners)
+            if(i<0||std::size_t(i)>=x.size()||center[i])
+                throw std::invalid_argument("Invalid normal face corner");
+        Vec3 normal=face.normal;
+        std::vector<Tensor> blocks;
+        if(!displacement.empty()) {
+            // Sorting was only for duplicate detection. The moving normal
+            // needs the original cyclic order, including on concave faces.
+            std::vector<Vec3> X,U;
+            Vec3 delta=displacement[face.center];
+            double radius=0.,amplitude=length(delta);
+            for(int i:face.corners) {
+                X.push_back(x[i]);
+                U.push_back(displacement[i]);
+                add(delta,-1./corners.size(),displacement[i]);
+                radius=std::max(radius,length(difference(x[i],x[face.center])));
+                amplitude=std::max(amplitude,length(displacement[i]));
+            }
+            if(face.follower) normal=NormalKinematics(X,U,0.).normal;
+            const double q=dot(normal,delta);
+            add(delta,-q,normal);
+            if(!(length(delta)<=1.e-11*std::max(radius,std::abs(q))+tol*amplitude*corners.size()))
+                throw std::invalid_argument("Face center displacement violates the normal trace");
+            if(face.follower) blocks=NormalKinematics(X,U,q).jacobian;
+        }
+        for(std::size_t a=0;a<face.corners.size();++a) {
+            const int i=face.corners[a];
+            for(int j=0;j<3;++j) if(!fixed[i][j]) {
+                const int column=transform[i][j].front().first;
+                if(blocks.empty()) rows[j].emplace_back(column,1./corners.size());
+                else for(int k=0;k<3;++k) {
+                    const double w=blocks[a][3*k+j];
+                    if(w!=0.) rows[k].emplace_back(column,w);
+                }
+            }
+        }
+        for(int k=0;k<3;++k) rows[k].emplace_back(source.size(),normal[k]);
+        source.push_back(face.center);
+    }
+    const int nd=result.free_dofs=static_cast<int>(source.size());
+    if(nd>1200) throw std::invalid_argument("Dense pressure spectrum limited to 1200 free displacement components");
+    using Dense=std::vector<std::vector<double>>;
+    const int np=static_cast<int>(cells.size());
+    Dense a(nd,std::vector<double>(nd)),b(np,std::vector<double>(nd));
+    std::vector<double> flux(nd),magnitude(x.size());
+    for(int e=0;e<np;++e) {
+        auto faces=cells[e];
+        std::vector<int> ids;
+        std::vector<const Row*> rows;
+        std::vector<Vec3> local,u;
+        for(auto& face:faces) for(auto& i:face) {
+            const int j=static_cast<int>(std::find(ids.begin(),ids.end(),i)-ids.begin());
+            if(j==static_cast<int>(ids.size())) {
+                if(i<0||std::size_t(i)>=x.size()) throw std::invalid_argument("Invalid spectrum vertex");
+                if(!ids.empty()) parent[root(i)]=root(ids.front());
+                ++uses[i];
+                ids.push_back(i);
+                local.push_back(x[i]);
+                if(!displacement.empty()) u.push_back(displacement[i]);
+                for(const auto& row:transform[i]) rows.push_back(&row);
+            }
+            i=j;
+        }
+        for(int i:ids) if(center[i]) for(int corner:center[i]->corners)
+            if(std::find(ids.begin(),ids.end(),corner)==ids.end())
+                throw std::invalid_argument("Normal face corner missing from adjacent cell");
+        // At mu=1 use A0 = Kdev(0) + B(0)^T M^-1 B(0). The state-dependent
+        // B(u) enters the Schur numerator only. No pressure penalty is added.
+        const auto g=project(local,faces,formulation,max_order,true,boundary_volume,min_fan_jacobian);
+        const auto r=evaluate_incompressible(g,std::vector<Vec3>(local.size()),0.,3.,SolidLaw::linear,true);
+        const int m=static_cast<int>(rows.size());
+        const auto* p=r.tangent.data()+m*(m+1);
+        std::vector<double> current,affine_flux;
+        if(!laws.empty()&&laws[e]!=SolidLaw::linear) current=volume_row(g,u,laws[e],affine_flux);
+        const auto* coupling=current.empty()?p:current.data();
+        const auto* gauge=affine_flux.empty()?coupling:affine_flux.data();
+        for(int i=0;i<m;++i) for(const auto& [d,w]:*rows[i]) {
+            const double t=w*coupling[i];
+            flux[d]+=w*gauge[i];
+            // Scale before projecting onto n. Even if a quarter turn
+            // annihilates the normal coupling, its roundoff is measured
+            // against the magnitude of the full pressure traction.
+            const auto* f=gauge+3*(i/3);
+            magnitude[source[d]]+=std::abs(w)*(std::abs(f[0])+std::abs(f[1])+std::abs(f[2]));
+            b[e][d]+=t/std::sqrt(g.volume);
+            for(int j=0;j<m;++j) for(const auto& [other,v]:*rows[j])
+                a[d][other]+=w*v*(r.tangent[i*(m+1)+j]+p[i]*p[j]/g.volume);
+        }
+    }
+    if(std::find(uses.begin(),uses.end(),0)!=uses.end()) throw std::invalid_argument("Unused spectrum vertex");
+    for(const auto& face:normal_faces) if(uses[face.center]!=2)
+        throw std::invalid_argument("Expected a shared normal face");
+    // Each connected body can have a separate hydrostatic gauge. A free
+    // boundary or a changed configuration can determine its pressure.
+    // Test B(u)^T 1 before quotienting, independent of the pressure pin.
+    std::vector<bool> constant(x.size(),true);
+    for(int d=0;d<nd;++d) {
+        const int i=source[d];
+        if(std::abs(flux[d])>1.e-11*magnitude[i]) constant[root(i)]=false;
+    }
+    for(std::size_t i=0;i<x.size();++i)
+        if(parent[i]==static_cast<int>(i)&&constant[i]) ++result.constant_modes;
+
+    // A=LL^T. The Gram matrix of M^(-1/2) B L^(-T) has eigenvalues beta^2.
+    for(int i=0;i<nd;++i) {
+        for(int j=0;j<=i;++j) {
+            double d=a[i][j];
+            for(int k=0;k<j;++k) d-=a[i][k]*a[j][k];
+            if(i==j&&!(d>1.e-12*a[i][i]&&d>0.)) throw std::runtime_error("Singular SFVEM strain norm");
+            a[i][j]=i==j?std::sqrt(d):d/a[j][j];
+        }
+        for(auto& v:b) {
+            for(int k=0;k<i;++k) v[i]-=a[i][k]*v[k];
+            v[i]/=a[i][i];
+        }
+    }
+    Dense s(np,std::vector<double>(np));
+    for(int i=0;i<np;++i) for(int j=0;j<=i;++j) {
+        for(int k=0;k<nd;++k) s[i][j]+=b[i][k]*b[j][k];
+        s[j][i]=s[i][j];
+    }
+    double scale=1.;
+    for(int i=0;i<np;++i) scale=std::max(scale,s[i][i]);
+    // Cyclic symmetric Jacobi rotations for the small pressure space.
+    for(int sweep=0;sweep<50;++sweep) {
+        bool converged=true;
+        for(int i=0;i<np;++i) for(int j=0;j<i;++j) {
+            if(std::abs(s[i][j])<=1.e-14*scale) continue;
+            converged=false;
+            const double z=.5*(s[j][j]-s[i][i])/s[i][j];
+            const double t=std::copysign(1./(std::abs(z)+std::hypot(1.,z)),z);
+            const double c=1./std::hypot(1.,t);
+            s[i][i]-=t*s[i][j];
+            s[j][j]+=t*s[i][j];
+            s[i][j]=s[j][i]=0.;
+            for(int k=0;k<np;++k) if(k!=i&&k!=j) {
+                const double u=s[k][i],v=s[k][j];
+                s[k][i]=s[i][k]=c*(u-t*v);
+                s[k][j]=s[j][k]=c*(v+t*u);
+            }
+        }
+        if(converged) {
+            auto& values=result.eigenvalues;
+            for(int i=0;i<np;++i) {
+                const double d=s[i][i];
+                if(!std::isfinite(d)||d< -1.e-11*scale||(laws.empty()&&d>1.+1.e-11))
+                    throw std::runtime_error("Invalid pressure spectrum");
+                values.push_back(d);
+            }
+            std::sort(values.begin(),values.end());
+            const int nullity=static_cast<int>(std::upper_bound(values.begin(),values.end(),1.e-10)-values.begin());
+            if(nullity<result.constant_modes) throw std::runtime_error("Inconsistent pressure gauge count");
+            result.extra_null=nullity-result.constant_modes;
+            if(!result.extra_null&&nullity<np) result.beta=std::sqrt(values[nullity]);
+            return result;
+        }
+    }
+    throw std::runtime_error("Pressure spectrum did not converge");
+}
+
 } // namespace eonsim::vem3d

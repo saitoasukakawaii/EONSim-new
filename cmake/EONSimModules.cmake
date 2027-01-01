@@ -144,6 +144,7 @@ if(EONSIM_ENABLE_CUDA)
 endif()
 
 eonsim_module(kernels SOURCES
+    src/physics/heat_mass3d_element.cpp
     src/physics/scalar_operators.cpp
     src/physics/stokes2d_element.cpp
     src/physics/scalar_hex_element.cpp
@@ -174,8 +175,14 @@ eonsim_module(io SOURCES
     PUBLIC_DEPS MPI::MPI_CXX
     PRIVATE_DEPS EONSimHDF5)
 
+eonsim_module(topopt_filter SOURCES
+    src/topopt/density.cpp
+    src/topopt/halo.cpp
+    PUBLIC_DEPS MPI::MPI_CXX)
+
 eonsim_module(physics SOURCES
     ${_eonsim_gpu_fsi_sources}
+    src/topopt/optimizer.cpp
     src/physics/fsi_pressure_operators.cpp
     src/physics/fsi_diagnostics.cpp
     src/physics/fsi.cpp
@@ -197,6 +204,7 @@ eonsim_module(physics SOURCES
     src/physics/motion.cpp
     src/physics/ale.cpp
     src/physics/solid.cpp
+    src/physics/thermoelastic.cpp
     src/physics/fluid.cpp
     src/physics/fluid_boundary.cpp
     src/physics/poisson.cpp
@@ -205,10 +213,11 @@ eonsim_module(physics SOURCES
     src/physics/scalar_p2.cpp
     src/physics/scalar2d.cpp
     src/physics/stokes2d.cpp
+    src/physics/heat_mass3d.cpp
     src/physics/scalar3d.cpp
     src/physics/scalar_hex.cpp
     src/physics/reference_interface.cpp
-    PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_config eonsim_io
+    PUBLIC_DEPS eonsim_algebra eonsim_kernels eonsim_config eonsim_io eonsim_topopt_filter
     PRIVATE_DEPS ${_eonsim_cuda_runtime})
 if(EONSIM_ENABLE_CUDA)
     target_sources(eonsim_physics PRIVATE $<TARGET_OBJECTS:eonsim_cuda_physics_objects>)
