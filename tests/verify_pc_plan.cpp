@@ -3721,6 +3721,140 @@ void verify_physical_coarse(MPI_Comm comm,int rank,int size) {
     check(comm,caught,"invalid or inconsistent solid rank accepted");
 }
 
+// Check the space PETSc actually sees, including the distinct Schur P.
+void check_field_space(MPI_Comm comm,KSP solver,const AlgebraLayout& layout,const PcBlock& block,
+                       int expected,bool collapsed) {
+    Mat a=nullptr,p=nullptr; EONSIM_PETSC(KSPGetOperators(solver,&a,&p));
+    MatNullSpace space=nullptr,exact=nullptr;
+    EONSIM_PETSC(MatGetNearNullSpace(p,&space));
+    MatNullSpace on_a=nullptr;
+    EONSIM_PETSC(MatGetNearNullSpace(a,&on_a));
+    EONSIM_PETSC(MatGetNullSpace(p,&exact));
+    check(comm,space&&space==on_a&&!exact,"Missing near space or unexpected exact nullspace");
+    PetscInt n=0; const Vec* vectors=nullptr; PetscBool constant=PETSC_FALSE;
+    EONSIM_PETSC(MatNullSpaceGetVecs(space,&constant,&n,&vectors));
+    check(comm,!constant&&n==expected,"Wrong FSI near-mode rank");
+    bool good=true;
+    for(int i=0;i<n;++i) for(int j=0;j<=i;++j) {
+        PetscScalar dot=0;
+        EONSIM_PETSC(VecDot(vectors[i],vectors[j],&dot));
+        good=good&&std::abs(dot-(i==j?1.:0.))<1.e-12;
+    }
+    // Independently form translations and e_axis cross x about the world origin.
+    PetscOwner<Vec,VecDestroy> trial;
+    EONSIM_PETSC(MatCreateVecs(p,trial.put(),nullptr));
+    for(int j=0;j<(collapsed?3:expected);++j) {
+        PetscScalar* values=nullptr;
+        EONSIM_PETSC(VecGetArray(trial.get(),&values));
+        for(std::size_t i=0;i<block.root_rows.size();++i) {
+            const auto k=block.root_rows[i]-layout.begin;
+            const auto& key=layout.owned_semantics[k];
+            const auto& x=layout.owned_reference_coordinates[k];
+            const double rotation[3][3]={{0.,-x[2],x[1]},{x[2],0.,-x[0]},{-x[1],x[0],0.}};
+            values[i]=key.kind==DofEntity::boundary?0.:
+                j<3?double(j==key.component):rotation[j-3][key.component];
+        }
+        EONSIM_PETSC(VecRestoreArray(trial.get(),&values));
+        EONSIM_PETSC(MatNullSpaceRemove(space,trial.get()));
+        PetscReal norm=0.; EONSIM_PETSC(VecNorm(trial.get(),NORM_2,&norm));
+        good=good&&norm<1.e-10;
+    }
+    check(comm,good,"Field basis is not orthonormal or does not span the physical modes");
+}
+
+void verify_fsi_field_spaces(MPI_Comm comm,int rank,int size) {
+    using D=DofDomain; using Q=DofQuantity; using E=DofEntity;
+    AlgebraLayout layout;
+    // Nonconsecutive, permuted components and a pressure-free rank. Include
+    // a WK3 port in the pressure IS so an indiscriminate all-ones vector fails.
+    for(int i=0;i<8;++i) if(i%size==rank) {
+        const std::array<double,3> x{{10.+(i&1),-3.+((i>>1)&1),.25*((i>>2)&1)}};
+        const auto add=[&](D d,Q q,int c,E e=E::vertex) {
+            layout.owned_semantics.push_back({i,d,q,e,static_cast<std::uint16_t>(c),0,1});
+            layout.owned_reference_coordinates.push_back(x);
+        };
+        if(i%2==0) add(D::fluid,Q::pressure,0);
+        for(auto c:{2,0,1}) {
+            if(i!=1||c!=0) add(D::mesh,Q::displacement,c);
+            if(i!=2||c!=1) add(D::solid,Q::velocity,c);
+            if(i!=0||c!=2) add(D::fluid,Q::velocity,c);
+        }
+        if(i==0) add(D::fluid,Q::pressure,0,E::boundary);
+    }
+    layout.owned=static_cast<PetscInt>(layout.owned_semantics.size());
+    PetscOwner<Mat,MatDestroy> matrix;
+    EONSIM_PETSC(MatCreateAIJ(comm,layout.owned,layout.owned,PETSC_DETERMINE,PETSC_DETERMINE,
+                              3,nullptr,0,nullptr,matrix.put()));
+    PetscInt end=0;
+    EONSIM_PETSC(MatGetOwnershipRange(matrix.get(),&layout.begin,&end));
+    EONSIM_PETSC(MatGetSize(matrix.get(),&layout.global,nullptr));
+    std::map<std::pair<D,Q>,PetscInt> previous;
+    for(PetscInt i=layout.begin;i<end;++i) {
+        layout.local_to_global.push_back(i);
+        EONSIM_PETSC(MatSetValue(matrix.get(),i,i,2.,INSERT_VALUES));
+        // Nondiagonal field operators exercise actual GAMG setup. Keep
+        // pressure diagonal, including ranks with no pressure vertices.
+        const auto& key=layout.owned_semantics[i-layout.begin];
+        if(key.quantity==Q::pressure) continue;
+        const auto field=std::make_pair(key.domain,key.quantity);
+        if(previous.count(field)) {
+            EONSIM_PETSC(MatSetValue(matrix.get(),i,previous.at(field),-.1,INSERT_VALUES));
+            EONSIM_PETSC(MatSetValue(matrix.get(),previous.at(field),i,-.1,INSERT_VALUES));
+        }
+        previous[field]=i;
+    }
+    EONSIM_PETSC(MatAssemblyBegin(matrix.get(),MAT_FINAL_ASSEMBLY));
+    EONSIM_PETSC(MatAssemblyEnd(matrix.get(),MAT_FINAL_ASSEMBLY));
+    const auto plain=make_pc_plan(comm,layout,"physics");
+    check(comm,!plain.child("mesh").near_modes,"FSI near space must be opt-in");
+    ScopedOptions options;
+    options.set("-pc_plan_fsi_near_nullspace","true");
+    for(int test=0;test<3;++test) {
+        layout.ale_elasticity=test!=0;
+        const bool collapsed=test==2;
+        if(collapsed) for(auto& point:layout.owned_reference_coordinates) point={{1.,2.,3.}};
+        const auto plan=make_pc_plan(comm,layout,"physics");
+        PetscOwner<KSP,KSPDestroy> solver;
+        EONSIM_PETSC(KSPCreate(comm,solver.put()));
+        EONSIM_PETSC(KSPSetType(solver.get(),KSPFGMRES));
+        EONSIM_PETSC(KSPSetTolerances(solver.get(),1.e-12,1.e-13,PETSC_DEFAULT,40));
+        configure_pc_plan(comm,solver.get(),matrix.get(),plan);
+        solve_exact(comm,solver.get(),matrix.get(),"fsi-field-modes");
+        if(test==1) {
+            EONSIM_PETSC(MatScale(matrix.get(),1.25));
+            EONSIM_PETSC(KSPSetOperators(solver.get(),matrix.get(),matrix.get()));
+            solve_exact(comm,solver.get(),matrix.get(),"fsi-field-modes-refresh");
+        }
+        const auto fluid=child_solver(comm,solver.get(),0);
+        for(KSP child:{child_solver(comm,fluid,0,true),child_solver(comm,solver.get(),1),child_solver(comm,solver.get(),2)}) {
+            PC pc=nullptr; PetscBool uses_gamg=PETSC_FALSE;
+            EONSIM_PETSC(KSPGetPC(child,&pc));
+            EONSIM_PETSC(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc),PCGAMG,&uses_gamg));
+            check(comm,uses_gamg,"Expected GAMG on the nondiagonal vector field");
+        }
+        const auto& f=plan.child("fluid");
+        check_field_space(comm,child_solver(comm,fluid,0,true),layout,f.child("velocity"),3,false);
+        check_field_space(comm,child_solver(comm,fluid,1,true),layout,f.child("pressure"),1,false);
+        check_field_space(comm,child_solver(comm,solver.get(),1),layout,plan.child("solid"),collapsed?3:6,collapsed);
+        check_field_space(comm,child_solver(comm,solver.get(),2),layout,plan.child("mesh"),test==1?6:3,collapsed);
+    }
+    if(size>1) {
+        layout.ale_elasticity=rank!=0;
+        bool mismatch=false;
+        try { (void)make_pc_plan(comm,layout,"physics"); } catch(const std::runtime_error&) {mismatch=true;}
+        check(comm,mismatch,"Rank-dependent ALE law was accepted");
+        layout.ale_elasticity=true;
+    }
+    options.set("-pc_plan_rcr_ports","true");
+    const auto bulk=make_pc_plan(comm,layout,"physics");
+    check(comm,bulk.split(0).child("mesh").near_modes==6,"Lost ALE law in RCR bulk plan");
+    if(!rank) layout.owned_reference_coordinates.clear();
+    bool rejected=false;
+    try { (void)make_pc_plan(comm,layout,"physics"); } catch(const std::runtime_error&) {rejected=true;}
+    check(comm,rejected,"Missing rotation geometry was accepted");
+    if(!rank) std::cout<<"FSI field near spaces passed on "<<size<<" rank(s)\n";
+}
+
 void run(MPI_Comm comm) {
     verify_projection(comm,false);
     verify_projection(comm,true);
@@ -3729,6 +3863,7 @@ void run(MPI_Comm comm) {
     verify_factor_actions();
     int rank,size; MPI_Comm_rank(comm,&rank); MPI_Comm_size(comm,&size);
     check(comm,size==1||size==2||size==4,"Expected 1/2/4 ranks");
+    verify_fsi_field_spaces(comm,rank,size);
     verify_ras_scratch(comm,rank);
     verify_balanced_solid(comm,rank,size);
     verify_physical_coarse(comm,rank,size);
@@ -4527,9 +4662,14 @@ static void nest_parity(MPI_Comm comm) {
 int main(int argc,char** argv) {
     PetscInitialize(&argc,&argv,nullptr,nullptr);
     int result=0;
-    PetscBool frozen=PETSC_FALSE;
+    PetscBool frozen=PETSC_FALSE,fields=PETSC_FALSE;
     PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_frozen_spectral",&frozen,nullptr));
+    PetscCall(PetscOptionsGetBool(nullptr,nullptr,"-pc_test_fsi_near_only",&fields,nullptr));
     if(frozen) result=frozen_spectral::run();
+    else if(fields) try {
+        int rank,size; MPI_Comm_rank(PETSC_COMM_WORLD,&rank); MPI_Comm_size(PETSC_COMM_WORLD,&size);
+        verify_fsi_field_spaces(PETSC_COMM_WORLD,rank,size);
+    } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';result=1;}
     else try {nest_parity(PETSC_COMM_WORLD);run(PETSC_COMM_WORLD);} catch(const std::exception& e) {std::cerr<<e.what()<<'\n';result=1;}
     PetscFinalize();return result;
 }
