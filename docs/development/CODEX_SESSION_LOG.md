@@ -26,6 +26,72 @@ done
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
 
+## 2026-12-31 | 三维流体 VEM 的 RCR 出口与回流
+
+基于 5a0752a，702bd9b 给出离散 RCR 阻抗及功率分解，816a2b1 保留主分支 #237 的固体修改及双方记录，013fe1a 开放二次面迹，71b91ea 引入整体压力行，71da7f4 增加回流稳定项及分块对照，92b2c2b 补足解析解和周期后处理。详见[推导和验证](../../website/drafts/vem-flow3d-rcr.md)。
+
+- 原双端速度模型无法测量阻抗反馈。新出口释放内部二次迹，保留端环约束并在流量中计入给定值。固定管有自然出口时也需保留全部压力均值。计算中观察到净回流，另加可关闭的局部回流耗散与切线，保留有符号净通量。
+- 本地 GCC 14.2、Open MPI 5.0.7，直接编译 `-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，使用匹配的临时 MPI 头并链接 `libmpi.so.40`。执行 `build/rcrlaw/ale2` 和 `mpiexec -n 2 build/rcrverify/verify_vem_flow3d_vessel2`，固定与弹性入口、出口及运动壁净通量误差分别为 1.94e-15 和 2.10e-15。另以 1、2、4 进程运行该出口子集，通过空分区检查。双进程完整日志在本地临时目录 `build/rcrverify/verify_vem_flow3d_vessel2.log`。
+- `mpiexec -n 2 build/rcr2/bdf2` 验证常加速流绝对压力、正反面序、回流功与方向导数及既有时间加密，日志 `build/rcr2/bdf2.log`。独立局部切线抽查在扰动 1e-6 时最大绝对差 1.66e-11。符号切换发生在片内时未作精确分片积分。用临时配置的 PETSc 3.23.7 头执行 CLI、后端和 PETSc 回归的 GCC 语法检查通过，运行依赖仓库 Release CI。
+- `python3 tests/test_ci_selection.py -k vem` 通过 3 项。`python3 tests/verify_vem_flow3d.py --executable build/rcr2/flow3d --mpiexec mpiexec --ranks 1 2 4` 共 44 次通过，RCR 全部物理输出与诊断量跨进程数最大绝对差为 8.87e-12，见 `build/rcr2/cli.log`。
+- `mpiexec -n 2 build/rcr2/flow3d quadratic-rcr build/rcr2/pulse 8 80 --bdf2 > build/rcr2/pulse.log` 后运行 `python3 cases/vem_flow3d/rcr_cycles.py build/rcr2/pulse.log`。十周期均完成，最大离散散度 L² 为 8.14e-13。第 9 与第 10 周期同相位壁位移分量最大差 1.29e-3 m，未达到周期稳态。此处为合成验证参数。
+- 后续在 e77564a 对 16 单元直管做整体残量的独立方向差分。以全局未知量编号 i 生成试算值 `0.04*cos(1.1*i)` 和方向 `sin(2.3*i+0.123)`。当前步长 0.04，前一步 0.03，两层历史速度、位移为零。电容历史 0.003、0.002。模型 `RCR{.35,1.4,.2,.001,.002}`，回流系数 0.5，体力为 `(yt,0.3xz,y²)`。扰动从 1e-5 减至 1e-7，壁速度方向误差保持在 3.79e-6。仅把逐坐标的几何探针缩小十倍可使误差降到 1.34e-11，定位到最大顶点距离的分支切换。2df25bb 按当前最长顶点对确定尺度梯度，并列时取平均。临时诊断 `mpiexec -n 2 build/shape/jac` 在扰动 1e-5 时，壁速度与混合方向误差分别为 1.36e-11 和 1.53e-12，记录见本地 `build/shape/jac.log`。此临时诊断不随仓库分发。已纳入 `vem_flow3d_bdf2_mpi2` 的是并列与近并列直径回归。
+
+## 2026-12-31 | 流体 VEM 的变步长 BDF2 与压力 Schur 预条件
+
+从 5f59dd9 起，29b6f98 与 03e6b10 加入统一时间系数和双段扫掠，7a0e1ec 提供 SELFP 的可选内迭代，5dd49ce 将流体和管壁历史接入整体残量与切线，0a5742c 提供命令行选项及独立平衡检验，7af3620 修正交叉项，129ad7a 加入四级流固时间自收敛。复现参见[算例入口](../../cases/vem_flow3d/README.md)与[算法记录](../../website/drafts/vem-flow3d-bdf2.md)。
+
+- 本地 GCC 14.2、C++17、Open MPI 5.0.7，以 `-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror` 直接编译，使用临时 MPI 头和 `libmpi.so.40`。执行 `build/bdf/ale2` 和 `mpiexec -n 2 build/bdf/bdf2`、`mpiexec -n 2 build/bdf/transient2`、`mpiexec -n 2 build/bdf/vessel2` 通过。输出保存在本地临时目录的 `build/bdf/final.log` 和 `build/bdf/refinement.log`。提交的 CTest 对应名称为 `vem_flow3d_ale2`、`vem_flow3d_bdf2_mpi2`、`vem_flow3d_transient2_mpi2` 和 `vem_flow3d_vessel2_mpi2`。
+- 固定畸变参考单元，只沿轴向拉伸时，原先把全部非常数项放在一起分配对称修正，横向剪切的最大速度或压力误差达 3.32e-6。将一次与二次之间的修正分配给二次试函数后为 9.20e-12。九组一次向量场检验已纳入局部回归。此修改同时作用于两种时间格式，增加了网格算子局部计算。
+- 双进程、三步变步长、线性容差 1e-11。两单元直管对照逐列组装的最大差为 1.09e-11，两个 Lamé 参数增大十倍时末步压力变化最大为 0.00419715。16 单元直管的散度 L²、控制点运动学误差、机械功率收支残差最大值依次为 8.10e-12、6.94e-18 和 1.51e-13 W。
+- `python3 tests/test_ci_selection.py -k vem` 通过 3 项。执行 `python3 tests/verify_vem_flow3d.py --executable build/bdf/flow3d --mpiexec mpiexec --ranks 1 2 4`，原有 13 例各 3 个进程规模，另加 2 次单进程 BDF2，共 41 次通过。输出见本地 `build/bdf/cli.log`。原 13 例跨进程数最大绝对差为 8.55e-11。无本地 PETSc 运行库，CLI、PETSc 后端与回归用 3.23.7 头执行语法检查，数值结果以 PR 对应的 Release CI 为准。
+
+## 2026-12-31 | 瞬态二阶流体 VEM、ALE、实体壁与 FieldSplit
+
+基于 c27fca3，1d40bb7 复用迹编号和步内体积检查，fe02ab5 增加质量与对称应变投影，116b55e 构造 P₂ 扫掠输运，808cac0 引入 MatShell 和 FieldSplit 会话，65be476 联立瞬态虚元和三维实体壁，11beec4 接入命令行及 PETSc 对照，fa8f574 增加初值约束、时间加密和全部界面样点验证。
+
+- 旧二阶全梯度形式用于固定速度边界。对可运动壁，采用能消去六个刚体模态的对称应变形式，保留真实牵引对应的虚功。仅从此步残量反推上一步初场并不能保证离散无散，现已显式拒绝初始散度与给定边界净通量超限的输入。
+- 本地 GCC 14.2.0、C++17、Open MPI 5.0.7，单机直接编译，`-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，使用匹配的临时 MPI 头并链接 `libmpi.so.40`。在临时目录执行 `bash build/t2/regress.sh`，结果记录于 `build/t2/regress.log`、`build/t2/final-cli.log`。核测试 quadratic、transport2、ale2 通过。运行 `mpiexec --oversubscribe -n N build/t2/transient2`、`mpiexec --oversubscribe -n N build/t2/vessel2`，N 为 1、2、4，二进制为同名 verify_vem_flow3d 测试。扩展界面检查后以 `build/t2/vessel2_trace` 复测三个进程数，记录于 `build/t2/trace.log`。原稳态 ns2 和 stokes2 在 2 进程通过。
+- `python3 tests/test_ci_selection.py -k vem` 与 `python3 tests/verify_vem_flow3d.py --executable build/t2/flow3d --mpiexec mpiexec --ranks 1 2 4` 通过。13 个原生 MPI 算例共 39 次。变形匀速流、平移二次解、后向 Euler 时间加密、初态不相容、净通量不相容与步内塌缩均有覆盖。两单元直管逐列组装同一算子复核，最大解差 3.72e-12 以下。16 单元直管两步的界面位置和速度最大偏差低于 4e-16，结构力残差低于 6.49e-13。
+- 补充诊断 `mpiexec --oversubscribe -n 2 build/t2/jac` 在 11beec4 的 16 单元直管首步，以全局编号 i 生成试算量 `0.04*cos(1.1*i)`，方向为 `sin(2.3*i+0.123)`，体力为 (ty,0.3xz,y²)。用完整残量的中心差分复核作用，扰动 1e-5，流体速度、结构速度、压力与混合方向的相对误差依次为 3.46e-13、5.39e-12、2.45e-12、5.76e-13 以下，见本地 `build/t2/jac.log`。此为临时独立诊断，未列为 CTest。另在二次时间制造解上补跑 32 步，末步速度迹误差 4.19e-5 以下。
+- 本机缺少完整 PETSc 开发环境。用 3.23.7 头和临时配置执行 GCC `-fsyntax-only`，覆盖 FieldSplit、CLI 和 PETSc 验证程序。仓库[标准复现](../../cases/vem_flow3d/README.md)由 CMake 链接真实 PETSc。最终选测、PETSc 对照和证据收据见 [PR #239 检查](https://github.com/saitoasukakawaii/EONSim-new/pull/239/checks)，未手动运行 Debug、旧兼容版或多节点性能测试。
+
+## 2026-12-31 | 二阶无散度 VEM、Matrix-Free 和三维实体壁
+
+在 b410c5a 上继续。b90c1f7 接入 MPI 算子作用，1fc0161 与 e5dcdec 完成二阶核及全局 Stokes，37d3342 接入三维实体血管壁，1bda63c 增加二阶稳态 Navier–Stokes，e77922e 将结构对角的逐列探测改为单遍积分。详见[方法依据](../../website/drafts/vem-flow3d-quadratic-vessel.md)。
+
+- 本地沿用系统 Open MPI 5.0.7、匹配的临时 MPI 头和 GCC 14.2.0，直接编译 `-std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，链接 `libmpi.so.40`。执行工作区临时脚本 `bash build/new/check.sh`，仓库标准复现命令见[算例](../../cases/vem_flow3d/README.md)。单元、面通量重构、膜壁、二阶核、五次积分和实体壁六项核测试通过。实体切线中心差分相对误差 2.42e-10 以下，48 项对角在两种步长和两个构形下与单位列一致。只查高斯点会漏掉局部翻转，已增加整跨 Bernstein 系数检查及反例。
+- `mpiexec --oversubscribe -n N build/new/程序名`，N 取 1、2、4，程序取 `mpi`、`matrix_free`、`stokes2`、`ns2`、`vessel_fsi`。三个旧有测试 `robust`、`coupled`、`rotation_ale` 另在 2 进程通过。非对称鞍点 Matrix-Free 的未缩放残量小于 9.90e-11。稳态、旋转 ALE 和膜壁与组装解的最大归一化差分别小于 3.89e-14、1.82e-12 和 1.25e-9。
+- 调和三次解在每轴 2、3、4 个单元上速度投影 L² 阶约 3.00，分片 H¹ 半范阶约 2.00。扭曲 8 单元的二阶 Navier–Stokes 三次 Newton 收敛，速度与一次压力最大绝对误差分别小于 3.56e-13 和 8.91e-13，虚散度 L² 不超过 1.74e-13。三次体力、五次对流功及主动拒绝未收敛解通过。
+- 2 个八棱柱和 16 个三棱柱的直管均通过两步整体耦合。16 单元组装与免组装最大差小于 7.43e-11，逐控制自由度力平衡残差小于 5.92e-12，机械能收支残差小于 2.55e-13。刚度变化使流体压力改变。该测试没有使用给定壁运动。
+- `python3 tests/test_ci_selection.py -k vem` 通过三项，`python3 tests/verify_vem_flow3d.py --executable build/new/flow3d --mpiexec mpiexec --ranks 1 2 4` 运行 33 次通过，最大跨进程数差异约 8.55e-11。本地未编译 PETSc，仓库按最终提交执行 Release 增量选测。中间提交的排队任务被后续推送替代，未将取消的检查计入验证。
+
+## 2026-12-31 | 三维旋转型 VEM 与动网格能量收支
+
+[fb4d686](https://github.com/saitoasukakawaii/EONSim-new/commit/fb4d6862a4e836756b17bcbb347b91e874a1d74d) 将旋转形式接入 ALE 和膜壁，恢复物理动压边界功及其切线。[3886c67](https://github.com/saitoasukakawaii/EONSim-new/commit/3886c672965d33f3c4733f656050fd0ffa610373) 增加可选的能量修正和[复现算例](../../cases/vem_flow3d/README.md)。
+
+- 原旋转 ALE 的闭腔动压积分和膜壁虚功均正确，但网格功率差达到 0.00582194 W。改为旧质量惯性、步内扫掠面矩阵与反对称输运配对。只保留常值的第一次修正在平移剪切测试上产生 0.0271871 的误差。恢复仿射试探与非仿射检验之间的输运块并反向修正转置块后，双进程最大误差为 1.50e-12。形变凹棱柱另触发共面三角片重复裁剪，半空间判定加入舍入容差，保留最终可见核净距检查。
+- 本地为 GCC 14.2.0、C++17、`-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，沿用 Open MPI 5.0.7 系统库和匹配的临时头文件。用 `bash build/ale/compile.sh element flow3d rotation_ale robust coupled reconstruction wall mpi` 直接编译。该脚本仅用于本地，仓库标准命令见算例。三个核测试 `build/ale/element`、`build/ale/reconstruction` 和 `build/ale/wall` 通过。另用 `g++ -std=c++17 -Iinclude -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer tests/verify_vem_flow3d_element.cpp src/fem/vem_flow3d_element.cpp -o build/ale/element_san` 编译，`ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 build/ale/element_san` 通过，未检测泄漏。
+- `mpiexec --oversubscribe -n N build/ale/rotation_ale` 和 `mpiexec --oversubscribe -n N build/ale/mpi` 在 N 为 1、2、4 时通过。18 单元 3 步的旋转膜壁配对修正后，三个进程配置的最大网格功率差低于 5.08e-17 W，直接重算的总能量收支残差低于 2.97e-13 W。拉伸网格在 0.2 s 时，步长从 0.1 逐次减半到 0.0125 s，速度最大误差从 5.31e-5 下降到 6.86e-6，静压最大误差从 0.00295 下降到 0.000370。双进程 `build/ale/robust` 和 `build/ale/coupled` 通过。
+- `python3 tests/verify_vem_flow3d.py --mpiexec mpiexec --executable build/ale/flow3d --ranks 1 2 4` 的 24 次运行通过，最大跨进程数差异 9.21e-15。`python3 tests/test_ci_selection.py -k vem` 的三项测试通过。本地无 PETSc 开发环境。
+
+## 2026-12-31 | 三维压力鲁棒重构与旋转形式
+
+在已通过 [Release](https://github.com/saitoasukakawaii/EONSim-new/actions/runs/52915567860) 的 a591626 上继续开发，代码 1612574，命令见[三维算例](../../cases/vem_flow3d/README.md)。首次用规则网格时体心采样与重构都给出近零速度，误差因对称性抵消。改用同一非均匀网格比较，保留体心采样对照，并用解析体积平均值核验压力。
+
+- GCC 14.2.0、C++17、`-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`，沿用上次的 Open MPI 5.0.7 运行库与临时匹配头。直接编译流体、重构、单元、膜壁和 MPI 源码。运行 `verify_vem_flow3d_reconstruction`、`verify_vem_flow3d_element`、`verify_vem_flow3d_wall` 通过。重构核另以 `-O1 -g -fsanitize=address,undefined` 验证，`ASAN_OPTIONS=detect_leaks=0`，未做泄漏检测。
+- 以 `mpiexec --oversubscribe -n N` 分别运行 `verify_vem_flow3d_robust`、`verify_vem_flow3d_coupled` 和 `verify_vem_flow3d_mpi`，N 取 1、2、4。重构静水速度小于 3.51e-13，旋转剪切加百倍势梯度的速度误差小于 8.70e-14。变形 ALE 和顶面零表压膜壁静水平衡通过。四步涡流对流功率绝对值小于 3.89e-20，相邻步动能收支误差小于 2.61e-13。非零对流制造解的速度投影与伯努利压力观测阶分别约 2.00、0.93。
+- `python3 tests/verify_vem_flow3d.py --mpiexec mpiexec --executable build/robust/flow3d --ranks 1 2 4` 的六个算例、18 次运行通过，跨进程数比较量最大差异 3.97e-15。新旧 VEM 的三个选测策略测试通过。新增 PETSc 旋转剪切检查由仓库 Release 执行，本地无 PETSc 开发环境。
+
+## 2026-12-31 | 三维流体 VEM、ALE 与 NURBS 膜壁
+
+从 ecd8d8e 独立开发。edbbec7 加入局部核、MPI、PETSc 适配器与 ALE–膜壁求解，991a0e6 补步内几何检查和 CTest，4784112 补五边形共享面与抛物线流加密。修正了重复使用固定网格时的黏性项累加，以及后续 Newton 迭代中遗漏的结构切线。详见[运行说明](../../cases/vem_flow3d/README.md)。
+
+- 单机 GCC 14.2.0，C++17，`-O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror`。本地缺 MPI 开发包，用 Open MPI 5.0.7 对应模板生成临时头，链接系统 `libmpi.so.40` 并用 Open MPI 5.0.7 启动。直接编译单元、膜壁、MPI 和流体源文件，分别链接驱动和测试。未运行本地 CMake 全仓构建或 PETSc 适配器。
+- `verify_vem_flow3d_element` 和 `verify_vem_flow3d_wall` 通过。分别以 `mpiexec --oversubscribe -n N` 启动 `verify_vem_flow3d_mpi` 和 `verify_vem_flow3d_coupled`，N 取 1、2、4。136 维鞍点系统真残量 2.95e-11。抛物线流每方向 2→4 个单元时，速度投影和压力 L² 观测阶约 2.00 和 1.01。变体积剪切误差低于 3.8e-14，固定网格与恒等 ALE 差为零，单侧拆面、反向单元和半步塌缩均被拒绝。
+- `python3 tests/verify_vem_flow3d.py --executable build/flow3d --mpiexec mpiexec --ranks 1 2 4` 的 9 组运行通过。27 单元、两步膜壁算例的最大散度 L² 为 3.26e-14，最大功率差 3.33e-16，跨进程数各比较量最大差 2.94e-15。另一个 18 单元算例独立复核控制力平衡，缺陷低于 3.54e-14，流体密度加倍后末步控制位移最大变化 0.0448219。
+- `python3 tests/test_ci_selection.py SelectionTests.test_vem_flow3d SelectionTests.test_vem3d_solid SelectionTests.test_vem_selects_kernel_and_polygon_solver` 通过。
+
 ## 2026-12-28 | 双破口 WK3 周期初始化和联合修正
 
 工作从 80e77a6 开始。模块随后由并行开发提交 a965223 收录。验证采用既有服务器预应力版本和本模块的固定快照，未编译并行开发的其他改动。该批次的 src.sha256 和 accelerated/study.sha256 固定源码、算例和初始场。Python 模块和 C++ 头文件的 SHA-256 与工作区一致。

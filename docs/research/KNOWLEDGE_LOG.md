@@ -8,6 +8,34 @@
 
 [运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。
 
+## 2026-12-31 | 三维流体 VEM 的 RCR 出口与回流
+
+[三维流体虚元与三元 Windkessel 出口的整体求解](../../website/drafts/vem-flow3d-rcr.md)为待审算法草稿。记录二次面迹积分、变步长压力消元、有符号回流、压力行、功率恒等式以及 92b2c2b 的多进程与十周期验证。待复核片内速度变号的求积误差和周期漂移来源，未作整体加速推断。
+
+## 2026-12-31 | 流体 VEM 的变步长 BDF2 与压力 Schur 预条件
+
+[三维无散度虚元与血管壁的变步长 BDF2](../../website/drafts/vem-flow3d-bdf2.md)为待审算法草稿，记录离散时间系数与参考文献、129ad7a 实现、自由流和剪切流检查、流体制造解及流固时间自收敛。待核查一般非仿射网格下的一次场再现和较细时间网格的壁位移收敛。尚无整体加速证据。
+
+## 2026-12-31 | 瞬态二阶流体 VEM、ALE、实体壁与 FieldSplit
+
+[二阶无散度虚元与三维实体壁的瞬态耦合](../../website/drafts/vem-flow3d-transient-schur.md)记录离散功率恒等式、对称应变投影、几何方向导数和 FieldSplit 预条件。源码 fa8f574，[复现命令](../../cases/vem_flow3d/README.md)和[本地数值证据](../development/CODEX_SESSION_LOG.md)。复核重点为一般形变时的空间误差和压力近似的适用范围，尚无规模性能结论。
+
+## 2026-12-31 | 二阶无散度 VEM、Matrix-Free 和三维实体壁
+
+[三维流体虚元的二阶离散、无矩阵求解和弹性管壁](../../website/drafts/vem-flow3d-quadratic-vessel.md) 汇总面三角扇、散度矩约化、五次积分、无矩阵方向导数和实体壁虚功。代码 e77922e，见[运行说明](../../cases/vem_flow3d/README.md)和[测试记录](../development/CODEX_SESSION_LOG.md)。
+
+## 2026-12-31 | 三维旋转型 VEM 与动网格能量收支
+
+[网格运动与流体动能](../../website/drafts/vem-flow3d-ale-energy.md) 记录旋转形式的物理边界功、扫掠面矩阵、旧质量后向 Euler 及保持刚性平移剪切流的反对称修正。代码 3886c67，见[复现说明](../../cases/vem_flow3d/README.md)和[验证记录](../development/CODEX_SESSION_LOG.md)。文献的稳定性结论与本次实现的离散恒等式分别说明。
+
+## 2026-12-31 | 三维压力鲁棒重构与旋转形式
+
+[无散度与虚假流速](../../website/drafts/vem-flow3d-pressure-robust.md)整理二维 VEM、三维 HHO 与通量修正的文献依据，说明三维局部 BDM1 重构、积分精度、压力约定和动能平衡。代码 1612574，见[测试记录](../development/CODEX_SESSION_LOG.md)。
+
+## 2026-12-31 | 三维流体 VEM、ALE 与 NURBS 膜壁
+
+[面通量、扫掠体积和界面功率](../../website/drafts/vem-flow3d-ale-membrane.md)解释增强矩、ALE 剪切试验、保留闭腔压力常数的条件和转置反力映射。代码 4784112，[算例](../../cases/vem_flow3d/README.md)与[验证记录](../development/CODEX_SESSION_LOG.md)限定为小规模线性张力膜耦合。
+
 ## 2026-12-28 | 周期检查点与 WK3 修正
 
 [算法草稿](../../website/drafts/fsi-wk3-cycle-update.md)说明起点与末端修正的区别、1D 响应矩阵、恢复时的压力同步和抵消风险。代码 a965223，证据见[会话记录](../development/CODEX_SESSION_LOG.md)。尚需评估其他网络下的耦合近似和跨周期误差，未发布。

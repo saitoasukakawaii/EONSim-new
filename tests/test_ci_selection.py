@@ -575,6 +575,7 @@ class SelectionTests(unittest.TestCase):
                                 'eonsim-meshopt': 'apps/meshopt_main.cpp',
                                 'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
                                 'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',
+                                'eonsim-vem-flow3d': 'apps/vem_flow3d_main.cpp',
                                 'eonsim-vem3d': 'apps/vem3d_main.cpp',
                                 'eonsim-meshopt-kkt': 'apps/meshopt_kkt_main.cpp',
                                 'eonsim_valve': 'apps/valve_main.cpp',
@@ -593,6 +594,39 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 s.checked_names(names,POLICY['tests'])
         self.assertEqual(s.test_filter(['a','b']),['-R','^(a|b)$'])
+
+    def test_vem_flow3d(self):
+        for path in ('src/fem/vem_flow3d_reconstruction.cpp', 'tests/verify_vem_flow3d_robust.cpp',
+                     'tests/verify_vem_flow3d_rotation_ale.cpp',
+                     'src/physics/vem_flow3d_transient2.cpp', 'include/eonsim/vem_flow3d_transient2.hpp',
+                     'tests/verify_vem_flow3d_transient2.cpp', 'tests/verify_vem_flow3d_vessel2.cpp',
+                     'tests/verify_vem_flow3d_ns2.cpp',
+                     'tests/verify_vem_flow3d_bdf2.cpp', 'include/eonsim/vem_flow3d_time.hpp',
+                     'tests/verify_vem_flow3d_transport2.cpp', 'src/fem/vem_flow3d_transport2.cpp',
+                     'tests/verify_vem_flow3d_ale2.cpp', 'src/fem/vem_flow3d_ale2.cpp',
+                     'tests/verify_vem_flow3d_stokes2.cpp',
+                     'tests/verify_vem_flow3d_vessel_fsi.cpp',
+                     'tests/verify_vem_flow3d_vessel.cpp',
+                     'tests/verify_vem_flow3d_quadratic.cpp', 'src/fem/vem_flow3d_quadratic.cpp',
+                     'tests/verify_vem_flow3d_matrix_free.cpp',
+                     'src/fem/vem_flow3d_element.cpp', 'src/physics/vem_flow3d.cpp',
+                     'src/physics/vem_flow3d_wall.cpp', 'src/algebra/vem_flow3d_mpi.cpp',
+                     'src/algebra/vem_flow3d_petsc.cpp', 'apps/vem_flow3d_main.cpp',
+                     'cmake/EONSimVemFlow3DTests.cmake', 'tests/verify_vem_flow3d.py'):
+            selected = s.classify([path], POLICY)['tests']
+            self.assertTrue({'vem_flow3d_cli', 'vem_flow3d_element', 'vem_flow3d_wall',
+                             'vem_flow3d_mpi1', 'vem_flow3d_mpi2', 'vem_flow3d_mpi4',
+                             'vem_flow3d_reconstruction', 'vem_flow3d_robust_mpi2',
+                             'vem_flow3d_rotation_ale_mpi2', 'vem_flow3d_bdf2_mpi2',
+                             'vem_flow3d_transient2_mpi2', 'vem_flow3d_vessel2_mpi2', 'vem_flow3d_ns2_mpi2',
+                             'vem_flow3d_transport2', 'vem_flow3d_ale2',
+                             'vem_flow3d_stokes2_mpi2',
+                             'vem_flow3d_vessel_fsi_mpi2',
+                             'vem_flow3d_vessel',
+                             'vem_flow3d_quadratic',
+                             'vem_flow3d_matrix_free_mpi2',
+                             'vem_flow3d_coupled_mpi2', 'vem_flow3d_petsc_mpi2'} <= set(selected))
+            self.assertIn('eonsim-vem-flow3d', s.targets_for(selected, POLICY['tests']))
 
     def test_vem3d_solid(self):
         for path in ('src/mesh/vem3d_partition.cpp', 'src/physics/vem3d.cpp',
