@@ -7,6 +7,17 @@
             ${MPIEXEC_PREFLAGS} $<TARGET_FILE:verify_runtime> ${MPIEXEC_POSTFLAGS})
         set_tests_properties(runtime_mpi PROPERTIES TIMEOUT 30 PROCESSORS 2 LABELS "core;mpi-failure")
     endif()
+    add_executable(topopt_density tests/topopt_density.cpp)
+    target_link_libraries(topopt_density PRIVATE EONSim::topopt_filter)
+    add_test(NAME topopt_density COMMAND topopt_density)
+    set_tests_properties(topopt_density PROPERTIES LABELS "core;rank-1")
+    add_executable(topopt_halo tests/topopt_halo.cpp)
+    target_link_libraries(topopt_halo PRIVATE EONSim::topopt_filter)
+    foreach(ranks IN ITEMS 1 2)
+        add_test(NAME topopt_halo_mpi${ranks} COMMAND "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${ranks}
+            ${MPIEXEC_PREFLAGS} $<TARGET_FILE:topopt_halo> ${MPIEXEC_POSTFLAGS})
+        set_tests_properties(topopt_halo_mpi${ranks} PROPERTIES PROCESSORS ${ranks} LABELS "core;rank-${ranks}")
+    endforeach()
     add_executable(verify_schur_vector tests/verify_schur_vector.cpp)
     target_link_libraries(verify_schur_vector PRIVATE EONSim::algebra)
     foreach(ranks IN ITEMS 1 2 4)
@@ -37,6 +48,10 @@
     target_link_libraries(verify_stokes2d_element PRIVATE EONSim::kernels)
     add_test(NAME stokes2d_element COMMAND verify_stokes2d_element)
     set_tests_properties(stokes2d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_heat_mass3d_element tests/verify_heat_mass3d_element.cpp)
+    target_link_libraries(verify_heat_mass3d_element PRIVATE EONSim::kernels)
+    add_test(NAME heat_mass3d_element COMMAND verify_heat_mass3d_element)
+    set_tests_properties(heat_mass3d_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     add_executable(verify_scalar3d_element tests/verify_scalar3d_element.cpp)
     target_link_libraries(verify_scalar3d_element PRIVATE EONSim::geometry)
     add_test(NAME scalar3d_element COMMAND verify_scalar3d_element)
@@ -102,6 +117,10 @@
         $<TARGET_FILE:eonsim-vem>)
     set_tests_properties(vem_element vem_polygon PROPERTIES TIMEOUT 120 LABELS "core;rank-1"
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME topopt_verification COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_topopt.py" $<TARGET_FILE:eonsim> "${MPIEXEC_EXECUTABLE}")
+    set_tests_properties(topopt_verification PROPERTIES TIMEOUT 180 PROCESSORS 2
+        LABELS "core;rank-1;rank-2" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_executable(verify_frozen_owner_exchange tests/verify_frozen_owner_exchange.cpp)
     target_link_libraries(verify_frozen_owner_exchange PRIVATE MPI::MPI_CXX PETSc::PETSc EONSimBLAS::BLASLAPACK)
     foreach(ranks IN ITEMS 1 2 4)
@@ -165,6 +184,12 @@
             --work "${CMAKE_CURRENT_BINARY_DIR}/fsi_stabilization_time")
     set_tests_properties(fsi_stabilization_time PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "rank-1;rank-2"
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
+    add_test(NAME vascular_fluid
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_vascular_fluid.py"
+            --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
+            --work "${CMAKE_CURRENT_BINARY_DIR}/vascular_fluid")
+    set_tests_properties(vascular_fluid PROPERTIES TIMEOUT 300 PROCESSORS 2 LABELS "rank-1;rank-2"
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     add_test(NAME fluid_pressure_time
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_fluid_pressure_time.py"
             --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"
@@ -199,6 +224,11 @@
         --checks edge-cases --exe $<TARGET_FILE:eonsim> --layout-executable $<TARGET_FILE:verify_stokes2d_layout>
         --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/stokes2d-layout")
     set_tests_properties(stokes2d_layout PROPERTIES TIMEOUT 90 PROCESSORS 2 LABELS "core;rank-1;rank-2")
+    add_test(NAME heat_mass3d_verification COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_heat_mass3d.py" --executable $<TARGET_FILE:eonsim>
+        --mpiexec "${MPIEXEC_EXECUTABLE}" --work-parent "${CMAKE_CURRENT_BINARY_DIR}/heat-mass3d-verification")
+    set_tests_properties(heat_mass3d_verification PROPERTIES TIMEOUT 240 PROCESSORS 2
+        LABELS "core;rank-1;rank-2;mpi-failure" ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1;MKL_NUM_THREADS=1")
     foreach(model IN ITEMS stokes2d scalar3d)
         add_test(NAME ${model}_verification COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${model}.py"
@@ -545,9 +575,24 @@
     target_link_libraries(verify_time_integration PRIVATE EONSim::config eonsim_runtime)
     add_test(NAME time_integration COMMAND verify_time_integration)
     set_tests_properties(time_integration PROPERTIES LABELS "core;rank-1")
+    add_executable(verify_thermoelastic_element tests/verify_thermoelastic_element.cpp)
+    target_link_libraries(verify_thermoelastic_element PRIVATE EONSim::kernels)
+    add_test(NAME thermoelastic_element COMMAND verify_thermoelastic_element)
+    add_executable(verify_thermoelastic_config tests/verify_thermoelastic_config.cpp)
+    target_link_libraries(verify_thermoelastic_config PRIVATE EONSim::config)
+    add_test(NAME thermoelastic_config COMMAND verify_thermoelastic_config)
+    set_tests_properties(thermoelastic_element thermoelastic_config PROPERTIES LABELS "core;rank-1")
     add_executable(verify_solid_element tests/verify_solid_element.cpp)
     target_link_libraries(verify_solid_element PRIVATE EONSim::kernels)
     add_test(NAME solid_element_jacobian COMMAND verify_solid_element)
+    add_executable(verify_flow_heat_element tests/verify_flow_heat_element.cpp)
+    target_link_libraries(verify_flow_heat_element PRIVATE EONSim::geometry)
+    add_test(NAME flow_heat_element COMMAND verify_flow_heat_element)
+    set_tests_properties(flow_heat_element PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
+    add_executable(verify_fixed_ale_flow tests/verify_fixed_ale_flow.cpp)
+    target_link_libraries(verify_fixed_ale_flow PRIVATE EONSim::kernels EONSim::config)
+    add_test(NAME fixed_ale_flow COMMAND verify_fixed_ale_flow)
+    set_tests_properties(fixed_ale_flow PROPERTIES LABELS "core;rank-1")
     add_executable(verify_fluid_element tests/verify_fluid_element.cpp)
     target_link_libraries(verify_fluid_element PRIVATE EONSim::kernels)
     add_test(NAME fluid_element_jacobian COMMAND verify_fluid_element)
@@ -557,7 +602,7 @@
         add_test(NAME hex_${model}_element_jacobian COMMAND verify_hex_${model}_element)
         set_tests_properties(hex_${model}_element_jacobian PROPERTIES TIMEOUT 30 LABELS "core;rank-1")
     endforeach()
-    foreach(suite IN ITEMS hex_mechanics hex_boundary hex_pipe generic_fluid generic_solid generic_ale generic_poisson)
+    foreach(suite IN ITEMS hex_mechanics hex_boundary hex_pipe generic_fluid generic_solid generic_ale generic_poisson thermoelastic flow_heat)
         add_test(NAME ${suite}_verification
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_${suite}.py"
             --executable $<TARGET_FILE:eonsim> --mpiexec "${MPIEXEC_EXECUTABLE}"

@@ -104,6 +104,22 @@ H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹�
 
 [算法草稿](../../website/drafts/valve-ale-ib-contact.md) 汇总 5335fb3 的几何切线、接触面和守恒试验。端口平衡、板面通量与接合是三类独立证据。见[运行说明与轨迹](../development/VALVE.md)。尚未形成大规模性能或临床验证结论。
 
+## 2026-12-26 | 密度滤波与转置通信
+
+[算法草稿](../../website/drafts/solid-topology-optimization.md)从静力平衡推导单元梯度，记录 `5fcbb81` 的独立方向差分和小规模 MPI 验证。尚未验证大规模性能。
+
+## 2026-12-26 | 热弹性位移与温度交叉导数
+
+[算法草稿](../../website/drafts/thermoelastic-feedback.md)由熵关系推导交叉块，说明如何以自由升温、压力保持和一维离散消元检验 `59bba32` 的温度反馈。[本地验证](../development/CODEX_SESSION_LOG.md)包括单元差分和 MPI 对照。未作性能评估。复核重点为体积热容定义和热流符号。
+
+## 2026-12-26 | 封闭反应的离散守恒与量纲差异
+
+[算法草稿](../../website/drafts/heat-mass-balance.md)记录 `51d1b7a` 的反应矩阵行消去、离散解析解和缩放前后残差验证。证据涵盖局部四类单元和一个混合网格的 1、2 进程计算，未做性能外推。
+
+## 2026-12-26 | 定温反力与流动传热收支
+
+[算法草稿](../../website/drafts/flow-heat.md)记录 `79b8827` 上的强制对流弱式、非仿射单元强残量、温度历史和消元前反力。加热启动算例显示很小的全局收支误差仍可伴随局部温度下冲。含方程、源码和 1、2 进程小算例，未作性能结论，待审阅。
+
 ## 2026-12-23 | 压力近似的数值漂移和全耦合误差
 
 257 万 128 秩 200 步每 48 次局部刷新使真实载荷方向矩阵 RMS 从 1.605% 降至 0.356%，4 个完整消元探针却从 9.958% 升至 11.634%。小样本随取样时刻变化。速度节点逆、冻结误差与最终场误差应分别报告。见[实验报告](../../website/drafts/fsi-selective-schur.md)和[配置说明](../../benchmarks/kernels/fsi_server/selective_schur.md)。
@@ -123,6 +139,62 @@ H4 的投影残差不能代替 EW 的原始右端范数。末步宽松的轨迹�
 ## 2026-12-22 | 三维固体球面弧长法
 
 [算法草稿](../../website/drafts/solid-arc-length.md)记录 `9751ec7`、`ed01100`、`87fb821` 的静力增广方程、带指定位移的切线、升降载路径和残量尺度回归。单位切线起步必须给结构方程提供有意义的参考范数。含解析解、实现与小规模验证，未测性能。
+
+## 2026-12-31 | SFVEM 非仿射平衡与压力误差
+
+[三维混合 SFVEM 的非仿射剪切与压力误差](../../website/drafts/vem3d-pressure-shear.md)。`74b7081`，给出随载荷因子变化的解析压力、分片仿射体力积分和连续压力误差分解。含双进程换基准与混合棱柱核验方法。
+
+## 2026-12-31 | SFVEM 局部折叠与等容验证
+
+[三维 SFVEM 中等容的单元也会局部折叠](../../website/drafts/vem3d-boundary-fan.md)。`63a1123`，四棱锥自交反例、判据的适用范围与[等容构形的随动压力谱](../../benchmarks/vem3d/feasible_trace.md)。
+
+## 2026-12-31 | SFVEM 几何体积与通信重叠
+
+[闭合面扇体积、压力通量和混合切线](../../website/drafts/vem3d-boundary-volume.md)。`4c17831`，区分投影 J 与几何体积，含非仿射位移谱及[同步与重叠对照](../../benchmarks/vem3d/normal_action.md#同步与重叠通信)。
+
+## 2026-12-31 | SFVEM 随动算子 MPI 验证
+
+`6b7eb1b` 补充[随动法向的 MPI 强扩展和虚功检验](../../benchmarks/vem3d/normal_action.md#随动法向强扩展)。为何需改变刚度以保留几何切线的切向贡献，见[随动法向草稿](../../website/drafts/vem3d-follower-face.md)。
+
+## 2026-12-31 | SFVEM 随动面法向
+
+[随动内面法向的几何切线与压力谱](../../website/drafts/vem3d-follower-face.md)。`4e9c038`，含[双四面体转动](../../cases/vem3d/sfvem_follower.yaml)、非零法向幅值、退化面拒绝及极小面常压力误判的复现。
+
+## 2026-12-31 | SFVEM 法向面迹和变形谱
+
+[三维 SFVEM 法向面迹、变形压力谱与刚体转动反例](../../website/drafts/vem3d-normal-finite-pressure.md)。`548b7f6`，含单元核、混合装配和[并行基准](../../benchmarks/vem3d/normal_action.md)。
+
+## 2026-12-31 | SFVEM 内面富集
+
+[内面位移自由度与三维 SFVEM 伪压力](../../website/drafts/vem3d-enriched-face-pressure.md)。`a390a8d` 给出面心通量、连通体压力核及双材料跳跃对照。[核验记录](../development/CODEX_SESSION_LOG.md#2026-12-31--sfvem-内面富集)。
+
+## 2026-12-31 | SFVEM 联合求解和压力谱
+
+[完全不可压缩 SFVEM 的分块预条件与压力谱](../../website/drafts/vem3d-saddle-contact-spectrum.md)。`189489d` 对照压力质量和物理零压力块，`3fc4a3f` 用全局谱识别额外压力模态。[测试记录](../development/CODEX_SESSION_LOG.md#2026-12-31--sfvem-联合求解和压力谱)。
+
+## 2026-12-31 | SFVEM 独立压力与接触
+
+[独立压力、刚体近零空间与接触方向作用](../../website/drafts/vem3d-pressure-gamg-contact.md)。`ab90c93` 说明压力基准复核、约束列处理和虚拟面心交叉项。[验证记录](../development/CODEX_SESSION_LOG.md#2026-12-31--sfvem-独立压力与接触)。
+
+## 2026-12-31 | SFVEM 向量 Jacobi
+
+[SFVEM 直接对角和双 MatShell](../../website/drafts/vem3d-vector-jacobi.md)。`2a85883` 解释单元收缩、压力项先平均再平方、分布式质量和约束处理。[验证记录](../development/CODEX_SESSION_LOG.md#2026-12-31--sfvem-向量-jacobi)。
+
+## 2026-12-31 | 混合 SFVEM 纤维材料
+
+[混合纤维材料的压力与物理伸长比](../../website/drafts/vem3d-mixed-fiber-pressure.md)。`d0d53e6` 从体积势推导凝聚曲率，区分 HGO-MA 的体积压力和平均正应力，说明非仿射伸长比与双层反力各能检验什么。[测试记录](../development/CODEX_SESSION_LOG.md#2026-12-31--混合-sfvem-纤维材料)。
+
+## 2026-12-31 | 自适应混合 SFVEM
+
+[三维 SFVEM 怎样选投影阶次并消去单元压力](../../website/drafts/vem3d-mixed-adaptive-action.md)推导凝聚切线与非常数模态的偏应变秩判据，说明星形分解和 Newmark 方向导数。实现 `0ccea84`，[核验记录](../development/CODEX_SESSION_LOG.md#2026-12-31--自适应混合-sfvem)。待审查草稿。
+
+## 2026-12-31 | 三维固体 SFVEM
+
+[三维投影应变与零能模态草稿](../../website/drafts/vem3d-stabilization-free.md)从立方体混合面矩推导沙漏能量、秩要求与非仿射应力均值。实现 `14b8d5b`，追加算例 `9f1b66f`。见[运行记录](../development/CODEX_SESSION_LOG.md#2026-12-31--三维固体-sfvem)。草稿尚未发布。
+
+## 2026-12-31 | 三维 VEM 分区材料
+
+[界面质量与纤维应力草稿](../../website/drafts/vem3d-material-interfaces.md)从串联双层杆推导集总质量、模态离散解和横向支反力。实现 `0460aa9`，[验证记录](../development/CODEX_SESSION_LOG.md#2026-12-31--三维-vem-分区材料)区分单元、分区与约化试验。尚未审核发布。
 
 ## 2026-12-22 | 三维 VEM 摩擦接触与并行验证
 

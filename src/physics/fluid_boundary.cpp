@@ -1,3 +1,4 @@
+#include "eonsim/vascular_boundary.hpp"
 #include "eonsim/fluid_boundary.hpp"
 #include "eonsim/mechanics_faces.hpp"
 #include "eonsim/time_step.hpp"
@@ -297,11 +298,12 @@ Point evaluate(const FluidBoundary& b,const Point& x,const DomainBox* box=nullpt
     return v;
 }
 struct NodalBoundary {
+    int flow_index=-1;
     Space3::Vector<bool> fixed{};
     Point value{},ramp{},roundoff{};
 };
 NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const std::vector<FluidBoundary>& boundaries,
-                              const std::map<int,std::vector<std::size_t>>& lookup,bool transient,const DomainBox* box) {
+                              const std::map<int,std::vector<std::size_t>>& lookup,bool transient,const DomainBox* box,const InitialField& initial) {
     const bool fluid=box!=nullptr;
     NodalBoundary result;
     for(int tag:mesh.node_boundary_tags[node]) if(!lookup.count(tag))
@@ -310,13 +312,19 @@ NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const s
         const auto& b=boundaries.at(index);
         if(b.type!=FluidBoundary::Type::velocity) continue;
         Point roundoff{};
-        const auto value=evaluate(b,mesh.nodes[node].position,box,fluid?&roundoff:nullptr);
+        auto value=evaluate(b,mesh.nodes[node].position,box,fluid?&roundoff:nullptr);
+        if(b.flow_rate) {
+            if(result.flow_index>=0) throw std::runtime_error("Flow inlets may not intersect");
+            result.flow_index=static_cast<int>(index);
+            const double shape=!initial.empty()?initial[node][4]:inlet_profile(*b.flow_rate,mesh.nodes[node].position,b.value);
+            for(auto& v:value) v*=shape;
+        }
         for(int c:b.components) {
             if(result.fixed[c]) {
                 const double scale=std::max({fluid?0.:1.,std::abs(value[c]),std::abs(result.value[c])});
                 const double tolerance=1e-12*scale+roundoff[c]+result.roundoff[c];
                 const bool nonzero=std::abs(value[c])>roundoff[c]||(fluid&&std::abs(result.value[c])>result.roundoff[c]);
-                if(std::abs(value[c]-result.value[c])>tolerance||(transient&&nonzero&&result.ramp[c]!=b.ramp_time))
+                if((result.flow_index>=0&&nonzero)||std::abs(value[c]-result.value[c])>tolerance||(transient&&nonzero&&result.ramp[c]!=b.ramp_time))
                     throw std::runtime_error("Conflicting velocity/displacement conditions at mesh node "+std::to_string(mesh.nodes[node].global_id));
             }
             result.fixed[c]=true; result.value[c]=value[c]; result.ramp[c]=b.ramp_time; result.roundoff[c]=roundoff[c];
@@ -330,7 +338,7 @@ NodalBoundary merged_boundary(const MeshPartition& mesh,std::size_t node,const s
 // removes a velocity mode. Test the row span directly, without squaring the
 // condition number in a Gram matrix or gathering all boundary coordinates.
 void check_rigid_modes(MPI_Comm comm,const MeshPartition& mesh,const FluidDomains& domains,
-                       const std::vector<DomainBox>& boxes,const std::vector<Space3::Vector<bool>>& fixed) {
+                       const std::vector<DomainBox>& boxes,const std::vector<Space3::Vector<bool>>& fixed,const char* field) {
     using Row=std::array<double,6>;
     struct Pivot { double norm2; int rank; };
     const auto count=boxes.size();
@@ -368,7 +376,7 @@ void check_rigid_modes(MPI_Comm comm,const MeshPartition& mesh,const FluidDomain
         constexpr double tol=128*std::numeric_limits<double>::epsilon();
         for(std::size_t d=0;d<count;++d) {
             if(!(best[d].norm2>tol*tol))
-                throw std::runtime_error("Underconstrained steady fluid velocity: domain_min_node="+
+                throw std::runtime_error(std::string("Underconstrained ")+field+": domain_min_node="+
                     std::to_string(domains.minimum[d])+" rigid_mode_rank="+std::to_string(k)+
                     "/6 unconstrained_rigid_modes="+std::to_string(6-k));
             if(best[d].rank!=mesh.rank)std::fill_n(rows.begin()+6*d,6,0.);
@@ -392,9 +400,9 @@ std::array<double,12> FollowerPressureLoad::action(const std::vector<double>& x,
     return pressure_integral(*this,x,factor,nullptr,&direction);
 }
 double boundary_scale(double ramp_time,double t,bool transient) { return transient&&ramp_time>0?std::min(t/ramp_time,1.):1.; }
-FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& mesh,
+static FluidBoundaryPlan vector_boundary_plan(MPI_Comm comm,const MeshPartition& mesh,
     const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries,
-    int stride,bool transient,std::optional<PressureGauge> gauge,bool mean_pressure)
+    int stride,bool transient,std::optional<PressureGauge> gauge,bool mean_pressure,bool thermoelastic,const InitialField& initial)
 {
     if(stride!=FlowNode::components&&(gauge||mean_pressure))
         throw std::runtime_error("Pressure normalization requires a fluid velocity-pressure layout");
@@ -443,7 +451,7 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
                 plan.moments.push_back(moment);
                 if(ramps.empty())continue;
                 const auto domain=domains.node[face.nodes[a]];
-                const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient,&boxes[domain]);
+                const auto b=merged_boundary(mesh,face.nodes[a],boundaries,lookup,transient,&boxes[domain],initial);
                 for(int c=0;c<3;++c) if(b.fixed[c]) {
                     const auto ramp=ramps.at(transient?b.ramp[c]:0);
                     auto* sums=sparse?contributions[{domain,ramp}].data():local.data()+3*(domain*ramps.size()+ramp);
@@ -513,10 +521,10 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
             }
         });
         for(std::size_t n=0;n<mesh.owned_nodes;++n) {
-            const auto b=merged_boundary(mesh,n,boundaries,lookup,transient,boxes.empty()?nullptr:&boxes[domains.node[n]]);
+            const auto b=merged_boundary(mesh,n,boundaries,lookup,transient,boxes.empty()?nullptr:&boxes[domains.node[n]],initial);
             if(stride==FlowNode::components)fixed[n]=b.fixed;
             for(int c=0;c<Space3::dimension;++c) if(b.fixed[c])
-                plan.constraints.push_back({layout.local_to_global[stride*n+c],b.value[c],b.ramp[c]});
+                plan.constraints.push_back({layout.local_to_global[stride*n+c],b.value[c],b.ramp[c],b.flow_index});
             if(gauge&&mesh.nodes[n].global_id==gauge->node) {
                 ++points[domains.node[n]];
                 plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,FlowNode::pressure)],gauge->value,0});
@@ -526,6 +534,10 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
     MPI_Allreduce(seen.data(),all.data(),static_cast<int>(all.size()),MPI_INT,MPI_MAX,comm);
     for(std::size_t i=0;i<all.size();++i) if(!all[i]) throw std::runtime_error("Configured boundary tag not found: "+std::to_string(boundaries[i].tag));
     if(stride!=FlowNode::components)return plan;
+    if(thermoelastic) {
+        check_rigid_modes(comm,mesh,domains,boxes,fixed,"thermoelastic displacement");
+        return plan;
+    }
     classify_domains(comm,mesh,halo.get(),plan.moments,fixed,domains);
     if(gauge) {
         collective::check(comm,MPI_Allreduce(points.data(),point_count.data(),count,MPI_INT,MPI_SUM,comm));
@@ -571,11 +583,22 @@ FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& m
         if(!domains.open[d]&&mesh.nodes[n].global_id==domains.minimum[d])
             plan.constraints.push_back({layout.local_to_global[FlowNode::dof(n,FlowNode::pressure)],0,0});
     }
-    if(!transient)check_rigid_modes(comm,mesh,domains,boxes,fixed);
+    if(!transient)check_rigid_modes(comm,mesh,domains,boxes,fixed,"steady fluid velocity");
     return plan;
 }
+FluidBoundaryPlan prepare_vector_boundaries(MPI_Comm comm,const MeshPartition& mesh,
+    const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries,
+    int stride,bool transient,std::optional<PressureGauge> gauge,bool mean_pressure,const InitialField& initial)
+{
+    return vector_boundary_plan(comm,mesh,layout,boundaries,stride,transient,gauge,mean_pressure,false,initial);
+}
+FluidBoundaryPlan prepare_thermoelastic_displacements(MPI_Comm comm,const MeshPartition& mesh,
+    const AlgebraLayout& layout,const std::vector<FluidBoundary>& boundaries)
+{
+    return vector_boundary_plan(comm,mesh,layout,boundaries,4,false,std::nullopt,false,true,{});
+}
 FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& mesh,
-    const AlgebraLayout& layout,const FluidConfig& config)
+    const AlgebraLayout& layout,const FluidConfig& config,const InitialField& initial)
 {
     if(config.boundaries.empty()) {
         NodeHalo halo;
@@ -583,8 +606,28 @@ FluidBoundaryPlan prepare_fluid_boundaries(MPI_Comm comm,const MeshPartition& me
             throw std::runtime_error("Channel requires a single connected fluid domain");
         return {};
     }
-    return prepare_vector_boundaries(comm,mesh,layout,config.boundaries,FlowNode::components,
-        config.mode==FluidConfig::Mode::transient,config.pressure_gauge,config.mean_pressure);
+    auto plan=prepare_vector_boundaries(comm,mesh,layout,config.boundaries,FlowNode::components,
+        config.mode==FluidConfig::Mode::transient,config.pressure_gauge,config.mean_pressure,initial);
+    for(std::size_t i=0;i<config.boundaries.size();++i) {
+        const auto& b=config.boundaries[i];
+        if(!b.flow_rate) continue;
+        double flux=0;
+        collective::local_stage(comm,"Flow inlet normalization",[&] {
+            for(const auto& m:plan.moments) if(m.tag==b.tag) {
+                if(!plan.domains.open[plan.domains.node[m.node]])
+                    throw std::runtime_error("Flow inlet requires an open outlet");
+                double inward=0;
+                for(int k=0;k<3;++k) inward-=m.outward[k]*b.value[k];
+                if(std::abs(inward-m.weight)>1e-10*m.weight)
+                    throw std::runtime_error("Flow direction must oppose face normal");
+                flux+=inward*(!initial.empty()?initial[m.node][4]:inlet_profile(*b.flow_rate,mesh.nodes[m.node].position,b.value));
+            }
+        });
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&flux,1,MPI_DOUBLE,MPI_SUM,comm));
+        if(!(flux>0)||!std::isfinite(flux)) throw std::runtime_error("Zero or invalid discrete inlet flux");
+        for(auto& c:plan.constraints) if(c.flow_index==static_cast<int>(i)) c.value/=flux;
+    }
+    return plan;
 }
 std::vector<double> fluid_boundary_signature(const FluidConfig& config)
 {
@@ -595,6 +638,12 @@ std::vector<double> fluid_boundary_signature(const FluidConfig& config)
         values.insert(values.end(),b.value.begin(),b.value.end());
         values.insert(values.end(),b.origin.begin(),b.origin.end());
         values.insert(values.end(),b.gradient.begin(),b.gradient.end());
+        if(b.flow_rate) {
+            const auto& q=*b.flow_rate;
+            values.insert(values.end(),{20512.,double(q.circular),q.radius,q.mean,q.amplitude,q.period,double(q.axis),double(q.samples.size())});
+            for(const auto& x:{q.lower,q.upper,q.center}) values.insert(values.end(),x.begin(),x.end());
+            for(const auto& sample:q.samples) values.insert(values.end(),sample.begin(),sample.end());
+        }
         if(b.pressure_time) {
             const auto& p=*b.pressure_time;
             values.insert(values.end(),{20505.,p.amplitude,p.period,p.ramp_time});

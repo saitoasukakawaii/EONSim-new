@@ -1,0 +1,20 @@
+# Two tetrahedra rotate 90 degrees about the y axis in one increment.
+# Only the shared-face amplitude and the pressure difference are free.
+# The current face normal points along x instead of z.
+formulation: sfvem_adaptive
+incompressible: true
+enrich_internal_faces: follower
+model: nhk_quad
+young: 1200
+poisson: 0.5
+pressure_pin: 0
+points: [[0,0,0], [1,0,0], [0,1,0], [0,0,-1], [0,0,1]]
+cells:
+  - [[0,1,2], [0,1,3], [1,2,3], [2,0,3]]
+  - [[0,1,2], [0,1,4], [1,2,4], [2,0,4]]
+dirichlet:
+  [[0,0,0], [0,1,0], [0,2,0],
+   [1,0,-1], [1,1,0], [1,2,-1],
+   [2,0,0], [2,1,0], [2,2,0],
+   [3,0,-1], [3,1,0], [3,2,1],
+   [4,0,1], [4,1,0], [4,2,-1]]

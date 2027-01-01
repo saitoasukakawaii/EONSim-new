@@ -2,6 +2,10 @@
 
 [二维不可压缩流体 VEM](cases/vem/FLOW.md) 提供独立的 `eonsim-vem-flow` 入口，支持直边多边形上的 Stokes、Navier–Stokes 与固定步长后向欧拉。示例包括解析通道流与正则化顶盖方腔。
 
+[三维热弹性](cases/thermoelastic/README.md)支持稳态热应力和瞬态双向耦合。位移与温度共同求解，可用 `-block_pc` 分块预条件。随仓库提供自由升温、完全约束和非均匀换热三个可直接运行的算例。
+
+[三维结构拓扑优化](cases/topopt/README.md)可直接运行 `./build/release/eonsim -case cases/topopt/cantilever.yaml`。在静力线弹性固体中按指定材料用量优化柔度，输出密度场、灵敏度和迭代历史。
+
 [二维多边形虚拟元](cases/vem/README.md)提供独立的 C++17 入口 `eonsim-vem`，支持一阶泊松、平面应力、平面应变与稳态导热驱动的平面应力。附[研究资料与示例核对](docs/research/VEMHUB.md)。
 
 [跨算例调参与精度回归](benchmarks/portable/README.md)提供独立流体、超弹性固体和 FSI 的配置示例，说明如何切换线程、校验原方程残差、按同轮实测成本筛选参数。
@@ -46,6 +50,8 @@ C++17 / PETSc 多物理场求解器，包含独立流体、独立固体、单体
 2026-10-31：G0B/G0/G5/G1 已通过 PR #23 合入 main；主锁 Debug/Release 各 60 项及旧锁专项 13 项是该检查点的通过记录，后续运行应读取实际 inventory。PR #24 已将日常 CI 固定为 PETSc 3.23.7 Debug/Release；后续增量 CI 按 PR 改动选测、复用同 PR 成功证据，数值 Push 触发移除，详见[构建与验证](docs/development/BUILD_AND_VALIDATION.md)。下文 P/B 阶段数值与环境保留历史口径，不代表本次重新测试。
 
 ## 新增能力与说明
+
+- [三维传热传质](docs/development/HEAT_MASS_3D.md) 支持给定速度下的稳态或瞬态温度、浓度联立求解，含线性反应热、两场独立边界和 MPI 分区。[稳态算例](cases/heat_mass3d/steady_patch.yaml)和[封闭反应算例](cases/heat_mass3d/closed_reaction.yaml)可直接运行。
 
 - [FEM-GEN-13：规定时程的非负反应](docs/development/FEM_GEN_13_TIME_REACTION.md)：既有 P1/Q1/mixed/P2 支持共同 stage 反应矩阵、区域时程、自动事件与完整恢复身份；[PR #108](https://github.com/saitoasukakawaii/EONSim-new/pull/108) 跟踪最终交付。
 
@@ -397,6 +403,29 @@ solver:
 PISO、SIMPLE 逐字段检查原方程残量，`solver.maximum_iterations` 限制外迭代次数。默认对外迭代做深度 6 的 Anderson 加速，`-fluid_anderson_depth 0` 可关闭，允许 0 到 12。投影法每步求一次压力，迭代上限用于动量预测。`stage_residual` 检查预测和校正方程，`unsplit_residual` 另报校正后原方程的残量。后者含分裂误差，应结合流量、散度和时间步细化判断。VTU 中的 `momentum_residual` 始终取最终场重新装配的结果。
 
 分块子求解使用 PETSc 前缀 `-fluid_momentum_`、`-fluid_pressure_`，投影另有 `-fluid_mass_`。例如 `-fluid_pressure_ksp_monitor` 可观察压力迭代。动量、质量以及 PISO/SIMPLE 压力默认直接求解。投影的压力算子用一致质量逆作用，FGMRES 用集中质量近似构成预条件。实现和量化对照见[算法记录](website/drafts/fem-pressure-correction.md)。
+
+### 固定网格流动传热
+
+在三维独立流体的 `fluid` 内添加 `heat`，求解不可压流驱动的温度对流扩散方程。省略时沿用原流场、输出和检查点。输入示例有[壁面加热通道](cases/fluid/heated_channel.yaml)、[瞬态启动](cases/fluid/heated_startup.yaml)和[线性温度解析解](cases/fluid/flow_heat.yaml)。
+
+```bash
+./build/release/eonsim -case cases/fluid/heated_channel.yaml -log_format kv
+./build/release/eonsim -case cases/fluid/heated_startup.yaml -heat_ksp_monitor
+```
+
+`fluid.heat` 内的 `specific_heat` 和 `conductivity` 分别为全域比热容 [J/(kg·K)] 和导热系数 [W/(m·K)]，均须为正。密度取每个流体单元的材料值。可选体热源 `source` [W/m³] 与初温 `initial_temperature` [K] 默认为 0，初始定温节点按边界赋值。默认 `supg: true`。瞬态可选 `lump_capacity: true` 对 Galerkin 热容做行和集中，默认用一致热容。集中热容会改变时间离散的数值响应，不能保证所有网格或工况下温度无振荡。
+
+在 `fluid.heat.boundaries` 下按物理面标签选择一种条件。正热流指向流体。未列出的面为零导热通量，出口仍可随流动带走热量。流入面宜给定温度。每个稳态连通域至少有一个定温或对流换热面，相交的定温面须取相同温度。
+
+| 配置示例 | 含义 |
+| --- | --- |
+| `1: {temperature: 300}` | 定温 300 K |
+| `3: {heat_flux: 1}` | 向流体输入 1 W/m² |
+| `4: {coefficient: 0.2, ambient_temperature: 300}` | 换热系数 0.2 W/(m²·K)，环境温度 300 K |
+
+温度使用本步收敛的速度，支持现有固定网格流体方法及其允许的时间格式。瞬态跟随 BE、变步长 BDF2 或 generalized-α，流动与温度都通过验收后再推进并写同分区检查点。温度单独使用 GMRES/Jacobi，默认沿用 `solver` 的迭代上限与容差，可通过 `-heat_ksp_*`、`-heat_pc_*` 调整。温度不参与流动的 `solver.fields`。
+
+在 ParaView 中查看节点场 `temperature` [K]。每步的 `heat_storage`、`heat_advection`、`heat_source`、`heat_natural_in` 和 `heat_dirichlet_in` 均以 W 计，取方程评价时刻。前两项之和减去后三项之和为 `heat_balance_error`。其中对流项为体积分，定温面输入由消元前的离散反力计算。此功能限固定网格单向强制对流，未加入温度反馈、固体域或流固传热界面。
 
 ### 固定网格装配
 

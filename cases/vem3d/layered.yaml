@@ -1,0 +1,19 @@
+# Two bonded unit cubes with unequal stiffness and density. Material IDs
+# intentionally run opposite to cell IDs. Append dt: 0.01 for a step load.
+materials:
+  - {model: linear, young: 4000, poisson: 0, density: 6}
+  - {model: linear, young: 1000, poisson: 0, density: 2}
+cell_materials: [1, 0]
+steps: 4
+points:
+  [[0,0,0], [0,1,0], [0,1,1], [0,0,1],
+   [1,0,0], [1,1,0], [1,1,1], [1,0,1],
+   [2,0,0], [2,1,0], [2,1,1], [2,0,1]]
+cells:
+  - [[0,1,2,3], [4,5,6,7], [0,1,5,4], [1,2,6,5], [2,3,7,6], [3,0,4,7]]
+  - [[4,5,6,7], [8,9,10,11], [4,5,9,8], [5,6,10,9], [6,7,11,10], [7,4,8,11]]
+dirichlet:
+  [[0,0,0], [0,1,0], [0,2,0], [1,0,0], [1,1,0], [1,2,0],
+   [2,0,0], [2,1,0], [2,2,0], [3,0,0], [3,1,0], [3,2,0]]
+traction:
+  - {face: [8,9,10,11], value: [40,0,0]}
