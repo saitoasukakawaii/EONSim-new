@@ -52,7 +52,9 @@ def check_scripts(scripts):
     pipe = 'docs/research/data/fsi-benchmark-01/'
     schur = pipe + 'next-schur-validation/test_frozen_schur.py' in scripts
     initial_fields = 'tests/test_fsi_1d.py' in scripts
-    scientific = initial_fields or schur or pipe + 'test_residual_terms.py' in scripts or any(
+    cycle_predictors = any(name in scripts for name in (
+        'tests/test_biased_cycle.py', 'tests/test_full_cycle.py', 'tests/test_pod_cycle.py'))
+    scientific = initial_fields or cycle_predictors or schur or pipe + 'test_residual_terms.py' in scripts or any(
         name.startswith(('tests/test_async_fsi_', 'docs/research/data/fsi-qual-01/weak-form/'))
         for name in scripts)
     dense_algebra = any(name.startswith('docs/research/reproductions/') for name in scripts)
@@ -63,7 +65,7 @@ def check_scripts(scripts):
                 packages.extend(['scipy==1.13.1', 'h5py==3.12.1'])
             if initial_fields:
                 packages.extend(['vtk==9.3.1', 'pyamg==5.2.1'])
-            if schur:
+            if schur or cycle_predictors:
                 packages.append('PyYAML==6.0.2')
             subprocess.run([sys.executable, '-m', 'pip', 'install', '--only-binary=:all:',
                             '--target', directory, *packages],

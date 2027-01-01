@@ -22,6 +22,32 @@ done
 
 专项 `refresh-run.log`、`near-2.log`、`near-4.log` 及完整 `full-1.log`、`full-2.log`、`full-4.log` 全部通过。后者包含预期的错误输入诊断，退出状态见 `full.status`。按速度、压力、固体、网格顺序，Laplace 网格保留 3、1、6、3 个模态，弹性网格保留 3、1、6、6 个，重合点退化情形保留 3、1、3、3 个。验证覆盖分布式正交性、受限物理场的张成空间、压力端口掩码、矩阵刷新及已知解的真残差。本次仅验证合成分块系统，未启动患者模型的三维求解或性能对比。
 
+## 2027-01-01 | 首周期 8 快照 POD 与同相位核验
+
+开发基线 63732916317ded0c8e2cc02cc628bcbd65064e17 加工作区。cycle_map.cpp、biased_cycle.py、fsi_snapshot.py、phase_snapshots.py、phase_response.py、pod_basis.py、pod_cycle.py、score_pod_cycle.py、test_pod_cycle.py 的 SHA-256 前 12 位依次是 288e41f9583b、5625af15b669、87bc21879a02、8d911c27275a、abe33c0caf55、bfbbc6d7817a、5af6c03e0770、9b4e8defc945、f91443bfdeb2。初次编译时把相位步幅传到了旧的面积缓存参数，按 cycle 签名补齐空指针后重新编译。新 1D CPU 可执行文件 SHA-256 为 75f5a78ed55cf53f08752d1db591c52225528dd88d0c9837aefa3c33ba37f127。沿用上一批 GCC 11.3、gnu++20、OpenMP、yaml-cpp 0.8.0、原 CPU 静态库、Python 3.10.8、NumPy 1.26.4、SciPy 1.12.0、PyYAML 6.0.1 和求解器配套 HDF5。现场执行 `python test_pod_cycle.py -v` 6 项通过，`python -m unittest test_full_cycle test_biased_cycle` 10 项通过。
+
+[逐例命令](FSI_POD_CYCLE.md)对应服务器的 phase.sh。作业 2646–2648 依次以 first、map first-2646、pod first-2646 map-2647 运行。C1 训练目录只链接首周期分区场，依据既有 2642 的 C1 外推恢复相位响应，周期末通过一致性校验。训练文件封存并运行 `sha256sum -c` 后才提交 C2、C3 提取作业 2649、2650。运行 `sbatch -J pod-score phase.sh score first-2646 pod-2648 C2-2649 C3-2650` 完成 2651。附加 7+7 秩试验 2652、2653 复用冻结资料。每个作业为单节点单任务四个单线程 CPU 进程，不运行 MPI 求解器。单核独立审计 2654 用 audit.py 核对端口流量、POD 端面增量和上一批 2643 的周期末误差。2646–2654 全部 COMPLETED 0:0。
+
+服务器上的 tables.py、seven.py 和 charts.py 生成相位对比表与七页报告。主试验 64 组流速和联合壁状态平均跨周期覆盖率远低于首周期训练保留率。实际 POD 修正没有降低流速、壁位移或壁速度的平均误差。已有 128 分区检查点仅用于读取与离线核验。未启动新的 3D、重启试验或全量回归。
+
+## 2026-12-31 | 全状态外推验证
+
+基线 63732916317ded0c8e2cc02cc628bcbd65064e17 加工作区改动。cycle_map.cpp、biased_cycle.py、fsi_snapshot.py、fsi_sections.py、restrict_cycle.py、full_cycle.py、lift_cycle.py、score_full_cycle.py 和 test_full_cycle.py 的 SHA-256 前 12 位依次为 fd3432ec5a5c、49c9e34325cd、646ab8a257e2、4565986ad93e、b0e9a9ef6575、f7048a8e6b6d、a94dc46829d5、f1b767d6d259、e81f8155676b。提取时 fsi_snapshot.py 为 343cc8a9df9a，评分前加入可选的实体坐标匹配，评分时重提的所有首周期截面与冻结结果一致。旧 Pc 记录中的两个源码散列对应扩展前文件。
+
+用原 CPU 静态库、GCC 11.3、gnu++20、yaml-cpp 0.8.0 构建新 cycle-map，二进制 SHA-256 为 980885d9c9f0d7d0e2580de8ba96aa958a57c3120c33b6059e3eda07cb3d9468。默认 Python 缺少 SciPy，现场另一环境缺少 h5py。采用 Python 3.10.8、NumPy 1.26.4、SciPy 1.12.0、PyYAML 6.0.1 以及原 PETSc 3.23.7 配套 HDF5 动态库读取 v3 数据。现场暂存的 `python test_full_cycle.py -v` 和 `python test_biased_cycle.py -v` 各 5 项通过。构建和逐例命令见[运行说明](FSI_FULL_CYCLE.md)。
+
+每个作业单节点、单 Slurm 任务、四个单线程进程并行，离线拼接已有 128 分区数据，不调用 MPI 求解器。依次运行 `sbatch -J f1d-cut batch.sh cut`、`sbatch -J f1d-pred batch.sh pred cut-2641`、`sbatch -J f1d-check batch.sh score pred-2642`、`sbatch -J f1d-cross inspect.sh extra pred-2642`。作业 2641 至 2644 分别为 32、91、39、6 s，均 COMPLETED 0:0。使用 pred-2642/sealed.sha256 在读取 C2、C3 之前验证首周期预测。预热 32 周期，迭代 9–15 次，参考态重复输出完全相同。独立计算了 60 个端面流量，最大差 2.85e−14 mL/s 以内。作业 2645 通过 `sbatch -J f1d-pc-test checkpc.sh` 用一个核复算旧 Pc 模式一例，终点与流量数组逐项等于 2639，耗时 60 s。该回归使用原 Python 3.12.7。
+
+服务器独立分析脚本 `python stats.py`、`python export.py`、`python plot_full.py` 生成 report 下的 all_metrics.csv、summary.csv、modes.csv、full_state.pdf。保留 C1 末、仅 Pc 预测、全状态预测和 0.5 修正候选的平均壁位移误差依次为 0.48255、0.34782、0.35385、0.39215 μm。逐组平均改善率对压力为 14.75%，壁位移为 12.75%，固体速度为 0.40%。流体速度几乎未改善。三维流固时间推进、求解器重启写入及全量回归均未执行。
+
+## 2026-12-31 | 首周期偏差与后两周期离线核验
+
+源码基线 63732916317ded0c8e2cc02cc628bcbd65064e17 加本次工作区。原 periodic.py 和 convergence.py 的 Git blob 与现场一致。新增 cycle_map.cpp、biased_cycle.py、score_biased_cycle.py、test_biased_cycle.py 的 SHA-256 前 16 位依次为 b2f75d2b14c7f0ee、91476cdfa6fb7ca1、71c5efaf4de74ab5、8ef038bd33a1120f。服务器核对过全部散列。使用 GCC 11.3、原 CPU 静态库与构建宏、OpenMP、gnu++20、yaml-cpp 0.8.0、Python 3.12.7、NumPy 2.1.3、PyYAML 6.0.2。单周期可执行文件 SHA-256 为 6c53bc6ed0b43de281006d4d8d14c2db42dd0d71d141c0c2f231fa9b1230e79b。构建及模块参数见[运行说明](FSI_BIASED_CYCLE.md)。
+
+服务器将脚本包与测试暂存于独立工作目录。运行 `python test_biased_cycle.py -v`，5 项通过。首轮 `sbatch predict.sh` 作业 2638 在推进前因驱动拒绝原网络启用的 Riemann 分叉失败。核对原库后接入其节点求解与分叉推进，保留原算例设置。作业 2639 经 `sbatch predict.sh` 完成，耗时 78 s。严格容差复核 `sbatch tight.sh` 对应 2640，耗时 101 s。均为单 Slurm 任务、四个 CPU 核、四个独立单线程 1D 进程，无 MPI。两组完成码均为 0:0。每例预热 32 周期，末端电容压与原初值最大差小于 0.001 mmHg。恢复后重复参考试算的末压差为 0 Pa。
+
+预测输入仅含 C1 和匹配的配置、初态、历史修正。对各自的 sealed.sha256 运行 `sha256sum -c` 全部通过。主试验固定预测后，按例运行 `python -m fsi_1d.score_biased_cycle` 核验旧轨迹。批次分析脚本 `python aggregate.py`、`python plots.py`、`python budget.py` 留在独立结果目录。固定点迭代 5–8 次达到 0.01 mmHg，将容差收紧至 1e−5 mmHg 需 17–21 次。建议增量相对历史修正的最大差从 0.01892 降到 0.000418 mmHg。32 个后续终点相对原 3D 的平均绝对误差为 0.23444 mmHg，原矩阵预测为 0.23443 mmHg。流量相对误差均值由重复 C1 的 5.83% 降到 5.27%，最大仍为 12.52%。未执行新 3D、完整回归或改用新修正的收敛验证。
+
 ## 2026-12-28 | 运动初场和四套主动脉网络
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
