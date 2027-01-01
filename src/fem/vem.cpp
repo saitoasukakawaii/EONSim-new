@@ -54,7 +54,7 @@ VemPoint kernel_point(const std::vector<VemPoint>& x,const std::vector<VemPoint>
     return average(kernel);
 }
 
-void validate_polygon(const std::vector<VemPoint>& x,VemPoint center,double orientation) {
+VemPoint validate_polygon(const std::vector<VemPoint>& x,VemPoint center,double orientation) {
     const auto n=x.size();
     std::vector<VemPoint> inward(n);
     bool visible=true;
@@ -77,6 +77,7 @@ void validate_polygon(const std::vector<VemPoint>& x,VemPoint center,double orie
         if(x[i][1]<=center[1]&&x[(i+1)%n][1]>center[1])++turns;
     }
     if(turns!=1)throw std::runtime_error("Self-intersecting VEM polygon");
+    return center;
 }
 
 std::size_t matrix_size(const VemProjection& g,std::size_t components) {
@@ -162,7 +163,8 @@ VemProjection vem_projection(const std::vector<VemPoint>& vertices) {
         throw std::runtime_error("Degenerate or unrepresentable VEM polygon area");
     const auto center=average(x);
     result.counterclockwise=twice_area>0;
-    validate_polygon(x,center,result.counterclockwise?1.0:-1.0);
+    const auto interior=validate_polygon(x,center,result.counterclockwise?1.0:-1.0);
+    result.kernel_offset={interior[0]*scale,interior[1]*scale};
 
     result.gradient.resize(n);
     result.offset.resize(n);

@@ -535,6 +535,15 @@ class SelectionTests(unittest.TestCase):
             self.assertTrue({'eonsim-vem', 'verify_vem_element'} <=
                             set(s.targets_for(selected, POLICY['tests'])))
 
+    def test_polygon_flow_checks(self):
+        for path in ('apps/vem_flow_main.cpp', 'src/fem/vem_flow_element.cpp',
+                     'src/physics/vem_flow.cpp', 'src/core/vem_yaml.hpp',
+                     'cases/vem/flow_cavity.yaml', 'src/algebra/vem_flow_petsc.cpp'):
+            selected = s.classify([path], POLICY)['tests']
+            self.assertTrue({'vem_flow_element', 'vem_flow_reference', 'vem_flow_petsc',
+                             'vem_flow_cli'} <= set(selected))
+            self.assertIn('eonsim-vem-flow', s.targets_for(selected, POLICY['tests']))
+
     def test_valve_source_selection(self):
         names = {f'verify_valve_{part}' for part in
                  ('shell', 'contact', 'immersed', 'seal', 'dry', 'coupled')}
@@ -572,6 +581,7 @@ class SelectionTests(unittest.TestCase):
                 # in subdirectories. Every selected source must exist.
                 applications = {'eonsim': 'src/main.cpp',
                                 'eonsim-vem': 'apps/vem_main.cpp',
+                                'eonsim-vem-flow': 'apps/vem_flow_main.cpp',
                                 'eonsim-meshopt': 'apps/meshopt_main.cpp',
                                 'eonsim-meshopt-hex': 'apps/meshopt_hex_main.cpp',
                                 'eonsim-meshopt-mixed': 'apps/meshopt_mixed_main.cpp',

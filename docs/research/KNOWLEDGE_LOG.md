@@ -4,6 +4,10 @@
 
 [算法草稿](../../website/drafts/fsi-field-near-nullspace.md)记录分量 Laplace 与弹性网格近零空间的差别、界面消元后在有效行上构造旋转场的方法，以及压力常数、出口附加变量和 Schur 预条件矩阵更新的处理。实现 c35593ad，验证范围见[会话记录](../development/CODEX_SESSION_LOG.md)。未发布，暂无患者网格性能结论。
 
+## 2026-12-31 | 从速度自由度恢复多边形流体算子
+
+[方法草稿](../../website/drafts/vem-flow-p2.md)给出梯度与完整速度投影、散度矩诊断、反对称对流及方向导数。6880bca、0b69db9 的单进程参考解验证见[会话记录](../development/CODEX_SESSION_LOG.md)。未作三维和并行性能推断。
+
 ## 2026-12-28 | Womersley 与界面运动
 
 [运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。

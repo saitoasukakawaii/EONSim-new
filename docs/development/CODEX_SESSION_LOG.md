@@ -22,6 +22,16 @@ done
 
 专项 `refresh-run.log`、`near-2.log`、`near-4.log` 及完整 `full-1.log`、`full-2.log`、`full-4.log` 全部通过。后者包含预期的错误输入诊断，退出状态见 `full.status`。按速度、压力、固体、网格顺序，Laplace 网格保留 3、1、6、3 个模态，弹性网格保留 3、1、6、6 个，重合点退化情形保留 3、1、3、3 个。验证覆盖分布式正交性、受限物理场的张成空间、压力端口掩码、矩阵刷新及已知解的真残差。本次仅验证合成分块系统，未启动患者模型的三维求解或性能对比。
 
+## 2026-12-31 | 多边形不可压缩流体
+
+基线 31c8cebf，核心 6880bca，入口 0b69db9。GCC 14.2、C++17、-O3、-DNDEBUG，单进程，按[算例说明](../../cases/vem/FLOW.md)单独编译并运行 build/element 与 build/flow。原单元 verify_vem_element、二次再现、反对称功、切线差分、Stokes 通道、制造解、后向欧拉、失败路径通过。8×8 的投影速度与压力误差为 3.36384e-4 和 4.90349e-3，散度范数 1.12675e-15。局部测试另以 -O1 -fsanitize=address,undefined 通过。
+
+凹 L 形单元重心位于域外，初版体力求积可越界。改用原有几何验证得到的可见核点。大坐标平移后物理点逆变换损失精度，改为直接保存无量纲求积点。两个回归均通过。用 yaml-cpp 0.8 和临时稠密参考驱动串接 read_case、solve、write_vtu，运行 python3 tests/verify_vem_flow_cli.py build/reference，通道、稳态及两步非稳态方腔、无效输入均通过。原 poisson.yaml 解析通过。python3 tests/test_ci_async_selection.py 通过 6 项。此环境缺少 PETSc 与 CMake，未执行仓库完整构建、正式 PETSc CLI、CTest 或 MPI。
+
+PR #238 的首次选测在 test_declared_targets_and_ranks 中因缺少 eonsim-vem-flow 到 apps/vem_flow_main.cpp 的映射失败，尚未启动 PETSc 编译。补上真实路径并增加四项流体测试的选测回归，保留文件存在性与 rank 检查。
+
+af55c00 的选测和网站构建通过。随后沿用 0b69db9 的算子和稠密主元后端，将混合网格与时间自收敛加入 verify_vem_flow.cpp。按同一单进程命令复验，41 个多边形时速度投影误差 0.00223311，压力误差 0.0246377，散度范数 1.71839e-15。固定 4×4 网格的无外力方腔在终时刻 0.1 s 的速度迹向量差给出后向欧拉观测阶 0.9624 和 0.9809。
+
 ## 2026-12-28 | 运动初场和四套主动脉网络
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
