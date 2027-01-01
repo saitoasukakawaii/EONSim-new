@@ -81,6 +81,7 @@ struct AlgebraLayout {
      */
     std::vector<std::array<double,3>> owned_reference_coordinates;
     PetscInt nodal_width=0; ///< Uniform node-major width, zero for mixed or algebra-only layouts.
+    bool ale_elasticity=false; ///< FSI mesh operator couples components through strain, not scalar Laplacians.
 };
 
 /** @brief assembled AIJ 线性系统；不依赖网格或物理核。

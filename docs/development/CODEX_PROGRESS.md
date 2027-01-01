@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2027-01-01 | FSI 分块近零空间
+
+提交 e3037520 增加 `-pc_plan_fsi_near_nullspace true`，c35593ad 解决压力 Schur 预条件矩阵重建时模态丢失的问题。独立速度、压力和结构块分别使用 3、1、6 个候选，网格按分量 Laplace 或弹性算子选择 3 或 6 个。保留现有默认值和压力参考。见[选项及适用范围](FSI_FIELD_NEAR_NULLSPACE.md)与[验证记录](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-31 | 二维流体 VEM
 
 6880bca、0b69db9 实现[二阶无散度虚单元](../../cases/vem/FLOW.md)，包括稳态 Stokes 和 Navier–Stokes、后向欧拉、YAML 与 VTU。串行参考解通过局部再现、制造解收敛、通道流、方腔及时间推进检查。PETSc 入口已接线，本地未实测。

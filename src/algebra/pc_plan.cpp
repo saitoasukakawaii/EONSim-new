@@ -166,6 +166,39 @@ void decorate(MPI_Comm comm,const AlgebraLayout& layout,PcBlock& node,const Plan
     for(auto& child:node.children) decorate(comm,layout,child,options);
 }
 
+// Independent rows only: eliminated wall constraints/aliases must never create
+// a second copy in a fluid or ALE mode. Never infer vector components from i%3.
+void field_candidates(MPI_Comm comm,const AlgebraLayout& layout,PcBlock& node) {
+    node.requires_unscaled_parent=true;
+    if(!node.children.empty()) {
+        for(auto& child:node.children) field_candidates(comm,layout,child);
+        return;
+    }
+    const bool pressure=node.name=="pressure",mesh=node.name=="mesh";
+    const bool solid=node.name=="solid"||node.name=="structure";
+    const auto domain=mesh?D::mesh:solid?D::solid:D::fluid;
+    node.near_modes=pressure?1:((solid||(mesh&&layout.ale_elasticity))?6:3);
+    const bool rigid=node.near_modes==6;
+    bool ok=!rigid||layout.owned_reference_coordinates.size()==layout.owned_semantics.size();
+    node.near_components.reserve(node.root_rows.size());
+    if(rigid) node.near_coordinates.reserve(node.root_rows.size());
+    for(auto row:node.root_rows) {
+        if(!ok) break;
+        const auto i=row-layout.begin;
+        const auto& key=layout.owned_semantics[i];
+        const bool port=pressure&&key.kind==DofEntity::boundary;
+        const bool vertex=key.kind==DofEntity::vertex&&key.space==1&&key.mode==0;
+        ok=key.domain==domain&&(port||vertex)&&(pressure==(key.quantity==Q::pressure));
+        node.near_components.push_back(port?3:key.component);
+        if(rigid) {
+            const auto& x=layout.owned_reference_coordinates[i];
+            ok=ok&&std::all_of(x.begin(),x.end(),[](double v){return std::isfinite(v);});
+            node.near_coordinates.push_back(x);
+        }
+    }
+    common_check(comm,ok,"FSI near-nullspace needs separate P1 fields and finite reference geometry at "+node.name);
+}
+
 PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOptions& options,
                           bool allow_ports,bool allow_interface=true) {
     const auto choice=options.choice;
@@ -199,6 +232,7 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
         std::iota(wrapper.root_rows.begin(),wrapper.root_rows.end(),layout.begin);
         wrapper.parent_rows=wrapper.root_rows;
         AlgebraLayout bulk;
+        bulk.ale_elasticity=layout.ale_elasticity;
         common_check(comm,layout.owned_reference_coordinates.empty()||
             layout.owned_reference_coordinates.size()==layout.owned_semantics.size(),
             "RCR bulk reference coordinates must follow owned rows");
@@ -293,6 +327,14 @@ PcBlock make_pc_plan_impl(MPI_Comm comm,const AlgebraLayout& layout,const PlanOp
     std::vector<PetscInt> rows(layout.owned); std::iota(rows.begin(),rows.end(),layout.begin);
     auto plan=build(comm,layout,root,rows,rows);
     decorate(comm,layout,plan,options);
+    if(options.fsi_near_nullspace) {
+        common_check(comm,coupled&&!combined,
+            "FSI near-nullspace requires separate fluid velocity, pressure, wall and ALE blocks");
+        int local_kind=layout.ale_elasticity?2:1,kinds=0;
+        collective::check(comm,MPI_Allreduce(&local_kind,&kinds,1,MPI_INT,MPI_BOR,comm));
+        common_check(comm,kinds!=3,"inconsistent FSI mesh operator across ranks");
+        field_candidates(comm,layout,plan);
+    }
     if(options.solid_modes==6) {
         common_check(comm,coupled&&!options.patch&&!options.ports,"HPDDM requires the physics structure block");
         plan.child("solid").solid_modes=6;

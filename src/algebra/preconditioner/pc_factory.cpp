@@ -1,4 +1,5 @@
 #include "pc_internal.hpp"
+#include "../../core/collective_stage.hpp"
 #include "packed_icc.hpp"
 #include "solid_balanced.hpp"
 #include "solid_bddc.hpp"
@@ -349,19 +350,20 @@ void check_nodal_parent(MPI_Comm comm,KSP solver) {
     EONSIM_PETSC(KSPGetOptionsPrefix(solver,&prefix));
     check_nodal_parent_scale(comm,prefix?prefix:"",scaled);
 }
-PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matrix,const PcBlock& node) {
+template<class Fill>
+PetscOwner<MatNullSpace,MatNullSpaceDestroy> orthogonal_space(MPI_Comm comm,Mat matrix,int count,Fill fill) {
     std::vector<PetscOwner<Vec,VecDestroy>> basis;
-    for(int j=0;j<6;++j) {
+    for(int j=0;j<count;++j) {
         PetscOwner<Vec,VecDestroy> mode;
         EONSIM_PETSC(MatCreateVecs(matrix,mode.put(),nullptr));
         PetscScalar* values=nullptr;
         EONSIM_PETSC(VecGetArray(mode.get(),&values));
-        for(std::size_t i=0;i<node.solid_candidates.size();++i) values[i]=node.solid_candidates[i][j];
+        fill(values,j);
         EONSIM_PETSC(VecRestoreArray(mode.get(),&values));
         // Same two-pass distributed MGS and rank threshold as solid_return.cpp.
         PetscReal original_norm=0.;
         EONSIM_PETSC(VecNorm(mode.get(),NORM_2,&original_norm));
-        common_check(comm,std::isfinite(original_norm),"nonfinite structural rigid-body candidate");
+        common_check(comm,std::isfinite(original_norm),"nonfinite near-nullspace candidate");
         if(original_norm==0.) continue;
 
         // Two-pass distributed modified Gram-Schmidt removes modes made
@@ -373,7 +375,7 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
         }
         PetscReal norm=0.;
         EONSIM_PETSC(VecNorm(mode.get(),NORM_2,&norm));
-        common_check(comm,std::isfinite(norm),"nonfinite orthogonalized structural rigid-body candidate");
+        common_check(comm,std::isfinite(norm),"nonfinite orthogonalized near-nullspace candidate");
         if(norm<=256.*std::numeric_limits<double>::epsilon()*original_norm) continue;
         EONSIM_PETSC(VecScale(mode.get(),1./norm));
         basis.push_back(std::move(mode));
@@ -393,7 +395,7 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
                 std::abs(PetscRealPart(product))<=1e-12;
         }
     }
-    common_check(comm,orthonormal,"structural near-nullspace basis is not globally orthonormal");
+    common_check(comm,orthonormal,"near-nullspace basis is not globally orthonormal");
 
     std::vector<Vec> vectors;
     vectors.reserve(basis.size());
@@ -402,6 +404,89 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
     EONSIM_PETSC(MatNullSpaceCreate(comm,PETSC_FALSE,static_cast<PetscInt>(vectors.size()),
         vectors.data(),near_nullspace.put()));
     return near_nullspace;
+}
+PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matrix,const PcBlock& node) {
+    return orthogonal_space(comm,matrix,6,[&](PetscScalar* values,int j) {
+        for(std::size_t i=0;i<node.solid_candidates.size();++i) values[i]=node.solid_candidates[i][j];
+    });
+}
+
+// FieldSplit SELFP replaces its explicit P when the tangent changes. PETSc
+// 3.23 transfers exact kernels to that matrix, but omits interpolation hints.
+// Decorate P at construction time, before PCSetUpOnBlocks can build GAMG.
+constexpr char schur_build_key[]="MatSchurComplementGetPmat_C";
+PetscErrorCode field_schur_pmat(Mat schur,MatReuse reuse,Mat* p) {
+    PetscFunctionBeginUser;
+    if(reuse==MAT_IGNORE_MATRIX) PetscFunctionReturn(PETSC_SUCCESS);
+    auto object=reinterpret_cast<PetscObject>(schur);
+    // Delegate to the public PETSc implementation with our hook temporarily
+    // removed. Restore it even on errors. Do not change the inverse policy.
+    PetscCall(PetscObjectComposeFunction(object,schur_build_key,nullptr));
+    const auto error=MatSchurComplementGetPmat(schur,reuse,p);
+    PetscCall(PetscObjectComposeFunction(object,schur_build_key,field_schur_pmat));
+    PetscCall(error);
+    MatNullSpace space=nullptr;
+    PetscCall(MatGetNearNullSpace(schur,&space));
+    PetscCall(MatSetNearNullSpace(*p,space));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+void attach_field_space(MPI_Comm comm,KSP ksp,const PcBlock& node,bool report) {
+    if(!node.near_modes) return;
+    check_nodal_parent(comm,ksp);
+    Mat a=nullptr,p=nullptr;
+    EONSIM_PETSC(KSPGetOperators(ksp,&a,&p));
+    PetscInt rows,cols,begin,end,col_begin,col_end;
+    EONSIM_PETSC(MatGetSize(p,&rows,&cols));
+    EONSIM_PETSC(MatGetOwnershipRange(p,&begin,&end));
+    EONSIM_PETSC(MatGetOwnershipRangeColumn(p,&col_begin,&col_end));
+    const auto n=node.near_components.size();
+    common_check(comm,rows==node.global&&cols==rows&&begin==node.begin&&begin==col_begin&&
+        end==col_end&&static_cast<std::size_t>(end-begin)==n&&
+        (node.near_modes!=6||node.near_coordinates.size()==n),
+        "near-nullspace row/column ownership mismatch at "+node.name);
+
+    // A global origin preserves the rigid span on partition boundaries. Use
+    // the reference positions of active rows, including partially fixed nodes.
+    std::array<double,3> center{};
+    if(node.near_modes==6) {
+        std::array<double,3> local{};
+        for(const auto& x:node.near_coordinates)
+            for(int k=0;k<3;++k) local[k]+=x[k];
+        collective::check(comm,MPI_Allreduce(local.data(),center.data(),3,MPI_DOUBLE,MPI_SUM,comm));
+        for(auto& x:center) x/=static_cast<double>(rows);
+    }
+    auto space=orthogonal_space(comm,p,node.near_modes,[&](PetscScalar* values,int j) {
+        for(std::size_t i=0;i<n;++i) {
+            const int c=node.near_components[i];
+            if(j<3) values[i]=c==j?1.:0.; // port c=3 is never a pressure vertex
+            else {
+                const auto& x=node.near_coordinates[i];
+                const int a=(c+1)%3,b=(c+2)%3;
+                values[i]=j-3==a?x[b]-center[b]:j-3==b?center[a]-x[a]:0.;
+            }
+        }
+    });
+    // Near modes are interpolation hints only, including for the pressure
+    // Schur P. Never project the RHS, pin pressure, or alter the exact kernel.
+    EONSIM_PETSC(MatSetNearNullSpace(p,space.get()));
+    // PETSc 3.23 HYPRE queries pc->mat. For a Schur leaf A can be implicit
+    // while GAMG and the auxiliary pressure solver operate on the assembled P.
+    if(a!=p) {
+        PetscInt first,last;
+        EONSIM_PETSC(MatGetOwnershipRangeColumn(a,&first,&last));
+        common_check(comm,first==col_begin&&last==col_end,"different A/P near-space layouts");
+        EONSIM_PETSC(MatSetNearNullSpace(a,space.get()));
+    }
+    MatNullSpace attached=nullptr;
+    EONSIM_PETSC(MatGetNearNullSpace(p,&attached));
+    common_check(comm,attached==space.get(),"near-nullspace attachment failed at "+node.name);
+    if(report) {
+        PetscInt kept=0;
+        if(attached) EONSIM_PETSC(MatNullSpaceGetVecs(attached,nullptr,&kept,nullptr));
+        EONSIM_PETSC(PetscPrintf(comm,"fsi_near_nullspace field=%s requested=%d retained=%" PetscInt_FMT "\n",
+            node.name.c_str(),node.near_modes,kept));
+    }
 }
 
 // PETSc HPDDM on the assembled structure P. Harmonic extension builds the
@@ -906,6 +991,7 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
         } else if(node.coupled_velocity) coupled_velocity_defaults(ksp);
         else configure_leaf_defaults(comm,ksp,node.structure_response);
         if(node.solid_modes) configure_solid_modes(comm,ksp,pc,node);
+        else attach_field_space(comm,ksp,node,report);
         return;
     }
     if(!root) EONSIM_PETSC(KSPSetType(ksp,KSPPREONLY));
@@ -943,16 +1029,36 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
         std::function<void(KSP)> upper;
         if(node.nodal_upper) upper=[&](KSP sub) {
             configure_nodal_velocity(comm,sub,schur_cache.nodal_inverse(node));
+            attach_field_space(comm,sub,node.split(0),report);
         };
         configure_schur_subsolvers(comm,pc,
             [&](KSP sub){
-                if(node.apply_nodal_velocity_inverse)
+                if(node.apply_nodal_velocity_inverse) {
                     configure_nodal_velocity(comm,sub,schur_cache.nodal_inverse(node));
+                    attach_field_space(comm,sub,node.split(0),report);
+                }
                 else configure(comm,sub,node.split(0),root_matrix,updates,schur_cache,report,false,true);
             },
             [&](KSP sub){
-                if(node.pressure_schur) configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
+                if(node.pressure_schur) {
+                    configure_pressure_schur_pc(comm,sub,schur_cache.pressure.at(&node));
+                    attach_field_space(comm,sub,node.split(1),report);
+                }
                 else configure(comm,sub,node.split(1),root_matrix,updates,schur_cache,report,false,true);
+                if(node.split(1).near_modes) {
+                    PCFieldSplitSchurPreType kind;
+                    EONSIM_PETSC(PCFieldSplitGetSchurPre(pc,&kind,nullptr));
+                    if(kind==PC_FIELDSPLIT_SCHUR_PRE_SELFP) {
+                        Mat schur=nullptr;
+                        EONSIM_PETSC(KSPGetOperators(sub,&schur,nullptr));
+                        auto object=reinterpret_cast<PetscObject>(schur);
+                        decltype(&field_schur_pmat) previous=nullptr;
+                        EONSIM_PETSC(PetscObjectQueryFunction(object,schur_build_key,&previous));
+                        common_check(comm,!previous||previous==field_schur_pmat,
+                            "FSI near-nullspace cannot replace a custom Schur P builder");
+                        EONSIM_PETSC(PetscObjectComposeFunction(object,schur_build_key,field_schur_pmat));
+                    }
+                }
                 if(node.nodal_trace) {
                     PC pressure=nullptr;
                     PetscBool single=PETSC_FALSE,use_a=PETSC_FALSE;
