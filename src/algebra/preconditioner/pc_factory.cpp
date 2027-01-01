@@ -411,6 +411,26 @@ PetscOwner<MatNullSpace,MatNullSpaceDestroy> solid_space(MPI_Comm comm,Mat matri
     });
 }
 
+// FieldSplit SELFP replaces its explicit P when the tangent changes. PETSc
+// 3.23 transfers exact kernels to that matrix, but omits interpolation hints.
+// Decorate P at construction time, before PCSetUpOnBlocks can build GAMG.
+constexpr char schur_build_key[]="MatSchurComplementGetPmat_C";
+PetscErrorCode field_schur_pmat(Mat schur,MatReuse reuse,Mat* p) {
+    PetscFunctionBeginUser;
+    if(reuse==MAT_IGNORE_MATRIX) PetscFunctionReturn(PETSC_SUCCESS);
+    auto object=reinterpret_cast<PetscObject>(schur);
+    // Delegate to the public PETSc implementation with our hook temporarily
+    // removed. Restore it even on errors. Do not change the inverse policy.
+    PetscCall(PetscObjectComposeFunction(object,schur_build_key,nullptr));
+    const auto error=MatSchurComplementGetPmat(schur,reuse,p);
+    PetscCall(PetscObjectComposeFunction(object,schur_build_key,field_schur_pmat));
+    PetscCall(error);
+    MatNullSpace space=nullptr;
+    PetscCall(MatGetNearNullSpace(schur,&space));
+    PetscCall(MatSetNearNullSpace(*p,space));
+    PetscFunctionReturn(PETSC_SUCCESS);
+}
+
 void attach_field_space(MPI_Comm comm,KSP ksp,const PcBlock& node,bool report) {
     if(!node.near_modes) return;
     check_nodal_parent(comm,ksp);
@@ -1025,6 +1045,20 @@ void configure(MPI_Comm comm,KSP ksp,const PcBlock& node,Mat root_matrix,PcSchur
                     attach_field_space(comm,sub,node.split(1),report);
                 }
                 else configure(comm,sub,node.split(1),root_matrix,updates,schur_cache,report,false,true);
+                if(node.split(1).near_modes) {
+                    PCFieldSplitSchurPreType kind;
+                    EONSIM_PETSC(PCFieldSplitGetSchurPre(pc,&kind,nullptr));
+                    if(kind==PC_FIELDSPLIT_SCHUR_PRE_SELFP) {
+                        Mat schur=nullptr;
+                        EONSIM_PETSC(KSPGetOperators(sub,&schur,nullptr));
+                        auto object=reinterpret_cast<PetscObject>(schur);
+                        decltype(&field_schur_pmat) previous=nullptr;
+                        EONSIM_PETSC(PetscObjectQueryFunction(object,schur_build_key,&previous));
+                        common_check(comm,!previous||previous==field_schur_pmat,
+                            "FSI near-nullspace cannot replace a custom Schur P builder");
+                        EONSIM_PETSC(PetscObjectComposeFunction(object,schur_build_key,field_schur_pmat));
+                    }
+                }
                 if(node.nodal_trace) {
                     PC pressure=nullptr;
                     PetscBool single=PETSC_FALSE,use_a=PETSC_FALSE;

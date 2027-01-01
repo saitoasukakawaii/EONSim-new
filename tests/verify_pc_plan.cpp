@@ -3730,7 +3730,8 @@ void check_field_space(MPI_Comm comm,KSP solver,const AlgebraLayout& layout,cons
     MatNullSpace on_a=nullptr;
     EONSIM_PETSC(MatGetNearNullSpace(a,&on_a));
     EONSIM_PETSC(MatGetNullSpace(p,&exact));
-    check(comm,space&&space==on_a&&!exact,"Missing near space or unexpected exact nullspace");
+    check(comm,space&&space==on_a&&!exact,
+          ("Missing near space or unexpected exact nullspace on "+block.name).c_str());
     PetscInt n=0; const Vec* vectors=nullptr; PetscBool constant=PETSC_FALSE;
     EONSIM_PETSC(MatNullSpaceGetVecs(space,&constant,&n,&vectors));
     check(comm,!constant&&n==expected,"Wrong FSI near-mode rank");
