@@ -218,7 +218,7 @@ void NonlinearSystem::Workspace::initialize(MPI_Comm comm,const AlgebraLayout& l
     EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-pc_plan_velocity_aggregate_nodes",&aggregate_option));
     EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,"-pc_plan_rcr_ports",&port_option));
     bool interface_option=false;
-    for(const char* option:{"-pc_plan_interface_smoother","-pc_plan_patch_precision","-pc_plan_patch_overlap",
+    for(const char* option:{"-pc_plan_fsi_near_nullspace","-pc_plan_interface_smoother","-pc_plan_patch_precision","-pc_plan_patch_overlap",
         "-pc_plan_patch_max_size","-pc_plan_patch_refinement_steps","-pc_plan_patch_refinement_tolerance","-pc_plan_patch_damping",
         "-pc_plan_pcd_robin","-pc_plan_pcd_velocity_mass","-pc_plan_pcd_velocity_mass_weight"}) {
         PetscBool found=PETSC_FALSE; EONSIM_PETSC(PetscOptionsHasName(nullptr,nullptr,option,&found));

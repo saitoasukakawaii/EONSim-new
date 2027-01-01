@@ -103,6 +103,9 @@ PlanOptions read_plan_options(MPI_Comm comm,const std::string& recipe) {
     choice%=10;
     result.solid_modes=solid;
     result.choice=choice;
+    result.fsi_near_nullspace=uniform_switch(comm,"-pc_plan_fsi_near_nullspace");
+    common_check(comm,!result.fsi_near_nullspace||(choice!=5&&(!solid||solid==2)),
+        "FSI field near-nullspaces require separate fields and no competing solid mode");
     result.ports=uniform_switch(comm,"-pc_plan_rcr_ports");
     if(choice==5) {
         bool unused=compact_trace_requested(comm);
@@ -191,7 +194,8 @@ InterfacePatchOptions patch_options(const PcBlock& node) {
     return options;
 }
 void check_nodal_parent_scale(MPI_Comm comm,const std::string& prefix,PetscBool scaled) {
-    common_check(comm,!scaled,"nodal_local_velocity requires an unscaled parent: -"+prefix+"ksp_diagonal_scale");
+    common_check(comm,!scaled,"nodal_local_velocity requires an unscaled parent: -"+prefix+
+        "ksp_diagonal_scale is also incompatible with physical near-nullspace vectors");
 }
 BalancedOptions balanced_options(MPI_Comm comm,const std::string& prefix) {
     BalancedOptions o;
