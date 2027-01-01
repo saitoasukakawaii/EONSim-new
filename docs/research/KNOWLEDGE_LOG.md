@@ -1,5 +1,17 @@
 # EONSim Knowledge Log
 
+## 2027-01-01 | POD 训练与跨周期预测
+
+[算法草稿](../../website/drafts/fsi-pod-cycle.md)说明如何区分首周期训练能量、跨周期可投影能量与回归预测效果。基线 63732916 加工作区，验证见[复现命令](../development/FSI_POD_CYCLE.md)及[会话记录](../development/CODEX_SESSION_LOG.md)。未验证实际重启收益，草稿未公开。
+
+## 2026-12-31 | 全血管周期残差与内部速度核验
+
+[算法草稿](../../website/drafts/fsi-full-cycle.md)记录如何在周期末避免重复施加残差，区分一维流量与三维速度的误差，并解释原历史更新与候选修正。基线 63732916 加工作区。证据见[运行说明](../development/FSI_FULL_CYCLE.md)和[会话日志](../development/CODEX_SESSION_LOG.md)。仍缺直接重启后的流固动力学验证。草稿未发布。
+
+## 2026-12-31 | 一次观测与多出口周期映射
+
+[首周期偏差算法草稿](../../website/drafts/fsi-first-cycle-bias.md)推导了仿射极限与旧 WK3 修正的等价关系，以及初压误差和本周期流量误差的抵消。基线 63732916 加工作区，验证命令与范围见[运行说明](../development/FSI_BIASED_CYCLE.md)和[会话记录](../development/CODEX_SESSION_LOG.md)。草稿未发布。
+
 ## 2026-12-28 | Womersley 与界面运动
 
 [运动初场说明](../development/FSI_INITIAL_MOTION.md)记录缩放 Bessel 函数、壁面通量以及约束出口积分的适用范围。基于 539d0ce 工作区，解析测试及四套 128 rank 启动证据见开发会话日志。尚未验证完整周期的收敛增益。
