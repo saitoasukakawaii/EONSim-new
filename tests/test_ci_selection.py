@@ -34,6 +34,18 @@ def summary(mode, names=('poisson_verification',)):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_offline_fsi_cycle_selection(self):
+        checks = ['tests/test_biased_cycle.py', 'tests/test_full_cycle.py', 'tests/test_pod_cycle.py']
+        for path in ['scripts/fsi_1d/cycle_map.cpp', 'scripts/fsi_1d/pod_basis.py', *checks]:
+            plan = s.classify([path], POLICY)
+            self.assertTrue(set(checks).issubset(plan['python']), path)
+        with patch.dict(os.environ, GITHUB_ACTIONS='true'), patch.object(s.subprocess, 'run') as run:
+            s.check_scripts(checks)
+        install = run.call_args_list[0].args[0]
+        for package in ('numpy', 'scipy', 'h5py', 'PyYAML'):
+            self.assertTrue(any(arg.startswith(package+'==') for arg in install), package)
+        self.assertEqual([c.args[0][-1] for c in run.call_args_list[1:]], [str(ROOT/p) for p in checks])
+
     def test_topology_optimization_coverage(self):
         self.assertEqual(s.classify(['src/topopt/halo.cpp'], POLICY)['tests'],
                          ['topopt_halo_mpi1', 'topopt_halo_mpi2', 'topopt_verification'])
