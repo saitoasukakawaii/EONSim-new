@@ -120,11 +120,17 @@ Interface::ProjectionHit Interface::search(const Point& point,const std::vector<
     return best;
 }
 
+void Interface::set_equations(std::vector<PetscInt> ids) {
+    if(seeded_||ids.size()!=p_.mesh.layout.local_to_global.size())
+        throw std::invalid_argument("Invalid VEM3D contact equation map");
+    equations_=std::move(ids);
+}
+
 void Interface::seed(Mat matrix) {
     // Final AIJ assembly can discard unused preallocation. Include every
     // possible off-body entry on the first assembly, even across an open gap.
     for(const auto& point:points_) if(point.masters) for(const auto& f:*point.masters) {
-        const auto& ids=p_.mesh.layout.local_to_global;
+        const auto& ids=equations_.empty()?p_.mesh.layout.local_to_global:equations_;
         const auto n=3*(1+f.size());
         dofs_.resize(n);
         for(std::size_t a=0;a<=f.size();++a) {
@@ -138,9 +144,20 @@ void Interface::seed(Mat matrix) {
 }
 
 void Interface::assemble(const std::vector<double>& current,const std::vector<double>& previous,
-                         Vec residual,Mat jacobian,double du) {
+                         Vec residual,Mat jacobian,double du,Vec diagonal) {
+    if(jacobian&&diagonal) throw std::invalid_argument("Choose one contact tangent storage");
     if(jacobian&&!seeded_) seed(jacobian);
-    const auto& ids=p_.mesh.layout.local_to_global;
+    contribute(current,previous,residual,du,jacobian,diagonal,nullptr);
+}
+
+void Interface::apply_tangent(const std::vector<double>& current,const std::vector<double>& previous,
+                              const std::vector<double>& direction,Vec out,double du) {
+    contribute(current,previous,out,du,nullptr,nullptr,&direction);
+}
+
+void Interface::contribute(const std::vector<double>& current,const std::vector<double>& previous,
+                           Vec out,double du,Mat jacobian,Vec diagonal,const std::vector<double>* direction) {
+    const auto& ids=equations_.empty()?p_.mesh.layout.local_to_global:equations_;
     if(p_.options.search_distance) for(int i=0;i<p_.mesh.layout.owned/3;++i) {
         const auto& n=p_.mesh.nodes[i];
         if(n.contact_master||n.contact_area) for(int k=0;k<3;++k)
@@ -150,7 +167,7 @@ void Interface::assemble(const std::vector<double>& current,const std::vector<do
     for(const auto& point:points_) {
         ProjectionHit winner;
         try {
-            winner=search(point,current,previous,jacobian!=nullptr);
+            winner=search(point,current,previous,jacobian||diagonal||direction);
         } catch(const std::domain_error& error) {
             throw StepRejected(error.what());
         }
@@ -158,22 +175,44 @@ void Interface::assemble(const std::vector<double>& current,const std::vector<do
         if(!h.normal_force) continue;
         const int slots=winner.face?4:1;
         // Residual contributions are -T^T f and -du T^T (df/dx) T.
+        const auto node=[&](std::size_t a){return a?(*winner.face)[a-1]:point.slave;};
         const auto n=winner.face?3*(winner.face->size()+1):3;
         dofs_.resize(n);
         rhs_.assign(n,0.);
         if(jacobian) matrix_.assign(n*n,0.);
-        for(std::size_t a=0;a<n/3;++a) {
-            const int i=a?(*winner.face)[a-1]:point.slave;
-            std::copy_n(&ids[3*i],3,&dofs_[3*a]);
+        if(diagonal) matrix_.assign(n,0.);
+        for(std::size_t a=0;a<n/3;++a) std::copy_n(&ids[3*node(a)],3,&dofs_[3*a]);
+
+        // First gather T v, then differentiate the selected triangle (or
+        // plane) before scattering. The contact law always has stride 12.
+        auto local=h.force;
+        if(direction) {
+            std::array<double,12> v{};
+            for(int s=0;s<slots;++s) weights(winner.face,winner.edge,s,[&](std::size_t a,double w) {
+                for(int k=0;k<3;++k) v[3*s+k]+=w*(*direction)[3*node(a)+k];
+            });
+            local.fill(0.);
+            for(int i=0;i<3*slots;++i) for(int j=0;j<3*slots;++j)
+                local[i]+=du*h.tangent[12*i+j]*v[j];
         }
         for(int r=0;r<slots;++r) weights(winner.face,winner.edge,r,[&](std::size_t a,double wa) {
-            for(int c=0;c<3;++c) rhs_[3*a+c]-=wa*h.force[3*r+c];
+            for(int c=0;c<3;++c) rhs_[3*a+c]-=wa*local[3*r+c];
+            if(diagonal) for(int c=0;c<3;++c) {
+                const int i=3*r+c,mid=9+c;
+                double value=wa*wa*h.tangent[12*i+i];
+                // An endpoint also contributes to the virtual face center.
+                // Both cross terms are needed even for nonsymmetric friction.
+                if(r>0&&r<3&&winner.face->size()>3)
+                    value+=wa*(h.tangent[12*i+mid]+h.tangent[12*mid+i])/winner.face->size();
+                matrix_[3*a+c]-=du*value;
+            }
             if(jacobian) for(int s=0;s<slots;++s) weights(winner.face,winner.edge,s,[&](std::size_t b,double wb) {
                 for(int c=0;c<3;++c) for(int k=0;k<3;++k)
                     matrix_[(3*a+c)*n+3*b+k]-=du*wa*wb*h.tangent[(3*r+c)*12+3*s+k];
             });
         });
-        EONSIM_PETSC(VecSetValues(residual,n,dofs_.data(),rhs_.data(),ADD_VALUES));
+        EONSIM_PETSC(VecSetValues(out,n,dofs_.data(),rhs_.data(),ADD_VALUES));
+        if(diagonal) EONSIM_PETSC(VecSetValues(diagonal,n,dofs_.data(),matrix_.data(),ADD_VALUES));
         if(jacobian) EONSIM_PETSC(MatSetValues(jacobian,n,dofs_.data(),n,dofs_.data(),matrix_.data(),ADD_VALUES));
     }
 }
