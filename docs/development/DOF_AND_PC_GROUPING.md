@@ -62,6 +62,8 @@ twolevel 追加保留完整耦合的分布式 Galerkin 粗校正。`-pc_plan_sch
 新增两种路径要求外层 FGMRES，详细公式、选项与验证边界见
 [FSI 分块预条件](FSI_BLOCK_PRECONDITIONER.md)。
 
+在弹性 FSI 的独立字段上，`-pc_plan_fsi_near_nullspace true` 按物理分量构建速度、压力、固体及 ALE 模态。启用方法、实际维数和约束处理见 [FSI 分块近零空间](FSI_FIELD_NEAR_NULLSPACE.md)。
+
 验收包括真实装配 J/R 置换、直接解对照、三层子矩阵、1/2/4rank、空本地块、
 共享接口、约束重建、失败与同对象恢复、COO 和 checkpoint。
 [受控小算例性能记录](../research/data/fem-integration-2026-10-31/pc-recipes-benchmark.json)

@@ -1,5 +1,27 @@
 # EONSim Codex Session Log
 
+## 2027-01-01 | FSI 分块近零空间及压力 Schur 刷新
+
+服务器验证以 2e9e4292 为基线，初版 7066cf40，修正后代码 0303c8a4521153561e970ce7bc1b04e60666ae95。独立提交至主线评审时移除 #253 的离线预测依赖，基线 63732916，代码提交 e3037520 和 c35593ad083555babef06d3863aa581f8d6d6b7b。两个阶段涉及的 9 个实现与测试文件分别与原提交完全一致。[使用说明](FSI_FIELD_NEAR_NULLSPACE.md)列出模型选择、分量约束、端口处理和日志判读。服务器目录 `~/workspace/fsi-near-FAe53P`，GCC 11.5、Open MPI 4.1.8、PETSc 3.23.7、Release，OpenMP 和 BLAS 均为单线程。服务器的 9 个相关文件与本机提交逐个核对 SHA-256 一致。最终 `out/verify_pc_plan` 的 SHA-256 为 `6d8335fe81932f456835dbbc2e833b7a612db3df7ea01b85edd03028f2483874`。
+
+Slurm 作业 2869 通过 `cmake --build out --target verify_pc_plan eonsim_fem -j24` 编译，首次 `ctest --test-dir out -R '^pc_plan_mpi(1|2|4)$' -V --timeout 180` 在三种进程数下均报告矩阵刷新后缺少近零空间，见 `verify-2869.log`。PETSc 的 FieldSplit SELFP 更新时替换了显式压力预条件矩阵，新矩阵没有继承近零空间。修正在 PETSc 原生 Schur 预条件矩阵构造结束后、子块建层前恢复压力模态。保留原来的数值判据。
+
+服务器低优先级增量编译和复验使用以下命令。MPI 进程共享一个核，仅检查正确性。
+
+```bash
+source ../fsi4-motion-v1/env.sh
+nice -n 19 cmake --build out --target verify_pc_plan -j1
+nice -n 19 timeout 25 out/verify_pc_plan -pc_test_fsi_near_only -pc_plan_report
+for r in 2 4; do
+  timeout 45 nice -n 19 mpiexec --bind-to none --mca mpi_yield_when_idle 1 -n "$r" taskset -c 0 out/verify_pc_plan -pc_test_fsi_near_only -pc_plan_report
+done
+for r in 1 2 4; do
+  timeout 60 nice -n 19 mpiexec --bind-to none --mca mpi_yield_when_idle 1 -n "$r" taskset -c 0 out/verify_pc_plan
+done
+```
+
+专项 `refresh-run.log`、`near-2.log`、`near-4.log` 及完整 `full-1.log`、`full-2.log`、`full-4.log` 全部通过。后者包含预期的错误输入诊断，退出状态见 `full.status`。按速度、压力、固体、网格顺序，Laplace 网格保留 3、1、6、3 个模态，弹性网格保留 3、1、6、6 个，重合点退化情形保留 3、1、3、3 个。验证覆盖分布式正交性、受限物理场的张成空间、压力端口掩码、矩阵刷新及已知解的真残差。本次仅验证合成分块系统，未启动患者模型的三维求解或性能对比。
+
 ## 2026-12-28 | 运动初场和四套主动脉网络
 
 基于 539d0ce 工作区及服务器留存的预应力快照。该批次的 version.sha256 记录构建来源。复用 Release PETSc 3.23.7、GCC 11.5、OpenMPI 4.1.8、AVX2、MKL 投影。原网格的比例检查确认原始坐标为 mm。初次树导出遇到 NumPy 布尔类型，改用原生 bool 并重建四例。sbatch tune.sh、compile.sh、probe.sh 分别对应 2623–2625。python3 test_fsi_motion.py -v 五项通过。sbatch init4.sh 中三例通过，206W 出口速度全固定时弱投影残差停在 0.0012。保留端口积分并允许项内调整，sbatch liinit.sh 复算后原方程残差 5.73e-11。使用 smoke.sh 对四例分别试跑两步，128 rank，作业 2628 通过。verify4.py 核对入口与活动壁面收支、雅可比和 Pc，见 check4.log。未做全量回归，未将启动验证解释为三周期完成。
