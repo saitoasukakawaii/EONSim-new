@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2027-01-01 | FSI 分块近零空间
+
+提交 e3037520 增加 `-pc_plan_fsi_near_nullspace true`，c35593ad 解决压力 Schur 预条件矩阵重建时模态丢失的问题。独立速度、压力和结构块分别使用 3、1、6 个候选，网格按分量 Laplace 或弹性算子选择 3 或 6 个。保留现有默认值和压力参考。见[选项及适用范围](FSI_FIELD_NEAR_NULLSPACE.md)与[验证记录](CODEX_SESSION_LOG.md)。
+
 ## 2026-12-28 | FSI 运动初态
 
 [Womersley 与壁面运动](FSI_INITIAL_MOTION.md)支持匹配双域的同相位初始速度、壁面和 ALE 加速度以及检查点签名。4 套网格的 1D 校准、初场、128 核两步试跑已验证。长期周期性留待正式计算完成后检查。

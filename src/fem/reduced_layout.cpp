@@ -214,6 +214,7 @@ ReducedLayout build_layout(MPI_Comm comm,const MeshPartition& mesh,const FsiDoma
     reduced.interface_nodes=std::move(interface_nodes);
     if(projected)reduced.mesh_interface_nodes=slave_nodes;
     auto& l=reduced.algebra;
+    l.ale_elasticity=coupled_mesh;
     const bool body_owner=!Elastic && mesh.rank==mesh.ranks-1;
     const GlobalId port_count=domains?static_cast<GlobalId>(domains->rcr_outlets.size()):0;
     const bool outlet_owner=port_count&&mesh.rank==mesh.ranks-1;
