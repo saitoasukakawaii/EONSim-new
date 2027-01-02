@@ -79,7 +79,8 @@ template<class S>
 Vector<S> viscous_divergence(const FluidParameters& p,const Matrix<S>& grad,
                              const std::array<Matrix<S>,3>& H) {
     const S g=shear_rate(grad);
-    const auto law=apparent_viscosity(*p.rheology,p.viscosity,primal(g));
+    const auto law=p.rheology ? apparent_viscosity(*p.rheology,p.viscosity,primal(g))
+                              : ViscosityResponse{p.viscosity,0,0};
     const S mu=law.mu+law.first*(g-primal(g));
     Vector<S> dmu{},result{};
     if(primal(g)>0) {

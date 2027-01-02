@@ -1410,6 +1410,11 @@ static FsiResult solve_fsi_history_mode(MPI_Comm comm,const MeshPartition& mesh,
         const FsiStageObserver& observer,PetscInt max_dofs,bool local_actions,bool recompute=false,
         const std::vector<OwnedYoungCell>* owned_young=nullptr){
     collective::local_stage(comm,"FSI history observer setup",[&]{
+        // The history observer differentiates the lagged speed term only.
+        // Lagged shear would also require the accepted velocity and map gradients.
+        const auto& f=config.fsi;
+        if(f.rheology.model!=ViscosityModel::constant&&!f.regular_tet_stabilization&&!f.stabilization_tau)
+            throw std::runtime_error("Non-Newtonian FSI history derivatives require explicit stabilization_tau or current metric stabilization");
         if(!observer||!config.fsi.elastic||config.inspect||max_dofs<=0||
            config.time_control.max_retries!=0||config.fsi.pressure_time||
            mesh.global_nodes>(std::numeric_limits<PetscInt>::max()-3*static_cast<long long>(config.fsi.domains.rcr_outlets.size()))/38||
