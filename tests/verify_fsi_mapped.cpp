@@ -97,7 +97,7 @@ template<class T> void check_cell(const Rheology& law={}) {
     const bool constant=law.model==ViscosityModel::constant;
     if(constant)check_moments<T>(x);
     MappedFlow<T> cell(x,{1,.1,0,.1,1.2,.05,0,.05,.9},1.,.7,false);
-    cell.fluid={1.3,.07,.043,.03,true,.11,law};
+    cell.fluid={1.3,.07,.043,.03,true,.11,law.variable_ptr()};
     State state{},direction{};
     for(int i=0;i<d;++i) {
         state[i]=(i%7>=4?.012:.25)*std::sin(.39*(i+2));

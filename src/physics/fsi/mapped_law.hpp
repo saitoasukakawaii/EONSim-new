@@ -244,7 +244,7 @@ EONSIM_HOST_DEVICE void direction_at_point(const Data& data,const std::array<dou
         fields.pressure_viscous[i]=variable(state.pressure_viscous[i],pressure[i]-data.fluid.viscosity*visc[i]);
     }
 #ifndef __CUDA_ARCH__
-    if(data.fluid.rheology.model!=ViscosityModel::constant) {
+    if(data.fluid.rheology) {
         // Differentiate the full physical Hessian, including the two
         // inverse-map factors, before contracting it with grad(mu).
         std::array<fluid_detail::Matrix<D1>,3> active{};

@@ -910,7 +910,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 for(int c=0;c<Tet4Flow::components;++c) d.previous_fluid[Tet4Flow::components*a+c]=reference_physical[nc*n+c];
                 for(int c=0;c<Space3::dimension;++c) d.previous_mesh[a][c]=reference_physical[Layout::dof(n,Layout::mesh_offset+c)];
             }
-            d.fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity,f.rheology};
+            d.fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity,f.rheology.variable_ptr()};
             if(f.regular_tet_stabilization) {
                 d.regular_metric_dt=stabilization_dt;
                 d.svfsi_grad_div_dt=f.svfsi_grad_div?dt:0.;
@@ -1312,7 +1312,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 const auto& port=port_values[found->second];
                 loads[i]={port.stage_pressure,port.endpoint_pressure};
             }
-            write_pressure_faces<Layout>(comm,mesh,pressure_tags,pressure_faces,alpha_step?next:physical,physical,alpha_step,FluidParameters{f.density,f.viscosity,0,0,true,0,f.rheology},
+            write_pressure_faces<Layout>(comm,mesh,pressure_tags,pressure_faces,alpha_step?next:physical,physical,alpha_step,FluidParameters{f.density,f.viscosity,0,0,true,0,f.rheology.variable_ptr()},
                 step,time,dt,evaluation_time,loads,pressure_history);
         }
         if(progress) progress->stage("report");

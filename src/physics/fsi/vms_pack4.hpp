@@ -218,7 +218,7 @@ template<class S>
 inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
         const SimplexGeometry<Tet4Topology,S>& geo,const Tet4Flow::State<S>& f,
         const Tet4Topology::Nodal<Space3::Vector<S>>& mesh,const Tet4Flow::State<double>& old) {
-    if(data.fluid.rheology.model==ViscosityModel::constant)
+    if(!data.fluid.rheology)
         return evaluate_impl<false>(data,geo,f,mesh,old);
     return evaluate_impl<true>(data,geo,f,mesh,old);
 }

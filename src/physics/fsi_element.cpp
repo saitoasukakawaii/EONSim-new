@@ -313,7 +313,7 @@ Tet4Geometry current_geometry(const FsiElementData& data,const Tet4Topology::Nod
 }
 #ifdef EONSIM_HAVE_CUDA
 void fsi_detail::pack_volume(const FsiElementData& data,const Tet4Ale::State<double>& x,VolumeInput& out) {
-    if(data.fluid.rheology.model!=ViscosityModel::constant)
+    if(data.fluid.rheology)
         throw std::runtime_error("CUDA FSI volume requires constant viscosity");
     out.geometry=current_geometry(data,current_coordinates(data,x));
     validate_fluid_coefficients(data.fluid,data.fluid.tau,data.fluid.grad_div_viscosity);
@@ -612,7 +612,7 @@ void assemble_into(const FsiElementData& data,const Tet4Ale::State<double>& x,Ou
         (!data.inlet_faces.empty()||!data.rcr_backflow_faces.empty());
     if(data.residual_vms) {
         add_active_columns<true,true>(data,x,g,pressure,result);
-    } else if(data.regular_metric_dt>0 || backflow || data.fluid.rheology.model!=ViscosityModel::constant) {
+    } else if(data.regular_metric_dt>0 || backflow || data.fluid.rheology) {
         add_active_columns<Mesh>(data,x,g,pressure,result);
         add_pressure_columns(g,pressure,result.tangent);
     } else {
@@ -967,7 +967,7 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
         }
     }
     for(int i=0;i<3;++i) c[divergence]+=c[velocity_gradient+3*i+i];
-    if(p.rheology.model!=ViscosityModel::constant) {
+    if(p.rheology) {
         fluid_detail::Matrix<double> grad{};
         for(int i=0;i<3;++i) for(int j=0;j<3;++j) grad[i][j]=c[velocity_gradient+3*i+j];
         const auto law=fsi_detail::linearize_viscosity(p,grad);

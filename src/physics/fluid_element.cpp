@@ -49,10 +49,10 @@ void fluid_detail::affine_tangent(FluidElement& result,const Tet4Geometry& g,con
     }
     double mu=p.viscosity,scale=0;
     Cell::Nodal<Point> strain_test{};
-    if(p.rheology.model!=ViscosityModel::constant) {
+    if(p.rheology) {
         const auto grad=affine_gradients(g,x).velocity;
         const double gamma=shear_rate(grad);
-        const auto law=apparent_viscosity(p.rheology,p.viscosity,gamma);
+        const auto law=apparent_viscosity(*p.rheology,p.viscosity,gamma);
         mu=law.mu;
         if(gamma>0) {
             scale=law.first/gamma;
@@ -255,7 +255,7 @@ auto VolumeKernel<T,Tangent>::evaluate(const VolumeGeometry<T>& geometry,
         result.residual=fluid_residual(geometry,p,x,previous,mesh_velocity);
         if constexpr(Tangent)affine_tangent(result,geometry,p,x,previous,mesh_velocity,mass);
     } else visit_flow_points<T>(geometry,fixed,p.tau>0,[&](const FlowPoint& q,const auto& visc) {
-        if(p.rheology.model!=ViscosityModel::constant)
+        if(p.rheology)
             return generalized_point<T,Tangent>(result,p,x,previous,mesh_velocity,mass,q,visc);
         const auto& N=q.value;
         const auto& G=q.gradient;
@@ -292,7 +292,7 @@ auto VolumeKernel<T,Tangent>::evaluate(const VolumeGeometry<T>& geometry,
         }
         if constexpr(Tangent)add_tangent(tangent,p,mass,q,visc,grad,transport,strong);
     });
-    if constexpr(Tangent && !T::affine)if(p.rheology.model==ViscosityModel::constant)tangent.scatter(result);
+    if constexpr(Tangent && !T::affine)if(!p.rheology)tangent.scatter(result);
     for(double v:result.residual)if(!std::isfinite(v))throw std::runtime_error("Nonfinite fluid residual");
     if constexpr(Tangent) {
         // Reduce integer flags so all entries can be checked in SIMD lanes.

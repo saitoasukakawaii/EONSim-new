@@ -11,7 +11,7 @@ struct ViscosityLinearization { double mu,slope; };
 inline ViscosityLinearization linearize_viscosity(const FluidParameters& p,
                                                  const fluid_detail::Matrix<double>& grad) {
     const double rate=fluid_detail::shear_rate(grad);
-    const auto law=apparent_viscosity(p.rheology,p.viscosity,rate);
+    const auto law=apparent_viscosity(*p.rheology,p.viscosity,rate);
     return {law.mu,rate>0.?law.first/rate:0.};
 }
 
@@ -159,7 +159,7 @@ EONSIM_HOST_DEVICE auto residual_vms(const Data& data,const SimplexGeometry<Tet4
                            const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
                            const OldState& old) {
     const auto gradients=fluid_detail::affine_gradients(geometry,fluid);
-    if(data.fluid.rheology.model==ViscosityModel::constant)
+    if(!data.fluid.rheology)
         return residual_vms_impl(data,geometry,fluid,mesh_velocity,old,gradients,data.fluid.viscosity);
     const auto mu=fluid_detail::effective_viscosity(data.fluid,gradients.velocity);
     return residual_vms_impl(data,geometry,fluid,mesh_velocity,old,gradients,mu);
@@ -184,7 +184,7 @@ EONSIM_HOST_DEVICE auto regular_residual(const Data& data,const SimplexGeometry<
         if(evaluated_tau) *evaluated_tau=primal(tau);
         return fluid_residual(geometry,data.fluid,fluid,old,mesh_velocity,tau,grad_div,evaluated_mu);
     };
-    if(data.fluid.rheology.model==ViscosityModel::constant) return evaluate(data.fluid.viscosity,nullptr);
+    if(!data.fluid.rheology) return evaluate(data.fluid.viscosity,nullptr);
     const auto mu=fluid_detail::effective_viscosity(data.fluid,fluid_detail::affine_gradients(geometry,fluid).velocity);
     return evaluate(mu,&mu);
 }

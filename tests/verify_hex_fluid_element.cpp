@@ -152,7 +152,7 @@ void check_variable_viscosity(const HexFluidGeometry& cube,const Rheology& law) 
     // Casson cutoff. Test the weak stress and the full -div(mu S) in PSPG,
     // including S grad(mu), independently of the element's Hessian code.
     FluidParameters p{1.,.37,0.,.13,false};
-    p.rheology=law;
+    p.rheology=law.variable_ptr();
     State state{},expected{};
     for(int a=0;a<8;++a)
         state[Flow::dof(a,0)]=(1+cube.coordinates[a][0])*cube.coordinates[a][1];
@@ -281,8 +281,8 @@ void check_newton(const VolumeGeometry<T>& g,const FluidParameters& p,bool movin
             norm+=exact*exact;
         }
     }
-    if(p.rheology.model!=ViscosityModel::constant) {
-        const auto name=p.rheology.model==ViscosityModel::casson?"casson":"carreau_yasuda";
+    if(p.rheology) {
+        const auto name=p.rheology->model==ViscosityModel::casson?"casson":"carreau_yasuda";
         const double relative=std::sqrt(error/norm);
         std::cout<<name<<" nodes="<<T::nodes<<" jacobian_relative_error="<<relative<<'\n';
         check(relative,0,"Non-Newtonian Jacobian relative error",2e-9);
@@ -368,7 +368,7 @@ int main() {
     for(const auto& law:{cy,casson}) {
         check_variable_viscosity(unit,law);
         auto p=transient;
-        p.rheology=law;
+        p.rheology=law.variable_ptr();
         check_newton<Tet4Topology>(make_volume_geometry<Tet4Topology>(tet),p,true);
         check_newton<Pyramid5Topology>(cap,p,true);
         check_newton<Prism6Topology>(prism,p,true);

@@ -82,7 +82,7 @@ static std::array<double,4> mapped_pressure(const MeshPartition& mesh,VolumeView
             p+=state[slot+3]*q.value[a];
             flux+=speed*q.value[a];
             normal_strain+=speed*volume_dot(q.gradient[a],q.normal);
-            if(fluid.rheology.model!=ViscosityModel::constant)
+            if(fluid.rheology)
                 for(int i=0;i<3;++i)for(int j=0;j<3;++j)
                     grad[i][j]+=(state[slot+i]-state[nc*cell.nodes[0]+i])*q.gradient[a][j];
         }
@@ -125,7 +125,7 @@ void write_pressure_faces(MPI_Comm comm,const MeshPartition& mesh,const std::vec
                     }
                     pressure[a]=state[Layout::dof(n,Layout::pressure)];
                 }
-                const double viscosity=fluid.rheology.model==ViscosityModel::constant ? fluid.viscosity :
+                const double viscosity=!fluid.rheology ? fluid.viscosity :
                     fluid_detail::lagged_viscosity<Tet4Topology>(fluid,tet4_geometry(current),
                         [&](int a,int i){return velocity[a][i];});
                 const auto values=fsi_pressure_face_integrals(current,velocity,pressure,face.local_face,viscosity);

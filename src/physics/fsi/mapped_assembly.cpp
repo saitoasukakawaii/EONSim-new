@@ -74,7 +74,7 @@ void FsiVolumeStorage::prepare_step(std::size_t e,const MeshPartition& mesh,cons
     on_mapped_volume(cell.nodes.size(),[&](auto tag) {
         using T=decltype(tag);
         auto& d=std::get<MappedBatch<T>>(batches).flow[offsets[e].flow];
-        d.fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity,f.rheology};
+        d.fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity,f.rheology.variable_ptr()};
         d.metric_dt=f.regular_tet_stabilization?stabilization_dt:0.;
         d.grad_div_dt=f.svfsi_grad_div?dt:0.;
         d.vms=f.residual_vms;

@@ -13,6 +13,13 @@ struct Rheology {
     double lambda=0,a=0,n=0; ///< Carreau–Yasuda 时间常数（s）和两个无量纲指数。
     double asymptotic_viscosity=0,yield_stress=0; ///< Casson 系数 A、B，单位分别为 √(Pa·s)、√Pa。
     double shear_threshold=0.5; ///< Casson 低剪切截断，s⁻¹。
+
+    // The immutable configuration owns the coefficients for the whole solve.
+    // Constant cells need no host material pointer (also for device transfers).
+    const Rheology* variable_ptr() const & noexcept {
+        return model==ViscosityModel::constant ? nullptr : this;
+    }
+    const Rheology* variable_ptr() const &&=delete;
 };
 
 struct ViscosityResponse {

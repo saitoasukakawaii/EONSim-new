@@ -465,7 +465,15 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     if(boundary_history&&(!tagged||!transient))
         throw std::runtime_error("-fluid_boundary_history requires transient fluid with tagged boundaries");
     if(!mesh.general3d)fluid_detail::validate_fluid_tet4_partition(comm,mesh);
-    const auto materials=cell_materials(comm,mesh,f.regions,FluidMaterial{f.density,f.viscosity,f.rheology});
+    // Material data and time coefficients share one cell array. Laws stay
+    // in the configuration so even a large mesh has one copy per region.
+    const auto parameters_for=[&](const auto& m) {
+        return FluidParameters{m.density,m.viscosity,0,0,f.mode!=FluidConfig::Mode::stokes,
+                               f.grad_div_viscosity,m.rheology.variable_ptr()};
+    };
+    std::map<int,FluidParameters> region_parameters;
+    for(const auto& [tag,m]:f.regions)region_parameters.emplace(tag,parameters_for(m));
+    auto parameters=cell_materials(comm,mesh,region_parameters,parameters_for(f));
     // The implicit channel prescribes a Poiseuille velocity and uses that
     // same reference for its error norm. Both need the actual uniform mu.
     double channel_viscosity=f.viscosity;
@@ -951,22 +959,18 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     ports.stages[i].use_endpoint(f.rcr_outlets[i],ports.history[i].capacitor,ports.flux[i],dt,af);
             }
         }
-        std::vector<FluidParameters> parameters(cells.size());
         collective::local_stage(comm,"Fluid stabilization",[&] {
             cells.visit([&](auto tag,std::size_t e,const auto& nodes,const auto& geometry) {
                 using T=decltype(tag);
-                const auto& material=materials[e];
+                auto& p=parameters[e];
                 Point velocity{};
                 for(auto n:nodes)for(int c=0;c<3;++c)
                     velocity[c]+=accepted[FlowNode::dof(n,c)]*(1.0/T::nodes);
-                const bool convection=f.mode!=FluidConfig::Mode::stokes;
-                const double time=transient ? 2*material.density/f.stabilization_time_scale.value_or(integration_dt) : 0;
-                auto& p=parameters[e];
-                p={material.density,material.viscosity,transient?integration_dt:0,0,
-                   convection,f.grad_div_viscosity,material.rheology};
+                p.dt=transient?integration_dt:0;
+                const double time=transient ? 2*p.density/f.stabilization_time_scale.value_or(integration_dt) : 0;
                 const double mu=f.stabilization_tau||f.regular_tet_stabilization ? p.viscosity :
                     fluid_detail::lagged_viscosity<T>(p,geometry,[&](int a,int i){return accepted[FlowNode::dof(nodes[a],i)];});
-                const double spatial=volume_inverse_time<T>(geometry,velocity,material.density,mu,convection);
+                const double spatial=volume_inverse_time<T>(geometry,velocity,p.density,mu,p.convection);
                 const double tau=f.stabilization_tau?*f.stabilization_tau:1/std::hypot(time,spatial);
                 if(!(tau>0)||!std::isfinite(tau))
                     throw std::runtime_error("Fluid stabilization tau must be positive and finite");
@@ -1172,7 +1176,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         fluid_detail::FlowHeat::Trial thermal;
         if(heat) {
             if(progress)progress->stage("temperature");
-            thermal=heat->solve(cells,materials,result.nonlinear.values,config,derivative,alpha_map,alpha_step);
+            thermal=heat->solve(cells,parameters,result.nonlinear.values,config,derivative,alpha_map,alpha_step);
             if(progress)progress->stage("observe");
         }
         if(rcr) ports.accept(comm,result.nonlinear.values,alpha_step,alpha_map);

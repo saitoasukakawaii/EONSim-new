@@ -33,7 +33,8 @@ std::array<Rheology,3> test_rheologies() {
 // Independent analytic continuations away from the Casson threshold.
 template<class T>
 T reference_viscosity(const FluidParameters& f,T rate) {
-    const auto& r=f.rheology;
+    if(!f.rheology)return f.viscosity;
+    const auto& r=*f.rheology;
     if(r.model==ViscosityModel::carreau_yasuda)
         return r.mu_inf+(r.mu0-r.mu_inf)*std::pow(1.+std::pow(r.lambda*rate,r.a),(r.n-1.)/r.a);
     if(r.model==ViscosityModel::casson) {
@@ -257,14 +258,14 @@ void verify_rheology_stabilization() {
     const double rate=std::sqrt(.7*.7+2.*.17*.17);
     for(const auto& law:test_rheologies()) {
         if(law.model==ViscosityModel::constant) continue;
-        cell.fluid.rheology=law;
+        cell.fluid.rheology=law.variable_ptr();
         for(int mode=-1;mode<3;++mode) {
             cell.regular_metric_dt=mode<0?0.:.073;
             cell.svfsi_grad_div_dt=mode==1?.087:0.;
             cell.residual_vms=mode==2;
             auto frozen=cell;
             frozen.fluid.viscosity=reference_viscosity(cell.fluid,rate);
-            frozen.fluid.rheology={};
+            frozen.fluid.rheology=nullptr;
             const auto expected=fsi_element_residual(frozen,state);
             const auto actual=fsi_element(cell,state);
             for(int i=0;i<Tet4Ale::dofs;++i)
@@ -1051,7 +1052,7 @@ int main(int argc,char** argv) {
     for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) data.previous_mesh[a][c]=.002*std::sin(a+c+.1);
     if(argc==1) for(const auto& law:test_rheologies()) for(double metric_dt:{0.,.011}) {
         auto cell=data;
-        cell.fluid.rheology=law;
+        cell.fluid.rheology=law.variable_ptr();
         cell.regular_metric_dt=metric_dt;
         cell.inlet_faces.clear();
         cell.node_mesh_dt={.041,.053,.041,.053};
@@ -1193,6 +1194,7 @@ int main(int argc,char** argv) {
     verify_hyperelastic_mesh_block();
     verify_pressure_face_backflow();
     verify_step_mesh_elasticity();
+    const auto laws=test_rheologies();
     for(bool mixed_rheology:{false,true}) {
         constexpr auto width=ActionLanes::width;
         std::array<FsiElementLinearization,width+3> caches;
@@ -1200,7 +1202,7 @@ int main(int argc,char** argv) {
         for(std::size_t k=0;k<caches.size();++k) {
             auto cell=data;
             cell.fluid.convection=k%2; cell.fluid.viscosity+=.1*k;
-            if(mixed_rheology) cell.fluid.rheology=test_rheologies()[(k+k/3)%3];
+            if(mixed_rheology) cell.fluid.rheology=laws[(k+k/3)%3].variable_ptr();
             cell.regular_metric_dt=k%3==0?.019:0.; cell.mesh_dt=.021+.002*k;
             cell.node_mesh_dt[1]=.031; cell.node_mesh_dt[3]=.027;
             cell.fluid.tau=k%3==1?0.:.02;

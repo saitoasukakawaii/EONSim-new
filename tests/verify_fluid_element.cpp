@@ -21,7 +21,7 @@ void verify_rheology(const Tet4Geometry& unit) {
     };
     const auto verify=[&](const Rheology& law,double mu_rest,ViscosityResponse at_one) {
         FluidParameters p{1.,.004,0.,0.,false};
-        p.rheology=law;
+        p.rheology=law.variable_ptr();
         const auto v=apparent_viscosity(law,p.viscosity,1.);
         check(v.mu,at_one.mu,"Incorrect viscosity at unit shear");
         check(v.first,at_one.first,"Incorrect viscosity slope at unit shear");

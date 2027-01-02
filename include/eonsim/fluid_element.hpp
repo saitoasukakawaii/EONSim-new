@@ -10,7 +10,9 @@ struct FluidParameters {
     double density = 1, viscosity = 1, dt = 0, tau = 0;
     bool convection = false;
     double grad_div_viscosity = 0; ///< Uniform coefficient of (div v, div u), in Pa s.
-    Rheology rheology{};
+    /// Borrowed CPU-only material. Keep the law alive and immutable while
+    /// using the element, including cached actions. Null selects viscosity.
+    const Rheology* rheology=nullptr;
 };
 template<class Element> struct FluidElementResult {
     using Layout=FluidLayout<Element>;
