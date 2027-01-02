@@ -1,5 +1,11 @@
 # EONSim Codex Session Log
 
+## 2027-01-02 | 纯流体与 FSI 非牛顿黏度
+
+基于 eb1c4234，17d3c3b4 完成本构、单元核、配置和回归，92561dc3 共享只读材料并复用纯流体每单元参数，759b5a0b 为自动冻结黏度的历史灵敏度添加防护。分支 `codex/non-newtonian-flow`，PR #255。上游引用和 YAML 见[草稿](../../website/drafts/non-newtonian-flow.md)。
+
+本地 GCC 14.2 下直接编译 `verify_fluid_element`、`verify_hex_fluid_element`，非牛顿四类单元全列中心差分最大相对误差 4.04e-11。提取 `verify_fsi_element` 与 `verify_fsi_mapped` 的独立内核检查，标量和 SIMD Tet4、映射全列与 Jv 通过。临时 64 节点、162 Tet4 稠密组装的旋转剪切稳态误差分别为 6.66e-15、2.22e-16。配置样本及 schema 检查通过。未将独立内核当作完整 PETSc/MPI 回归，选测结果以最新 CI 为准。未运行设备求解、跨软件整场验证或大规模性能测试。
+
 ## 2027-01-01 | FSI 分块近零空间及压力 Schur 刷新
 
 服务器验证以 2e9e4292 为基线，初版 7066cf40，修正后代码 0303c8a4521153561e970ce7bc1b04e60666ae95。独立提交至主线评审时移除 #253 的离线预测依赖，基线 63732916，代码提交 e3037520 和 c35593ad083555babef06d3863aa581f8d6d6b7b。两个阶段涉及的 9 个实现与测试文件分别与原提交完全一致。[使用说明](FSI_FIELD_NEAR_NULLSPACE.md)列出模型选择、分量约束、端口处理和日志判读。服务器目录 `~/workspace/fsi-near-FAe53P`，GCC 11.5、Open MPI 4.1.8、PETSc 3.23.7、Release，OpenMP 和 BLAS 均为单线程。服务器的 9 个相关文件与本机提交逐个核对 SHA-256 一致。最终 `out/verify_pc_plan` 的 SHA-256 为 `6d8335fe81932f456835dbbc2e833b7a612db3df7ea01b85edd03028f2483874`。
