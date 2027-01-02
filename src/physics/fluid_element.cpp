@@ -47,6 +47,19 @@ void fluid_detail::affine_tangent(FluidElement& result,const Tet4Geometry& g,con
             tested_strong[b][i]=p.tau*p.density*(off*(sum[i]+tested_strong[b][i])+mean*gradp[i]);
         for(int i=0;i<3;++i)for(int k=0;k<3;++k)H[i][k]=p.density*grad[i][k];
     }
+    double mu=p.viscosity,scale=0;
+    Cell::Nodal<Point> strain_test{};
+    if(p.rheology) {
+        const auto grad=affine_gradients(g,x).velocity;
+        const double gamma=shear_rate(grad);
+        const auto law=apparent_viscosity(*p.rheology,p.viscosity,gamma);
+        mu=law.mu;
+        if(gamma>0) {
+            scale=law.first/gamma;
+            for(int a=0;a<Cell::nodes;++a)for(int i=0;i<3;++i)for(int j=0;j<3;++j)
+                strain_test[a][i]+=(grad[i][j]+grad[j][i])*G[a][j];
+        }
+    }
     for(int i=0;i<3;++i)H[i][i]+=mass;
     for(int a=0;a<Cell::nodes;++a) {
         Point pspg{};
@@ -55,15 +68,17 @@ void fluid_detail::affine_tangent(FluidElement& result,const Tet4Geometry& g,con
             const double laplace=volume_dot(G[a],G[b]);
             double product=0;
             for(int c=0;c<Cell::nodes;++c)product+=tested_stream[a][c]*stream[b][c];
-            const double diagonal=p.viscosity*laplace+tested_stream[b][a]+p.tau*product;
+            const double diagonal=mu*laplace+tested_stream[b][a]+p.tau*product;
             const double coeff=Cell::mass_weight(a,b)+p.tau*tested_stream[a][b];
             const int block=Flow::matrix(Flow::dof(a),Flow::dof(b));
             auto* continuity=result.tangent.data()+block+Flow::pressure*Flow::dofs;
             for(int i=0;i<3;++i) {
                 auto* row=result.tangent.data()+block+i*Flow::dofs;
-                const double shear=p.viscosity*G[b][i]+tested_strong[b][i];
+                const double shear=mu*G[b][i]+tested_strong[b][i];
                 for(int k=0;k<3;++k)row[k]=g.volume*(coeff*H[i][k]+shear*G[a][k]
                     +p.grad_div_viscosity*G[a][i]*G[b][k]+(i==k?diagonal:0.));
+                if(scale!=0)for(int k=0;k<3;++k)
+                    row[k]+=g.volume*scale*strain_test[a][i]*strain_test[b][k];
                 row[Flow::pressure]=g.volume*(p.tau*mean_stream[a]*G[b][i]-mean*G[a][i]);
                 continuity[i]=g.volume*(mean*G[b][i]+pspg[i]+p.tau*G[a][i]*mean_stream[b]);
             }
@@ -166,6 +181,65 @@ void add_tangent(MappedTangent<T>& result,const FluidParameters& p,double mass,
 } // namespace
 
 namespace fluid_detail {
+// Reuse the mapped quadrature tables and differentiate the complete point
+// residual. The constant-viscosity path retains its analytic SIMD columns.
+template<class T,bool Tangent,class Result,class State>
+void generalized_point(Result& result,const FluidParameters& p,const State& x,const State& old,
+    const std::array<Point,T::nodes>& mesh_velocity,double mass,const FlowPoint& q,
+    const std::array<VolumeMatrix,T::nodes>& visc) {
+    using Flow=FluidLayout<T>;
+    using S=std::conditional_t<Tangent,Dual<Flow::dofs>,double>;
+    typename Flow::template State<S> u{};
+    for(int c=0;c<Flow::dofs;++c) {
+        u[c]=x[c];
+        if constexpr(Tangent)u[c].derivative[c]=1;
+    }
+    Matrix<S> grad{},supg{};
+    std::array<Matrix<S>,3> hessian{};
+    Vector<S> transport{},inertia{},strong{};
+    S pressure{};
+    for(int b=0;b<T::nodes;++b) {
+        const S pb=u[Flow::dof(b,3)];
+        pressure+=q.value[b]*pb;
+        // Stored operator V = Hessian(N_b) + I laplacian(N_b).
+        const double lap=.25*(visc[b][0][0]+visc[b][1][1]+visc[b][2][2]);
+        for(int i=0;i<3;++i) {
+            const int c=Flow::dof(b,i);
+            inertia[i]+=mass*q.value[b]*(u[c]-old[c]);
+            if(p.convection)transport[i]+=p.density*q.value[b]*(u[c]-mesh_velocity[b][i]);
+            strong[i]+=q.gradient[b][i]*(pb-u[3]);
+            for(int j=0;j<3;++j) {
+                grad[i][j]+=q.gradient[b][j]*(u[c]-u[i]);
+                if(p.tau>0)for(int k=0;k<3;++k)
+                    hessian[i][j][k]+=(visc[b][j][k]-(j==k?lap:0.))*(u[c]-u[i]);
+            }
+        }
+    }
+    if(p.convection)add_convection(inertia,transport,grad);
+    const S div=grad[0][0]+grad[1][1]+grad[2][2];
+    const auto diffusion=p.tau>0?viscous_divergence(p,grad,hessian):Vector<S>{};
+    for(int i=0;i<3;++i) {
+        strong[i]+=inertia[i]-diffusion[i];
+        for(int j=0;j<3;++j)supg[i][j]=strong[i]*transport[j];
+    }
+    const auto flux=weak_flux(p,S(q.weight),grad,pressure,div,supg,strong,p.tau,p.grad_div_viscosity);
+    for(int a=0;a<T::nodes;++a) {
+        Vector<S> tested{},gradient{};
+        for(int i=0;i<3;++i) {
+            tested[i]=q.value[a]*inertia[i];
+            gradient[i]=q.gradient[a][i];
+        }
+        std::array<S,4> row{};
+        add_test(row.data(),S(q.weight),tested,q.value[a]*div,gradient,flux);
+        for(int i=0;i<4;++i) {
+            const int r=Flow::dof(a,i);
+            result.residual[r]+=primal(row[i]);
+            if constexpr(Tangent)for(int c=0;c<Flow::dofs;++c)
+                result.tangent[Flow::matrix(r,c)]+=row[i].derivative[c];
+        }
+    }
+}
+
 template<class T,bool Tangent>
 auto VolumeKernel<T,Tangent>::evaluate(const VolumeGeometry<T>& geometry,
     const FluidParameters& p,const State& x,const State& previous,
@@ -181,6 +255,8 @@ auto VolumeKernel<T,Tangent>::evaluate(const VolumeGeometry<T>& geometry,
         result.residual=fluid_residual(geometry,p,x,previous,mesh_velocity);
         if constexpr(Tangent)affine_tangent(result,geometry,p,x,previous,mesh_velocity,mass);
     } else visit_flow_points<T>(geometry,fixed,p.tau>0,[&](const FlowPoint& q,const auto& visc) {
+        if(p.rheology)
+            return generalized_point<T,Tangent>(result,p,x,previous,mesh_velocity,mass,q,visc);
         const auto& N=q.value;
         const auto& G=q.gradient;
         Matrix<double> grad{};
@@ -216,7 +292,7 @@ auto VolumeKernel<T,Tangent>::evaluate(const VolumeGeometry<T>& geometry,
         }
         if constexpr(Tangent)add_tangent(tangent,p,mass,q,visc,grad,transport,strong);
     });
-    if constexpr(Tangent && !T::affine)tangent.scatter(result);
+    if constexpr(Tangent && !T::affine)if(!p.rheology)tangent.scatter(result);
     for(double v:result.residual)if(!std::isfinite(v))throw std::runtime_error("Nonfinite fluid residual");
     if constexpr(Tangent) {
         // Reduce integer flags so all entries can be checked in SIMD lanes.

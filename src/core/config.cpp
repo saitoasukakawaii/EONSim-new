@@ -33,6 +33,43 @@ void keys(const YAML::Node& node, std::initializer_list<const char*> allowed,
         if (!seen.insert(key).second) throw std::runtime_error("Duplicate key: " + location + "." + key);
     }
 }
+// Scalar viscosity remains the default grammar. Variable laws also supply a
+// high-shear reference for code that needs a scalar (e.g. preconditioning).
+double read_viscosity(const YAML::Node& node,const std::string& location,Rheology& law)
+{
+    if(node&&node.IsScalar()) return node.as<double>();
+    if(!node||!node.IsMap()||!node["model"]||!node["model"].IsScalar())
+        throw std::runtime_error(location+" requires a scalar or a mapping with model");
+    const auto model=node["model"].as<std::string>();
+    const auto number=[&](const char* name) {
+        const auto value=node[name];
+        if(!value||!value.IsScalar()) throw std::runtime_error(location+"."+name+" requires a number");
+        return value.as<double>();
+    };
+    double mu;
+    if(model=="constant") {
+        keys(node,{"model","value"},location);
+        mu=number("value");
+    } else if(model=="carreau_yasuda") {
+        keys(node,{"model","mu0","mu_inf","lambda","a","n"},location);
+        law.model=ViscosityModel::carreau_yasuda;
+        law.mu0=number("mu0");
+        law.mu_inf=number("mu_inf");
+        law.lambda=number("lambda");
+        law.a=number("a");
+        law.n=number("n");
+        mu=law.mu_inf;
+    } else if(model=="casson") {
+        keys(node,{"model","asymptotic_viscosity","yield_stress","shear_threshold"},location);
+        law.model=ViscosityModel::casson;
+        law.asymptotic_viscosity=number("asymptotic_viscosity");
+        law.yield_stress=number("yield_stress");
+        if(node["shear_threshold"]) law.shear_threshold=number("shear_threshold");
+        mu=law.asymptotic_viscosity*law.asymptotic_viscosity;
+    } else throw std::runtime_error("Unknown "+location+".model: "+model);
+    validate_rheology(law,mu);
+    return mu;
+}
 Space3::Vector<double> vector3(const YAML::Node& node,const std::string& location)
 {
     if(!node.IsSequence()||node.size()!=Space3::dimension) throw std::runtime_error(location+" requires three components");
@@ -819,6 +856,20 @@ void validate_fluid_coupling(const Config& config)
 {
     using Coupling=FluidConfig::Coupling;
     const auto& f=config.fluid;
+    bool non_newtonian=f.rheology.model!=ViscosityModel::constant;
+    if(non_newtonian&&!f.regions.empty())
+        throw std::runtime_error("Set non-Newtonian viscosity on each fluid.regions material when using regions");
+    if(non_newtonian)validate_rheology(f.rheology,f.viscosity);
+    for(const auto& region:f.regions) {
+        const auto& material=region.second;
+        if(material.rheology.model==ViscosityModel::constant)continue;
+        validate_rheology(material.rheology,material.viscosity);
+        non_newtonian=true;
+    }
+    if(non_newtonian&&f.coupling!=Coupling::monolithic)
+        throw std::runtime_error("Non-Newtonian viscosity requires fluid.coupling=monolithic");
+    if(non_newtonian&&f.boundaries.empty())
+        throw std::runtime_error("Non-Newtonian viscosity requires tagged fluid.boundaries because the built-in channel assumes constant viscosity");
     if(f.heat)validate_fluid_heat(config);
     const FluidConfig defaults;
     check_coupling_options(f.coupling,f.piso_correctors!=defaults.piso_correctors,
@@ -1018,13 +1069,15 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
             if(!regions.IsSequence()||regions.size()==0) throw std::runtime_error("fluid.regions must be nonempty");
             for(const auto& r:regions) {
                 keys(r,{"tag","density","viscosity"},"fluid.regions");
-                FluidMaterial m{r["density"].as<double>(),r["viscosity"].as<double>()};
+                FluidMaterial m;
+                m.density=r["density"].as<double>();
+                m.viscosity=read_viscosity(r["viscosity"],"fluid.regions.viscosity",m.rheology);
                 const int tag=r["tag"].as<int>();
                 if(tag<=0||!(m.density>0&&m.viscosity>0)||!std::isfinite(m.density+m.viscosity)||!v.regions.emplace(tag,m).second) throw std::runtime_error("Invalid fluid region material");
             }
         }
         if(f["density"]) v.density=f["density"].as<double>();
-        if(f["viscosity"]) v.viscosity=f["viscosity"].as<double>();
+        if(f["viscosity"]) v.viscosity=read_viscosity(f["viscosity"],"fluid.viscosity",v.rheology);
         if(f["pressure_drop"]) v.pressure_drop=f["pressure_drop"].as<double>();
         if(f["dt"]) v.dt=f["dt"].as<double>();
         if(f["ramp_time"]) v.ramp_time=f["ramp_time"].as<double>();
@@ -1341,7 +1394,7 @@ Config parse_config(const std::filesystem::path& path,const std::string& yaml)
         if(f["stiffness"]) v.stiffness=f["stiffness"].as<double>();
         if(f["pressure"]) v.pressure=f["pressure"].as<double>();
         if(f["density"]) v.density=f["density"].as<double>();
-        if(f["viscosity"]) v.viscosity=f["viscosity"].as<double>();
+        if(f["viscosity"]) v.viscosity=read_viscosity(f["viscosity"],"fsi.viscosity",v.rheology);
         if(!(v.dt>0 && v.steps>0 && v.mass>0 && v.damping>=0 && v.stiffness>=0 && v.density>0 && v.viscosity>0) ||
             !std::isfinite(v.dt+v.mass+v.damping+v.stiffness+v.pressure+v.density+v.viscosity))
             throw std::runtime_error("Invalid FSI parameters");

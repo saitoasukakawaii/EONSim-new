@@ -1,3 +1,4 @@
+#include "eonsim/fluid_residual.hpp"
 #include "initial_flow.hpp"
 #include "eonsim/fsi.hpp"
 #include "eonsim/action_lanes.hpp"
@@ -909,7 +910,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 for(int c=0;c<Tet4Flow::components;++c) d.previous_fluid[Tet4Flow::components*a+c]=reference_physical[nc*n+c];
                 for(int c=0;c<Space3::dimension;++c) d.previous_mesh[a][c]=reference_physical[Layout::dof(n,Layout::mesh_offset+c)];
             }
-            d.fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity};
+            d.fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity,f.rheology.variable_ptr()};
             if(f.regular_tet_stabilization) {
                 d.regular_metric_dt=stabilization_dt;
                 d.svfsi_grad_div_dt=f.svfsi_grad_div?dt:0.;
@@ -921,8 +922,9 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 for(auto n:cell.nodes) for(int c=0;c<Space3::dimension;++c)
                     speed2+=physical[nc*n+c]*physical[nc*n+c]*Tet4Topology::mean_weight;
                 const double h=std::cbrt(Tet4Topology::jacobian_scale*d.reference_geometry.volume);
+                const double mu=fluid_detail::lagged_ale_viscosity<Tet4Topology>(d.fluid,d.reference,cell.nodes,physical,nc);
                 d.fluid.tau=1/std::sqrt(4*f.density*f.density/(stabilization_dt*stabilization_dt)
-                    +4*f.density*f.density*speed2/(h*h)+16*f.viscosity*f.viscosity/(h*h*h*h));
+                    +4*f.density*f.density*speed2/(h*h)+16*mu*mu/(h*h*h*h));
             }
             d.mesh_dt=mesh_dt;
             d.inlet_pressure=pressure;
@@ -1310,7 +1312,7 @@ FsiResult solve_fsi_impl(MPI_Comm comm,const MeshPartition& mesh,const Config& c
                 const auto& port=port_values[found->second];
                 loads[i]={port.stage_pressure,port.endpoint_pressure};
             }
-            write_pressure_faces<Layout>(comm,mesh,pressure_tags,pressure_faces,alpha_step?next:physical,physical,alpha_step,f.viscosity,
+            write_pressure_faces<Layout>(comm,mesh,pressure_tags,pressure_faces,alpha_step?next:physical,physical,alpha_step,FluidParameters{f.density,f.viscosity,0,0,true,0,f.rheology.variable_ptr()},
                 step,time,dt,evaluation_time,loads,pressure_history);
         }
         if(progress) progress->stage("report");
@@ -1408,6 +1410,11 @@ static FsiResult solve_fsi_history_mode(MPI_Comm comm,const MeshPartition& mesh,
         const FsiStageObserver& observer,PetscInt max_dofs,bool local_actions,bool recompute=false,
         const std::vector<OwnedYoungCell>* owned_young=nullptr){
     collective::local_stage(comm,"FSI history observer setup",[&]{
+        // The history observer differentiates the lagged speed term only.
+        // Lagged shear would also require the accepted velocity and map gradients.
+        const auto& f=config.fsi;
+        if(f.rheology.model!=ViscosityModel::constant&&!f.regular_tet_stabilization&&!f.stabilization_tau)
+            throw std::runtime_error("Non-Newtonian FSI history derivatives require explicit stabilization_tau or current metric stabilization");
         if(!observer||!config.fsi.elastic||config.inspect||max_dofs<=0||
            config.time_control.max_retries!=0||config.fsi.pressure_time||
            mesh.global_nodes>(std::numeric_limits<PetscInt>::max()-3*static_cast<long long>(config.fsi.domains.rcr_outlets.size()))/38||

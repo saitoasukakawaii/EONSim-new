@@ -8,6 +8,67 @@
 namespace {
 using namespace eonsim;
 
+void verify_rheology(const Tet4Geometry& unit) {
+    // svMultiPhysics tests/cases/fluid/{carreau_yasuda,casson}/solver.xml.
+    // Convert poise to Pa s. Both Casson input coefficients are square roots.
+    const Rheology cy{ViscosityModel::carreau_yasuda,.022,.0022,.11,.644,.392};
+    Rheology casson{ViscosityModel::casson};
+    casson.asymptotic_viscosity=.3953*std::sqrt(.1);
+    casson.yield_stress=.22803*std::sqrt(.1);
+    constexpr double plateau=.05152126053872468;
+    const auto check=[](double value,double reference,const char* label) {
+        if(!(std::abs(value-reference)<1e-14))throw std::runtime_error(label);
+    };
+    const auto verify=[&](const Rheology& law,double mu_rest,ViscosityResponse at_one) {
+        FluidParameters p{1.,.004,0.,0.,false};
+        p.rheology=law.variable_ptr();
+        const auto v=apparent_viscosity(law,p.viscosity,1.);
+        check(v.mu,at_one.mu,"Incorrect viscosity at unit shear");
+        check(v.first,at_one.first,"Incorrect viscosity slope at unit shear");
+        check(v.second,at_one.second,"Incorrect viscosity curvature at unit shear");
+        check(apparent_viscosity(law,p.viscosity,0.).mu,mu_rest,"Incorrect zero-shear viscosity");
+        // On this Tet4 a single nodal value gives u=(s*y,0,0), gamma=|s|.
+        const int row=Tet4Flow::dof(2,0);
+        for(double s:{-1.,1.}) {
+            Tet4Flow::State<double> state{};
+            state[row]=s;
+            const auto e=fluid_element(unit,p,state,{},{});
+            check(e.residual[row],unit.volume*s*at_one.mu,"Non-Newtonian shear force");
+            const double tangent=e.tangent[Tet4Flow::matrix(row,row)];
+            check(tangent,unit.volume*(at_one.mu+at_one.first),"Non-Newtonian shear tangent");
+            constexpr double h=1.e-5;
+            state[row]=s+h;
+            const auto plus=fluid_element(unit,p,state,{},{},false);
+            state[row]=s-h;
+            const auto minus=fluid_element(unit,p,state,{},{},false);
+            if(!(std::abs(tangent-(plus.residual[row]-minus.residual[row])/(2*h))<1e-11))
+                throw std::runtime_error("Non-Newtonian shear finite difference");
+        }
+        // Rigid spin has nonzero grad(u) but zero strain. Even for a<1 the
+        // stress has a finite derivative equal to that at constant mu_rest.
+        Tet4Flow::State<double> rotation{};
+        rotation[row]=1.;
+        rotation[Tet4Flow::dof(1,1)]=-1.;
+        const auto spin=fluid_element(unit,p,rotation,{},{});
+        const auto rest=fluid_element(unit,{1.,mu_rest,0.,0.,false},{},{},{});
+        for(double r:spin.residual)check(r,0.,"Rigid spin generated viscous stress");
+        for(std::size_t i=0;i<spin.tangent.size();++i)
+            check(spin.tangent[i],rest.tangent[i],"Incorrect zero-strain stress tangent");
+    };
+    verify(cy,cy.mu0,{.01834425203456858,-.001908456586324939,.001143976511244753});
+    verify(casson,plateau,{.03885402889,-.01421379399,.02392057503});
+    const auto high=apparent_viscosity(cy,.004,100.); // lambda*gamma > 1
+    check(high.mu,.006038536102981744,"High-shear Carreau-Yasuda viscosity");
+    check(high.first,-1.923264713638737e-5,"High-shear Carreau-Yasuda slope");
+    check(high.second,2.669009263043276e-7,"High-shear Carreau-Yasuda curvature");
+    for(double g:{0.,.25,.5}) {
+        const auto v=apparent_viscosity(casson,.004,g);
+        check(v.mu,plateau,"Incorrect Casson cutoff");
+        check(v.first,0.,"Casson slope on plateau");
+        check(v.second,0.,"Casson curvature on plateau");
+    }
+}
+
 // A skew Tet4 must preserve a uniform flow even when its basis gradients
 // do not sum to exactly zero in floating point.
 void verify_uniform_flow(const Tet4Geometry& g) {
@@ -116,10 +177,9 @@ int main() {
             }
         }
     }
-    // A representable one-ULP velocity increment over the same dt gives unit
-    // acceleration everywhere, including at quadrature points.
     const Tet4Topology::Nodal<Point> unit{Point{0,0,0},Point{1,0,0},Point{0,1,0},Point{0,0,1}};
     const auto unit_geometry=tet4_geometry(unit);
+    verify_rheology(unit_geometry);
     // Zero state keeps the residual finite, while mu*|grad N0|^2 overflows.
     const FluidParameters huge_viscosity{1.,1.e308,0.,0.,false};
     (void)fluid_element(unit_geometry,huge_viscosity,{},{},{},false);
@@ -127,6 +187,8 @@ int main() {
     try { (void)fluid_element(unit_geometry,huge_viscosity,{},{},{}); }
     catch(const std::runtime_error&) { rejected=true; }
     if(!rejected)throw std::runtime_error("Nonfinite affine tangent accepted");
+    // A representable one-ULP velocity increment over the same dt gives unit
+    // acceleration everywhere, including at quadrature points.
     const double initial=1.5,updated=std::nextafter(initial,2.);
     Tet4Flow::State<double> uniform{},previous{};
     for(int a=0;a<Tet4Topology::nodes;++a) {

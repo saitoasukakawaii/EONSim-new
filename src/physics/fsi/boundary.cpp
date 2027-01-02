@@ -1,3 +1,4 @@
+#include "eonsim/fluid_residual.hpp"
 #include "boundary.hpp"
 #include "../../core/collective_stage.hpp"
 #include "../fsi_output_stage.hpp"
@@ -65,7 +66,7 @@ void add_mapped_mass(const MeshPartition& mesh,VolumeView cell,int nc,const std:
 }
 
 static std::array<double,4> mapped_pressure(const MeshPartition& mesh,VolumeView cell,int f,
-        const std::vector<double>& state,int nc,double viscosity) {
+        const std::vector<double>& state,int nc,const FluidParameters& fluid) {
     std::array<Point,8> current{};
     for(int a=0;a<cell.nodes.size();++a)for(int k=0;k<3;++k)
         current[a][k]=mesh.nodes[cell.nodes[a]].position[k]+state[nc*cell.nodes[a]+4+k];
@@ -73,6 +74,7 @@ static std::array<double,4> mapped_pressure(const MeshPartition& mesh,VolumeView
     std::array<double,4> result{};
     for(const auto& q:rule.points) {
         double p=0,normal_strain=0,flux=0;
+        VolumeMatrix grad{};
         for(int a=0;a<cell.nodes.size();++a) {
             const auto slot=nc*cell.nodes[a];
             double speed=0;
@@ -80,10 +82,13 @@ static std::array<double,4> mapped_pressure(const MeshPartition& mesh,VolumeView
             p+=state[slot+3]*q.value[a];
             flux+=speed*q.value[a];
             normal_strain+=speed*volume_dot(q.gradient[a],q.normal);
+            if(fluid.rheology)
+                for(int i=0;i<3;++i)for(int j=0;j<3;++j)
+                    grad[i][j]+=(state[slot+i]-state[nc*cell.nodes[0]+i])*q.gradient[a][j];
         }
         result[0]+=q.weight;
         result[1]+=q.weight*p;
-        result[2]+=q.weight*(2.*viscosity*normal_strain-p);
+        result[2]+=q.weight*(2.*fluid_detail::effective_viscosity(fluid,grad)*normal_strain-p);
         result[3]+=q.weight*flux;
     }
     return result;
@@ -92,7 +97,7 @@ static std::array<double,4> mapped_pressure(const MeshPartition& mesh,VolumeView
 template<class Layout>
 void write_pressure_faces(MPI_Comm comm,const MeshPartition& mesh,const std::vector<int>& tags,
     const std::vector<TaggedPressureFace>& faces,const std::vector<double>& stage,
-    const std::vector<double>& endpoint,bool distinct_stage,double viscosity,
+    const std::vector<double>& endpoint,bool distinct_stage,const FluidParameters& fluid,
     int step,double time,double dt,double stage_time,const std::vector<std::array<double,2>>& pressures,std::ostream& out)
 {
     constexpr std::size_t integrals_per_face=4;
@@ -106,7 +111,7 @@ void write_pressure_faces(MPI_Comm comm,const MeshPartition& mesh,const std::vec
                 const auto cell=volume_cell(mesh,face.cell);
                 const auto offset=s*stride+integrals_per_face*face.tag_index;
                 if(cell.nodes.size()!=4) {
-                    const auto values=mapped_pressure(mesh,cell,face.local_face,state,Layout::components,viscosity);
+                    const auto values=mapped_pressure(mesh,cell,face.local_face,state,Layout::components,fluid);
                     for(std::size_t i=0;i<values.size();++i)local[offset+i]+=values[i];
                     continue;
                 }
@@ -120,6 +125,9 @@ void write_pressure_faces(MPI_Comm comm,const MeshPartition& mesh,const std::vec
                     }
                     pressure[a]=state[Layout::dof(n,Layout::pressure)];
                 }
+                const double viscosity=!fluid.rheology ? fluid.viscosity :
+                    fluid_detail::lagged_viscosity<Tet4Topology>(fluid,tet4_geometry(current),
+                        [&](int a,int i){return velocity[a][i];});
                 const auto values=fsi_pressure_face_integrals(current,velocity,pressure,face.local_face,viscosity);
                 for(std::size_t i=0;i<values.size();++i) local[offset+i]+=values[i];
             }
@@ -147,9 +155,9 @@ void write_pressure_faces(MPI_Comm comm,const MeshPartition& mesh,const std::vec
 }
 template void write_pressure_faces<AleComponents>(MPI_Comm,const MeshPartition&,const std::vector<int>&,
     const std::vector<TaggedPressureFace>&,const std::vector<double>&,const std::vector<double>&,
-    bool,double,int,double,double,double,const std::vector<std::array<double,2>>&,std::ostream&);
+    bool,const FluidParameters&,int,double,double,double,const std::vector<std::array<double,2>>&,std::ostream&);
 template void write_pressure_faces<ElasticComponents>(MPI_Comm,const MeshPartition&,const std::vector<int>&,
     const std::vector<TaggedPressureFace>&,const std::vector<double>&,const std::vector<double>&,
-    bool,double,int,double,double,double,const std::vector<std::array<double,2>>&,std::ostream&);
+    bool,const FluidParameters&,int,double,double,double,const std::vector<std::array<double,2>>&,std::ostream&);
 
 } // namespace eonsim::fsi_detail

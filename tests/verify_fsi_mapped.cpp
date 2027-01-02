@@ -84,7 +84,7 @@ template<class T> void check_moments(const std::array<Point,T::nodes>& reference
     if(worst>2.e-12)throw std::runtime_error("Affine physical FSI patch failed");
 }
 
-template<class T> void check_cell() {
+template<class T> void check_cell(const Rheology& law={}) {
     constexpr int n=T::nodes,d=7*n;
     using State=typename MappedFlow<T>::State;
     auto const& top=cell_topology3d(n);
@@ -94,9 +94,10 @@ template<class T> void check_cell() {
         x[a]={.9*X[0]+.07*X[1]+.11*X[1]*X[2],1.1*X[1]-.04*X[2]+.08*X[0]*X[2],
               .8*X[2]+.05*X[0]*X[1]+.08*X[0]};
     }
-    check_moments<T>(x);
+    const bool constant=law.model==ViscosityModel::constant;
+    if(constant)check_moments<T>(x);
     MappedFlow<T> cell(x,{1,.1,0,.1,1.2,.05,0,.05,.9},1.,.7,false);
-    cell.fluid={1.3,.07,.043,.03,true,.11};
+    cell.fluid={1.3,.07,.043,.03,true,.11,law.variable_ptr()};
     State state{},direction{};
     for(int i=0;i<d;++i) {
         state[i]=(i%7>=4?.012:.25)*std::sin(.39*(i+2));
@@ -134,8 +135,15 @@ template<class T> void check_cell() {
         prepare_mapped_action(cell,state,cache.data());
         apply_mapped_action(cell,state,7,cached.data(),direction,cache.data());
         std::vector<MappedActionPacket<T>> packets(MappedActionPacket<T>::count(cell.high_order));
-        prepare_mapped_packets(cell,state,packets.data());
-        apply_mapped_packets(cell,state,7,packed.data(),direction,packets.data());
+        if(constant) {
+            prepare_mapped_packets(cell,state,packets.data());
+            apply_mapped_packets(cell,state,7,packed.data(),direction,packets.data());
+        } else if(!mode) {
+            bool rejected=false;
+            try {prepare_mapped_packets(cell,state,packets.data());}
+            catch(const std::invalid_argument&) {rejected=true;}
+            if(!rejected)throw std::runtime_error("Constant-only mapped packets accepted variable viscosity");
+        }
         if constexpr(n==6||n==8) {
             // The contiguous explicit kernel pairs test nodes. Compare every
             // entry with the strided contraction, including accumulation into
@@ -169,7 +177,7 @@ template<class T> void check_cell() {
                 }
             }
         }
-        if constexpr(n==8) {
+        if constexpr(n==8)if(constant) {
             // Isolate the Q1 modes and map variations one column at a time.
             // Include the additive, strided output used by a coupled piston.
             static_assert(sizeof(MappedActionPacket<T>)<ActionLanes::width*sizeof(MappedActionPoint<T>));
@@ -195,7 +203,8 @@ template<class T> void check_cell() {
                 fd=std::max(fd,error(j[d*i+k],diff[d*i+k]));
             }
             act=std::max(act,error(product,v[i]));
-            act=std::max({act,error(product,cached[i]),error(product,packed[i])});
+            act=std::max(act,error(product,cached[i]));
+            if(constant)act=std::max(act,error(product,packed[i]));
             parity=std::max(parity,error(r[i],residual[i]));
             parity=std::max(parity,error(r[i],pc_residual[i]));
         }
@@ -261,6 +270,14 @@ int main() {
         check_cell<eonsim::Prism6Topology>();
         check_cell<eonsim::Hex8Topology>();
         check_cell<eonsim::Pyramid5Topology>();
+        const Rheology cy{ViscosityModel::carreau_yasuda,.17,.07,3.,.644,.392};
+        const Rheology casson{ViscosityModel::casson,0,0,0,0,0,.27,.08,.05};
+        for(const auto& law:{cy,casson}) {
+            std::cout<<"variable_viscosity_model="<<int(law.model)<<'\n';
+            check_cell<Prism6Topology>(law);
+            check_cell<Hex8Topology>(law);
+            check_cell<Pyramid5Topology>(law);
+        }
         check_quad();
     } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }

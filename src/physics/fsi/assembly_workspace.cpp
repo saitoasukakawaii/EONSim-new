@@ -24,6 +24,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     // Parsing can fail on a single rank. No layout construction, PETSc setup or
     // diagnostic collective may start until every rank has left this stage.
     fsi_output_detail::output_stage(comm,"execution options",[&] {
+        validate_rheology(f.rheology,f.viscosity);
         if(f.mesh_hyperelastic&&(!f.mesh_hyperelastic->valid()||!f.elastic||f.domains.solid_mesh.empty()||
            mesh.reference_projection||f.mesh_elasticity_poisson||f.mesh_diffusion_power||f.mesh_diffusion_tensor))
             throw std::runtime_error("Nonlinear ALE requires conforming elastic dual-domain FSI and excludes other mesh laws");
@@ -112,7 +113,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         }
     });
     const std::int64_t local[]{
-        !f.initial_field_file.empty(),static_cast<int>(f.solid_law),
+        !f.initial_field_file.empty(),static_cast<int>(f.solid_law),static_cast<int>(f.rheology.model),
         o.direct_vms,o.finite_difference,o.coo,o.coo_runs,o.coo_tiles,o.residual_coo,o.assembly_report,o.step_timing,o.overlap,
         o.matrix_free,o.reduced_pc,o.partial_assembly,o.action_simd,o.action_overlap,action_overlap_set,
         o.verify_projection_action,o.power_audit_step,o.weak_form_step,o.threads,o.writers,static_cast<int>(o.batch_failure),
@@ -148,6 +149,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     }
     const auto& control=config.time_control;
     std::vector<double> time{f.dt,control.minimum_dt,control.reduction,config.time_integration.rho_infinity};
+    append_rheology_signature(time,f.rheology);
     append_solid_coefficients(time,f.solid_law,f.solid_coefficients);
     if(f.mesh_hyperelastic){const auto& m=*f.mesh_hyperelastic;time.insert(time.end(),{m.poisson,m.weight_power,m.min_relative_volume,m.min_mean_ratio,
         double(m.linear_path_guard),m.soft_min_mean_ratio,m.quality_step_reduction});}
@@ -161,7 +163,7 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
     MPI_Bcast(reference.data(),static_cast<int>(reference.size()),MPI_DOUBLE,0,comm);
     int differ=reference!=time;
     MPI_Allreduce(MPI_IN_PLACE,&differ,1,MPI_INT,MPI_MAX,comm);
-    if(differ) throw std::runtime_error("FSI time controls differ between ranks or solid coefficients differ");
+    if(differ) throw std::runtime_error("FSI time controls differ between ranks or solid coefficients differ or fluid rheology differs");
     if(o.power_audit_step< -1)
         throw std::runtime_error("-fsi_power_audit_step must agree on all ranks (-1 all, 0 off, positive accepted step)");
     if(o.power_audit_step&&(!f.elastic||mesh.reference_projection))
@@ -173,6 +175,12 @@ FsiExecutionOptions read_fsi_execution(MPI_Comm comm,const MeshPartition& mesh,c
         throw std::runtime_error("FSI reduced PC/partial assembly/SIMD require exact matrix-free; SIMD requires partial assembly, and FD tangent is incompatible");
     if((f.mesh_elasticity_poisson||f.mesh_hyperelastic||f.backflow_stabilization>0)&&(snes_mf||snes_mf_operator))
         throw std::runtime_error("Use -fsi_matrix_free for exact mesh elasticity and pressure-face backflow actions");
+    if(f.rheology.model!=ViscosityModel::constant) {
+        if(o.gpu.fsi_assembly||o.pcd||o.weak_form_step)
+            throw std::runtime_error("Non-Newtonian FSI requires CPU assembly without PCD or the constant-mu weak-form export");
+        if(mesh.general3d&&o.action_simd)
+            throw std::runtime_error("Non-Newtonian mapped FSI requires -fsi_matrix_free_simd false");
+    }
     if(o.pcd&&mesh.reference_projection)
         throw std::runtime_error("Reference projection FSI does not yet support PCD pressure auxiliary operators");
     if(o.gpu.fsi_assembly) {

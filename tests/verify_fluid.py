@@ -106,7 +106,7 @@ def verify_coupling():
         print(label,'velocity_max_error',du,'pressure_max_error',dp)
         assert du<2e-9 and dp<2e-8,(label,du,dp)
 
-    stokes=solve('stokes','monolithic',mode='stokes')
+    stokes=solve('stokes','monolithic',mode='stokes',viscosity=dict(model='constant',value=1.))
     converged('simple-stokes',solve('simple-stokes','simple',mode='stokes'),stokes)
     be=solve('be','monolithic')
     converged('simple-be',solve('simple-be','simple',pressure_relaxation=.65),be)
@@ -150,6 +150,16 @@ def verify_coupling():
     solve('bad-pressure','ipcs',extra=('-fluid_pressure_ksp_type','preonly','-fluid_pressure_pc_type','none'),
           reject='fluid_pressure_ subsolve failed true residual check')
     solve('bad-schur','simple',extra=('-schur_pc',),reject='-schur_pc requires monolithic fluid')
+    cy={'model':'carreau_yasuda','mu0':.056,'mu_inf':.0035,'lambda':3.313,'a':2.,'n':.3568}
+    casson=dict(model='casson',asymptotic_viscosity=.06,yield_stress=.07)
+    solve('missing-n','monolithic',viscosity={k:v for k,v in cy.items() if k!='n'},
+          reject='fluid.viscosity.n requires a number')
+    solve('invalid-cy','monolithic',viscosity=dict(cy,mu0=.001),reject='Carreau-Yasuda requires')
+    solve('invalid-threshold','monolithic',viscosity=dict(casson,shear_threshold=0.),reject='Casson requires')
+    solve('unused-key','monolithic',viscosity=dict(casson,n=.5),reject='Unknown key: fluid.viscosity.n')
+    solve('nonlinear-channel','monolithic',viscosity=cy,reject='requires tagged fluid.boundaries')
+    solve('nonlinear-piso','piso',regions=[dict(tag=1,density=1.,viscosity=casson)],
+          reject='requires fluid.coupling=monolithic')
 
 
 coarse=None

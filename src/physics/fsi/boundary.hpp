@@ -52,7 +52,7 @@ WallSupportBalance observe_wall_support(const MeshPartition& mesh,const CellWall
 template<class Layout>
 void write_pressure_faces(MPI_Comm comm,const MeshPartition& mesh,const std::vector<int>& tags,
     const std::vector<TaggedPressureFace>& faces,const std::vector<double>& stage,
-    const std::vector<double>& endpoint,bool distinct_stage,double viscosity,
+    const std::vector<double>& endpoint,bool distinct_stage,const FluidParameters& fluid,
     int step,double time,double dt,double stage_time,const std::vector<std::array<double,2>>& pressures,std::ostream& out);
 
 } // namespace eonsim::fsi_detail

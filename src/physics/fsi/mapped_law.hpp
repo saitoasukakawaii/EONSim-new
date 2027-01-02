@@ -3,7 +3,7 @@
  * ownership, algebra handles, persistent allocations or device launches.
  */
 #include "eonsim/dual.hpp"
-#include "eonsim/fluid_element.hpp"
+#include "eonsim/fluid_residual.hpp"
 #include "eonsim/volume_fe.hpp"
 #include <type_traits>
 
@@ -54,7 +54,8 @@ EONSIM_HOST_DEVICE Flux<S> point_response(const Data& data,const Fields<S>& x,Co
     const auto& p=data.fluid;
     const auto& u=x.relative;
     const auto& grad=x.gradient;
-    const double rho=p.density,mu=p.viscosity;
+    const double rho=p.density;
+    const S mu=fluid_detail::effective_viscosity(p,grad);
     S tau=p.tau,grad_div=p.grad_div_viscosity;
     using std::sqrt;
     if(data.metric_dt>0) {
@@ -242,6 +243,26 @@ EONSIM_HOST_DEVICE void direction_at_point(const Data& data,const std::array<dou
         }
         fields.pressure_viscous[i]=variable(state.pressure_viscous[i],pressure[i]-data.fluid.viscosity*visc[i]);
     }
+#ifndef __CUDA_ARCH__
+    if(data.fluid.rheology) {
+        // Differentiate the full physical Hessian, including the two
+        // inverse-map factors, before contracting it with grad(mu).
+        std::array<fluid_detail::Matrix<D1>,3> active{};
+        for(int i=0;i<3;++i)for(int j=0;j<3;++j)for(int k=0;k<3;++k) {
+            double derivative=0;
+            for(int l=0;l<3;++l)
+                derivative-=D[l][j]*H[i][l][k]+H[i][j][l]*D[l][k];
+            for(int b=begin;b<end;++b) {
+                const auto du=[&](int c){return column<0?direction[7*b+c]:double(c==column%7);};
+                const Point dx{du(4),du(5),du(6)};
+                derivative+=(du(i)-volume_dot(state.gradient[i],dx))*h[b][j][k];
+            }
+            active[i][j][k]=variable(H[i][j][k],derivative);
+        }
+        const auto diffusion=fluid_detail::viscous_divergence(data.fluid,fields.gradient,active);
+        for(int i=0;i<3;++i)fields.pressure_viscous[i]=variable(dp[i],pressure[i])-diffusion[i];
+    }
+#endif
     Coefficients unused;
     const auto flux=point_response(data,fields,unused);
     const double trace=D[0][0]+D[1][1]+D[2][2];

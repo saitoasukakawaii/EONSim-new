@@ -3,6 +3,7 @@
 #include "eonsim/field_layout.hpp"
 #include "eonsim/flow_heat_element.hpp"
 #include "eonsim/fluid.hpp"
+#include "eonsim/fluid_element.hpp"
 #include "eonsim/mechanics_faces.hpp"
 #include "eonsim/problem_plan.hpp"
 #include "eonsim/time_step.hpp"
@@ -142,7 +143,7 @@ public:
     /// Collective trial. Refresh the nonsymmetric operator with the new flow
     /// and actual step size, even on a retry. Never change accepted history here.
     template<class Cells>
-    Trial solve(const Cells& cells,const std::vector<FluidMaterial>& materials,
+    Trial solve(const Cells& cells,const std::vector<FluidParameters>& materials,
                 const std::vector<double>& flow,const Config& config,const TimeDerivative& derivative,
                 const AlphaStep& alpha_map,bool alpha_step) {
         const bool transient=config.fluid.mode==FluidConfig::Mode::transient;

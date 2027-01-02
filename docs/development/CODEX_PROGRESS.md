@@ -1,5 +1,9 @@
 # EONSim Codex Development Progress
 
+## 2027-01-02 | 三维广义牛顿流体
+
+[PR #255](https://github.com/saitoasukakawaii/EONSim-new/pull/255) 在 eb1c4234 上增加 Carreau–Yasuda 与截断 Casson。三维纯流体、区域材料和 ALE/FSI 共用应力与剪切率定义，更新了强残量、稳定化、切线和重启签名。759b5a0b 包含按区域共享的流变参数和历史灵敏度限制。本地四种体单元、动网格直接与缓存动作、解析剪切流已核验。PETSc 集成结论以对应提交的 CI 为准，尚未进行 svFSI 同网格整场对照。见[算法说明](../../website/drafts/non-newtonian-flow.md)。
+
 ## 2027-01-01 | FSI 分块近零空间
 
 提交 e3037520 增加 `-pc_plan_fsi_near_nullspace true`，c35593ad 解决压力 Schur 预条件矩阵重建时模态丢失的问题。独立速度、压力和结构块分别使用 3、1、6 个候选，网格按分量 Laplace 或弹性算子选择 3 或 6 个。保留现有默认值和压力参考。见[选项及适用范围](FSI_FIELD_NEAR_NULLSPACE.md)与[验证记录](CODEX_SESSION_LOG.md)。

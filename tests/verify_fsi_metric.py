@@ -41,6 +41,29 @@ def verify(executable, mpi, work):
         changed=copy.deepcopy(cfg)
         changed['fsi'].update(change)
         run.solve('restart-'+name,changed,2,['-restart',checkpoint],fail='Checkpoint mesh/partition/physics mismatch')
+    # Keep the same high-shear reference. A parser-only implementation
+    # would produce precisely the constant-mu reference solution.
+    constant=copy.deepcopy(cfg)
+    constant['fsi']['viscosity']=.8
+    reference,_,_=run.solve('constant-mu',constant)
+    law=dict(model='carreau_yasuda',mu0=1.2,mu_inf=.8,a=2.,n=.5)
+    law['lambda']=3.
+    variable=copy.deepcopy(cfg)
+    variable['fsi']['viscosity']=law
+    single,_,_=run.solve('cy-single',variable)
+    parallel,rows,_=run.solve('cy-parallel',variable,2)
+    difference=error(single,parallel)
+    effect=error(reference,parallel)
+    mass=max(abs(r['stage_mass_residual']) for r in rows)
+    if not (difference<2e-9 and effect>1e-12 and mass<2e-10):
+        raise ValueError('Variable viscosity inactive or inconsistent across partitions')
+    result['carreau_yasuda']=dict(field_difference=difference,change_from_reference=effect,stage_mass_residual=mass)
+    partial=work/'cy-checkpoint'
+    run.solve('cy-part',variable,2,['-stop_after',3,'-checkpoint',partial])
+    resumed,_,_=run.solve('cy-restart',variable,2,['-restart',partial])
+    if error(parallel,resumed)>=2e-9:raise ValueError('Carreau-Yasuda restart changed the endpoint')
+    law['n']=.6
+    run.solve('cy-changed',variable,2,['-restart',partial],fail='Checkpoint mesh/partition/physics mismatch')
     experiment=copy.deepcopy(cfg)
     experiment['fsi']['svfsi_grad_div']=True
     single,_,_=run.solve('grad-div-single',experiment)

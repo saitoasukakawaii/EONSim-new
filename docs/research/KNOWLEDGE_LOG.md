@@ -1,5 +1,9 @@
 # EONSim Knowledge Log
 
+## 2027-01-02 | 非牛顿流体的弱式与强残量
+
+[草稿](../../website/drafts/non-newtonian-flow.md)记录 svFSI 参数映射、Casson 平台侧导数、映射单元黏度梯度和 ALE 切线。实现见 759b5a0b。本地验证覆盖本构、单元和独立组装，尚无跨求解器整场和性能证据。复核时重点检查截断点、零剪切处及材料参数单位。
+
 ## 2027-01-01 | FSI 子块插值空间
 
 [算法草稿](../../website/drafts/fsi-field-near-nullspace.md)记录分量 Laplace 与弹性网格近零空间的差别、界面消元后在有效行上构造旋转场的方法，以及压力常数、出口附加变量和 Schur 预条件矩阵更新的处理。实现 c35593ad，验证范围见[会话记录](../development/CODEX_SESSION_LOG.md)。未发布，暂无患者网格性能结论。

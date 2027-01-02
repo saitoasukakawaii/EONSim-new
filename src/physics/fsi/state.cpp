@@ -288,6 +288,7 @@ static std::vector<double> fsi_signature_values(const Config& config,bool Elasti
     if(f.backflow_stabilization>0) signature_values.insert(signature_values.end(),{20519.,f.backflow_stabilization});
     if(f.backflow_on_rcr&&f.backflow_stabilization>0&&!f.domains.rcr_outlets.empty())
         signature_values.push_back(20529.);
+    append_rheology_signature(signature_values,f.rheology);
     if(f.grad_div_viscosity>0) signature_values.insert(signature_values.end(),{20509.,f.grad_div_viscosity});
     for(const auto& outlet:outlets) signature_values.insert(signature_values.end(),{20511.,double(outlet.tag),outlet.proximal_resistance,
         outlet.distal_resistance,outlet.compliance,outlet.distal_pressure,outlet.initial_capacitor_pressure});

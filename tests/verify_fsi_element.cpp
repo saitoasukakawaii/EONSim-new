@@ -21,6 +21,30 @@
 #include <string>
 namespace {
 using namespace eonsim;
+std::array<Rheology,3> test_rheologies() {
+    Rheology cy,casson;
+    cy.model=ViscosityModel::carreau_yasuda;
+    cy.mu0=1.4; cy.mu_inf=.17; cy.lambda=20.; cy.a=1.7; cy.n=.45;
+    casson.model=ViscosityModel::casson;
+    casson.asymptotic_viscosity=.28; casson.yield_stress=.09; casson.shear_threshold=.001;
+    return {Rheology{},cy,casson};
+}
+
+// Independent analytic continuations away from the Casson threshold.
+template<class T>
+T reference_viscosity(const FluidParameters& f,T rate) {
+    if(!f.rheology)return f.viscosity;
+    const auto& r=*f.rheology;
+    if(r.model==ViscosityModel::carreau_yasuda)
+        return r.mu_inf+(r.mu0-r.mu_inf)*std::pow(1.+std::pow(r.lambda*rate,r.a),(r.n-1.)/r.a);
+    if(r.model==ViscosityModel::casson) {
+        if(std::real(rate)<=r.shear_threshold) rate=r.shear_threshold;
+        const T root=r.asymptotic_viscosity+r.yield_stress/std::sqrt(rate);
+        return root*root;
+    }
+    return f.viscosity;
+}
+
 // Independent volume oracle for positive orientation and nodal mesh time scales.
 // Reconstruct the physical P1 basis by cofactors and integrate at four points.
 // No production residual, geometry, AD or action enters this calculation.
@@ -57,6 +81,12 @@ Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
     }
     const Z div=du[0][0]+du[1][1]+du[2][2];
     const auto& f=d.fluid;
+    Z rate_squared{};
+    for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
+        const Z strain=du[i][j]+du[j][i];
+        rate_squared+=.5*strain*strain;
+    }
+    const Z mu=reference_viscosity(f,std::sqrt(rate_squared));
     Z tau=f.tau,grad_div=f.grad_div_viscosity;
     if(d.regular_metric_dt>0) {
         // Integrate projected transport directly, without nodal moment formulas.
@@ -83,7 +113,7 @@ Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
                 transport+=.25*scale*projection*projection;
             }
         }
-        const double nu=f.viscosity/f.density;
+        const Z nu=mu/f.density;
         const double frequency=2./d.regular_metric_dt;
         tau=1./(f.density*std::sqrt(frequency*frequency+transport+36.*nu*nu*square));
         grad_div=1./(tau*trace);
@@ -111,7 +141,7 @@ Tet4Flow::State<double> volume_oracle(const FsiElementData& d,
             for(int i=0;i<3;++i) {
                 Z r=shape(a)*m[i]+(grad_div*div-pressure)*g[a][i]
                     +tau*dot(b,g[a])*strong[i];
-                for(int j=0;j<3;++j) r+=f.viscosity*(du[i][j]+du[j][i])*g[a][j];
+                for(int j=0;j<3;++j) r+=mu*(du[i][j]+du[j][i])*g[a][j];
                 add(i,r);
             }
         }
@@ -207,6 +237,66 @@ void verify_action_columns(const FsiElementData& cell,const Tet4Ale::State<doubl
                 for(double value:{direct[row],cached[row],batch[lane][row]})
                     if(!(std::abs(value-ref)<3e-12*(1+std::abs(ref))))
                         throw std::runtime_error("Exact FSI action column differs from assembled tangent");
+            }
+        }
+    }
+}
+
+void verify_rheology_stabilization() {
+    // Prescribe u=(0.7 y, 0, 0.17 z) in the deformed tetrahedron. The mesh
+    // velocity has a different gradient and must not enter the shear rate.
+    FsiElementData cell({{{0,0,0},{1,0,0},{.1,1,0},{0,.2,1}}});
+    cell.fluid={1.7,.14,.053,0.,true,0.};
+    cell.node_mesh_dt={.011,.031,.041,.017};
+    Tet4Ale::State<double> state{};
+    for(int a=0;a<4;++a) {
+        for(int i=0;i<3;++i) state[Tet4Ale::dof(a,4+i)]=.01*std::sin(3*a+i+.2);
+        state[Tet4Ale::dof(a,0)]=.7*(cell.reference[a][1]+state[Tet4Ale::dof(a,5)]);
+        state[Tet4Ale::dof(a,2)]=.17*(cell.reference[a][2]+state[Tet4Ale::dof(a,6)]);
+        state[Tet4Ale::dof(a,3)]=.03*a;
+    }
+    const double rate=std::sqrt(.7*.7+2.*.17*.17);
+    for(const auto& law:test_rheologies()) {
+        if(law.model==ViscosityModel::constant) continue;
+        cell.fluid.rheology=law.variable_ptr();
+        for(int mode=-1;mode<3;++mode) {
+            cell.regular_metric_dt=mode<0?0.:.073;
+            cell.svfsi_grad_div_dt=mode==1?.087:0.;
+            cell.residual_vms=mode==2;
+            auto frozen=cell;
+            frozen.fluid.viscosity=reference_viscosity(cell.fluid,rate);
+            frozen.fluid.rheology=nullptr;
+            const auto expected=fsi_element_residual(frozen,state);
+            const auto actual=fsi_element(cell,state);
+            for(int i=0;i<Tet4Ale::dofs;++i)
+                if(!(std::abs(actual.residual[i]-expected[i])<2e-12*(1.+std::abs(expected[i]))))
+                    throw std::runtime_error("ALE stabilization or stress uses the wrong shear rate");
+            const auto fd=fsi_element_tangent_fd(cell,state);
+            for(std::size_t i=0;i<fd.size();++i)
+                if(!(std::abs(actual.tangent[i]-fd[i])<2e-7*(1.+std::abs(fd[i]))))
+                    throw std::runtime_error("Shear-dependent ALE/VMS tangent differs from finite differences");
+            // Freezing μ at this state preserves the old-state partials but
+            // must not remove dμ/du from the reduced preconditioner.
+            const auto history=fsi_element_history(cell,state);
+            const auto fixed_history=fsi_element_history(frozen,state);
+            const auto reduced=fsi_element_reduced_preconditioner(cell,state);
+            for(int i=0;i<Tet4Ale::dofs;++i) for(int j=0;j<Tet4Ale::dofs;++j) {
+                const auto k=Tet4Ale::matrix(i,j);
+                const double ref=fixed_history.reference[k];
+                if(!(std::abs(history.reference[k]-ref)<2e-12*(1.+std::abs(ref))))
+                    throw std::runtime_error("ALE shear rate should be independent of the history");
+                if(!Tet4Ale::is_mesh(Tet4Ale::component(j)) &&
+                   !(std::abs(reduced.tangent[k]-actual.tangent[k])<2e-12*(1.+std::abs(actual.tangent[k]))))
+                    throw std::runtime_error("Reduced ALE preconditioner lost a material derivative");
+            }
+            if(!cell.svfsi_grad_div_dt) {
+                verify_action_columns(cell,state,actual.tangent);
+                verify_action_columns(cell,{},fsi_element_tangent(cell,{}));
+            }
+            if(cell.residual_vms) {
+                const auto direct=fsi_element_direct_vms(cell,state);
+                if(actual.residual!=direct.residual || actual.tangent!=direct.tangent)
+                    throw std::runtime_error("Shear-dependent direct VMS and all-column tangents differ");
             }
         }
     }
@@ -960,8 +1050,9 @@ int main(int argc,char** argv) {
     for(int i=0;i<Tet4Ale::dofs;++i) { x[i]=.015*std::sin(i+1); direction[i]=std::sin(3*i+.7); }
     for(int i=0;i<Tet4Flow::dofs;++i) data.previous_fluid[i]=.03*std::cos(i+.2);
     for(int a=0;a<Tet4Topology::nodes;++a) for(int c=0;c<Space3::dimension;++c) data.previous_mesh[a][c]=.002*std::sin(a+c+.1);
-    if(argc==1) for(double metric_dt:{0.,.011}) {
+    if(argc==1) for(const auto& law:test_rheologies()) for(double metric_dt:{0.,.011}) {
         auto cell=data;
+        cell.fluid.rheology=law.variable_ptr();
         cell.regular_metric_dt=metric_dt;
         cell.inlet_faces.clear();
         cell.node_mesh_dt={.041,.053,.041,.053};
@@ -1090,6 +1181,7 @@ int main(int argc,char** argv) {
         }
         verify_vms(x); // Nonzero passive history and mixed wall/interior mesh rates.
     }
+    verify_rheology_stabilization();
     verify_mixed_mesh_transport();
     verify_uniform_flow_mesh_columns();
     verify_zero_relative_transport_tangent();
@@ -1102,13 +1194,15 @@ int main(int argc,char** argv) {
     verify_hyperelastic_mesh_block();
     verify_pressure_face_backflow();
     verify_step_mesh_elasticity();
-    {
+    const auto laws=test_rheologies();
+    for(bool mixed_rheology:{false,true}) {
         constexpr auto width=ActionLanes::width;
         std::array<FsiElementLinearization,width+3> caches;
         std::array<Tet4Ale::State<double>,width+3> changes{},oracle{};
         for(std::size_t k=0;k<caches.size();++k) {
             auto cell=data;
             cell.fluid.convection=k%2; cell.fluid.viscosity+=.1*k;
+            if(mixed_rheology) cell.fluid.rheology=laws[(k+k/3)%3].variable_ptr();
             cell.regular_metric_dt=k%3==0?.019:0.; cell.mesh_dt=.021+.002*k;
             cell.node_mesh_dt[1]=.031; cell.node_mesh_dt[3]=.027;
             cell.fluid.tau=k%3==1?0.:.02;
@@ -1131,7 +1225,7 @@ int main(int argc,char** argv) {
                 if(!std::isfinite(output[k][i])||std::abs(output[k][i]-oracle[start+k][i])>3e-12*(1+std::abs(oracle[start+k][i])))
                     throw std::runtime_error("SoA FSI lanes/tail disagree with independent full tangents");
         }
-        std::cout<<"fsi_partial_assembly mixed_cells="<<caches.size()<<" pack_width="<<width
+        if(!mixed_rheology) std::cout<<"fsi_partial_assembly mixed_cells="<<caches.size()<<" pack_width="<<width
                  <<" simd_tail=3 reference=full_tangent passed\n";
     }
     for(bool convection:{false,true}) for(bool pressure_face:{false,true})

@@ -77,8 +77,8 @@ struct FsiElementResult {
     Tet4Ale::State<double> residual{};
     Tet4Ale::Matrix<double> tangent{};
 };
-/// 固定稳定化且无回流面时使用解析流体和 ALE 块，含逐节点网格速度导数。
-/// 当前度量或回流面保留 24 个速度/ALE 导数方向，残差 VMS 保留全部 28 个方向。
+/// 常黏度、固定稳定化且无回流面时使用解析流体和 ALE 块，含逐节点网格速度导数。
+/// 变黏度、当前度量或回流面保留 24 个速度/ALE 导数方向，残差 VMS 保留全部 28 个方向。
 /// 网格方程与压力面积块单独计算。
 /// 无共享可写状态，可对不同单元并行求值；调用方独占各返回结果，材料/历史输入在求值期间只读。
 /// Direct AVX2 seeding is for interior VMS cells with passive history only.

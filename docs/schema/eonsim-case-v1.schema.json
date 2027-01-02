@@ -1927,6 +1927,51 @@
       "additionalProperties": false,
       "required": ["tag", "type", "proximal_resistance", "distal_resistance", "compliance"]
     },
+    "nonNewtonianViscosity": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Carreau–Yasuda. The native parser also checks mu0 >= mu_inf.",
+          "properties": {
+            "model": {"const": "carreau_yasuda"},
+            "mu0": {"type": "number", "exclusiveMinimum": 0, "description": "Zero-shear viscosity in Pa s."},
+            "mu_inf": {"type": "number", "exclusiveMinimum": 0, "description": "High-shear reference viscosity in Pa s."},
+            "lambda": {"type": "number", "minimum": 0, "description": "Time constant in s."},
+            "a": {"type": "number", "exclusiveMinimum": 0},
+            "n": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+          },
+          "required": ["model", "mu0", "mu_inf", "lambda", "a", "n"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Casson using the svFSI coefficients A and B. Viscosity is (A + B / sqrt(max(shear rate, shear_threshold))) squared.",
+          "properties": {
+            "model": {"const": "casson"},
+            "asymptotic_viscosity": {"type": "number", "exclusiveMinimum": 0, "description": "A in sqrt(Pa s)."},
+            "yield_stress": {"type": "number", "minimum": 0, "description": "B in sqrt(Pa)."},
+            "shear_threshold": {"type": "number", "exclusiveMinimum": 0, "default": 0.5, "description": "Cutoff shear rate in 1/s."}
+          },
+          "required": ["model", "asymptotic_viscosity", "yield_stress"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "fluidViscosity": {
+      "oneOf": [
+        {"type": "number", "exclusiveMinimum": 0},
+        {
+          "type": "object",
+          "properties": {
+            "model": {"const": "constant"},
+            "value": {"type": "number", "exclusiveMinimum": 0}
+          },
+          "required": ["model", "value"],
+          "additionalProperties": false
+        },
+        {"$ref": "#/$defs/nonNewtonianViscosity"}
+      ]
+    },
     "fluidRegion": {
       "type": "object",
       "properties": {
@@ -1938,10 +1983,7 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "viscosity": {
-          "type": "number",
-          "exclusiveMinimum": 0
-        }
+        "viscosity": {"$ref": "#/$defs/fluidViscosity"}
       },
       "additionalProperties": false,
       "required": [
@@ -2015,10 +2057,7 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "viscosity": {
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
+        "viscosity": {"$ref": "#/$defs/fluidViscosity"},
         "pressure_drop": {
           "type": "number"
         },
@@ -2107,6 +2146,21 @@
         "mode"
       ],
       "allOf": [
+        {
+          "if": {"required": ["viscosity"], "properties": {"viscosity": {"$ref": "#/$defs/nonNewtonianViscosity"}}},
+          "then": {
+            "required": ["boundaries"],
+            "not": {"required": ["regions"]},
+            "properties": {"coupling": {"const": "monolithic"}}
+          }
+        },
+        {
+          "if": {
+            "required": ["regions"],
+            "properties": {"regions": {"contains": {"properties": {"viscosity": {"$ref": "#/$defs/nonNewtonianViscosity"}}}}}
+          },
+          "then": {"required": ["boundaries"], "properties": {"coupling": {"const": "monolithic"}}}
+        },
         {
           "if": {"properties": {"mode": {"enum": ["stokes", "steady"]}}},
           "then": {"properties": {
@@ -3185,10 +3239,7 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "viscosity": {
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
+        "viscosity": {"$ref": "#/$defs/fluidViscosity"},
         "body": {
           "enum": [
             "rigid",

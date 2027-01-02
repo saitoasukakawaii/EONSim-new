@@ -313,6 +313,8 @@ Tet4Geometry current_geometry(const FsiElementData& data,const Tet4Topology::Nod
 }
 #ifdef EONSIM_HAVE_CUDA
 void fsi_detail::pack_volume(const FsiElementData& data,const Tet4Ale::State<double>& x,VolumeInput& out) {
+    if(data.fluid.rheology)
+        throw std::runtime_error("CUDA FSI volume requires constant viscosity");
     out.geometry=current_geometry(data,current_coordinates(data,x));
     validate_fluid_coefficients(data.fluid,data.fluid.tau,data.fluid.grad_div_viscosity);
     out.fluid=data.fluid;
@@ -556,7 +558,7 @@ void add_affine_columns(const FsiElementData& data,const Tet4Ale::State<double>&
     if constexpr(Mesh) add_ale_columns(data,g,fluid,velocity,result);
 }
 
-// Current-metric and backflow laws require the complete chain even at zero relative flux.
+// Metric, shear-dependent and backflow laws require the full ALE chain.
 template<bool Mesh,bool Vms=false,class Output>
 void add_active_columns(const FsiElementData& data,const Tet4Ale::State<double>& x,
                         const Tet4Geometry& g,PressureColumnData& pressure,Output& result)
@@ -610,7 +612,7 @@ void assemble_into(const FsiElementData& data,const Tet4Ale::State<double>& x,Ou
         (!data.inlet_faces.empty()||!data.rcr_backflow_faces.empty());
     if(data.residual_vms) {
         add_active_columns<true,true>(data,x,g,pressure,result);
-    } else if(data.regular_metric_dt>0 || backflow) {
+    } else if(data.regular_metric_dt>0 || backflow || data.fluid.rheology) {
         add_active_columns<Mesh>(data,x,g,pressure,result);
         add_pressure_columns(g,pressure,result.tangent);
     } else {
@@ -755,7 +757,10 @@ namespace {
 // Flat coefficient storage permits a bounded SoA transpose without aliasing
 // structs as double arrays. No entry stores a nodal Jacobian coefficient.
 enum ActionCoefficient : int {
-    volume=0,gradient=1,fluid_difference=13,velocity_gradient=29,pressure_gradient=38,
+    // Only nodes 1..3 have nonzero differences from node zero. Reuse the
+    // removed zero row for material slopes without enlarging the cache.
+    volume=0,gradient=1,viscosity_slope=13,metric_mu_slope=14,
+    fluid_difference=17,velocity_gradient=29,pressure_gradient=38,
     transport=41,momentum=53,momentum_sum=65,strong=68,supg=71,mean_pressure=80,
     divergence=81,tau=82,grad_div=83,adv_density=84,viscosity=85,mass=86,
     inverse_mesh_dt=87,metric=91,relative=100,relative_sum=112,metric_factor=115,
@@ -764,7 +769,7 @@ enum ActionCoefficient : int {
 
 template<class S>
 Tet4Ale::State<S> cached_fluid_action(const std::array<S,FsiElementLinearization::coefficient_count>& c,
-    const Tet4Ale::State<S>& direction,bool elastic_mesh,bool current_metric) {
+    const Tet4Ale::State<S>& direction,bool elastic_mesh,bool current_metric,bool shear_dependent) {
     std::array<S,12> dg{},dt{},dm{};
     std::array<S,9> du{},dsupg{};
     Space3::Vector<S> dp{},dsum{},dstrong{},drsum{};
@@ -786,14 +791,20 @@ Tet4Ale::State<S> cached_fluid_action(const std::array<S,FsiElementLinearization
     for(int a=1;a<4;++a) {
         const S pressure=direction[Tet4Ale::dof(a,3)]-direction[Tet4Ale::dof(0,3)];
         for(int j=0;j<3;++j)
-            dp[j]+=pressure*c[gradient+3*a+j]+c[fluid_difference+4*a+3]*dg[3*a+j];
+            dp[j]+=pressure*c[gradient+3*a+j]+c[fluid_difference+4*(a-1)+3]*dg[3*a+j];
         for(int i=0;i<3;++i) {
             const S velocity=direction[Tet4Ale::dof(a,i)]-direction[Tet4Ale::dof(0,i)];
             for(int j=0;j<3;++j)
-                du[3*i+j]+=velocity*c[gradient+3*a+j]+c[fluid_difference+4*a+i]*dg[3*a+j];
+                du[3*i+j]+=velocity*c[gradient+3*a+j]+c[fluid_difference+4*(a-1)+i]*dg[3*a+j];
         }
     }
     for(int i=0;i<3;++i) ddiv+=du[3*i+i];
+    S dmu{};
+    if(shear_dependent) {
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j)
+            dmu+=(c[velocity_gradient+3*i+j]+c[velocity_gradient+3*j+i])*du[3*i+j];
+        dmu=dmu*c[viscosity_slope];
+    }
     // Fixed-tau cells have no metric derivatives. A mixed SIMD batch
     // evaluates the complete formula, whose fixed lanes carry zero factors.
     S dtau{},dgraddiv{};
@@ -820,14 +831,17 @@ Tet4Ale::State<S> cached_fluid_action(const std::array<S,FsiElementLinearization
             dsquare+=2.*c[metric+3*i+j]*dmetric;
             if(i==j) dtrace+=dmetric;
         }
-        const S dinverse=c[metric_factor]*(dadvection+c[viscous_metric_factor]*dsquare);
+        S dbase=dadvection+c[viscous_metric_factor]*dsquare;
+        if(shear_dependent) dbase+=c[metric_mu_slope]*dmu;
+        const S dinverse=c[metric_factor]*dbase;
         dtau=(0.-c[tau]*c[tau])*dinverse;
         dgraddiv=c[inverse_trace]*dinverse+c[trace_factor]*dtrace;
     }
     Tet4Ale::State<S> out{};
     for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
         const auto stress=c[viscosity]*(c[velocity_gradient+3*i+j]+c[velocity_gradient+3*j+i]);
-        const auto dstress=c[viscosity]*(du[3*i+j]+du[3*j+i]);
+        auto dstress=c[viscosity]*(du[3*i+j]+du[3*j+i]);
+        if(shear_dependent) dstress+=dmu*(c[velocity_gradient+3*i+j]+c[velocity_gradient+3*j+i]);
         for(int a=0;a<4;++a)
             out[Tet4Ale::dof(a,i)]+=(dv*stress+c[volume]*dstress)*c[gradient+3*a+j]+c[volume]*stress*dg[3*a+j];
     }
@@ -939,11 +953,13 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
     for(int a=0;a<4;++a) {
         c[inverse_mesh_dt+a]=1./data.mesh_velocity_dt(a);
         c[mean_pressure]+=.25*x[Tet4Ale::dof(a,3)];
-        for(int i=0;i<4;++i) c[fluid_difference+4*a+i]=x[Tet4Ale::dof(a,i)]-x[Tet4Ale::dof(0,i)];
+        if(a>0) for(int i=0;i<4;++i) c[fluid_difference+4*(a-1)+i]=x[Tet4Ale::dof(a,i)]-x[Tet4Ale::dof(0,i)];
         for(int j=0;j<3;++j) {
             c[gradient+3*a+j]=g.gradients[a][j];
-            c[pressure_gradient+j]+=c[fluid_difference+4*a+3]*g.gradients[a][j];
-            for(int i=0;i<3;++i) c[velocity_gradient+3*i+j]+=c[fluid_difference+4*a+i]*g.gradients[a][j];
+            if(a>0) {
+                c[pressure_gradient+j]+=c[fluid_difference+4*(a-1)+3]*g.gradients[a][j];
+                for(int i=0;i<3;++i) c[velocity_gradient+3*i+j]+=c[fluid_difference+4*(a-1)+i]*g.gradients[a][j];
+            }
             if(p.convection) c[relative+3*a+j]=x[Tet4Ale::dof(a,j)]-
                 (x[Tet4Ale::dof(a,Tet4Ale::mesh_offset+j)]-data.previous_mesh[a][j])/data.mesh_velocity_dt(a);
             c[relative_sum+j]+=c[relative+3*a+j];
@@ -951,11 +967,23 @@ FsiElementLinearization fsi_prepare_action(const FsiElementData& data,const Tet4
         }
     }
     for(int i=0;i<3;++i) c[divergence]+=c[velocity_gradient+3*i+i];
+    if(p.rheology) {
+        fluid_detail::Matrix<double> grad{};
+        for(int i=0;i<3;++i) for(int j=0;j<3;++j) grad[i][j]=c[velocity_gradient+3*i+j];
+        const auto law=fsi_detail::linearize_viscosity(p,grad);
+        c[viscosity]=law.mu;
+        c[viscosity_slope]=law.slope;
+    }
     if(data.regular_metric_dt>0) {
         const auto value=regular_metric(data,g,[&](int a,int i){return c[relative+3*a+i];},
-            c.data()+relative_sum,c.data()+metric);
+            c.data()+relative_sum,c[viscosity],c.data()+metric);
         const auto inverse=value.inverse_tau,trace=value.trace;
-        const double nu=p.viscosity/p.density;
+        const double nu=c[viscosity]/p.density;
+        if(c[viscosity_slope]!=0.) {
+            double square=0.;
+            for(int k=0;k<9;++k) square+=c[metric+k]*c[metric+k];
+            c[metric_mu_slope]=72.*nu*square/p.density;
+        }
         c[tau]=1./inverse; c[grad_div]=inverse/trace;
         c[metric_factor]=.5*p.density*p.density/inverse;
         c[inverse_trace]=1./trace; c[trace_factor]=-inverse/(trace*trace); c[viscous_metric_factor]=36*nu*nu;
@@ -1034,7 +1062,8 @@ Tet4Ale::State<double> fsi_element_action(const FsiElementLinearization& cache,c
         return y;
     }
     // inverse_trace is positive for a current metric and exactly zero otherwise.
-    auto out=cached_fluid_action(cache.coefficients,direction,cache.mesh_elasticity,cache.coefficients[inverse_trace]!=0.);
+    auto out=cached_fluid_action(cache.coefficients,direction,cache.mesh_elasticity,
+        cache.coefficients[inverse_trace]!=0.,cache.coefficients[viscosity_slope]!=0.);
     if(cache.mesh_hyperelastic) {
         const auto a=meshopt::ale_hyperelastic_action(*cache.mesh_hyperelastic,mesh_components(direction));
         for(int k=0;k<Tet4Vector::dofs;++k)out[mesh_dof(k)]+=a[k];
@@ -1059,14 +1088,17 @@ bool fsi_element_action_batch(const FsiElementLinearization* const* data,const T
     }
     std::array<ActionLanes,FsiElementLinearization::coefficient_count> coefficients;
     Tet4Ale::State<ActionLanes> direction;
-    bool current_metric=false;
-    for(std::size_t lane=0;lane<count;++lane) current_metric|=data[lane]->coefficients[inverse_trace]!=0.;
+    bool current_metric=false,shear_dependent=false;
+    for(std::size_t lane=0;lane<count;++lane) {
+        current_metric|=data[lane]->coefficients[inverse_trace]!=0.;
+        shear_dependent|=data[lane]->coefficients[viscosity_slope]!=0.;
+    }
     for(std::size_t lane=0;lane<ActionLanes::width;++lane) {
         const auto source=lane<count?lane:0;
         for(std::size_t i=0;i<coefficients.size();++i) coefficients[i].values[lane]=data[source]->coefficients[i];
         for(std::size_t i=0;i<direction.size();++i) direction[i].values[lane]=lane<count?directions[lane][i]:0.;
     }
-    const auto out=cached_fluid_action(coefficients,direction,data[0]->mesh_elasticity,current_metric);
+    const auto out=cached_fluid_action(coefficients,direction,data[0]->mesh_elasticity,current_metric,shear_dependent);
     for(std::size_t lane=0;lane<count;++lane) {
         for(std::size_t i=0;i<out.size();++i) result[lane][i]=out[i].values[lane];
         cached_face_action(*data[lane],directions[lane],result[lane]);
