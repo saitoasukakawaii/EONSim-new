@@ -118,6 +118,49 @@ for variant in ('traction', 'velocity_gauge', 'pressure', 'split_traction', 'spl
         print(variant, ranks, 'analytic max error', err)
     compare(*outputs)
 
+def check_shear_viscosity():
+    # u = gamma y' e_x' in rotated coordinates. The natural face at x'=L
+    # needs a tangential stress mu(gamma) gamma as well as the normal load.
+    gamma = speed/LENGTHS[1]
+    cy = {'model': 'carreau_yasuda', 'mu0': 1.4, 'mu_inf': .6, 'lambda': 10., 'a': 2., 'n': .5}
+    casson = dict(model='casson', asymptotic_viscosity=.8, yield_stress=.06, shear_threshold=.05)
+    cy_mu = .6 + .8*(1 + (10*gamma)**2)**(-.25)
+    casson_mu = (.8 + .06/math.sqrt(gamma))**2
+    def shear_data(mu, **material):
+        data = copy.deepcopy(base)
+        data['fluid'].update(material)
+        data['fluid']['boundaries'][1]['value'] = [mu*gamma*EY[i]-pressure*EX[i] for i in range(3)]
+        return data
+
+    regional = shear_data(casson_mu, regions=[dict(tag=10, density=1., viscosity=casson)])
+    for name, data in (('cy', shear_data(cy_mu, viscosity=cy)), ('casson', regional)):
+        case = case_file(name, data)
+        for ranks in (1, 2):
+            out = a.work/f'{name}{ranks}.vtu'
+            command = [a.executable] if ranks == 1 else [a.mpiexec, '-n', 2, a.executable, '-partition', partition]
+            run(command + ['-case', case, '-output', out])
+            print(name, ranks, 'analytic max error', analytic(values(out, ranks)))
+
+    # Change only the regional yield coefficient. The reference viscosity
+    # A², boundary loads, mesh and time integration all stay identical.
+    data = copy.deepcopy(regional)
+    data['fluid'].update(mode='transient', dt=.03, steps=2)
+    for wall in data['fluid']['boundaries']:
+        wall['ramp_time'] = .06
+    case = case_file('casson_transient', data)
+    saved = a.work/'casson_checkpoint'
+    full, resumed = a.work/'casson_full.vtu', a.work/'casson_resumed.vtu'
+    command = [a.executable, '-case', case]
+    run(command + ['-output', full])
+    run(command + ['-checkpoint', saved, '-stop_after', 1, '-output', a.work/'casson_partial.vtu'])
+    run(command + ['-restart', saved, '-output', resumed])
+    compare(values(full, 1), values(resumed, 1))
+    data['fluid']['regions'][0]['viscosity']['yield_stress'] += .01
+    run([a.executable, '-case', case_file('casson_changed', data), '-restart', saved],
+        'Checkpoint mesh/partition/physics mismatch')
+
+check_shear_viscosity()
+
 # A nonuniform traction exercises spatial load evaluation on the new surface path.
 config = copy.deepcopy(base)
 config['fluid']['boundaries'][1]['gradient'] = [[.03, 0, 0], [0, -.02, 0], [0, 0, .01]]

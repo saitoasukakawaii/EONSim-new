@@ -1,6 +1,7 @@
 #pragma once
 #include "eonsim/dual.hpp"
 #include "eonsim/fsi_element.hpp"
+#include "volume_laws.hpp"
 #include <cmath>
 #include <cstring>
 #include <type_traits>
@@ -24,21 +25,22 @@ struct PointState {
     double N[4], u[3], m[3], up[3], du[3], stress[3][3], force[4][4];
     double root, inv, tc, tb, norm;
 };
-template<class S>
-inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
+template<bool ShearDependent,class S>
+inline Tet4Flow::State<D> evaluate_impl(const FsiElementData& data,
         const SimplexGeometry<Tet4Topology,S>& geo,const Tet4Flow::State<S>& f,
         const Tet4Topology::Nodal<Space3::Vector<S>>& mesh,const Tet4Flow::State<double>& old) {
     static_assert(Tet4Ale::dofs==28 && Tet4Flow::dofs==16);
     const auto& p=data.fluid;
-    const double rho=p.density, nu=p.viscosity/rho, freq=2./data.regular_metric_dt;
-    const double visc=36.*nu*nu, w=primal(geo.volume)*.25;
+    const double rho=p.density, freq=2./data.regular_metric_dt;
+    const double w=primal(geo.volume)*.25;
     const auto& g=geo.gradients;
     // K uses vertex four as the origin, H is the physical velocity gradient.
     // Match affine_gradients: only field gradients use node-zero differences.
     double difference[4][4]{};
     for(int a=1;a<4;++a) for(int i=0;i<4;++i)
         difference[a][i]=primal(f[Tet4Flow::dof(a,i)])-primal(f[Tet4Flow::dof(0,i)]);
-    double K[3][3]{}, H[3][3]{}, dp[3]{}, div=0, trace=0, square=0;
+    double K[3][3]{}, dp[3]{}, div=0, trace=0, square=0;
+    fluid_detail::Matrix<double> H{};
     for(int i=0;i<3;++i) {
         for(int a=1;a<4;++a) dp[i]+=primal(g[a][i])*difference[a][3];
         for(int j=0;j<3;++j) {
@@ -48,6 +50,9 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
         }
         div+=H[i][i]; trace+=K[i][i];
     }
+    fsi_detail::ViscosityLinearization material{p.viscosity,0.};
+    if constexpr(ShearDependent) material=fsi_detail::linearize_viscosity(p,H);
+    const double nu=material.mu/rho,visc=36.*nu*nu;
     Tet4Flow::State<D> out{};
     PointState cache[4]{};
     for(int q=0;q<4;++q) {
@@ -77,7 +82,7 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
             z.m[i]+=rho*z.du[i];
             for(int j=0;j<3;++j) {
                 double& s=z.stress[i][j];
-                s=p.viscosity*(H[i][j]+H[j][i])-rho*z.up[i]*z.u[j];
+                s=material.mu*(H[i][j]+H[j][i])-rho*z.up[i]*z.u[j];
                 s+=(z.tb*z.du[i]-rho*z.up[i])*z.up[j];
                 if(i==j) s+=z.tc*div-pressure;
             }
@@ -141,6 +146,12 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
             }
             ddiv+=dH[i][i]; dtrace+=dK[i][i];
         }
+        V dmu{};
+        if constexpr(ShearDependent) {
+            for(int i=0;i<3;++i) for(int j=0;j<3;++j)
+                dmu+=(H[i][j]+H[j][i])*dH[i][j];
+            dmu*=material.slope;
+        }
         for(const auto& z:cache) {
             V du[3]{}, dm[3]{}, dpress{}, dadv{}, dup[3], dtau{}, dstress[3][3];
             if constexpr(kind==1) {
@@ -161,7 +172,9 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
                 dadv+=(du[i]*K[i][j]+z.u[i]*dK[i][j])*z.u[j]+(z.u[i]*K[i][j])*du[j];
                 dm[i]+=(rho*du[j])*H[i][j]+(rho*z.u[j])*dH[i][j];
             }
-            const V dinv=rho*((dadv+visc*dsquare)/(2.*z.root));
+            V dbase=dadv+visc*dsquare;
+            if constexpr(ShearDependent) dbase+=(72.*nu*square/rho)*dmu;
+            const V dinv=rho*(dbase/(2.*z.root));
             const V dtc=(dinv-z.tc*dtrace)/trace;
             for(int i=0;i<3;++i) dup[i]=(-(dm[i]+ddp[i])-z.up[i]*dinv)/z.inv;
             for(int i=0;i<3;++i) for(int j=0;j<3;++j)
@@ -173,7 +186,8 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
                 for(int j=0;j<3;++j) dd+=dH[i][j]*z.up[j]+H[i][j]*dup[j];
                 dm[i]+=rho*dd;
                 for(int j=0;j<3;++j) {
-                    V s=p.viscosity*(dH[i][j]+dH[j][i])-((rho*dup[i])*z.u[j]+(rho*z.up[i])*du[j]);
+                    V s=material.mu*(dH[i][j]+dH[j][i])-((rho*dup[i])*z.u[j]+(rho*z.up[i])*du[j]);
+                    if constexpr(ShearDependent) s+=dmu*(H[i][j]+H[j][i]);
                     s+=((dtb*z.du[i]+z.tb*dd)-rho*dup[i])*z.up[j]+(z.tb*z.du[i]-rho*z.up[i])*dup[j];
                     if(i==j) s+=dtc*div+z.tc*ddiv-dpress;
                     dstress[i][j]=s;
@@ -199,5 +213,13 @@ inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
         for(int b=0;b<4;++b) packet(Tet4Ale::dof(b,Tet4Ale::mesh_offset),std::integral_constant<int,2>{});
     } else for(int k=0;k<Tet4Ale::dofs;k+=columns) packet(k,std::integral_constant<int,0>{});
     return out;
+}
+template<class S>
+inline Tet4Flow::State<D> evaluate(const FsiElementData& data,
+        const SimplexGeometry<Tet4Topology,S>& geo,const Tet4Flow::State<S>& f,
+        const Tet4Topology::Nodal<Space3::Vector<S>>& mesh,const Tet4Flow::State<double>& old) {
+    if(data.fluid.rheology.model==ViscosityModel::constant)
+        return evaluate_impl<false>(data,geo,f,mesh,old);
+    return evaluate_impl<true>(data,geo,f,mesh,old);
 }
 } // namespace eonsim::vms_pack4

@@ -147,6 +147,33 @@ void check_stabilization(const HexFluidGeometry& cube) {
     }
 }
 
+void check_variable_viscosity(const HexFluidGeometry& cube,const Rheology& law) {
+    // Q1 represents u=((1+x)y,0,0) exactly. Its shear rate stays above the
+    // Casson cutoff. Test the weak stress and the full -div(mu S) in PSPG,
+    // including S grad(mu), independently of the element's Hessian code.
+    FluidParameters p{1.,.37,0.,.13,false};
+    p.rheology=law;
+    State state{},expected{};
+    for(int a=0;a<8;++a)
+        state[Flow::dof(a,0)]=(1+cube.coordinates[a][0])*cube.coordinates[a][1];
+    for_each_volume_point<Hex8Topology>(cube,[&](const auto& q) {
+        const double b=1+q.position[0],y=q.position[1];
+        const double gamma=std::sqrt(b*b+2*y*y);
+        const auto v=apparent_viscosity(law,p.viscosity,gamma);
+        const double fx=-4*y*b*v.first/gamma,fy=-v.mu-b*b*v.first/gamma;
+        for(int a=0;a<8;++a) {
+            const auto& d=q.gradient[a];
+            expected[Flow::dof(a,0)]+=q.weight*v.mu*(2*y*d[0]+b*d[1]);
+            expected[Flow::dof(a,1)]+=q.weight*v.mu*b*d[0];
+            expected[Flow::dof(a,Flow::pressure)]+=q.weight*
+                (q.reference->basis.value[a]*y+p.tau*(fx*d[0]+fy*d[1]));
+        }
+    });
+    const auto e=hex_fluid_element(cube,p,state,{});
+    for(int i=0;i<Flow::dofs;++i)
+        check(e.residual[i],expected[i],"Variable viscosity stress and PSPG balance");
+}
+
 template<class T>
 void check_mapped_viscosity(double reference_volume) {
     using Flow=FluidLayout<T>;
@@ -196,7 +223,7 @@ void check_newton(const VolumeGeometry<T>& g,const FluidParameters& p,bool movin
         // Reuse one validated map with different material, time and stabilization
         // coefficients. Mesh velocity in this test is an independent input.
         fluid_detail::FixedVolumeRule<T> fixed(g);
-        const FluidParameters unstabilized{.9,.37,.13,0,true,.04};
+        const FluidParameters unstabilized{.9,.37,.13,0,true,.04,p.rheology};
         for(const auto& params:{p,unstabilized}) {
             const auto ref=fluid_detail::VolumeKernel<T,true>::evaluate(g,params,x,old,w);
             const auto cached=fluid_detail::VolumeKernel<T,true>::evaluate(g,params,x,old,w,&fixed);
@@ -239,14 +266,26 @@ void check_newton(const VolumeGeometry<T>& g,const FluidParameters& p,bool movin
         }
     }
     const double h=5e-6;
+    double error=0,norm=0;
     for(int j=0;j<Flow::dofs;++j) {
         auto plus=x,minus=x;
         plus[j]+=h;
         minus[j]-=h;
         const auto rp=ResidualKernel::evaluate(g,p,plus,old,w);
         const auto rm=ResidualKernel::evaluate(g,p,minus,old,w);
-        for(int i=0;i<Flow::dofs;++i)check(full.tangent[Flow::matrix(i,j)],
-            (rp.residual[i]-rm.residual[i])/(2*h),"volume Newton column",2e-9);
+        for(int i=0;i<Flow::dofs;++i) {
+            const double exact=full.tangent[Flow::matrix(i,j)];
+            const double fd=(rp.residual[i]-rm.residual[i])/(2*h);
+            check(exact,fd,"volume Newton column",2e-9);
+            error+=(exact-fd)*(exact-fd);
+            norm+=exact*exact;
+        }
+    }
+    if(p.rheology.model!=ViscosityModel::constant) {
+        const auto name=p.rheology.model==ViscosityModel::casson?"casson":"carreau_yasuda";
+        const double relative=std::sqrt(error/norm);
+        std::cout<<name<<" nodes="<<T::nodes<<" jacobian_relative_error="<<relative<<'\n';
+        check(relative,0,"Non-Newtonian Jacobian relative error",2e-9);
     }
 }
 
@@ -322,11 +361,24 @@ int main() {
     check_newton<Hex8Topology>(warped,{1.3,.43,.17,.11,true,.07});
 
     check_newton<Hex8Topology>(warped,transient,true);
+    const Rheology cy{ViscosityModel::carreau_yasuda,.022,.0022,.11,.644,.392};
+    Rheology casson{ViscosityModel::casson};
+    casson.asymptotic_viscosity=.3953*std::sqrt(.1);
+    casson.yield_stress=.22803*std::sqrt(.1);
+    for(const auto& law:{cy,casson}) {
+        check_variable_viscosity(unit,law);
+        auto p=transient;
+        p.rheology=law;
+        check_newton<Tet4Topology>(make_volume_geometry<Tet4Topology>(tet),p,true);
+        check_newton<Pyramid5Topology>(cap,p,true);
+        check_newton<Prism6Topology>(prism,p,true);
+        check_newton<Hex8Topology>(warped,p,true);
+    }
     xyz[6]=xyz[0];
     try {
         (void)make_hex_fluid_geometry(xyz);
     } catch(const std::runtime_error&) {
-        std::cout<<"Tet4/Prism6/Hex8 mapped viscous balance, ALE, patches, SUPG/PSPG, Newton and geometry passed\n";
+        std::cout<<"Tet4/Pyramid5/Prism6/Hex8 mapped viscous balance, ALE, patches, SUPG/PSPG, Newton and geometry passed\n";
         return 0;
     }
     throw std::runtime_error("Folded Hex8 accepted");

@@ -4,6 +4,7 @@
 
 #include "eonsim/discretization.hpp"
 #include "eonsim/hyperelastic.hpp"
+#include "eonsim/rheology.hpp"
 #include "eonsim/thermoelastic_material.hpp"
 #include "eonsim/scalar_material.hpp"
 #include "eonsim/stokes2d_config.hpp"
@@ -96,7 +97,21 @@ struct FluidBoundary {
 };
 struct PressureGauge { std::int64_t node; double value; }; // 原始网格 ID，非 PETSc 编号
 
-struct FluidMaterial { double density=1,viscosity=1; };
+struct FluidMaterial {
+    double density=1,viscosity=1; ///< Constant μ or high-shear reference μ for a variable law.
+    Rheology rheology{};
+};
+
+/// Append only active model parameters. Preserve the checkpoint identity of scalar viscosity.
+inline void append_rheology_signature(std::vector<double>& values,const Rheology& law,int region=0)
+{
+    if(law.model==ViscosityModel::constant) return;
+    values.insert(values.end(),{20546.,double(region),double(law.model)});
+    if(law.model==ViscosityModel::carreau_yasuda)
+        values.insert(values.end(),{law.mu0,law.mu_inf,law.lambda,law.a,law.n});
+    else
+        values.insert(values.end(),{law.asymptotic_viscosity,law.yield_stress,law.shear_threshold});
+}
 
 /// 外法向 n。heat_flux 以流入为正，k ∇T·n = value。对流换热时 k ∇T·n = h (T∞ - T)。
 struct FluidHeatBoundary {
@@ -148,6 +163,7 @@ struct FluidConfig {
     bool regular_tet_stabilization=false,residual_vms=false,svfsi_grad_div=false;
     bool backflow_on_rcr=false,endpoint_rcr=false,svfsi_time_integration=false;
     double backflow_stabilization=0;
+    Rheology rheology{};
 };
 
 /// Optional continuation of the initial static equilibrium, including unload preload.
@@ -298,6 +314,7 @@ struct FsiConfig {
     std::vector<YoungGroup> young_groups;
     double dt=.02, mass=2, damping=.3, stiffness=5, pressure=1, density=1, viscosity=1;
     int steps=5;
+    Rheology rheology{};
 };
 
 struct TimeControl {

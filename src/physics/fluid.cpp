@@ -1,3 +1,4 @@
+#include "eonsim/fluid_residual.hpp"
 #include "../core/kernel_threads.hpp"
 #include "initial_flow.hpp"
 #include "eonsim/fixed_ale_flow.hpp"
@@ -391,8 +392,15 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     PetscBool boundary_history=PETSC_FALSE,domain_report=PETSC_FALSE;
     PetscInt cache_mb=32;
     constexpr std::size_t mib=1024*1024;
+    std::vector<double> rheology_signature;
     collective::local_stage(comm,"Fluid execution options",[&] {
         validate_fluid_coupling(config);
+        append_rheology_signature(rheology_signature,f.rheology);
+        for(const auto& r:f.regions) {
+            append_rheology_signature(rheology_signature,r.second.rheology,r.first);
+        }
+        if(rheology_signature.size()>std::size_t(std::numeric_limits<int>::max()))
+            throw std::runtime_error("Fluid rheology exceeds MPI count range");
         PetscBool explicit_depth=PETSC_FALSE;
         EONSIM_PETSC(PetscOptionsGetInt(nullptr,nullptr,"-fluid_anderson_depth",&depth,&explicit_depth));
         if(explicit_depth&&(!iterated||depth<0||depth>12))
@@ -420,7 +428,8 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     const auto inlets=std::count_if(f.boundaries.begin(),f.boundaries.end(),[](const auto& b){return bool(b.flow_rate);});
     const bool rcr=!f.rcr_outlets.empty();
     const bool special=f.regular_tet_stabilization||f.backflow_stabilization>0;
-    const std::array<int,23> execution{f.heat.has_value(),f.initial_field_file.empty(),static_cast<int>(inlets),static_cast<int>(f.rcr_outlets.size()),
+    const std::array<int,25> execution{static_cast<int>(f.regions.size()),static_cast<int>(rheology_signature.size()),
+        f.heat.has_value(),f.initial_field_file.empty(),static_cast<int>(inlets),static_cast<int>(f.rcr_outlets.size()),
         special,f.endpoint_rcr,f.svfsi_time_integration,static_cast<int>(f.coupling),f.piso_correctors,static_cast<int>(depth),domain_report,boundary_history,config.inspect,tagged,mesh.general3d,
         static_cast<int>(f.mode),f.mean_pressure,f.pressure_gauge.has_value(),config.restart.empty(),
         config.checkpoint.empty(),config.stop_after,f.steps,static_cast<int>(config.time_integration.scheme)};
@@ -428,6 +437,13 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,minimum.data(),execution.size(),MPI_INT,MPI_MIN,comm));
     collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,maximum.data(),execution.size(),MPI_INT,MPI_MAX,comm));
     if(minimum!=maximum)throw std::runtime_error("Fluid execution options differ between ranks");
+    if(!rheology_signature.empty()) {
+        auto reference=rheology_signature;
+        collective::check(comm,MPI_Bcast(reference.data(),static_cast<int>(reference.size()),MPI_DOUBLE,0,comm));
+        int mismatch=reference!=rheology_signature;
+        collective::check(comm,MPI_Allreduce(MPI_IN_PLACE,&mismatch,1,MPI_INT,MPI_MAX,comm));
+        if(mismatch)throw std::runtime_error("Fluid rheology differs between ranks");
+    }
     if((special||rcr||inlets||f.svfsi_time_integration)&&(!transient||!monolithic))
         throw std::runtime_error("Vascular physics requires transient monolithic fluid");
     if(f.svfsi_time_integration&&config.time_integration.scheme!=TimeScheme::generalized_alpha)
@@ -449,7 +465,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
     if(boundary_history&&(!tagged||!transient))
         throw std::runtime_error("-fluid_boundary_history requires transient fluid with tagged boundaries");
     if(!mesh.general3d)fluid_detail::validate_fluid_tet4_partition(comm,mesh);
-    const auto materials=cell_materials(comm,mesh,f.regions,FluidMaterial{f.density,f.viscosity});
+    const auto materials=cell_materials(comm,mesh,f.regions,FluidMaterial{f.density,f.viscosity,f.rheology});
     // The implicit channel prescribes a Poiseuille velocity and uses that
     // same reference for its error norm. Both need the actual uniform mu.
     double channel_viscosity=f.viscosity;
@@ -650,6 +666,7 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
         if(domains.minimum.size()>1)signature_parameters.insert(signature_parameters.end(),{20510.,double(domains.minimum.size())});
     }
     for(const auto& r:f.regions) signature_parameters.insert(signature_parameters.end(),{double(r.first),r.second.density,r.second.viscosity});
+    signature_parameters.insert(signature_parameters.end(),rheology_signature.begin(),rheology_signature.end());
     // Preserve the original checkpoint signature for the monolithic default.
     if(!monolithic) {
         signature_parameters.insert(signature_parameters.end(),{20511.,double(f.coupling)});
@@ -944,12 +961,16 @@ FluidResult solve_fluid(MPI_Comm comm,const MeshPartition& mesh,const Config& co
                     velocity[c]+=accepted[FlowNode::dof(n,c)]*(1.0/T::nodes);
                 const bool convection=f.mode!=FluidConfig::Mode::stokes;
                 const double time=transient ? 2*material.density/f.stabilization_time_scale.value_or(integration_dt) : 0;
-                const double spatial=volume_inverse_time<T>(geometry,velocity,material.density,material.viscosity,convection);
+                auto& p=parameters[e];
+                p={material.density,material.viscosity,transient?integration_dt:0,0,
+                   convection,f.grad_div_viscosity,material.rheology};
+                const double mu=f.stabilization_tau||f.regular_tet_stabilization ? p.viscosity :
+                    fluid_detail::lagged_viscosity<T>(p,geometry,[&](int a,int i){return accepted[FlowNode::dof(nodes[a],i)];});
+                const double spatial=volume_inverse_time<T>(geometry,velocity,material.density,mu,convection);
                 const double tau=f.stabilization_tau?*f.stabilization_tau:1/std::hypot(time,spatial);
                 if(!(tau>0)||!std::isfinite(tau))
                     throw std::runtime_error("Fluid stabilization tau must be positive and finite");
-                parameters[e]={material.density,material.viscosity,transient?integration_dt:0,
-                    tau,convection,f.grad_div_viscosity};
+                p.tau=tau;
                 if(special) {
                     auto& data=fixed[e];
                     data.fluid=parameters[e];

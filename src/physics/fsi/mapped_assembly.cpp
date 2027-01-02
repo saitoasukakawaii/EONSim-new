@@ -1,3 +1,4 @@
+#include "eonsim/fluid_residual.hpp"
 #include "assembly.hpp"
 #include "mapped_assembly.hpp"
 #include "gpu_volume_data.hpp"
@@ -73,7 +74,7 @@ void FsiVolumeStorage::prepare_step(std::size_t e,const MeshPartition& mesh,cons
     on_mapped_volume(cell.nodes.size(),[&](auto tag) {
         using T=decltype(tag);
         auto& d=std::get<MappedBatch<T>>(batches).flow[offsets[e].flow];
-        d.fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity};
+        d.fluid={f.density,f.viscosity,integration_dt,0.,true,f.grad_div_viscosity,f.rheology};
         d.metric_dt=f.regular_tet_stabilization?stabilization_dt:0.;
         d.grad_div_dt=f.svfsi_grad_div?dt:0.;
         d.vms=f.residual_vms;
@@ -95,7 +96,8 @@ void FsiVolumeStorage::prepare_step(std::size_t e,const MeshPartition& mesh,cons
                 double speed=0;
                 for(auto n:cell.nodes)for(int i=0;i<3;++i)for(int j=0;j<3;++j)
                     speed+=physical[nc*n+i]*G[i][j]*physical[nc*n+j];
-                const double visc=4.*f.viscosity*(G[0][0]+G[1][1]+G[2][2]);
+                const double mu=fluid_detail::lagged_ale_viscosity<T>(d.fluid,d.reference.coordinates,cell.nodes,physical,nc);
+                const double visc=4.*mu*(G[0][0]+G[1][1]+G[2][2]);
                 d.fluid.tau=1./std::sqrt(4.*f.density*f.density*(1./(stabilization_dt*stabilization_dt)
                     +std::max(speed,0.)/T::nodes)+visc*visc);
             }

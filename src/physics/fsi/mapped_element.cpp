@@ -294,6 +294,10 @@ void integrate_point(const MappedFlow<T>& data,const typename MappedFlow<T>::Sta
     Point dp{};
     if constexpr(std::is_same_v<Trial,const Prism6Trial*>)trial->sample(data,q,fields,h,H,dp);
     else sample_point<T>(data,state,x,q,fields,h,H,dp);
+    if(data.fluid.rheology.model!=ViscosityModel::constant) {
+        const auto diffusion=fluid_detail::viscous_divergence(data.fluid,fields.gradient,H);
+        for(int i=0;i<3;++i)fields.pressure_viscous[i]=dp[i]-diffusion[i];
+    }
     if constexpr(Width<0) {
         snapshot->fields=fields;
         std::copy_n(G.begin(),n,snapshot->gradient.begin());
@@ -308,7 +312,15 @@ void integrate_point(const MappedFlow<T>& data,const typename MappedFlow<T>::Sta
         const auto flux=point_response(data,fields,coefficients);
         if constexpr(Width>1) {
             constexpr bool reduced=Width==4*n;
-            if(data.vms)volume_tangent<T,true,reduced>(data,q,fields,flux,coefficients,h,H,dp,stride,tangent);
+            if(data.fluid.rheology.model!=ViscosityModel::constant) {
+                // Same linearization for assembled columns and matrix-free Jv.
+                for(int b=0;b<n;++b)for(int j=0;j<(reduced?4:7);++j) {
+                    std::array<double,7*n> action{};
+                    direction_at_point<T>(data,N,G,q.weight,h,H,dp,fields,7,action.data(),nullptr,7*b+j);
+                    for(int a=0;a<n;++a)for(int i=0;i<4;++i)
+                        tangent[(a*stride+i)*stride*n+b*stride+j]+=action[7*a+i];
+                }
+            } else if(data.vms)volume_tangent<T,true,reduced>(data,q,fields,flux,coefficients,h,H,dp,stride,tangent);
             else volume_tangent<T,false,reduced>(data,q,fields,flux,coefficients,h,H,dp,stride,tangent);
         }
         for(int i=0;i<4;++i)for(int a=0;a<n;++a)
@@ -678,6 +690,8 @@ void apply_mapped_action(const MappedFlow<T>& data,const typename MappedFlow<T>:
 template<class T>
 void prepare_mapped_packets(const MappedFlow<T>& data,const typename MappedFlow<T>::State& state,
                             MappedActionPacket<T>* packets) {
+    if(data.fluid.rheology.model!=ViscosityModel::constant)
+        throw std::invalid_argument("Mapped SIMD packets require constant viscosity; use scalar partial assembly");
     evaluate<T,-2>(data,state,7,nullptr,nullptr,nullptr,nullptr,nullptr,packets);
 }
 
@@ -685,6 +699,8 @@ template<class T>
 void apply_mapped_packets(const MappedFlow<T>& data,const typename MappedFlow<T>::State& state,
                           int stride,double* result,const typename MappedFlow<T>::State& direction,
                           const MappedActionPacket<T>* packets) {
+    if(data.fluid.rheology.model!=ViscosityModel::constant)
+        throw std::invalid_argument("Mapped SIMD packets require constant viscosity; use scalar partial assembly");
     const auto count=MappedActionPoint<T>::count(data.high_order);
     const auto apply=[&](const auto& d) {
         for(std::size_t i=0;i<count;i+=ActionLanes::width,++packets) {

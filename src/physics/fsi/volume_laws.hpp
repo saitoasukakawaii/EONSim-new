@@ -5,13 +5,23 @@
 // Shared by the CPU element, its history/action derivatives, and CUDA.
 // Data supplies only the material and the two physical metric times.
 namespace eonsim::fsi_detail {
+// For the compact ALE action and the AVX2 VMS kernels, dμ = slope (G+Gᵀ):dG.
+// At zero shear the stress tangent still contains μ(0) (dG+dGᵀ).
+struct ViscosityLinearization { double mu,slope; };
+inline ViscosityLinearization linearize_viscosity(const FluidParameters& p,
+                                                 const fluid_detail::Matrix<double>& grad) {
+    const double rate=fluid_detail::shear_rate(grad);
+    const auto law=apparent_viscosity(p.rheology,p.viscosity,rate);
+    return {law.mu,rate>0.?law.first/rate:0.};
+}
+
 // svFSI GETGNN(TET4) takes vertex four as origin. CHECKIEN may exchange
 // the first two vertices; this leaves the three gradient dyads unchanged.
 // div(u) and the test gradient are constant on Tet4, so the original
 // four quadrature contributions use the mean of tauC(q) in fluid_residual.
-template<class S>
+template<class S,class Mu>
 EONSIM_HOST_DEVICE S svfsi_grad_div(const SimplexGeometry<Tet4Topology,S>& geometry,
-    const Tet4Topology::Nodal<Space3::Vector<S>>& relative,double h,double density,double viscosity)
+    const Tet4Topology::Nodal<Space3::Vector<S>>& relative,double h,double density,const Mu& viscosity)
 {
     S trace{},square{};
     for(int i=0;i<3;++i) for(int j=0;j<3;++j) {
@@ -20,7 +30,7 @@ EONSIM_HOST_DEVICE S svfsi_grad_div(const SimplexGeometry<Tet4Topology,S>& geome
         if(i==j) trace+=gij;
         add_product(square,gij,gij);
     }
-    const double nu=viscosity/density;
+    const auto nu=viscosity/density;
     const S base=4./(h*h)+36.*nu*nu*square;
     using std::sqrt;
     S mean{};
@@ -45,9 +55,9 @@ template<class S> struct RegularMetric {
     S inverse_tau,trace;
 };
 
-template<class S,class RelativeVelocity,class Data>
+template<class S,class RelativeVelocity,class Data,class Mu>
 EONSIM_HOST_DEVICE RegularMetric<S> regular_metric(const Data& data,const SimplexGeometry<Tet4Topology,S>& geometry,
-    const RelativeVelocity& relative,const S* sum,double* cached_metric=nullptr) {
+    const RelativeVelocity& relative,const S* sum,const Mu& viscosity,double* cached_metric=nullptr) {
 #ifdef __CUDA_ARCH__
     const double scale=cbrt(.25);
 #else
@@ -69,7 +79,7 @@ EONSIM_HOST_DEVICE RegularMetric<S> regular_metric(const Data& data,const Simple
         advection+=multiplicity*metric*transport/20.;
     }
     const double frequency=2/data.regular_metric_dt;
-    const double nu=data.fluid.viscosity/data.fluid.density;
+    const auto nu=viscosity/data.fluid.density;
     using std::sqrt;
     return {data.fluid.density*sqrt(frequency*frequency+advection+36*nu*nu*square),trace};
 }
@@ -77,15 +87,16 @@ EONSIM_HOST_DEVICE RegularMetric<S> regular_metric(const Data& data,const Simple
 // P1 ALE: the viscous divergence vanishes inside each affine element.
 // Use the first three reference coordinates (the fourth node is the origin).
 // tau_M, tau_C, tau_B and the subgrid velocity are differentiated at each point.
-template<class S,class OldState,class Data>
-EONSIM_HOST_DEVICE auto residual_vms(const Data& data,const SimplexGeometry<Tet4Topology,S>& geometry,
+template<class S,class OldState,class Data,class Mu>
+EONSIM_HOST_DEVICE auto residual_vms_impl(const Data& data,const SimplexGeometry<Tet4Topology,S>& geometry,
                            const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
-                           const OldState& old) {
+                           const OldState& old,const fluid_detail::AffineGradients<S>& gradients,const Mu& mu) {
     using std::sqrt;
     const auto& G=geometry.gradients;
     const auto& p=data.fluid;
-    const double rho=p.density,nu=p.viscosity/rho,freq=2./data.regular_metric_dt;
-    const auto [grad,dp]=fluid_detail::affine_gradients(geometry,fluid);
+    const double rho=p.density,freq=2./data.regular_metric_dt;
+    const auto& [grad,dp]=gradients;
+    const auto nu=mu/rho;
     S K[3][3]{},div{},trace{},square{};
     for(int i=0;i<3;++i) {
         for(int j=0;j<3;++j){
@@ -121,7 +132,7 @@ EONSIM_HOST_DEVICE auto residual_vms(const Data& data,const SimplexGeometry<Tet4
             for(int j=0;j<3;++j) du+=grad[i][j]*up[j];
             m[i]+=rho*du;
             for(int j=0;j<3;++j){
-                stress[i][j]=p.viscosity*(grad[i][j]+grad[j][i])-rho*up[i]*u[j];
+                stress[i][j]=mu*(grad[i][j]+grad[j][i])-rho*up[i]*u[j];
                 stress[i][j]+=(tb*du-rho*up[i])*up[j];
                 if(i==j) stress[i][j]+=tc*div-pressure;
             }
@@ -141,6 +152,19 @@ EONSIM_HOST_DEVICE auto residual_vms(const Data& data,const SimplexGeometry<Tet4
     return r;
 }
 
+// Keep constant viscosity passive for wide AD. Shear uses the physical fluid
+// velocity. Only advection uses u - w.
+template<class S,class OldState,class Data>
+EONSIM_HOST_DEVICE auto residual_vms(const Data& data,const SimplexGeometry<Tet4Topology,S>& geometry,
+                           const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
+                           const OldState& old) {
+    const auto gradients=fluid_detail::affine_gradients(geometry,fluid);
+    if(data.fluid.rheology.model==ViscosityModel::constant)
+        return residual_vms_impl(data,geometry,fluid,mesh_velocity,old,gradients,data.fluid.viscosity);
+    const auto mu=fluid_detail::effective_viscosity(data.fluid,gradients.velocity);
+    return residual_vms_impl(data,geometry,fluid,mesh_velocity,old,gradients,mu);
+}
+
 template<class S,class OldState,class Data>
 EONSIM_HOST_DEVICE auto regular_residual(const Data& data,const SimplexGeometry<Tet4Topology,S>& geometry,
                            const Tet4Flow::State<S>& fluid,const Tet4Topology::Nodal<Space3::Vector<S>>& mesh_velocity,
@@ -151,12 +175,17 @@ EONSIM_HOST_DEVICE auto regular_residual(const Data& data,const SimplexGeometry<
         relative[a][i]=fluid[Tet4Flow::dof(a,i)]-mesh_velocity[a][i];
         sum[i]+=relative[a][i];
     }
-    const auto value=regular_metric(data,geometry,[&](int a,int i)->const S& {return relative[a][i];},sum.data());
-    const S tau=1/value.inverse_tau;
-    const S grad_div=data.svfsi_grad_div_dt>0?
-        svfsi_grad_div(geometry,relative,data.svfsi_grad_div_dt,data.fluid.density,data.fluid.viscosity):
-        value.inverse_tau/value.trace;
-    if(evaluated_tau) *evaluated_tau=primal(tau);
-    return fluid_residual(geometry,data.fluid,fluid,old,mesh_velocity,tau,grad_div);
+    const auto evaluate=[&](const auto& mu,const S* evaluated_mu) {
+        const auto value=regular_metric(data,geometry,[&](int a,int i)->const S& {return relative[a][i];},sum.data(),mu);
+        const S tau=1/value.inverse_tau;
+        const S grad_div=data.svfsi_grad_div_dt>0?
+            svfsi_grad_div(geometry,relative,data.svfsi_grad_div_dt,data.fluid.density,mu):
+            value.inverse_tau/value.trace;
+        if(evaluated_tau) *evaluated_tau=primal(tau);
+        return fluid_residual(geometry,data.fluid,fluid,old,mesh_velocity,tau,grad_div,evaluated_mu);
+    };
+    if(data.fluid.rheology.model==ViscosityModel::constant) return evaluate(data.fluid.viscosity,nullptr);
+    const auto mu=fluid_detail::effective_viscosity(data.fluid,fluid_detail::affine_gradients(geometry,fluid).velocity);
+    return evaluate(mu,&mu);
 }
 } // namespace eonsim::fsi_detail
